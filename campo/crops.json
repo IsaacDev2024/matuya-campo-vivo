@@ -1,0 +1,7 @@
+{
+  "yam":    {"days":210, "yieldKg":12000, "kc":0.65, "source":"TensioSim"},
+  "rice":   {"days":135, "yieldKg":5000,  "kc":0.95, "source":"TensioSim"},
+  "corn":   {"days":120, "yieldKg":4500,  "kc":0.80, "source":"demo"},
+  "banana": {"days":330, "yieldKg":15000, "kc":1.00, "source":"demo"},
+  "beans":  {"days":90,  "yieldKg":1500,  "kc":0.70, "source":"demo"}
+}

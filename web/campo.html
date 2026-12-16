@@ -1,0 +1,64 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matuya · Campo vivo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;font:14px system-ui;color:#243e31;background:#f7f7ee}
+header,nav,.line{display:flex;align-items:center;gap:9px}header{padding:14px 22px;background:#153c31;color:white;flex-wrap:wrap}
+header strong{font: bold 24px Georgia}header small{color:#b5cdc1}a{color:inherit;text-decoration:none}header a{font-size:12px;color:#c7dbc9}
+#status{margin-right:auto;font-size:12px;color:#c0ed9a}button,select{background:#fffef8;color:inherit;border:1px solid #d3d9c8;border-radius:9px;padding:9px 10px;cursor:pointer;font:inherit}header button,header select{background:#2b5244;border-color:#466a5b}button:hover{filter:brightness(.94)}button:disabled{opacity:.42;cursor:default}
+main{display:grid;grid-template-columns:minmax(0,1fr) 315px;flex:1;min-height:0}
+section{position:relative;background:radial-gradient(ellipse at 48% 46%,#d2dbac,#8bad8a);min-height:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+aside{overflow:auto;padding:18px 20px;border-left:1px solid #ccd7bf}
+h2{font:bold 21px Georgia;margin:0 0 6px}h3{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#617565;margin:18px 0 10px;border-top:1px solid #d6decf;padding-top:15px}
+.line{justify-content:space-between;flex-wrap:wrap}small,#log{color:#556c60;font-size:12px;line-height:1.6}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:9px 0 0}.grid button{font-size:13px}.active{background:#dcecc0;border-color:#9cb66e}
+nav,#help,#message{position:absolute;left:16px;background:#fffef3ed;padding:10px 14px;border-radius:12px;box-shadow:0 2px 14px #24453515;font-size:12px}
+nav{top:16px;gap:15px}#help{bottom:16px}#message{bottom:65px;background:#773f26;color:white}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-100%);font-weight:bold;background:#17392e;color:white;padding:3px 7px;border-radius:8px;font-size:11px;border-bottom:3px solid var(--c)}
+.agent{display:flex;align-items:center;gap:6px;padding:7px 0}
+.agent button:first-child{text-align:left;flex:1;border-left:5px solid var(--c);padding:7px 10px}
+.agent button:last-child{padding:6px;background:transparent;border:0;font-size:18px}
+#log div{margin-bottom:5px}time{font-variant-numeric:tabular-nums;color:#718479}
+#map{position:absolute;right:15px;bottom:16px}
+@media(max-width:810px){header{padding:8px;gap:6px}header small,header a,#help{display:none}header strong{font-size:19px}main{grid-template-columns:1fr;grid-template-rows:48% 52%}aside{padding:12px}nav{top:5px;left:5px;padding:6px;gap:9px}#map{bottom:6px;right:6px}}
+
+#timebar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(680px,97%);border-radius:15px;padding:12px 16px;background:#102e28f2;color:#f7f8e5;box-shadow:0 4px 20px #10271e35}
+#timebar label,#timebar output{font-size:13px;font-weight:600}
+#timebar select{padding:5px;background:#284a40;color:white;border-color:#618073;font-size:12px;max-width:185px}
+#timebar small{color:#c6dbb2}
+#duration{width:100%;accent-color:#c4ed80;cursor:pointer;margin:6px 0}
+#clock{font-variant-numeric:tabular-nums}
+#help{display:none}#map{top:16px;bottom:auto}#message{bottom:148px}
+#sky{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 24px 17px,#fff,transparent),radial-gradient(1.5px 1.5px at 75px 43px,#edfaff,transparent),radial-gradient(1px 1px at 23px 53px,#bee4ff,transparent);background-size:151px 107px,163px 181px,83px 91px;opacity:0}
+canvas{position:relative}
+#weather,#details{display:block}
+#weather{padding:6px 0;border-bottom:1px solid #d6decf;margin-bottom:8px}
+#home{position:absolute;transform:translate(-50%,-100%);padding:5px 9px;border-radius:10px;background:#102e28e6;color:white;font-size:12px;pointer-events:none}
+#summary{font-size:11px}
+@media(max-width:1100px){#summary{display:none}}
+@media(max-width:810px){#timebar{padding:6px 10px;bottom:5px}#timebar label{display:none}#timebar small{font-size:10px}#duration{margin:1px 0}#map{top:4px;bottom:auto;font-size:11px}#speed{max-width:132px}header{font-size:12px}#timebar .line{gap:4px}}
+</style>
+<header><strong>Matuya</strong><small>Campo vivo</small><span id="status">Conectando…</span><a href="ensayo.html">Ensayo A/B ↗</a><button id="pause">Pausar</button><select id="speed" aria-label="Velocidad"><option value="0.4">60 min por día</option><option value="0.8">30 min por día</option><option value="1" selected>24 min por día</option><option value="2">12 min por día</option><option value="4">6 min por día</option><option value="8">3 min por día</option><option value="24">1 min por día</option><option value="48">30 s por día</option><option value="144">10 s por día</option><option value="288">5 s por día</option><option value="1440">1 s por día</option><option value="custom" disabled>Personalizado</option></select></header>
+<main><section><div id="sky"></div><canvas></canvas><div id="home" hidden></div><div id="labels"></div>
+<nav><b id="clock"></b><span id="summary"></span></nav>
+<div id="help">Selecciona una parcela · Arrastra para girar · Rueda para acercar</div>
+<div id="message" hidden></div><button id="map">Vista general</button><div id="timebar">
+<div class="line"><label for="duration">Duración del día</label><output id="rate">24 min reales</output>
+<select id="until" aria-label="Avanzar hasta"><option value="">Avanzar hasta…</option><option value="300">05:00 · Amanecer</option><option value="360">06:00 · Trabajo</option><option value="720">12:00 · Almuerzo</option><option value="840">14:00 · Retomar trabajo</option><option value="1020">17:00 · Atardecer</option><option value="1080">18:00 · Regreso</option><option value="1260">21:00 · Dormir</option></select></div>
+<input id="duration" list="marks" type="range" min="0" max="10" step="1" value="2" aria-label="Velocidad del tiempo">
+<datalist id="marks"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option><option value="7"></option><option value="8"></option><option value="9"></option><option value="10"></option></datalist><div class="line"><small>60 min · Lento</small><small id="equiv"></small><small>1 s · Rápido</small></div>
+</div></section>
+<aside><small id="weather"></small>
+<div class="line"><h2 id="title">Parcela</h2><button id="zoom">Acercar</button></div>
+<small id="details"></small>
+<h3>Editar cultivo</h3>
+<div class="grid"><button data-op="corn">Maíz</button><button data-op="banana">Plátano</button><button data-op="beans">Fríjol</button><button data-op="yam">Ñame</button><button data-op="rice">Arroz</button><button data-op="empty">Retirar cultivo</button></div>
+<div class="grid"><button data-op="alert" id="alert">Crear alerta</button><button data-op="dry">Secar suelo</button></div><button data-op="urgent" style="width:100%;margin-top:6px">Marcar alerta urgente</button>
+<h3>Campesinos · BESA</h3>
+<div id="people"></div>
+<button data-op="add" style="width:100%">+ Añadir aquí</button>
+<h3>Actividad reciente</h3><div id="log"></div>
+<small>Escenario agrícola sintético · <a href="/">Volver a Refugio</a></small>
+</aside></main>
+<script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script><script type="module" src="campo.js"></script></html>

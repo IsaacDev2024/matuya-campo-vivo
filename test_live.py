@@ -1,0 +1,158 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from campo.live import World
+
+
+class LiveAgents(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "state.json"
+        self.w = World(self.path)
+        self.addCleanup(lambda: self.w.close())
+
+    def test_interrupt_and_resume(self):
+        w = self.w
+        w.advance()
+        self.assertEqual(w.state["farmers"][0]["task"], "Inspeccionar")
+        w.edit(dict(op="empty", plot=8))
+        w.advance()
+        self.assertNotIn(8, [a["focus"] for a in w.state["farmers"]])
+        w.edit(dict(op="dry", plot=2))
+        w.advance()
+        self.assertEqual(w.state["farmers"][0]["task"], "Regar")
+        w.edit(dict(op="alert", plot=0))
+        w.advance()
+        self.assertEqual(w.state["farmers"][0]["focus"], 0)
+        w.edit(dict(op="clear", plot=0))
+        w.advance()
+        self.assertEqual(w.state["farmers"][0]["focus"], 2)
+        for _ in range(120):
+            w.advance()
+        self.assertEqual(w.state["plots"][2]["water"], 30)
+        self.assertFalse(w.state["plots"][2]["dry"])
+        w.close()
+        self.w = World(self.path)
+        self.assertEqual(self.w.state, w.state)
+        self.w.advance()
+        for a, b in zip(w.state["farmers"], self.w.state["farmers"]):
+            self.assertGreaterEqual(b["visits"], a["visits"])
+            self.assertLessEqual(abs(a["x"] - b["x"]), 0.721)
+
+    def test_repopulate(self):
+        w = self.w
+        w.advance()
+        for i in (1, 2):
+            w.edit(dict(op="remove", id=i))
+        w.advance()
+        self.assertFalse(w.state["farmers"])
+        for i in range(13):
+            w.edit(dict(op="empty", plot=i))
+        w.edit(dict(op="add", plot=3))
+        w.advance()
+        self.assertEqual(w.state["farmers"][0]["action"], "En espera")
+        w.edit(dict(op="banana", plot=3))
+        w.edit(dict(op="alert", plot=3))
+        for _ in range(10):
+            w.advance()
+        self.assertEqual(w.state["inspections"], 1)
+        self.assertFalse(w.state["plots"][3]["alert"])
+        self.assertEqual(w.state["farmers"][0]["id"], 3)
+
+    def test_long_running(self):
+        w = self.w
+        for plot in w.state["plots"]:
+            w.agro.plant(plot, 100)
+        for _ in range(1440):
+            w.advance()
+            goals = [a["focus"] for a in w.state["farmers"] if a["focus"] >= 0]
+            self.assertEqual(len(goals), len(set(goals)))
+        self.assertEqual(w.state["harvests"], 13)
+        self.assertAlmostEqual(w.state["yieldKg"], sum(w.state["yieldByCrop"].values()))
+        self.assertGreater(w.state["yieldKg"], 0)
+        self.assertEqual(w.state["day"], 2)
+        self.assertTrue(all(z["age"] == 1 for z in w.state["plots"]))
+        self.assertEqual(w.state["inspections"], 1)
+        self.assertLessEqual(len(w.state["log"]), 12)
+
+    def test_sleep_and_urgent_call(self):
+        w = self.w
+        for t, action in [
+            (720, "Almorzando"),
+            (1080, "Volviendo a casa"),
+            (1260, "Durmiendo"),
+        ]:
+            w.edit(dict(op="until", value=t))
+            self.assertTrue(all(a["action"] == action for a in w.state["farmers"]))
+        w.edit(dict(op="alert", plot=4))
+        w.advance()
+        self.assertTrue(all(a["indoors"] for a in w.state["farmers"]))
+        w.edit(dict(op="urgent", plot=5))
+        w.advance()
+        self.assertEqual(w.state["farmers"][0]["focus"], 5)
+        self.assertEqual(w.state["farmers"][1]["action"], "Durmiendo")
+        w.edit(dict(op="until", value=300))
+        self.assertTrue(w.state["plots"][4]["alert"])
+        self.assertFalse(w.state["plots"][5]["alert"])
+        self.assertEqual(w.state["farmers"][1]["sleepMinutes"], 480)
+        self.assertLess(w.state["farmers"][0]["sleepMinutes"], 480)
+        w.edit(dict(op="until", value=360))
+        self.assertEqual(w.state["farmers"][0]["focus"], 4)
+
+    def test_rate_independence(self):
+        w = self.w
+        with TemporaryDirectory() as tmp:
+            other = World(Path(tmp) / "other.json")
+            try:
+                for speed in (0.4, 1, 24, 24 / 17, 2, 4, 48, 144, 288, 1440):
+                    w.edit(dict(op="speed", value=speed))
+                    for i in range(12):
+                        w.advance()
+                        other.advance()
+                self.assertEqual(w.state | dict(speed=1), other.state)
+                for bad in (0, -2, 1441):
+                    with self.assertRaises(ValueError):
+                        w.edit(dict(op="speed", value=bad, plot=0))
+            finally:
+                other.close()
+
+
+class DailyModel(unittest.TestCase):
+    def test_water_and_biomass(self):
+        from campo.agro import Agronomy
+
+        a = Agronomy()
+        z = dict(crop="yam", water=15, alert=False, version=1)
+        a.plant(z)
+        a.day(z, dict(rain=2, et=4))
+        self.assertAlmostEqual(z["water"], 14.1)
+        self.assertAlmostEqual(z["biomass"], 12000 / 210 * 0.75 * 14.1 / 30)
+        self.assertAlmostEqual(z["fertility"], 74.95)
+        z.update(age=14, water=95, biomass=0)
+        a.day(z, dict(rain=0, et=0))
+        self.assertTrue(z["alert"] and z["pest"])
+        self.assertAlmostEqual(z["biomass"], 12000 / 210 * 0.7495 * 0.7)
+        z.update(crop="rice")
+        a.plant(z)
+        self.assertEqual(z["cycle"], 135)
+        self.assertEqual(z["biomass"], 0)
+
+    def test_clock(self):
+        from campo.clock import Clock
+
+        now = [0.0]
+        c = Clock(lambda: now[0])
+        w = dict(speed=1, paused=False)
+        now[0] = 0.5
+        c.accrue(w)
+        w["speed"] = 4
+        self.assertEqual(c.delay(w), 0.125)
+        now[0] += 0.125
+        c.accrue(w)
+        self.assertEqual(c.pending, 1)
+        w["paused"] = True
+        now[0] += 600
+        c.accrue(w)
+        self.assertEqual(c.pending, 1)
+        self.assertIsNone(c.delay(w))
