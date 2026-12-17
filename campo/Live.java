@@ -27,17 +27,21 @@ public class Live {
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
     // Oferta efímera enviada al agente. El inventario y la contabilidad viven en Python.
     static class Travel {
-        String vehicle,choice,mode,ride;
+        String vehicle,choice,mode,ride,line;
+        boolean parked,rescue,returning;
+        double px,py,origin,stop;
         boolean shop,driver,volunteer,passenger,ticket;
         double need,skill,reserve,fuel,condition,x,y,distance;
         void choose(Mind m,Perception p){
-            if(p.absent)return;
+            if(p.absent || ride!=null || rescue)return;
             if(shop && m.stress<80 && need>=8){
                 if(need>=18 && skill>=.45 && p.cash>=90)choice="Moto";
                 else if(p.cash>=32)choice="Bicicleta";
             }
             volunteer=driver && m.energy>=28 && m.stress<80 && !p.careDuty && (p.houseTask==0 || p.duty>=.35);
-            ticket=passenger && p.cash>=reserve+.12 && m.energy<85 && !p.careDuty && p.houseTask==0;
+            boolean taxi="Mototaxi".equals(line);
+            boolean wants=line==null?m.energy<85:returning || (m.energy<80 || p.curiosity>.45);
+            ticket=passenger && p.cash>=reserve+(taxi?.38:.12) && wants && !p.careDuty && (p.houseTask==0 || line!=null && returning);
         }
     }
     static class StoreBid {
@@ -207,7 +211,7 @@ public class Live {
         Map<String,Ebdi.Agenda> agendas;
         long choiceSeed; double variability, emotionWeight;
         boolean limited,personal,routing,avoidance;
-        double[][] walls;
+        double[][] walls,vehicles;
         Plot[] plots;
         long tick;
         int price,fencePrice;
@@ -242,6 +246,14 @@ public class Live {
                     double d=Math.hypot(x-m.x,y-m.y);
                     boolean moto=v.vehicle.equals("Moto");
                     int n=moto && v.fuel>=.05 && d>=3 ? 3 : !moto && d>=1.5 && m.energy>25 ? 2 : 1;
+                    if(n>1 && v.parked && Math.hypot(v.px-m.x,v.py-m.y)>1.4){
+                        // Recoger el vehículo solo si el desvío compensa el viaje.
+                        if(Math.hypot(v.px-m.x,v.py-m.y)<d*.6){
+                            roads.move(m,v.px,v.py);
+                            return true;
+                        }
+                        n=1;
+                    }
                     if(n>1){
                         v.mode=v.vehicle;
                         boolean moving=true;
@@ -307,6 +319,18 @@ public class Live {
                 m.reason="Trabajo temporal";m.action="Fuera del pueblo";
                 m.energy=Math.min(100,m.energy+.02);
                 m.hunger=Math.max(0,m.hunger-.05);return;
+            }
+            if(m.travel!=null && m.travel.rescue){
+                Travel v=m.travel;
+                m.focus=m.goal=-1;m.progress=0;m.rule="Emergencia vial";m.task=m.reason="Auxilio vial";
+                boolean moving=true;
+                for(int i=0;i<3 && moving;i++){
+                    double x=m.x,y=m.y;
+                    moving=roads==null?walk(m,v.x,v.y):roads.move(m,v.x,v.y);
+                    if(x==m.x && y==m.y)break;
+                }
+                m.action=moving?"Ambulancia en camino":"Atendiendo accidente";
+                m.energy=Math.max(0,m.energy-.07);return;
             }
             if(m.travel!=null && m.travel.ride!=null){
                 m.rule="Ruta colectiva";m.action=m.task=m.travel.ride;

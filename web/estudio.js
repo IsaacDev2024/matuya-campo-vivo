@@ -120,7 +120,7 @@ function life(){
  panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
  (h.wearTotal!=null?'<h3>Conservación del inmueble</h3><p>Daño pendiente '+num(h.condition==null?null:100-h.condition)+' · deterioro acumulado '+num(h.wearTotal)+' · restaurado '+num(h.restored)+' puntos · valor estimado '+num(h.valuation)+' UM'+(h.unfinished?' · En construcción':'')+'</p>':'')+
  '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
- autobiography()+mobility(true)+enterprise(true)+repairs(true)+propertyPanel(true)+schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
+ autobiography()+traffic(true)+mobility(true)+enterprise(true)+repairs(true)+propertyPanel(true)+schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
  panel('Plan personal',plan+(project?.selection?details('Sorteo semanal',project.selection):'')+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
  panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
  panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
@@ -149,6 +149,22 @@ function schedulePanel(personal=false){
   profile+(personal?'':stats(Object.entries(d.counts).map(([k,n])=>[k,n])))+
   '<p>Se negocia a las 18:01 para la mañana siguiente. Cada encargo requiere diez minutos efectivos en destino.</p>'+
   (rows.length?'<div style="overflow:auto;max-height:360px">'+table(['Día','Horario','Hogar','Trabajador','Oferta','Solicitado','Min','Estado','Motivo'],rows.map(s=>[s.day,time(s.start)+'–'+time(s.end),'H'+s.home,jump(s.uid),money(s.offer),s.price?money(s.price):'—',s.minutes,esc(s.status),esc(s.reason)]))+'</div>':'Sin encargos en este corte.'),true)
+}
+function traffic(personal=false){
+ const m=state.mobility,s=m?.traffic
+ if(!s)return ''
+ const u=state.person.uid
+ const log=(m.trafficLog||[]).filter(r=>!personal||r.uid===u||r.peer===u||r.passengers?.includes(u))
+ const parked=s.parked.filter(p=>!personal||p.uid===u)
+ const incidents=s.alerts.filter(r=>!personal||r.uid===u||r.medic===u)
+ const active=s.cars.filter(c=>!personal||c.driver===u||c.passengers.includes(u))
+ if(personal&&!log.length&&!parked.length&&!incidents.length&&!active.length)return ''
+ return panel(personal?'Mi actividad vial':'Tráfico y emergencias',
+ stats([['En servicio',active.length],['Estacionados',parked.length],['Emergencias activas',incidents.length],...(personal?[]:[['Espera acumulada (min)',s.wait]])])+
+ (incidents.length?table(['Persona','Personal sanitario','Espera y atención (min)','Atención efectiva'],incidents.map(r=>[jump(r.uid),jump(r.medic),state.tick-r.since,r.care+' / 5'])):'')+
+ (active.length?table(['Servicio','Conductor','Pasajeros','Espera (min)'],active.map(c=>[c.kind,jump(c.driver),c.passengers.map(jump).join(' '),c.wait])):'')+
+ '<div style="max-height:300px;overflow:auto">'+table(['Día','Hora','Evento','Persona','Participantes','Pasajes UM','Duración (min)'],log.map(r=>[r.day,time(r.minute),esc(r.kind),jump(r.uid),r.passengers?.map(jump).join(' ')||jump(r.peer),num(r.amount),num(r.duration)]))+'</div>'+
+ '<details><summary>Ubicación de vehículos estacionados</summary>'+table(['Titular','Tipo','X','Y','Plaza'],parked.map(p=>[jump(p.uid),esc(p.kind),num(p.x),num(p.y),p.bay==null?'Fuera de zona':p.bay+1]))+'</details>',true)
 }
 function mobility(personal=false){
  const m=state.mobility
@@ -258,7 +274,7 @@ function work(){
  const {territory:v,municipal:m,openings}=state
  const contracts=Object.entries(v.contracts||{})
  return stats([['Contratos',contracts.length],['Vacantes',openings.length],['Pagado hoy',num(v.paid)+' UM'],['Por pagar',num(Object.values(v.due||{}).reduce((a,b)=>a+b,0)/100)+' UM'],['Pensiones',num(v.pension)+' UM'],['Recaudo',num(v.taxes)+' UM']])+
- '<div class="grid">'+mobility()+enterprise()+repairs()+realEstate(v)+propertyPanel()+schedulePanel()+worksOverview()+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
+ '<div class="grid">'+traffic()+mobility()+enterprise()+repairs()+realEstate(v)+propertyPanel()+schedulePanel()+worksOverview()+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
  '<p class="sub">Vacantes · '+(openings.map(esc).join(', ')||'Ninguna')+'</p>',true)+
  panel('Puestos municipales',table(['Servicio','Turno','Presente'],Object.entries(m.staff||{}).map(([j,u])=>[esc(j),jump(u),m.working[j]?'Sí':'—'])))+
  panel('Actividad laboral y etapas',bars(state.roles))+

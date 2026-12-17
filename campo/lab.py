@@ -1,6 +1,6 @@
 """Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
 
-from . import ebdi, aprendizaje, agenda, inmuebles, vivienda, circuito, empresas, transporte, movilidad
+from . import ebdi, aprendizaje, agenda, inmuebles, vivienda, circuito, empresas, transporte, movilidad, transito
 from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
@@ -30,6 +30,7 @@ FLAGS = dict(
     enterprises=True,
     vehicles=True,
     mobility=True,
+    traffic=True,
     coordination=True,
     credit=False,
     water=True,
@@ -183,6 +184,7 @@ def schedule(w):
     vivienda.prepare(w,people)
     ebdi.schedule(w, people)
     movilidad.prepare(w,people)
+    transito.prepare(w,people)
 
 
 def after(w, accounts):
@@ -252,6 +254,7 @@ def flush(w, history):
 def bridge(w, data, engine):
     flags = w["lab"]["flags"]
     data.update(
+        vehicles=transito.obstacles(w),
         agendas=ebdi.proposals(w, data.get("residents", [])),
         choiceSeed=w["lab"]["seed"],
         variability=risk.knob(w, "variability"),

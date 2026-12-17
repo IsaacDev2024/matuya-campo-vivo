@@ -1,3 +1,4 @@
+import {transit} from './transito.js'
 import {colectivo} from './movilidad.js'
 import * as T from 'three'
 
@@ -52,11 +53,11 @@ function truck(id){
 }
 
 export function freight(scene,physics){
- const bus=colectivo(scene)
+ const bus=colectivo(scene),roads=transit(scene)
  const pool=[]
  let fleet=[]
  function update(w){
-   bus.update(w)
+   bus.update(w);roads.update(w)
    fleet=w.shop?.fleet||[]
    for(const entry of pool)entry.body.visible=false
    fleet.forEach((v,i)=>{
@@ -80,7 +81,7 @@ export function freight(scene,physics){
      p.lerp(new T.Vector3(v.x,v.y,0),1-Math.exp(-dt/135))
      positions.push({x:p.x,y:p.y,angle:v.angle,name:body.name})
    })
-   bus.frame(dt,positions)
+   bus.frame(dt,positions);roads.frame(dt,positions)
    physics.vehicles(positions)
  }
  return {update,frame}

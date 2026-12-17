@@ -1,0 +1,14 @@
+{"day": 366, "minute": 350, "owners": 6, "parked": 6, "wait": 0, "counts": {}, "controlled": false}
+{"day": 366, "minute": 400, "owners": 6, "parked": 4, "wait": 0, "counts": {}, "controlled": false}
+{"day": 366, "minute": 480, "owners": 6, "parked": 2, "wait": 0, "counts": {}, "controlled": false}
+{"day": 366, "minute": 540, "owners": 6, "parked": 4, "wait": 0, "counts": {}, "controlled": false}
+{"day": 366, "minute": 600, "owners": 6, "parked": 6, "wait": 0, "counts": {}, "controlled": false}
+{"day": 366, "minute": 630, "owners": 6, "parked": 5, "wait": 0, "counts": {}, "controlled": false}
+{"day": 366, "minute": 720, "owners": 6, "parked": 6, "wait": 0, "counts": {}, "controlled": false}
+{"day": 366, "minute": 780, "owners": 6, "parked": 6, "wait": 0, "counts": {"Bus": 1}, "controlled": false}
+{"day": 366, "minute": 870, "owners": 6, "parked": 4, "wait": 0, "counts": {"Bus": 2, "Llegada": 1}, "controlled": false}
+{"day": 366, "minute": 900, "owners": 6, "parked": 5, "wait": 2, "counts": {"Llegada": 2, "Bus": 2}, "controlled": false}
+{"day": 366, "minute": 750, "controlled": true, "owners": 2, "parked": 0, "wait": 0, "counts": {"Mototaxi": 1, "Despacho sanitario": 1, "Accidente": 1}}
+{"day": 366, "minute": 765, "controlled": true, "owners": 2, "parked": 2, "wait": 0, "counts": {"Llegada": 1, "Atención completada": 1, "Mototaxi": 1, "Despacho sanitario": 1, "Accidente": 1}}
+{"day": 366, "minute": 780, "controlled": true, "owners": 2, "parked": 2, "wait": 0, "counts": {"Llegada": 1, "Atención completada": 1, "Mototaxi": 1, "Despacho sanitario": 1, "Accidente": 1}}
+{"day": 366, "minute": 797, "controlled": true, "owners": 2, "parked": 2, "wait": 0, "counts": {"Llegada": 1, "Atención completada": 1, "Mototaxi": 1, "Despacho sanitario": 1, "Accidente": 1}}

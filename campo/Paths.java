@@ -82,6 +82,11 @@ final class Paths {
             return;
         }
         Arrays.fill(owner,null);
+        if(w.vehicles!=null)for(double[] v:w.vehicles){
+            for(double dx=-v[2];dx<=v[2];dx+=.4)
+                for(double dy=-v[3];dy<=v[3];dy+=.4)
+                    owner[at(v[0]+dx,v[1]+dy)]="Vehículo";
+        }
         for(Live.Mind input:w.farmers){
             Live.Mind m=Live.agents.get(input.uid).mind;
             m.placed=false;

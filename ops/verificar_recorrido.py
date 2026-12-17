@@ -55,7 +55,12 @@ def physics_checks(page):
       const schoolBus=f.hit(8.4,6.5,0)==="Colectivo escolar"
       fleet.update({}); fleet.frame(20)
       const busGone=!f.hit(8.4,6.5,0)
-      return {schoolBus,busGone,truck,unloaded,cleared,gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
+      const traffic={cars:[{kind:"Mototaxi",driver:"C1",passengers:["C2"],x:6,y:6.5,start:-6,end:17},{kind:"Bus",x:11,y:6.5,start:17,end:-6}],alerts:[],parked:[{uid:"C2",kind:"Moto",x:7,y:4}]}
+      fleet.update({traffic,lab:{flags:{traffic:true,mobility:true}}});fleet.frame(16)
+      const taxi=f.hit(6,6.5,0)==="Mototaxi",publicBus=f.hit(11,6.5,0)==="Bus público",parked=f.hit(7,4,0)==="Moto estacionada"
+      fleet.update({});fleet.frame(16)
+      const gone=!f.hit(6,6.5,0)&&!f.hit(7,4,0)&&!f.hit(11,6.5,0)
+      return {taxi,publicBus,parked,gone,schoolBus,busGone,truck,unloaded,cleared,gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
     }""")
 
 

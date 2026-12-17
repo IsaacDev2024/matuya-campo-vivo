@@ -678,7 +678,7 @@ renderer.setAnimationLoop(now=>{
    a.root.position.z=ground(a.root.position.x,a.root.position.y)
    const agentSize=view.pixels(a.root.position)
    a.detail(agentSize)
-   a.root.visible=people&&agentSize>=6&&!a.indoor&&visible(a.root.position.clone().add(vec(0,0,.57)).project(camera))
+   a.root.visible=a.person.action!=='Ambulancia en camino'&&people&&agentSize>=6&&!a.indoor&&visible(a.root.position.clone().add(vec(0,0,.57)).project(camera))
    if(!a.root.visible){a.tag.hidden=true;continue}
    if(!moving&&a.gathering)a.root.rotation.z=Math.atan2(-a.target.x,a.target.y)
    const riding=agentSize>=24&&a.person.riding

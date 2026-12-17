@@ -243,7 +243,8 @@ def dispatch(w, b, by, offers):
 
 
 def settle(w):
-    if not enabled(w) and not w.get("bus"):
+    from . import transito
+    if not enabled(w) and not w.get("bus") and "traffic" not in w:
         return
     b = book(w)
     by = {a["uid"]: a for a in w["farmers"]}
@@ -288,6 +289,7 @@ def settle(w):
         if vehicle["kind"] == "Moto":
             vehicle["fuel"] = max(0, vehicle["fuel"] - 0.02 * d)
         by[u]["riding"] = vehicle["kind"]
+    transito.settle(w,by,offers)
 
 
 def report(w, uid):
@@ -299,6 +301,8 @@ def report(w, uid):
         journal=b.get("journal", []),
         external=b.get("external", 0),
         bus=w.get("bus"),
+        traffic=w.get("traffic"),
+        trafficLog=b.get("trafficLog",[]),
     )
 
 

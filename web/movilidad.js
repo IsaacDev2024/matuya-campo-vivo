@@ -34,16 +34,19 @@ function cycle(moto){
  return g
 }
 const samples={}
+export function vehiculo(kind){
+ samples[kind]??=cycle(kind==='Moto')
+ return samples[kind].clone()
+}
 export function mount(agent,kind){
  if(kind&&!agent.vehicle){
-   samples[kind]??=cycle(kind==='Moto')
-   agent.vehicle=samples[kind].clone()
+   agent.vehicle=vehiculo(kind)
    agent.root.add(agent.vehicle)
  }
  if(agent.vehicle)agent.vehicle.visible=!!kind
 }
-export function colectivo(scene){
- const g=new T.Group(),yellow=0xf4b22b,glass=0x235168,cream=0xffeed0
+export function colectivo(scene,name='Colectivo escolar',yellow=0xf4b22b){
+ const g=new T.Group(),glass=0x235168,cream=0xffeed0
  const box=(...args)=>part(g,...args)
  box(yellow,0,0,.54,2.61,1.02,.6)
  box(cream,0,0,1.35,2.59,1.05,.10)
@@ -66,7 +69,7 @@ export function colectivo(scene){
      box(steel,x,s*.49,.21,.11,.16,.11,wheel)
    }
  }
- g.name='Colectivo escolar';g.visible=false;scene.add(g)
+ g.name=name;g.visible=false;scene.add(g)
  let trip
  return {
    update(w){
