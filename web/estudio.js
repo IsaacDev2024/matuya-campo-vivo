@@ -26,6 +26,28 @@ function reasoning(r){
   (r.pressure?'<p>Presión por incidente '+num(r.pressure)+'</p>':'')+
   (r.events||[]).map(e=>'<p>'+esc(e.text)+'</p>').join('')+details('Registro original',r)+'</details>'
 }
+function personalGoals(s,c){
+ if(!c||!s.axes)return ''
+ const d=s.intention, name=k=>esc(c.catalog[k]?.name||k)
+ const axes=stats(['Felicidad','Seguridad','Esperanza'].map((label,i)=>[label,num(s.axes[i])]))
+ const family=Object.keys(c.family.selected)
+ const summary=family.length?table(['Meta del hogar','Elegidas','Realizadas'],family.map(k=>[name(k),c.family.selected[k],c.family.done[k]||0])):'Sin elecciones en el hogar durante este día.'
+ const decision=d?'<h3>'+name(d.selected)+'</h3><p>Día '+d.day+' · paso '+d.tick+' · '+d.minutes+' de 10 min en destino · '+(d.done?'realizada':d.day<state.day||state.minute>=1080?'sin completar':'en curso')+'</p>'+
+ table(['Alternativa','Nivel','Base','Factor emocional','Puntaje','Probabilidad'],d.options.map(o=>[name(o.id),o.tier,num(o.base),num(o.factor),num(o.score),o.active?num(100*o.probability)+' %':'Bajo umbral']))+
+ '<p>Temperatura '+num(d.temperature)+' · sorteo '+num(d.draw)+' · estrés al elegir '+num(d.stressBefore)+(d.done?' · al terminar '+num(d.stressAfter):'')+'</p>'+details('Evidencia al elegir',d):'<p>Sin deliberación de tarde registrada. La escuela, los cuidados y los turnos tienen sus propias reglas.</p>'
+ return panel('Emociones y metas eBDI',axes+'<p class="sub">Escalas de −1 a 1. Los extremos inferiores representan tristeza, inseguridad e incertidumbre.</p>'+details('Percepciones actuales',s.beliefs)+decision+'<h3>Hogar · día '+state.day+'</h3>'+summary,true)
+}
+function collectiveGoals(c){
+ if(!c)return ''
+ const sum=x=>Object.values(x).reduce((a,b)=>a+b,0)
+ const rows=Object.entries(c.catalog).map(([k,g])=>[esc(g.name),g.tier,esc(g.status),c.town.selected[k]||0,c.town.done[k]||0,c.activity[k]||0,c.events[k]||0])
+ const days=c.days.length?table(['Día','Hogares','Elecciones','Realizadas','Cambio de estrés'],[...c.days].reverse().slice(0,7).map(d=>[d.day,d.households,d.people,d.completed,num(d.delta)])):''
+ return panel('Metas del pueblo · día '+state.day,stats([['Elecciones',sum(c.town.selected)],['Realizadas',sum(c.town.done)],['Hogares',c.town.households],['Minutos en destino',c.town.minutes]])+
+ '<p>Entre las 16:00 y las 17:00 los trabajadores disponibles eligen una meta. Solo cuenta como realizada tras diez minutos en destino antes de las 18:00.</p>'+
+ (c.cases.length?'<details><summary>Abrir decisiones individuales</summary>'+table(['Persona','Hogar','Meta','Minutos'],c.cases.map(i=>[jump(i.uid),i.home,esc(c.catalog[i.goal].name),i.minutes]))+'</details>':'')+
+ '<details id="goalCatalog"><summary>Catálogo de '+rows.length+' metas</summary><p>1 · deber, 2 · estratégica, 3 · abierta. Los minutos de actividad y los eventos incluyen rutinas independientes de la elección. Las metas pendientes carecen de ejecución verificada.</p>'+table(['Meta','Nivel','Registro','Elegidas','Realizadas','Min de actividad','Eventos'],rows)+'</details>'+
+ (days?'<h3>Cierres a las 18:00</h3>'+days+'<p class="sub">Cambio medio de estrés entre elección y finalización entre quienes completaron su meta. Es una asociación descriptiva.</p>':''),true)
+}
 function life(){
  const {person:p,family:h,timeline,dialogues,milestones}=state,s=p.social,project=p.traits.project
  const peers=Object.entries(s.links||{}).sort((a,b)=>b[1].strength-a[1].strength)
@@ -44,6 +66,7 @@ function life(){
  '<h3>Muestras de actividad del día '+esc(s.sampleDay)+'</h3>'+bars(s.samples||{}))+
  panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
  '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
+ personalGoals(s,state.cognition)+
  panel('Plan personal',plan+(project?.selection?details('Sorteo semanal',project.selection):'')+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
  panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
  panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
@@ -76,7 +99,7 @@ function town(){
  const xy=values.map((a,i)=>[12+716*i/Math.max(1,values.length-1),max===min?96:178-162*(a-min)/(max-min)])
  const svg='<svg class="chart" viewBox="0 0 740 195" role="img" aria-label="Serie de '+metrics[metric]+'"><polyline points="'+xy.join(' ')+'" stroke="#11755e" stroke-width="3" fill="none"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#165746"><title>Día '+points[i].day+' · '+num(values[i])+'</title></circle>').join('')+'</svg>'
  return stats([['Personas',state.roster.length],['Gini',num(m.gini)],['Instituciones',num(m.institutional)+' bits'],['Residuos por zona',num(m.territorial)+' bits'],['Tesorería',num(m.balance)]])+
- '<div class="grid">'+incidents(state.risk)+panel('Evolución diaria','<select id="metric" aria-label="Indicador">'+Object.entries(metrics).map(([k,v])=>'<option value="'+k+'" '+(metric===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
+ '<div class="grid">'+collectiveGoals(state.cognition)+incidents(state.risk)+panel('Evolución diaria','<select id="metric" aria-label="Indicador">'+Object.entries(metrics).map(([k,v])=>'<option value="'+k+'" '+(metric===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
  (points.length?svg+'<div class="row"><span>Día '+points[0].day+' · '+num(values[0])+'</span><span>Día '+points.at(-1).day+' · '+num(values.at(-1))+'</span></div>':'Sin muestras.')+
  '<p class="sub">Última muestra de cada día, cada 15 minutos simulados. El último día puede estar incompleto.</p>',true)+panel('Actividad en este corte',bars(state.distribution))+
  panel('Cómo leer la diversidad','<p>Shannon mide cómo se reparten las observaciones. Más bits indican mayor diversidad. No puntúa el bienestar ni el realismo.</p><p>Persona utiliza muestras de su día. Hogar y pueblo comparan las actividades simultáneas. Instituciones reparte los minutos entre oficios y territorio distribuye los residuos pendientes entre zonas. La concentración económica se mide también con el Gini de saldos individuales de trabajadores.</p>'+details('Configuración del experimento',state.flags))+'</div>'
@@ -152,6 +175,6 @@ $('person').onchange=$('refresh').onclick=() =>load($('person').value,$('cut').v
 $('home').onchange=()=>load(state?.roster.find(r=>r.home===Number($('home').value))?.uid,$('cut').value)
 $('download').onclick=()=>download('matuya-'+state.person.uid+'-'+state.tick,state)
 $('tabs').onclick=e=>{if(e.target.dataset.view){view=e.target.dataset.view;render()}}
-$('content').onclick=e=>{if(e.target.dataset.uid)load(e.target.dataset.uid,$('cut').value)}
+$('content').onclick=e=>{if(e.target.dataset.uid){view='life';load(e.target.dataset.uid,$('cut').value)}}
 if(!['life','work','town','review'].includes(view))view='life'
 load(query.get('uid')||'',query.get('tick')||'')

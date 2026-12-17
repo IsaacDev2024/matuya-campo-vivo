@@ -1,0 +1,343 @@
+"""Percepciones, oportunidades y evidencia de metas. La guardia BESA elige."""
+
+from collections import Counter
+from .metas import GOALS
+from .incertidumbre import knob
+from .evidence import event
+
+# Las actividades exclusivas permiten confirmar la llegada y separar el viaje.
+TASKS = {
+    "DoVoidGoal": "Pausa fisiológica",
+    "SelfEvaluationGoal": "Revisando cuentas del hogar",
+    "MaintainHouseGoal": "Conservando la vivienda",
+    "GetPriceListGoal": "Consultando precios",
+    "GetTrainingGoal": "Estudio campesino",
+    "FindNewsGoal": "Escuchando el clima",
+    "LeisureActivitiesGoal": "Descanso voluntario",
+    "SpendFamilyTimeGoal": "En familia",
+}
+ACTIONS = {
+    "En consulta": "DoHealthCareGoal",
+    "En reposo": "DoHealthCareGoal",
+    "Desayunando": "DoVitalsGoal",
+    "Almorzando": "DoVitalsGoal",
+    "Cenando": "DoVitalsGoal",
+    "Comiendo": "DoVitalsGoal",
+    "Durmiendo": "DoVoidGoal",
+    "Siesta": "DoVoidGoal",
+    "En familia": "SpendFamilyTimeGoal",
+    "En encuentro religioso": "AttendReligiousEventsGoal",
+    "En la cancha": "LeisureActivitiesGoal",
+    "Formación práctica": "GetTrainingGoal",
+    "En formación": "GetTrainingGoal",
+    "Inspeccionando": "CheckCropsGoal",
+    "Revisando": "CheckCropsGoal",
+    "Regando": "IrrigateCropsGoal",
+    "Cosechando": "HarvestCropsGoal",
+    "Juego compartido": "SpendFriendsTimeGoal",
+    "En encuentro vecinal": "CommunicateGoal",
+    "Tiempo libre": "LeisureActivitiesGoal",
+    **{v: k for k, v in TASKS.items()},
+}
+EVENTS = {
+    "abono": "PayDebtsGoal",
+    "préstamo": "LookForLoanGoal",
+    "fiado": "LookForLoanGoal",
+    "venta": "SellCropGoal",
+    "visita": "SpendFriendsTimeGoal",
+    "diálogo": "CommunicateGoal",
+    "arriendo": "ObtainALandGoal",
+    "alimentos": "ProvideCollaborationGoal",
+    "control fitosanitario": "ManagePestsGoal",
+    "nómina": "AlternativeWorkGoal",
+    "jornal pagado": "WorkForOtherGoal",
+    "asesoría aceptada": "GetTechAssistanceGoal",
+}
+INITIAL = (0.15, -0.2, 0.25)
+
+
+def catalog():
+    return {
+        k: dict(
+            name=name,
+            tier=tier,
+            category=cat,
+            status="Elección"
+            if k in TASKS
+            else "Actividad"
+            if k in ACTIONS.values()
+            else "Evento"
+            if k in EVENTS.values()
+            else "Pendiente",
+        )
+        for k, (name, tier, cat) in GOALS.items()
+    }
+
+
+def enabled(w):
+    return w.get("lab", {}).get("flags", {}).get("ebdi", False)
+
+
+def update(w):
+    if not enabled(w):
+        return
+    book = w["lab"]["socialBook"]["people"]
+    workers = {a["id"]: a for a in w["farmers"]}
+    for h in w["homes"]:
+        family = [workers[i] for i in h["members"] if i in workers]
+        for a in family + h["relatives"]:
+            p = book[a["uid"]]
+            if "axes" in p and w["minute"] not in (330, 960):
+                continue
+            prior = p.get("axes", INITIAL)
+            lack = min(
+                1,
+                (h.get("food") or {}).get("missing", 0)
+                / max(1, len(family) + len(h["relatives"])),
+            )
+            debt = min(1, h.get("debt", 0) / 20)
+            strain = a.get("stress", a.get("hunger", 20)) / 100
+            social = a.get("connection", 50) / 100
+            titled = any(b.get("titles", 0) for b in family)
+            rain = w.get("weather", {}).get("rain", 0)
+            targets = (
+                social - strain - 0.4 * lack,
+                0.3 * titled
+                + 0.25 * bool(h.get("waterOK", True))
+                - 0.65 * debt
+                - 0.55 * lack,
+                0.5 * social
+                + 0.25 * bool(p.get("links"))
+                - 0.45 * strain
+                - 0.35 * (rain < 1),
+            )
+            p["axes"] = tuple(
+                round(max(-1, min(1, 0.75 * x + 0.25 * y)), 4)
+                for x, y in zip(prior, targets)
+            )
+            p["beliefs"] = dict(
+                tick=w["tick"],
+                prior=prior,
+                shortage=lack,
+                debt=debt,
+                stress=strain,
+                contact=social,
+                title=titled,
+                water=h.get("waterOK", True),
+                rain=rain,
+                links=bool(p.get("links")),
+            )
+
+
+def bias(w, uid):
+    if not enabled(w):
+        return 0
+    joy, security, _ = w["lab"]["socialBook"]["people"][uid].get("axes", INITIAL)
+    return -8 * (joy + security) * knob(w, "emotion")
+
+
+def agenda(w, a, p):
+    h = w["homes"][a["home"] - 1]
+    q = w["lab"]["people"][str(a["id"])]
+    options = []
+
+    def offer(key, base, place=None):
+        _, tier, category = GOALS[key]
+        x, y = place or (a["homeX"], a["homeY"])
+        options.append(
+            dict(
+                id=key,
+                action=TASKS[key],
+                tier=tier,
+                family=category,
+                base=round(base, 4),
+                x=x,
+                y=y,
+            )
+        )
+
+    if a.get("energy", 90) < 32:
+        offer("DoVoidGoal", 1 - a["energy"] / 100)
+    if h.get("overdue", 0) > 0:
+        offer("SelfEvaluationGoal", 0.6 + min(0.4, h["overdue"] / 20))
+    if w["lab"]["flags"]["infrastructure"] and h.get("condition", 100) < 80:
+        offer("MaintainHouseGoal", 1 - h["condition"] / 150)
+    if q["skill"] < 0.45 and q["curiosity"] > 0.55:
+        offer("GetTrainingGoal", q["curiosity"] * (1 - q["skill"]), (17, 11))
+    if (
+        w["lab"]["flags"]["commerce"]
+        and sum(h.get("pantry", {}).values()) > 2
+        and p.get("quoteDay") != w["day"]
+    ):
+        offer("GetPriceListGoal", 0.3 + 0.45 * q["ambition"], (-6, 10))
+    offer("LeisureActivitiesGoal", 0.15 + a.get("stress", 0) / 100)
+    offer("FindNewsGoal", 0.45 * q["curiosity"])
+    if len(h["members"]) + len(h["relatives"]) > 1:
+        offer(
+            "SpendFamilyTimeGoal",
+            0.2 + q["social"] * (1 - a.get("connection", 50) / 100),
+        )
+    joy, safe, hope = p["axes"]
+    return dict(happiness=joy, security=safe, hope=hope, options=options)
+
+
+def schedule(w, people):
+    if not enabled(w) or not 960 <= w["minute"] < 1080:
+        return
+    book = w["lab"]["socialBook"]["people"]
+    for a in people.values():
+        p = book[a["uid"]]
+        d = p.get("intention")
+        if not d or d["day"] != w["day"] or d.get("done") or d["home"] != a["home"]:
+            continue
+        if (
+            a["absent"]
+            or a["assignment"]
+            or a["outing"]
+            or a["careDuty"]
+            or a["houseTask"]
+        ):
+            continue
+        o = next(o for o in d["options"] if o["id"] == d["selected"])
+        a.update(assignment=o["action"], destX=o["x"], destY=o["y"])
+
+
+def proposals(w):
+    if not enabled(w) or not 960 <= w["minute"] < 1020:
+        return {}
+    result = {}
+    for a in w["farmers"]:
+        p = w["lab"]["socialBook"]["people"][a["uid"]]
+        if p.get("intention", {}).get("day") == w["day"]:
+            continue
+        if (
+            w["minute"] < 960 + a["id"] % 30
+            or a.get("goal", -1) >= 0
+            or a.get("absent")
+            or a.get("assignment")
+            or a.get("outing")
+        ):
+            continue
+        result[a["uid"]] = agenda(w, a, p)
+    return result
+
+
+def confirm(w, a, p):
+    if d := a.pop("decision", None):
+        d.update(
+            day=w["day"],
+            tick=w["tick"],
+            home=a["home"],
+            minutes=0,
+            beliefs=p["beliefs"],
+            emotionWeight=knob(w, "emotion"),
+            variability=knob(w, "variability"),
+            context={
+                k: w["lab"]["people"][str(a["id"])].get(k)
+                for k in ("skill", "curiosity", "ambition", "social")
+            },
+            condition=w["homes"][a["home"] - 1].get("condition"),
+        )
+        d["uid"] = a["uid"]
+        p["intention"] = d
+    d = p.get("intention")
+    if not d or d.get("done") or d["day"] != w["day"] or not 960 <= w["minute"] < 1080:
+        return
+    key = d["selected"]
+    if a["action"] != TASKS[key] or a.get("assignment") != TASKS[key]:
+        return
+    d = dict(d, minutes=d["minutes"] + 1)
+    p["intention"] = d
+    if d["minutes"] < 10:
+        return
+    h = w["homes"][a["home"] - 1]
+    q = w["lab"]["people"][str(a["id"])]
+    if key == "MaintainHouseGoal":
+        h["condition"] = min(100, h["condition"] + 0.15)
+    elif key == "GetTrainingGoal":
+        q["skill"] = min(1, q["skill"] + 0.003)
+    elif key == "GetPriceListGoal":
+        p.update(quoteDay=w["day"], quote=dict(w["shop"]["prices"]))
+    elif key == "FindNewsGoal":
+        p["forecast"] = dict(w["weather"])
+    elif key == "SelfEvaluationGoal":
+        p["accounts"] = dict(debt=h["debt"], cash=a["cash"])
+    d.update(done=w["tick"], stressAfter=a.get("stress"))
+    event(w, "intención realizada", GOALS[key][0], a["id"], a["home"])
+
+
+def observe(w):
+    if not enabled(w):
+        return
+    b = w["lab"]["socialBook"]
+    if b.get("activityDay") != w["day"]:
+        b.update(activityDay=w["day"], activity={}, transactions={})
+    for a in w["farmers"]:
+        confirm(w, a, b["people"][a["uid"]])
+    counts = Counter(ACTIONS.get(a.get("action")) for a in w["farmers"])
+    counts.update(
+        ACTIONS.get(a.get("action")) for h in w["homes"] for a in h["relatives"]
+    )
+    for k, n in counts.items():
+        if k:
+            b["activity"][k] = b["activity"].get(k, 0) + n
+    if w["minute"] == 1080:
+        plans = [
+            p["intention"]
+            for p in b["people"].values()
+            if p.get("intention", {}).get("day") == w["day"]
+        ]
+        completed = [i for i in plans if i.get("done")]
+        b["goalDays"] = [
+            *b.get("goalDays", [])[-29:],
+            dict(
+                day=w["day"],
+                people=len(plans),
+                households=len({i["home"] for i in plans}),
+                completed=len(completed),
+                delta=round(
+                    sum(i["stressAfter"] - i["stressBefore"] for i in completed)
+                    / len(completed),
+                    2,
+                )
+                if completed
+                else None,
+            ),
+        ]
+    for e in w["lab"]["outbox"]:
+        detail = e.get("dialogue") or {}
+        if detail.get("kind") == "asesoría" and detail.get("status") == "aceptada":
+            key = EVENTS["asesoría aceptada"]
+            b["transactions"][key] = b["transactions"].get(key, 0) + 1
+        if k := EVENTS.get(e["kind"]):
+            b["transactions"][k] = b["transactions"].get(k, 0) + 1
+
+
+def report(w, home):
+    b = w["lab"]["socialBook"]
+    plans = [
+        p["intention"]
+        for p in b["people"].values()
+        if p.get("intention", {}).get("day") == w["day"]
+    ]
+
+    def total(rows):
+        return dict(
+            selected=Counter(x["selected"] for x in rows),
+            done=Counter(x["selected"] for x in rows if x.get("done")),
+            households=len({x["home"] for x in rows}),
+            minutes=sum(x["minutes"] for x in rows),
+        )
+
+    return dict(
+        days=b.get("goalDays", []),
+        cases=[
+            dict(uid=i["uid"], goal=i["selected"], home=i["home"], minutes=i["minutes"])
+            for i in plans
+        ],
+        catalog=catalog(),
+        town=total(plans),
+        family=total([x for x in plans if x["home"] == home]),
+        activity=b.get("activity", {}),
+        events=b.get("transactions", {}),
+    )

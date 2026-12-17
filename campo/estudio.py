@@ -3,6 +3,7 @@
 import json
 import zlib
 from collections import Counter
+from . import ebdi
 from .oficios import JOBS
 from .evidence import stream
 from .memoria import entropy
@@ -99,6 +100,12 @@ def study(w, uid, history):
     social = {
         k: p[k]
         for k in (
+            "axes",
+            "beliefs",
+            "intention",
+            "quote",
+            "forecast",
+            "accounts",
             "mood",
             "links",
             "security",
@@ -221,6 +228,7 @@ def study(w, uid, history):
         seed=l["seed"],
         flags=l["flags"],
         risk=l.get("risk"),
+        cognition=ebdi.report(w, h["id"]) if ebdi.enabled(w) else None,
         roster=roster,
         sample=sample,
         person=person,

@@ -169,6 +169,10 @@ def work(w, a, z):
         a["earnings"] += WAGE
         a["paidDay"] = w["day"]
         w["land"]["wages"] += WAGE
+        if w.get("lab", {}).get("flags", {}).get("ebdi"):
+            from .evidence import event
+            event(w, "jornal pagado", f"Jornal de C{owner['id']} · {WAGE} UM",
+                  a["id"], a["home"], amount=WAGE, peer=owner["id"])
         edge = next(
             e
             for e in w["society"]["links"]

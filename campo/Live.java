@@ -39,6 +39,7 @@ public class Live {
         double[] winner, alternate;
         double pressure;
         Choice choice;
+        Ebdi.Agenda decision;
         boolean emergency;
         String rule;
         double helpX,helpY;
@@ -66,6 +67,7 @@ public class Live {
         String effect = "";
     }
     static class Perception extends DataBESA {
+        Ebdi.Agenda agenda;
         long choiceSeed; double variability, emotionWeight;
         Plot[] plots;
         long tick;
@@ -94,6 +96,7 @@ public class Live {
     }
     static Paths roads;
     static class World {
+        Map<String,Ebdi.Agenda> agendas;
         long choiceSeed; double variability, emotionWeight;
         boolean limited,personal,routing,avoidance;
         double[][] walls;
@@ -154,6 +157,7 @@ public class Live {
         }
 
         void plan(Mind m, Perception p) {
+            m.decision=null;
             m.regional=p.regional;
             m.meal=p.regional?p.meal:1;
             m.homeX=p.homeX; m.homeY=p.homeY;
@@ -204,7 +208,7 @@ public class Live {
                 m.focus=m.goal=-1;m.progress=0;
                 m.reason=p.assignment;m.task=p.assignment;
                 m.action=walk(m,p.destX,p.destY)?"En camino":p.assignment;
-                m.energy=m.action.equals("Descanso voluntario")?Math.min(100,m.energy+.14):Math.max(0,m.energy-.06);return;
+                m.energy=(m.action.equals("Descanso voluntario") || m.action.equals("Pausa fisiológica"))?Math.min(100,m.energy+.14):Math.max(0,m.energy-.06);return;
             }
             if(!emergency && !p.outing.isEmpty() && m.energy>=15){
                 m.rule="Salida programada";
@@ -232,6 +236,17 @@ public class Live {
                 if(m.energy<(p.regional && m.stress>55?21:15) || (m.action.equals("Recuperándose") && m.energy<25)){
                     m.rule="Fatiga"; routine(m,"Recuperándose","Fatiga",false); return;
                 }
+            }
+            if(!emergency && p.agenda!=null && m.energy>=18 && m.goal<0){
+                m.decision=p.agenda;
+                Ebdi.Option o=p.agenda.choose(p.choiceSeed ^ Long.rotateLeft(p.tick,23)
+                    ^ m.uid.hashCode()*0xD1342543DE82EF95L,p.variability,p.emotionWeight,m.stress);
+                m.rule="Deliberación eBDI";
+                m.focus=m.goal=-1;m.progress=0;
+                m.reason=m.task=m.assignment=o.action;
+                m.action=walk(m,o.x,o.y)?"En camino":o.action;
+                m.energy=(m.action.equals("Descanso voluntario") || m.action.equals("Pausa fisiológica"))?Math.min(100,m.energy+.14):Math.max(0,m.energy-.06);
+                return;
             }
             m.energy=Math.max(0,m.energy-.095-m.hunger*.0003);
             m.rule=emergency?"Emergencia":"Selección de parcela";
@@ -411,6 +426,7 @@ public class Live {
         String uid,caregiver,interest,action,reason,answer;
         int age,minute,target,served;
         long tick;
+        double companyBias;
         double pressure,hunger=15,energy=80,connection=55;
         boolean school,spontaneous,commuting,leavingSchool;
         double homeX,homeY;
@@ -480,10 +496,10 @@ public class Live {
             else if(r.age>=12&&r.age<18&&t>=900&&t<990){
                 r.action=r.interest==null?"Estudios":r.interest;r.reason="Interés formativo";
             }else if(r.age<18){
-                r.action=t>=1080?"En familia":r.connection<45?"Juego compartido":"Explorando";
-                r.reason=t>=1080?"Fin de jornada":r.connection<45?"Necesidad de compañía":"Curiosidad";
+                r.action=t>=1080?"En familia":r.connection<45+r.companyBias?"Juego compartido":"Explorando";
+                r.reason=t>=1080?"Fin de jornada":r.connection<45+r.companyBias?"Necesidad de compañía":"Curiosidad";
             }else if(r.age>=60){
-                r.action=r.connection<45?"Buscando compañía":t>=1080?"En familia":"Compartiendo saberes";
+                r.action=r.connection<45+r.companyBias?"Buscando compañía":t>=1080?"En familia":"Compartiendo saberes";
                 r.reason="Participación familiar";
             }else{r.action=r.interest==null?"En familia":r.interest;r.reason="Plan personal";}
             boolean rest=sleep||r.action.equals("Siesta")||r.action.equals("Descansando");
@@ -670,6 +686,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.agenda=w.agendas==null?null:w.agendas.get(m.uid);
             p.assignment=m.assignment;p.destX=m.destX;p.destY=m.destY;
             // Incorporar encuentros de proximidad registrados tras el paso anterior.
             current.pressure=m.pressure;

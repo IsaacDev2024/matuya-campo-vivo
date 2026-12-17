@@ -72,7 +72,7 @@ def sample(w, e):
         workers=len(values),
         stress=round(sum(values) / len(values), 3) if values else None,
         shortage=round(
-            sum(h.get("food", {}).get("missing", 0) for h in w.get("homes", [])), 3
+            sum((h.get("food") or {}).get("missing", 0) for h in w.get("homes", [])), 3
         ),
         cash=w.get("shop", {}).get("cash"),
         repairs=w.get("village", {}).get("repairs"),

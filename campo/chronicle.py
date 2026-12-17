@@ -6,6 +6,7 @@ from .families import needs
 
 TIMES = (0, 330, 420, 720, 960, 1080, 1260)
 KEEP = {
+    "intención realizada",
     "incidente", "remisión", "política",
     "contrato", "nómina", "avería", "presupuesto", "aviso",
     "diálogo",

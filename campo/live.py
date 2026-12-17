@@ -424,7 +424,7 @@ class World:
         # Estas entradas se reemplazan completas, nunca se editan en sitio.
         book = self.state.get("lab", {}).get("socialBook", {})
         for p in book.get("people", {}).values():
-            for k in ("memory", "landmarks", "last", "options", "episodes"):
+            for k in ("memory", "landmarks", "last", "options", "episodes", "intention", "beliefs"):
                 if k in p:
                     memo[id(p[k])] = p[k]
         # La memoria y los acuerdos provisionales se publican al responder BESA.
@@ -554,6 +554,8 @@ class World:
                 z.update(alert=False, urgent=False)
                 if z["pest"]:
                     z.update(pest=False, protection=30)
+                    if lab.ebdi.enabled(w):
+                        lab.event(w,"control fitosanitario","Plaga eliminada",a["id"],a["home"],a["focus"])
                 w["inspections"] += 1
             communal = trading.harvest(w, z, kg) if kg and "shop" in w else kg
             self.society.work(w, a, z, communal)
@@ -595,6 +597,7 @@ class World:
             if w["lab"]["flags"]["lifePlans"]:
                 lab.lifecourse.observe(w)
             lab.bonds.finish(w, self.bridge)
+            lab.ebdi.observe(w)
             lab.memoria.update(w)
             lab.memoria.observe(w)
             if self.history:

@@ -1,5 +1,6 @@
 """Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
 
+from . import ebdi
 from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
@@ -7,6 +8,7 @@ from .evidence import event, profile, climate
 from . import lifecourse, bonds, municipal, territorio, oficios, memoria
 
 FLAGS = dict(
+    ebdi=True,
     careers=True,
     infrastructure=True,
     psychology=True,
@@ -136,6 +138,7 @@ def before(w):
         a["rents"] = a["id"] in tenants
     territorio.start(w)
     oficios.prepare(w, people)
+    ebdi.update(w)
     commons.day(w, people)
     households.day(w, people)
     if w["minute"] == 330:
@@ -155,6 +158,7 @@ def schedule(w):
     lifecourse.learn(w)
     if w["lab"]["flags"]["lifePlans"]:
         lifecourse.assign(w, people)
+    ebdi.schedule(w, people)
 
 
 def after(w, accounts):
@@ -217,6 +221,7 @@ def flush(w, history):
 def bridge(w, data, engine):
     flags = w["lab"]["flags"]
     data.update(
+        agendas=ebdi.proposals(w),
         choiceSeed=w["lab"]["seed"],
         variability=risk.knob(w, "variability"),
         emotionWeight=risk.knob(w, "emotion"),
