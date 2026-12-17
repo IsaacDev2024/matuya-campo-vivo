@@ -1,5 +1,7 @@
 # Motor de Matuya · agentes BESA, deliberación y aprendizaje
 
+[Motor adaptativo · implementación, controles y límites](MOTOR_ADAPTATIVO.md)
+
 **Decisión de arquitectura.** Mantener un agente BESA por persona. Medir y optimizar cuándo delibera, qué información recibe y cómo se coordinan sus decisiones antes de considerar un cambio de plataforma. El experimento inicial encontró una diferencia pequeña al desconectar la deliberación de tarde. No aisló el coste de BESA.
 
 | Pregunta | Dónde buscar |

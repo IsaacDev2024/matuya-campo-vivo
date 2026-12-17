@@ -1,5 +1,7 @@
 # Estudio social de Campo
 
+[Motor adaptativo · implementación, controles y límites](MOTOR_ADAPTATIVO.md)
+
 [Metas eBDI, cobertura y auditoría por hogar](EBDI.md)
 
 [Incertidumbre, decisiones BESA y recuperación](INCERTIDUMBRE.md)

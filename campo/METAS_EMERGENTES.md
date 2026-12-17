@@ -1,8 +1,10 @@
 # Rendimiento y aprendizaje de metas
 
+[Motor adaptativo · implementación, controles y límites](MOTOR_ADAPTATIVO.md)
+
 [Motor BESA y rendimiento](MOTOR.md) · [Diseño de aprendizaje individual y colectivo](APRENDIZAJE.md)
 
-Este documento propone la siguiente extensión. El [selector actual](EBDI.md) tiene un catálogo fijo. El aprendizaje de nuevas metas todavía no está activo.
+Este documento propone la siguiente extensión. El [selector actual](EBDI.md) tiene un catálogo fijo. La primera versión ya está disponible en el motor adaptativo.
 
 ## Qué conviene optimizar primero
 

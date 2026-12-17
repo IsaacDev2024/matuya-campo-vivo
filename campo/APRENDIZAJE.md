@@ -1,6 +1,8 @@
 # Aprendizaje individual, metas emergentes y evolución cultural
 
-**Estado de la propuesta.** Este diseño complementa el [motor actual](MOTOR.md). La memoria social, los rasgos, la confianza, los proyectos y la deliberación eBDI ya existen. El generador de objetivos, los mecanismos de aprendizaje descritos aquí, la genealogía cultural y el panel de adopción quedan por implementar. Las cifras de los ejemplos son ilustrativas.
+[Motor adaptativo · implementación, controles y límites](MOTOR_ADAPTATIVO.md)
+
+**Estado de la propuesta.** Este diseño complementa el [motor actual](MOTOR.md). La memoria social, los rasgos, la confianza, los proyectos y la deliberación eBDI ya existen. La primera versión cubre generación acotada, preferencias, transmisión, genealogía y adopción. Los ejemplos más amplios siguen como diseño de investigación. Las cifras de los ejemplos son ilustrativas.
 
 ## Qué cuenta como meta nueva
 

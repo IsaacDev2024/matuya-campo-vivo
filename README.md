@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Motor adaptativo · implementación, controles y límites](campo/MOTOR_ADAPTATIVO.md)
+
 [Motor BESA y rendimiento](campo/MOTOR.md) · [Diseño de aprendizaje individual y colectivo](campo/APRENDIZAJE.md)
 
 [Metas eBDI, cobertura y auditoría por hogar](campo/EBDI.md)
