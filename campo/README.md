@@ -1,8 +1,24 @@
 # Matuya · Campo vivo
 
+[Laboratorio de realismo](REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.
+
 [Entrar al mundo compartido](http://127.0.0.1:8765/campo.html) · [Abrir la comparación histórica](http://127.0.0.1:8765/ensayo.html)
 
-![Campo vivo](Vivo.png)
+En la pestaña **Sociedad** puedes experimentar con el mercado, las compras públicas y la ayuda entre comunidades. Consulta el [modelo económico y los resultados de cuatro escenarios](SOCIEDAD.md).
+
+![Vista regional](Territorio.png)
+
+## Explorar el territorio
+
+La vista ortográfica incluye una franja navegable de 54 × 38 unidades visuales alrededor de las 13 parcelas originales. El relieve, los caminos, el puente, el río y los edificios son una composición ilustrativa sin escala geográfica. La cuadrícula es una referencia visual. La simulación conserva los polígonos originales y las trayectorias directas de los agentes.
+
+- Arrastra para desplazar el mapa o usa WASD y las flechas. Gira con el botón derecho. Acerca o aleja con la rueda o los botones + y −. En pantallas táctiles usa un dedo para desplazar y dos para el zoom y la rotación.
+- Pulsa un edificio, su nombre o su punto en el minimapa. El menú **Explorar** también permite llegar a un destino. Selecciona **Cultivos** para acercarte a las parcelas y **Vista general** para recuperar la vista regional.
+- El mercado abre demanda y precios. La alcaldía muestra el presupuesto y las compras públicas. La casa comunal permite consultar la confianza y cambiar afiliaciones. La Loma y La Vega tienen cooperativas con un resumen de cosechas, ventas y apoyo recibido.
+- **⛶** oculta o restaura el panel. Escape sale de la vista ampliada. El minimapa aparece en escritorio y en la vista ampliada de móvil. **⬡** activa la cuadrícula.
+- **⇄** superpone las ventas totales de cada comunidad, el apoyo público y los intercambios vecinales acumulados en kg. Las curvas representan relaciones económicas. No se simulan vehículos ni envíos físicos. Solo aparecen las relaciones con cantidades positivas.
+
+![Rutas y movimientos agregados](Intercambios.png)
 
 ## Ejecución y persistencia
 
@@ -35,10 +51,10 @@ En la primera apertura de un mundo antiguo se crea una copia con sufijo `.pre-cl
 
 ## Cómo intervenir
 
-- Haz clic sobre una parcela y usa **Acercar**. La selección queda marcada en amarillo. Arrastra para rotar y usa la rueda para acercar. **Vista general** restaura la cámara.
+- Haz clic sobre una parcela y usa **Acercar**. La selección queda marcada en amarillo. Arrastra con el botón derecho para rotar y usa la rueda para acercar. **Vista general** restaura la cámara.
 - Selecciona **Maíz**, **Plátano**, **Fríjol**, **Ñame** o **Arroz**. Reemplazar el cultivo reinicia su crecimiento y borra las alertas anteriores. **Retirar cultivo** deja la tierra vacía y cancela el trabajo en ese lugar en la siguiente decisión.
 - Crea una alerta sobre una parcela sembrada. Aparece una bandera roja. El agente disponible que toma la tarea cambia de rumbo, inspecciona y registra la revisión. También puedes quitar la alerta antes de que llegue. **Secar suelo** genera una necesidad de riego.
-- **Añadir aquí** incorpora un campesino. Pulsa su ficha para centrar la cámara o × para retirarlo. Se admiten entre cero y ocho. Los cambios de población se sincronizan con BESA en el siguiente paso. Si estás en pausa, pulsa **Continuar** para que los agentes actúen.
+- **Añadir aquí** incorpora un campesino. Pulsa su ficha para centrar la cámara o × para retirarlo. Se admiten hasta 50 en el escenario base y 300 en el [ampliado](REGIONES.md). Los cambios de población se sincronizan con BESA en el siguiente paso. Si estás en pausa, pulsa **Continuar** para que los agentes actúen.
 - Puedes retirar todos los cultivos. Los agentes esperan hasta que haya una parcela disponible. Si retiras a todos los agentes, los cultivos siguen cambiando y las tareas se acumulan.
 
 ## Dónde se decide cada acción
@@ -54,7 +70,7 @@ En la primera apertura de un mundo antiguo se crea una copia con sufijo `.pre-cl
 | web/campo.js | Selección, cámara, editor y animación interpolada a partir de las posiciones decididas en Java. |
 | web/plantas.js | Modelos procedurales con hojas curvas, tallos, mazorcas, escala de crecimiento y color por humedad. Las instancias comparten geometría. |
 
-En cada paso el puente envía parcelas y agentes. La JVM solo toma la memoria recibida al crear o recuperar un agente. Durante la ejecución la memoria activa reside en Java. Un campesino que desaparece del censo se retira mediante AdmBESA.killAgent. Las decisiones se serializan en orden de incorporación. Cada elección reserva una parcela para evitar que otros la ocupen a la vez. Ese orden puede favorecer a los primeros y no garantiza el trayecto global más corto.
+En cada paso el puente envía parcelas y agentes. La JVM solo toma la memoria recibida al crear o recuperar un agente. Durante la ejecución la memoria activa reside en Java. Un campesino que desaparece del censo se retira mediante AdmBESA.killAgent. Hasta 13 agentes, el orden de incorporación determina quién elige primero y cada parcela admite un agente. Con más población, el primer turno rota 13 posiciones cada hora simulada y cada parcela admite hasta ⌈población / 13⌉ personas. Se favorecen las parcelas con menos ocupantes. El primero puede regar, cosechar o inspeccionar una alerta. Los demás hacen rondas en puntos cercanos. La rotación reduce el sesgo del orden de incorporación, aunque puede interrumpir trabajos en curso.
 
 Cada guardia evalúa primero alertas, luego riego, cosecha, cambios de cultivo y rondas. Dentro de cada prioridad pondera distancia recta, tiempo sin visitar y continuidad del objetivo. Puede cambiar de plan en cada paso. Camina hasta 0,72 unidades visuales por minuto simulado y trabaja diez pasos al llegar. Efectos posibles en la respuesta de Java: inspect, water, harvest y visit. Al perder la conexión con la JVM, el servidor intenta recrearla usando la última memoria disponible.
 

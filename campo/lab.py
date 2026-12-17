@@ -1,0 +1,241 @@
+"""Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
+
+from . import dynamics, perception, livelihoods, commons, households, initiatives
+from .evidence import event, profile, climate
+
+from . import lifecourse, bonds, municipal
+
+FLAGS = dict(
+    socialLife=True,
+    lifePlans=True,
+    initiatives=False,
+    council=False,
+    workshops=False,
+    personality=True,
+    households=True,
+    roads=True,
+    avoidance=True,
+    commerce=True,
+    credit=False,
+    water=True,
+    climate=True,
+    culture=True,
+    migration=False,
+    drought=False,
+    closure=False,
+    crisis=False,
+    demography=False,
+    relations=False,
+)
+
+
+def setup(w, seed=381):
+    if "lab" in w:
+        for k, v in FLAGS.items():
+            w["lab"]["flags"].setdefault(k, v)
+        dynamics.setup(w)
+        lifecourse.setup(w)
+        bonds.setup(w)
+        return
+    w["lab"] = dict(
+        mode="C",
+        seed=seed,
+        flags=FLAGS.copy(),
+        events=[],
+        outbox=[],
+        counts={},
+        people={},
+        started=w["tick"],
+        policy="turns",
+    )
+    if w["tick"] == 0:
+        lifecourse.initial_children(w)
+    perception.setup(w)
+    for module in (commons, households, livelihoods, dynamics):
+        module.setup(w)
+    lifecourse.setup(w)
+    bonds.setup(w)
+    event(w, "inicio", "Matuya · configuración inicial")
+
+
+def configure(w, c):
+    l = w["lab"]
+    k = c.get("key")
+    v = c.get("value")
+    if not isinstance(k, str):
+        raise ValueError("Escenario inválido")
+    if k == "mode" and v in ("A", "B", "C"):
+        if v != l["mode"]:
+            l.update(mode=v, mail=[], requests=[], permits={})
+            for case in l["cases"].values():
+                case["known"] = {a: m for a, m in case["known"].items() if not m["via"]}
+    elif k == "policy" and v in ("current", "turns", "emergency"):
+        l[k] = v
+    elif k in FLAGS and type(v) == bool:
+        l["flags"][k] = v
+    elif k in ("balance", "ages") and v is True:
+        if not w["paused"] or w["tick"] != l["started"]:
+            raise ValueError("Ajuste solo al inicio de una copia pausada")
+        return getattr(dynamics, k)(w)
+    elif k == "signal" and type(v) == int and 0 <= v < len(w["plots"]):
+        z = w["plots"][v]
+        if z["alert"] or z["pest"] or z["crop"] == "empty":
+            raise ValueError("Usa un cultivo sin alerta")
+        z["alert"] = True
+        perception.register(w, v, "ensayo", True)
+    elif k == "lease":
+        return livelihoods.lease(w, c)
+    elif k == "proposal":
+        return commons.propose(w)
+    elif k == "build":
+        return households.build(w, c)
+    else:
+        raise ValueError("Opción desconocida")
+    event(w, "política", f"{k} → {v}")
+
+
+def before(w):
+    l = w["lab"]
+    flags = l["flags"]
+    if w["minute"] == 0 and flags["climate"]:
+        w["weather"] = climate(w)
+    if flags["relations"] and w["minute"] % 60 == 0:
+        dynamics.reconcile(w)
+    tension = {}
+    if flags["relations"]:
+        for key in l["dynamics"]["tensions"]:
+            u = int(key.split("-")[0])
+            tension[u] = tension.get(u, 0) + 1
+    people = {a["id"]: a for a in w["farmers"]}
+    for a in people.values():
+        p = profile(w, a)
+        a.update(
+            assignment="",
+            helpHome=0,
+            absent=p["away"] > w["day"],
+            friction=min(4, tension.get(a["id"], 0)),
+            curiosity=p["curiosity"],
+            duty=p["duty"],
+            resilience=p["resilience"],
+        )
+    livelihoods.day(w, people)
+    tenants = {z["tenant"] for z in w["plots"] if z["tenant"]}
+    for a in people.values():
+        a["rents"] = a["id"] in tenants
+    commons.day(w, people)
+    households.day(w, people)
+    if w["minute"] == 330:
+        initiatives.morning(w, people)
+        if flags["lifePlans"]:
+            lifecourse.plan(w, people)
+    perception.prepare(w, people)
+
+
+def schedule(w):
+    people = {a["id"]: a for a in w["farmers"]}
+    commons.assign(w, people)
+    households.assign(w, people)
+    initiatives.schedule(w, people)
+    bonds.schedule(w, people)
+    lifecourse.learn(w)
+    if w["lab"]["flags"]["lifePlans"]:
+        lifecourse.assign(w, people)
+
+
+def after(w, accounts):
+    l = w["lab"]
+    for a in w["farmers"]:
+        p = profile(w, a)
+        old = accounts[a["id"]]
+        if (a["x"], a["y"]) != (old["x"], old["y"]):
+            p["travel"] += 1
+        case = l["cases"].get(str(a["focus"]))
+        if case and a["effect"] == "visit":
+            case["visits"] += 1
+        if a.get("reason") != old.get("reason") and (
+            a.get("reports") or a.get("assignment")
+        ):
+            event(
+                w,
+                "decisión",
+                f"{a['action']} · {a['reason']} · {a.get('alternatives', 0)} opciones de parcela · avisos {a.get('reports', [])}",
+                a["id"],
+                a["home"],
+                a["focus"],
+            )
+        if a["effect"] == "inspect":
+            perception.close(w, a["focus"], a)
+        if a.get("stranded") and not old.get("stranded"):
+            event(w, "sin ruta", f"C{a['id']} · camino bloqueado", a["id"], a["home"])
+    if l["flags"]["avoidance"] and l["flags"]["roads"]:
+        totals = l.setdefault(
+            "passages", dict(start=w["tick"], detours=0, waits=0, yields=0)
+        )
+        outside = [a for a in w["farmers"] if not a.get("indoors")]
+        outside.extend(
+            r for h in w["homes"] for r in h["relatives"] if r.get("mapX") is not None
+        )
+        for code, key in (
+            ("desvío", "detours"),
+            ("espera", "waits"),
+            ("cede", "yields"),
+        ):
+            totals[key] += sum(a.get("passage") == code for a in outside)
+        totals["outside"] = len(outside)
+        totals["running"] = sum(a.get("gait") == "Corriendo" for a in outside)
+        totals["waiting"] = sum(a.get("passage") == "espera" for a in outside)
+    municipal.account(w, bonds.JOBS)
+    households.account(w)
+    commons.account(w)
+    if l["flags"]["workshops"]:
+        initiatives.account(w, {a["id"]: a for a in w["farmers"]})
+
+
+def flush(w, history):
+    rows = w["lab"]["outbox"]
+    if rows and history:
+        history.lab(rows)
+    rows.clear()
+
+
+def bridge(w, data, engine):
+    flags = w["lab"]["flags"]
+    data.update(
+        limited=w["lab"]["mode"] != "A",
+        personal=flags["personality"],
+        routing=flags["roads"],
+        avoidance=flags["avoidance"] and flags["roads"],
+    )
+    if not data["routing"]:
+        engine.network = None
+        return
+    fences = tuple(i for i, z in enumerate(w["plots"]) if z["fenced"])
+    signature = (
+        w.get("townRevision", 0),
+        flags["closure"],
+        fences,
+        tuple(h.get("level", 1) for h in w["homes"]),
+    )
+    if getattr(engine, "network", None) == signature:
+        return
+    engine.network = signature
+    walls = [[h["x"], h["y"], 0.86, 0.52] for h in w["homes"]]
+    walls.extend(
+        [
+            [0, 0, 1.4, 1.4],
+            [-6, 11, 2.6, 1.05],
+            [1.5, 11.5, 2.45, 1.1],
+            [9.3, 10.5, 1.6, 1.25],
+            [-16, 11, 2.2, 1.04],
+            [17, 11, 2.2, 1.04],
+            [-6, -16, 1.6, 1.25],
+            [-15.4, 1.9, 2.1, 1.05],
+            [15.3, 1.9, 2.1, 1.05],
+        ]
+    )
+    for i in fences:
+        z = w["plots"][i]
+        walls.append([z["x"], z["y"], 1.91, 1.85, 1])
+    if flags["closure"]:
+        walls.append([0, 28, 5, 0.25])
+    data["walls"] = walls

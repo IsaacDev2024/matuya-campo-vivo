@@ -28,10 +28,56 @@ with (
             t.wait_for_selector(".agent")
             t.click("#pause")
             t.get_by_text("Continuar", exact=True).wait_for()
-            t.mouse.click(215, 385)
+            t.click("#socialTab")
+            t.locator("#ties circle").first.wait_for()
+            assert "La Loma" in t.locator("#groups").inner_text()
+            t.select_option("#demand", "2")
+            t.uncheck("#public")
+            t.uncheck("#mutual")
+            t.click("#socialPanel summary")
+            t.select_option("[data-member='2']", "0")
+            t.wait_for_function(
+                "document.querySelector('#exchanges').textContent.includes('Incorpora')"
+            )
+            social = w.request()["society"]
+            assert not social["state"]["enabled"] and not social["mutual"]
+            assert social["market"]["demand"] == 2
+            t.select_option("[data-member='2']", "1")
+            t.check("#public")
+            t.check("#mutual")
+            t.click("#socialPanel summary")
+            t.click("#farmTab")
+            t.screenshot(path="/tmp/matuya-region.png")
+            # Los pines abren el panel correspondiente y el mapa admite navegación libre.
+            t.click('[data-site="market"]')
+            t.wait_for_timeout(850)
+            assert t.locator("#socialPanel").get_attribute("data-focus") == "market"
+            t.screenshot(path="/tmp/matuya-market.png")
+            for location, block in [
+                ("government", "government"),
+                ("loma", "communities"),
+                ("vega", "communities"),
+                ("network", "network"),
+            ]:
+                t.select_option("#destinations", location)
+                assert t.locator("#socialPanel").get_attribute("data-focus") == block
+            t.click("#expand")
+            t.click("#hex")
+            assert t.locator("#hex").get_attribute("aria-pressed") == "true"
+            t.click("#mini", position=dict(x=73, y=52))
+            t.keyboard.press("Escape")
+            t.click("#zoomIn")
+            t.click("#zoomOut")
+            t.click("#hex")
+            t.click("#map")
+            t.click("#farmTab")
+            t.wait_for_timeout(920)
+            t.locator("canvas").click(position=dict(x=555, y=345))
             assert t.locator("#title").inner_text() != "Parcela 5"
             t.click('[data-op="empty"]')
-            t.get_by_text("Sin cultivo", exact=True).wait_for()
+            t.wait_for_function(
+                "document.querySelector('#details').textContent.includes('Sin cultivo')"
+            )
             t.click('[data-op="corn"]')
             t.click("#alert")
             t.get_by_text("Quitar alerta").wait_for()
@@ -94,6 +140,15 @@ with (
                     assert "Durmiendo" in t.locator("#people").inner_text()
                 t.wait_for_timeout(300)
                 t.screenshot(path="/tmp/matuya-" + minute + ".png")
+            t.click("#socialTab")
+            t.wait_for_timeout(350)
+            t.screenshot(path="/tmp/matuya-social.png")
+            t.click("#routes")
+            t.wait_for_selector("#paths path")
+            t.wait_for_timeout(700)
+            t.screenshot(path="/tmp/matuya-routes.png")
+            t.click("#routes")
+            t.click("#farmTab")
             t.set_viewport_size({"width": 390, "height": 844})
             t.wait_for_timeout(350)
             t.screenshot(path="/tmp/matuya-mobile.png")

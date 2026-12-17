@@ -1,0 +1,52 @@
+#portraitDialog{width:min(1060px,97vw);border:0;border-radius:18px;background:#fffff8;color:#143e34;padding:16px}
+#portraitDialog::backdrop{background:#0c2423a8}
+#portraitDialog>button{float:right;margin-left:6px}
+#portraits{margin:12px 0;min-width:0;color:#173f34}
+.porControls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:9px 0}
+.porControls h2{margin:0 auto 0 0;font:bold 22px Georgia}
+.porControls span{margin-right:auto;font-size:13px}
+.porControls a{font-weight:600;color:#08654c}
+#portraits button,#portraits select{font:13px system-ui;border:1px solid #b9cfbd;padding:7px 10px;border-radius:8px;cursor:pointer;color:#164334;background:#fffef7;max-width:100%}
+#portraits button[aria-pressed=true],#characters{background:#16644f;color:white}
+#characters{font-weight:bold;border-color:#7eab91}
+.porScroll{overflow-x:auto;border-radius:14px;background:radial-gradient(ellipse at 50% 80%,#f6f2d8,#dbe8d9 73%,#cddfd6)}
+.porStage{padding:0 0 10px}
+.porStage canvas{width:100%;height:clamp(180px,28vh,290px);display:block;cursor:grab;touch-action:pan-y}
+.porStage>div{display:flex;justify-content:space-around}
+#portraits .porStage button{font-size:12px;padding:5px 7px}
+#portraits small{color:#53695c;display:block;margin-top:6px}
+@media(max-width:650px){.porControls h2{width:100%}.porControls select{flex:1}.porStage canvas{height:182px}#characters{font-size:12px;padding:6px}}
+#worldCanvas{outline:none}
+#foot{position:absolute;inset:0;z-index:9;pointer-events:none}
+#reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:9px;height:9px;border-radius:50%;border:2px solid white;box-shadow:0 0 3px #172822;background:#234d4677}
+#footActions{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#112f2ee0;color:white;padding:8px;border-radius:12px;text-align:center;min-width:290px;pointer-events:auto}
+#footActions small{display:block;color:#fff;margin-top:5px}
+#footActions button{background:#eef6e9;color:#13382a}
+#footActions button:disabled{opacity:.7}
+.walking #help,.walking #paths,.walking #labels,.walking #landmarks{display:none}
+@media(max-width:810px){#footActions{bottom:4px;left:auto;right:6px;transform:none;min-width:0;padding:3px}#footActions small{display:none}#footActions button{font-size:11px;padding:7px}}
+.walking #timebar{display:none} .walking #worldCanvas{cursor:crosshair}
+.porArrows:not([hidden]){display:flex;gap:6px;float:right;margin:0 0 6px 8px}
+.walking #pad:not([hidden]){bottom:12px}
+.walking:has(#pad:not([hidden])) #mini{display:none}
+@media(pointer:coarse){#footActions button{min-height:40px}}
+#contact{position:absolute;top:58%;left:50%;transform:translateX(-50%);background:#412c1cec;color:#ffe9be;font:600 13px system-ui;padding:7px 12px;border-radius:10px;white-space:nowrap}
+#follow{background:#f4f5df;color:#153e31;padding:7px;font-weight:600;font-size:13px}
+#followText:not([hidden]){position:absolute;z-index:5;top:112px;left:14px;max-width:80%;background:#113a32ed;color:#fff;border-radius:12px;padding:8px;display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}
+#followText a{color:#e2edab}
+#followText button{padding:5px 7px}
+body.tracking #labels,body.tracking #landmarks,body.tracking #timebar{display:none}
+@media(max-width:810px){#navigation{flex-direction:column;align-items:flex-start}#follow{font-size:11px;max-width:133px}#followText:not([hidden]){top:auto;bottom:4px;left:4px;max-width:89%;font-size:11px}}
+#followText button{color:#174238;background:#f8ffed}
+header #paseo{display:inline-block;color:#fff2ae;font-weight:bold;font-size:13px}
+
+#followText button{color:#164132}#followText a[hidden]{display:none}header #paseo{white-space:nowrap}
+#stick{display:none}
+@media(any-pointer:coarse){
+ .walking #mini,.walking #footActions small{display:none}
+ .walking:not(:has(#pad:not([hidden]))) #stick{display:grid;place-items:center;position:absolute;left:18px;bottom:20px;width:clamp(92px,22vmin,128px);aspect-ratio:1;border:2px solid #ffffff80;border-radius:50%;background:#112f2e66;box-shadow:inset 0 0 14px #102b2966;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none}
+ #stick span{width:36%;aspect-ratio:1;border-radius:50%;background:#fffce2de;box-shadow:0 2px 8px #102b2966}
+ .walking #footActions{left:auto;right:10px;bottom:12px;transform:none;min-width:0;max-width:calc(100% - 164px);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+ .walking #footActions button{min-height:44px;touch-action:manipulation}
+ .walking #scale{bottom:120px}
+}

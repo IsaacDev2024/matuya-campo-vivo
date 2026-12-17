@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+dir=/var/backups/matuya/campo
+mkdir -p "$dir"
+source_dir=$(docker volume inspect matuya_dinamica --format '{{.Mountpoint}}')
+temp=$(mktemp "$dir/.snapshot.XXXXXX")
+trap 'rm -f "$temp"' EXIT
+# El simulador reemplaza el archivo completo en cada guardado.
+gzip -c "$source_dir/world.json" > "$temp"
+gzip -dc "$temp" | python3 -c 'import sys,json; w=json.load(sys.stdin); print(w["tick"],len(w["farmers"]))'
+mv "$temp" "$dir/world-$(date -u +%F-%H).json.gz"
+find "$dir" -type f -name 'world-????-??-??-??.json.gz' -mmin +10080 -delete
+
+# La API de copia de SQLite incluye las transacciones confirmadas del WAL.
+if [[ -s "$source_dir/history.sqlite" ]]; then
+    python3 - "$source_dir/history.sqlite" "$temp" <<'PY'
+import sqlite3, sys
+from contextlib import closing
+with closing(sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(sys.argv[2])) as dst:
+    # Mantener un único corte del WAL durante toda la copia en caliente.
+    src.execute('BEGIN')
+    src.execute('SELECT count(*) FROM sqlite_master').fetchone()
+    src.backup(dst,pages=512)
+    src.rollback()
+    if dst.execute("pragma quick_check").fetchone()!=("ok",):
+        raise RuntimeError("Falló la validación del historial")
+PY
+    chmod 600 "$temp"
+    mv "$temp" "$dir/history.sqlite"
+fi

@@ -1,5 +1,6 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Matuya · Campo vivo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23163831'/%3E%3Cpath d='M6 23Q4 6 26 5Q27 25 9 25L21 11Z' fill='%23d9eb88'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="laboratory.css"><link rel="stylesheet" href="retratos.css?v=mapa2"><title>Matuya · Campo vivo</title>
 <style>
 *{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;font:14px system-ui;color:#243e31;background:#f7f7ee}
 header,nav,.line{display:flex;align-items:center;gap:9px}header{padding:14px 22px;background:#153c31;color:white;flex-wrap:wrap}
@@ -38,20 +39,298 @@ canvas{position:relative}
 #summary{font-size:11px}
 @media(max-width:1100px){#summary{display:none}}
 @media(max-width:810px){#timebar{padding:6px 10px;bottom:5px}#timebar label{display:none}#timebar small{font-size:10px}#duration{margin:1px 0}#map{top:4px;bottom:auto;font-size:11px}#speed{max-width:132px}header{font-size:12px}#timebar .line{gap:4px}}
+
+#tabs{display:flex;gap:4px;background:#e5e9dd;padding:4px;border-radius:12px;margin-bottom:14px}
+#tabs button{flex:1;background:transparent;border:none;padding:7px}
+#tabs [aria-pressed=true]{background:#194936;color:white}
+#socialPanel label{font-size:13px;cursor:pointer}
+#socialPanel input{accent-color:#236b51;width:17px;height:17px}
+#socialPanel select{font-size:13px;padding:5px}
+#socialPanel small{display:block;margin-top:4px}
+#socialPanel h3{margin:12px 0 8px;padding-top:12px}
+#groups>div{background:white;border-radius:8px;padding:8px;border-top:4px solid #56cfd3}
+#groups>div+div{border-color:#cf8bdb}
+#groups small{font-size:11px}
+#ties{width:100%;font:bold 12px system-ui;text-anchor:middle;fill:#254235}
+#exchanges,#history{white-space:pre-line;max-height:125px;overflow:auto}
+#residents label{margin:5px 0}
+#prices{font-size:12px;line-height:1.7}
+#landmarks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pin,.familyPin{touch-action:none;user-select:none;-webkit-user-select:none}
+.pin{pointer-events:auto;position:absolute;transform:translate(-50%,-100%);background:#162f2cef;color:#fff9e6;border:1px solid #fff5c177;border-radius:7px;white-space:nowrap;box-shadow:0 2px 7px #15271955;font:600 13px Georgia;padding:5px 9px}
+.pin:before{content:"";display:inline-block;width:7px;height:7px;background:var(--accent);transform:rotate(45deg);margin:0 7px 1px 0}
+.pin:after{position:absolute;content:"";left:calc(50% - 4px);bottom:-5px;width:8px;height:8px;background:#162f2c;transform:rotate(45deg)}
+.pin:hover,.pin.chosen{outline:2px solid var(--accent)}
+#tools{position:absolute;top:14px;right:14px;display:flex;gap:6px}
+#tools button,#tools select,#scale button{font-size:12px;font-weight:600;background:#fffcf0f5;box-shadow:0 1px 5px #172a2320;padding:9px;border:0}
+#tools #map{position:static}
+#scale{position:absolute;right:15px;bottom:14px;display:grid;gap:5px}
+#scale button{width:37px;font-size:17px}
+#scale button[aria-pressed=true]{background:#193c30;color:white}
+#mini{position:absolute;left:14px;bottom:14px;width:150px;max-height:112px;border:3px solid #fff8dc;border-radius:10px;overflow:hidden;cursor:crosshair;box-shadow:0 2px 8px #25322366}
+#timebar{left:calc(50% + 55px);width:min(600px,calc(100% - 250px))}
+.expanded main{grid-template-columns:1fr;grid-template-rows:1fr}
+.expanded aside{display:none}
+#socialPanel:not([hidden]){display:flex;flex-direction:column}
+#socialPanel[data-focus=market] #marketBlock,#socialPanel[data-focus=government] #governmentBlock,#socialPanel[data-focus=network] #networkBlock{order:-1}
+#siteName{order:-2;background:#e2ebcd;padding:9px;border-radius:6px;font:600 16px Georgia}
+#communitiesBlock h2{margin-top:12px}
+#tabs{position:sticky;top:-18px;z-index:2}
+@media(max-width:1170px){#summary{display:none}}
+@media(max-width:980px){#mini{width:108px}#timebar{width:calc(100% - 194px);left:calc(50% + 34px)}#timebar label{display:none}}
+@media(max-width:810px){#tools{top:5px;right:5px}#tools button,#tools select{font-size:11px;padding:7px}#tools select{max-width:100px}#mini{display:none}#scale{bottom:92px;right:5px;gap:3px}#scale button{width:29px;height:29px;font-size:15px;padding:2px}#timebar{width:97%;left:50%}.pin{font-size:10px;padding:4px}.pin:before{display:none}#tabs{top:-12px}
+.expanded #mini{display:block;bottom:96px;left:6px}#clock{font-size:10px}}
+@media(max-width:490px){#tools #map{font-size:0}#tools #map:before{content:"Mapa";font-size:11px}#clock{max-width:144px}#home{font-size:10px;padding:3px}}
+section{overflow:hidden}
+#home{white-space:nowrap}
+#paths{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#paths text{font:600 12px system-ui;fill:#fff;paint-order:stroke;stroke:#19382f;stroke-width:4px;stroke-linejoin:round}
+#routeLegend{position:absolute;top:65px;left:16px;background:#153326e6;color:#fff;padding:7px 12px;font-size:11px;border-radius:8px;pointer-events:none}
+#routeLegend b{color:#ffe19a}
+#tip{font-size:12px;line-height:1.4}
+#siteInfo{font-size:12px;font-family:system-ui;display:block;font-weight:normal;margin-top:4px}
+#timebar{padding:9px 13px}
+#destinations{max-width:135px}
+@media(max-width:810px){#routeLegend{top:43px;left:4px;font-size:10px}#paths text{font-size:10px}#timebar{padding:6px 10px}#scale{bottom:90px}#scale button{width:26px;height:26px}#tools select{max-width:90px}}
+#ledger button{display:block;width:100%;margin:4px 0;text-align:left;font-size:12px}
+#owner{max-width:180px;padding:5px}#landPanel{padding:10px;background:#eee6ce;border-radius:10px}
+#landPanel summary{margin:10px 0;cursor:pointer;font-size:13px}
+#familyPanel{padding:12px;background:#e4ebd9;border-radius:12px;margin:8px 0;flex:none}
+#familyPanel h2{margin:0 0 6px}#familyMembers{white-space:pre-line;line-height:1.55}
+#careProgress{width:100%;accent-color:#26654f}#familyPanel .line{margin:8px 0}
+#landPanel{flex:none}#deed[hidden]{display:none}
+.familyPin{pointer-events:auto;position:absolute;transform:translate(-50%,-100%);background:#fffcdf;color:#223b2d;font:bold 11px system-ui;white-space:nowrap;padding:4px 7px}
+.familyPin.occupied{background:#ffda80}
+#ruralPanel small{display:block;margin:7px 0;white-space:pre-line;line-height:1.45}
+#ruralPanel select{padding:6px;font-size:13px}#waterMeter{width:100%;accent-color:#21889d}
+.routeBox{background:#e7ecde;border-radius:12px;padding:12px;margin:10px 0}
+.routeBox select{display:block;width:100%;margin-top:8px}#ruralPanel a{color:#186147;text-decoration:underline}
+#tabs button{font-size:12px;padding:7px 4px}
+#lifePanel small{display:block;white-space:pre-line;margin:6px 0;line-height:1.5}
+#lifePanel select{font-size:13px;padding:6px;max-width:100%}
+#lifePanel .line{margin:7px 0;justify-content:space-between}
+#lifePanel .routeBox:target{outline:2px solid #2e8360}
+#resourceButton{color:#c3f4db;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#resourceButton.warning,#resourceWarning{color:#a43316;background:#ffead2}
+#resourceButton svg{vertical-align:middle}
+#resources{position:fixed;inset:67px 15px auto auto;margin:0;padding:18px;border:1px solid #b5caba;border-radius:16px;width:min(350px,95vw);max-height:calc(100dvh - 80px);overflow:auto;background:#fbfcf4;color:#193f33;box-shadow:0 12px 44px #082e2550;font:14px system-ui;font-variant-numeric:tabular-nums}
+#resources h3{font-size:14px;margin:15px 0 8px;border-top:1px solid #cfdacf;padding-top:12px}
+#resources small{color:#526958;display:block;margin-top:5px}
+.resHead,.resRate{display:flex;align-items:center;justify-content:space-between}
+.resHead strong{font:700 20px Georgia}
+.resHead button{font-size:20px;padding:0 8px}
+.resRate{background:#dceee1;border-radius:8px;padding:10px;margin:12px 0 5px}
+.resRow{margin:10px 0;font-size:13px}
+.resRow span{float:right}
+.resRow div{margin-top:5px;border-radius:5px;background:#dce4da;height:7px;overflow:hidden}
+.resRow i{display:block;height:100%}
+#resourceTrail{height:36px;display:flex;align-items:flex-end;gap:3px;background:#e9efe8}
+#resourceTrail i{width:8%;background:#28775f;border-radius:2px}
+@media(max-width:980px){#resourceBrief{display:none}}
+@media(max-width:520px){#resourceButton{padding:7px}header{gap:4px}#status{max-width:70px;font-size:10px}}
+#cashCard{background:#1d4939;color:#fffbe7;padding:12px;border-radius:11px;margin:10px 0}
+#cashCard small{color:#d9f1dd}#cashCard b{display:block;font:700 24px Georgia;margin-top:4px}
+#shop table{width:100%;font-size:12px;font-variant-numeric:tabular-nums;border-collapse:collapse;margin:8px 0}
+#shop td,#shop th{padding:5px 1px;border-bottom:1px solid #d7dece;text-align:right}
+#shop td:first-child,#shop th:first-child{text-align:left}
+#shop .line{justify-content:space-between;margin:6px 0}
+#shop summary,#shopping summary{cursor:pointer;margin:10px 0;font-weight:bold;font-size:13px}
+#shop p{font-size:12px;line-height:1.65}#shop a{color:#146544;text-decoration:underline}
+#receiptLines{white-space:pre-line;line-height:1.6}
+section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transparent 10%,black 13% 87%,transparent 90%),linear-gradient(to bottom,transparent 10%,black 13% 87%,transparent 90%);mask-composite:intersect}
+#lens{position:absolute;right:14px;top:58px;z-index:5;color:#253f33;background:#fffdf0f5;border-radius:10px;box-shadow:0 2px 12px #162f2c20;font-size:12px}
+#lens summary{cursor:pointer;padding:9px 12px;font-weight:700}
+#lens label{display:flex;align-items:center;gap:6px;margin:9px 12px}
+#lens select{margin-left:auto;max-width:140px}
+#lens input{accent-color:#306044}
+#landmarks .sector{background:#15382fea;color:#fff8dc;white-space:nowrap;padding:6px 9px}
+#landmarks .sector:before{display:none}
+@media(max-width:810px){#lens{right:5px;top:38px}#lens summary{padding:6px}}
+#navigation{position:absolute;left:14px;top:61px;display:flex;gap:5px;z-index:3}
+#cameraMode,#pad button{background:#163e35ee;color:white;border:1px solid #fffa;font-size:13px;font-weight:600;touch-action:none}
+#pad:not([hidden]){position:absolute;bottom:145px;left:15px;z-index:4;display:grid;grid-template-columns:repeat(3,44px);gap:3px;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button{height:44px;font-size:19px;padding:0}
+#pad button:active{background:#a6cf67;color:#103b2d}
+#pad button:nth-child(7){grid-column:3;grid-row:3}
+#pad button:nth-child(8){grid-column:2;grid-row:3}
+#deed{margin:10px 0;padding:10px;background:#e7eddf;border-radius:10px;font-size:13px}
+#deed select{padding:6px;max-width:165px}
+#deed small{display:block;margin:6px 0;white-space:pre-line}
+#deed button{padding:8px;font-size:12px}
+#deed summary{cursor:pointer;font-weight:600}
+#deed details{margin:10px 0 0}
+#deed button:disabled{opacity:.55}
+#finance{white-space:pre-line;display:block;max-height:170px;overflow:auto}
+#message{z-index:6}
+@media(max-width:810px){#navigation{left:5px;top:41px}#cameraMode{font-size:11px;padding:6px}#pad:not([hidden]){left:5px;bottom:90px}body:has(#pad:not([hidden])) #mini{display:none}}
+@media(pointer:coarse) and (min-height:620px){.expanded #scale button{width:42px;height:42px}}
+@media(max-width:810px){header #observerLink{display:inline-block;color:#dcefad;font-size:12px}}
 </style>
-<header><strong>Matuya</strong><small>Campo vivo</small><span id="status">Conectando…</span><a href="ensayo.html">Ensayo A/B ↗</a><button id="pause">Pausar</button><select id="speed" aria-label="Velocidad"><option value="0.4">60 min por día</option><option value="0.8">30 min por día</option><option value="1" selected>24 min por día</option><option value="2">12 min por día</option><option value="4">6 min por día</option><option value="8">3 min por día</option><option value="24">1 min por día</option><option value="48">30 s por día</option><option value="144">10 s por día</option><option value="288">5 s por día</option><option value="1440">1 s por día</option><option value="custom" disabled>Personalizado</option></select></header>
-<main><section><div id="sky"></div><canvas></canvas><div id="home" hidden></div><div id="labels"></div>
+</head>
+<header><strong>Matuya</strong><small>Campo vivo</small><span id="status">Conectando…</span><a id="paseo" href="paseo.html">Paseo 3D</a><button id="characters" hidden>Habitantes 3D</button><a id="observerLink" href="analisis.html">Observatorio</a><button id="resourceButton" popovertarget="resources" aria-label="Ver recursos del servidor"><svg width="18" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 9h4l3-7 4 12 3-7h4" stroke="currentColor" fill="none" stroke-width="2"/></svg> <span id="resourceBrief">Servidor</span></button><button id="pause">Pausar</button><select id="speed" aria-label="Velocidad"><option value="0.4">60 min por día</option><option value="0.8">30 min por día</option><option value="1" selected>24 min por día</option><option value="2">12 min por día</option><option value="4">6 min por día</option><option value="8">3 min por día</option><option value="24">1 min por día</option><option value="48">30 s por día</option><option value="144">10 s por día</option><option value="288">5 s por día</option><option value="1440">1 s por día</option><option value="custom" disabled>Personalizado</option></select></header><div id="resources" popover aria-label="Recursos del servidor">
+<div class="resHead"><strong>Recursos del servidor</strong><button popovertarget="resources" popovertargetaction="hide" aria-label="Cerrar recursos">×</button></div>
+<div id="resourceData" hidden>
+<div class="resRate">Reloj simulado <b id="simRate"></b></div>
+<small id="resourceInfo"></small>
+<h3>Simulación · Docker</h3>
+<div class="resRow" id="containerCpu">CPU <span></span><div><i></i></div></div>
+<div class="resRow" id="containerRam">Memoria <span></span><div><i></i></div></div>
+<div id="resourceTrail" aria-hidden="true"></div>
+<small>CPU de la simulación · Último minuto</small>
+<h3>Servidor · Ubuntu</h3>
+<div class="resRow" id="hostCpu">CPU <span></span><div><i></i></div></div>
+<div class="resRow" id="hostRam">Memoria <span></span><div><i></i></div></div>
+<div class="resRow" id="dataDisk">Disco <span></span><div><i></i></div></div>
+<b id="resourceWarning"></b>
+</div>
+<small id="resourceTime">Esperando la primera muestra…</small>
+</div>
+<script type="module" src="metrics.js"></script>
+
+<dialog id="portraitDialog"><button id="closePortrait" aria-label="Cerrar">✕</button><div id="portraits"></div></dialog><main><section><div id="sky"></div><canvas id="worldCanvas" tabindex="0"></canvas><svg id="paths" aria-hidden="true"></svg><div id="home" hidden></div><div id="labels"></div><div id="landmarks"></div>
+<svg id="mini" viewBox="-27 -19 54 38" aria-label="Minimapa interactivo" role="img"></svg>
+<details id="lens" hidden>
+<summary>Enfoque y capas</summary>
+<label><input type="checkbox" id="showPad">Flechas de navegación</label>
+<label><input type="checkbox" id="invertTravel" checked>Invertir teclado y paneo en 3D</label>
+<label><input type="checkbox" id="invertLook" checked>Invertir ratón y giro</label>
+<label>Estratégica<select id="mapInput">
+<option value="trackpad">Trackpad natural</option><option value="reverse">Trackpad inverso</option><option value="wheel">Ratón · zoom</option>
+</select></label>
+<label>Zona<select id="sector"><option value="">Ir a…</option></select></label>
+<label>Parcela<select id="parcel"><option value="">Ir a…</option></select></label>
+<label><input type="checkbox" id="isolate">Solo el centro de la vista</label>
+<label><input type="checkbox" id="names" checked>Etiquetas</label>
+<label><input type="checkbox" id="crops" checked>Plantas en 3D</label>
+<label><input type="checkbox" id="actors" checked>Habitantes</label>
+</details>
+<div id="navigation"><select id="cameraMode" aria-label="Cámara">
+<option value="plan">Estratégica</option><option value="orbit">3D libre</option><option value="walk">A pie · FPS</option></select>
+<select id="follow" aria-label="Seguir habitante" hidden><option value="">Seguir a…</option>
+<option value="carrera">Niños corriendo</option><option value="ninas">Niñas</option><option value="ninos">Niños</option>
+<option value="mayores">Abuelas y abuelos</option><option value="mujeres">Mujeres</option><option value="hombres">Hombres</option></select></div>
+<div id="followText" hidden><strong id="followName"></strong> <a id="followBio">Ficha ↗</a>
+<a href="paseo.html">Repetición diurna</a><button id="nextPerson">Siguiente</button><button id="stopFollow">Soltar</button></div>
+<div id="foot" hidden><div id="stick" aria-label="Caminar"><span></span></div><div id="reticle"></div><output id="contact" hidden></output><div id="footActions">
+<button id="jump">Saltar · Espacio</button><button id="use">E · Interactuar</button>
+<small>WASD · Mayús para correr · Clic para mirar · Esc libera el ratón</small></div></div>
+<div id="pad" hidden aria-label="Navegación táctil">
+<button aria-label="Girar a la izquierda" data-move="left">↶</button>
+<button aria-label="Avanzar" data-move="w">↑</button>
+<button aria-label="Girar a la derecha" data-move="right">↷</button>
+<button aria-label="Mover a la izquierda" data-move="a">←</button>
+<button aria-label="Mirar arriba" data-move="up">⌃</button>
+<button aria-label="Mover a la derecha" data-move="d">→</button>
+<button aria-label="Mirar abajo" data-move="down">⌄</button>
+<button aria-label="Retroceder" data-move="s">↓</button>
+</div>
+<div id="routeLegend" hidden><b>Rutas</b> · kg acumulados desde el inicio</div>
+<div id="scale">
+<button id="routes" title="Rutas de intercambio" aria-label="Rutas de intercambio" aria-pressed="false">⇄</button>
+<button id="expand" title="Ampliar mapa" aria-label="Ampliar o restaurar mapa" aria-pressed="false">⛶</button>
+<button id="hex" title="Cuadrícula hexagonal" aria-label="Cuadrícula hexagonal" aria-pressed="false">⬡</button>
+<button id="zoomIn" aria-label="Acercar mapa">+</button><button id="zoomOut" aria-label="Alejar mapa">−</button>
+</div>
 <nav><b id="clock"></b><span id="summary"></span></nav>
-<div id="help">Selecciona una parcela · Arrastra para girar · Rueda para acercar</div>
-<div id="message" hidden></div><button id="map">Vista general</button><div id="timebar">
+<div id="help">Arrastra el mapa · Pellizca para acercar</div>
+<div id="message" hidden></div><div id="tools"><select id="destinations" aria-label="Ir a un lugar"><option value="" disabled selected>Explorar…</option><option value="field">Cultivos</option></select><button id="map">Vista general</button></div><div id="timebar">
 <div class="line"><label for="duration">Duración del día</label><output id="rate">24 min reales</output>
-<select id="until" aria-label="Avanzar hasta"><option value="">Avanzar hasta…</option><option value="300">05:00 · Amanecer</option><option value="360">06:00 · Trabajo</option><option value="720">12:00 · Almuerzo</option><option value="840">14:00 · Retomar trabajo</option><option value="1020">17:00 · Atardecer</option><option value="1080">18:00 · Regreso</option><option value="1260">21:00 · Dormir</option></select></div>
+<select id="until" aria-label="Avanzar hasta"><option value="">Avanzar hasta…</option><option value="300">05:00 · Amanecer</option><option value="360">06:00 · Trabajo</option><option value="720">12:00 · Almuerzo</option><option value="840">14:00 · Retomar trabajo</option><option value="1020">17:00 · Mercado</option><option value="1080">18:00 · Regreso</option><option value="1260">21:00 · Dormir</option></select></div>
 <input id="duration" list="marks" type="range" min="0" max="10" step="1" value="2" aria-label="Velocidad del tiempo">
 <datalist id="marks"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option><option value="7"></option><option value="8"></option><option value="9"></option><option value="10"></option></datalist><div class="line"><small>60 min · Lento</small><small id="equiv"></small><small>1 s · Rápido</small></div>
 </div></section>
-<aside><small id="weather"></small>
+<aside>
+<div id="tabs"><button id="farmTab" aria-pressed="true">Parcelas</button><button id="socialTab" aria-pressed="false">Sociedad</button><button id="ruralTab" aria-pressed="false" hidden>Vereda</button><button id="lifeTab" aria-pressed="false" hidden>Vida</button></div>
+<div id="lifePanel" hidden>
+<h2>Bienestar social</h2><small id="lifeDay"></small><small id="welfare"></small>
+<div class="routeBox"><b>Diversidad de actividades</b>
+<small id="entropyTown"></small><small id="entropySchool"></small>
+<small>Entropía de Shannon en este instante. Cero significa que todos realizan la misma actividad.</small></div>
+<div class="routeBox" id="clinicBlock"><b>Puesto de salud</b><small id="clinicData"></small>
+<label class="line">Citas diarias<select id="appointments"><option>0</option><option>1</option><option>3</option><option>6</option></select></label></div>
+<div class="routeBox" id="schoolBlock"><b>Escuela rural</b><small id="classInfo"></small><small id="schoolData"></small>
+<label class="line">Cupos escolares<select id="seats"><option value="-1">Todos · 7 a 12</option><option>0</option><option>6</option><option>12</option><option>20</option></select></label></div>
+<div class="routeBox" id="serviceBlock"><b>Servicios municipales</b>
+<small id="crew"></small><small id="payroll"></small>
+<b>Aseo del pueblo</b><small id="waste"></small></div>
+<div class="routeBox" id="sportBlock"><b>Esparcimiento</b><small id="sportData"></small></div>
+<div class="routeBox" id="faithBlock"><b>Religión y vida vecinal</b><small id="faithData"></small></div>
+<h3>Por persona</h3><label class="line">Agente<select id="person"></select></label>
+<label class="line">Domingo<select id="gathering"><option value="free">Tiempo libre</option><option value="secular">Casa comunal</option><option value="faith">Encuentro religioso</option></select></label>
+<small id="personal"></small><small>Las horas de participación se suman entre personas. Los cupos se aplican a la próxima asignación.</small>
+</div>
+<div id="ruralPanel" hidden>
+<h2>Distrito de riego</h2>
+<small id="waterSupply"></small><progress id="waterMeter" aria-label="Reserva de riego"></progress>
+<label class="line">Turnos por día<select id="canal"><option value="0">Cerrado</option><option>6</option><option>12</option><option>24</option></select></label>
+<small id="waiting"></small>
+<h3>Huerta y alimentación</h3><small id="patio"></small><small id="unmetFood"></small>
+<h3>Comercialización</h3><small>Cada hogar vota cada siete días. Puedes elegir otra vía de venta para cada vereda.</small><div id="channels"></div>
+<small>Acumulados desde la activación del módulo. Los valores son experimentales.</small>
+<h3>Historial en CSV</h3><small>Últimos 30 días simulados, desde que se activó el registro.</small>
+<p><a href="history/horas.csv">Horas</a> · <a href="history/hogares.csv">Hogares</a> · <a href="history/eventos.csv">Ediciones</a> · <a href="history/personas.csv">Personas</a> · <a href="history/emociones.csv">Emociones</a> · <a href="history/vida.csv">Vida</a> · <a href="history/veredas.csv">Veredas</a></p>
+<a href="fuentes.html" target="_blank" rel="noopener">Fuentes y supuestos ↗</a></div>
+<div id="socialPanel" hidden>
+<div id="familyPanel" hidden>
+<h2>Familias y cuidados</h2><small id="population"></small>
+<div class="line"><select id="familySelect" aria-label="Familia"></select><button id="visitHome">Visitar</button></div>
+<small id="familyMembers"></small><small id="pantry"></small><small id="familyCash"></small><details id="shopping" hidden><summary>Despensa y recibo familiar</summary><small id="pantryStock"></small><small id="receiptLines"></small></details>
+<small id="careDetail"></small><progress id="careProgress" aria-label="Cuidado cubierto"></progress>
+<h3>Economía del cuidado</h3><small id="careSummary"></small>
+<label class="line"><input id="careAid" type="checkbox">Apoyo público de 0,5 UM por hora completa</label><small id="careMoney"></small>
+</div>
+<section id="landPanel" hidden><h2>Tierra y trabajo</h2>
+<small id="census"></small><small id="income"></small>
+<details><summary>Movimientos de dinero y tierras</summary><small id="finance"></small></details><details><summary>Registro de tierras y jornales</summary><div id="ledger"></div></details></section>
+<div id="siteName" hidden><span id="siteTitle"></span><span id="siteInfo"></span></div><div id="communitiesBlock"><h2>Comunidades</h2><small id="period"></small>
+<div class="grid" id="groups"></div>
+</div><div id="networkBlock"><h3>Tejido social</h3>
+<label class="line">Ayuda mutua<input type="checkbox" id="mutual"></label>
+<svg role="img" aria-label="Confianza entre comunidades" id="ties"></svg>
+<small id="cooperation"></small>
+<details><summary>Vínculos y afiliación</summary><small id="exchanges"></small><div id="residents"></div></details>
+</div><div id="governmentBlock"><h3>Gobierno</h3>
+<label class="line">Compras públicas y apoyo<input type="checkbox" id="public"></label>
+<small id="government"></small><small id="reserve"></small>
+</div><div id="marketBlock"><h3>Mercado</h3><div id="shop" hidden>
+<div id="cashCard"><small id="shopDay"></small><b id="shopCash"></b><small id="shopStock"></small></div>
+<div id="shopBalance" hidden>
+<table><thead><tr><th>Flujo de la plaza</th><th>kg</th><th>UM</th></tr></thead><tbody id="cashFlow"></tbody></table>
+<b id="netFlow"></b><small id="gaps"></small>
+<details><summary>Existencias y precios al público</summary>
+<table><thead><tr><th>Producto</th><th>kg</th><th>UM/kg</th></tr></thead><tbody id="stockFlow"></tbody></table>
+</details></div>
+<h3>Próximo cierre · 17:00</h3>
+<label class="line">Camión externo<select id="shop-truck"><option value="0">Sin entregas</option><option value="25">25 kg</option><option value="100">100 kg</option><option value="250">250 kg</option></select></label>
+<label class="line">Margen comercial<select id="shop-markup"><option value="0">0 %</option><option value="0.15">15 %</option><option value="0.3">30 %</option></select></label>
+<label class="line">Reserva familiar<select id="shop-reserve"><option value="0">Solo hoy</option><option value="2">2 días</option><option value="7">7 días</option></select></label>
+<small>La plaza compra primero los excedentes locales. Del exterior llegan huevos, leche, aceite y maíz si faltan básicos. La lluvia intensa reduce el cupo del camión.</small>
+<p>CSV · <a href="history/transacciones.csv">Operaciones</a> · <a href="history/mercado.csv">Inventario</a> · <a href="history/canastas.csv">Canastas</a> · <a href="history/caja.csv">Caja</a></p>
+<h3>Ventas mayoristas de veredas</h3>
+</div>
+
+<label class="line">Demanda privada<select id="demand"><option value="0.5">Baja · ½</option><option value="1">Normal</option><option value="2">Alta · ×2</option></select></label>
+<small id="market"></small><div id="prices"></div>
+</div><h3>Movimientos</h3><small id="history"></small>
+<small>UM = unidades monetarias simuladas. Los totales se acumulan desde la activación del modelo social.</small>
+</div>
+<div id="farmPanel"><details id="tip"><summary>Cómo explorar el mapa</summary>En Estratégica arrastra para moverte y gira con dos dedos o el botón derecho. En 3D libre arrastra para girar y desplaza con dos dedos. En A pie arrastra para mirar y usa las flechas o WASD. Pellizca para acercar. Vista general vuelve a Estratégica. Con trackpad desliza dos dedos para mover el mapa y pellizca para acercar. En Enfoque y capas puedes invertir el deslizamiento o elegir Ratón para usar la rueda como zoom. Pulsa un edificio o su nombre para abrirlo. ⇄ muestra intercambios, ⬡ activa hexágonos y ⛶ amplía el mapa.</details><small id="weather"></small>
 <div class="line"><h2 id="title">Parcela</h2><button id="zoom">Acercar</button></div>
 <small id="details"></small>
+<div id="deed" hidden>
+<b id="property"></b>
+<label class="line">Campesino<select id="owner"></select></label>
+<small id="account"></small>
+<div class="line"><button id="buy"></button><button id="fence"></button><button id="list"></button></div>
+<small id="seller"></small>
+<details><summary>Dinero y decisiones BESA</summary>
+<small id="feelings"></small>
+<label><input type="checkbox" id="invest"> Invertir automáticamente</label>
+<small id="reserveInfo"></small>
+<label class="line">Aporte externo<select id="amount"><option>10</option><option selected>50</option><option>100</option></select></label>
+<button id="fund">Emitir UM para este campesino</button>
+<small>El aporte crea dinero nuevo en el experimento.</small>
+</details></div>
 <h3>Editar cultivo</h3>
 <div class="grid"><button data-op="corn">Maíz</button><button data-op="banana">Plátano</button><button data-op="beans">Fríjol</button><button data-op="yam">Ñame</button><button data-op="rice">Arroz</button><button data-op="empty">Retirar cultivo</button></div>
 <div class="grid"><button data-op="alert" id="alert">Crear alerta</button><button data-op="dry">Secar suelo</button></div><button data-op="urgent" style="width:100%;margin-top:6px">Marcar alerta urgente</button>
@@ -60,5 +339,5 @@ canvas{position:relative}
 <button data-op="add" style="width:100%">+ Añadir aquí</button>
 <h3>Actividad reciente</h3><div id="log"></div>
 <small>Escenario agrícola sintético · <a href="/">Volver a Refugio</a></small>
-</aside></main>
-<script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script><script type="module" src="campo.js"></script></html>
+</div></aside></main>
+<script type="importmap">{"imports":{"three":"./vendor/three.js","./vida.js":"./vida.js?v=mapa2","./explore.js":"./explore.js?v=mapa2","./tactil.js":"./tactil.js?v=mapa2","./navigation.js":"./navigation.js?v=mapa2","./territory.js":"./territory.js?v=mapa2","./caminata.js":"./caminata.js?v=mapa2","./personajes.js":"./personajes.js?v=mapa2","./household-models.js":"./household-models.js?v=mapa2","./retratos.js":"./retratos.js?v=mapa2","./colisiones.js":"./colisiones.js?v=mapa2"}}</script><script type="module" src="campo.js?v=mapa2"></script></html>

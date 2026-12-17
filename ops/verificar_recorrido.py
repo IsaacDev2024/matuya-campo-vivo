@@ -1,0 +1,104 @@
+"""Prueba de lectura en Chrome. Usar MATUYA_USER y MATUYA_PASS para acceso privado."""
+
+from os import environ
+from playwright.sync_api import sync_playwright
+
+
+def physics_checks(page):
+    return page.evaluate("""async()=>{
+      const {collisionWorld}=await import('./colisiones.js')
+      const {buildFence}=await import('./estates.js')
+      const {Vector2}=await import('three')
+      const f=collisionWorld(62),p={x:0,y:-4}
+      const corners=[[-2,-2],[2,-2],[2,2],[-2,2]].map(x=>new Vector2(...x))
+      const mesh=buildFence(corners)
+      f.fence(0,mesh,true)
+      const gate=!f.move(p,0,4,0)&&Math.abs(p.y)<.01
+      p.x=1;p.y=-4
+      const rail=f.move(p,0,5,0)==='Cerca P1'&&p.y<-2.21
+      const post=f.hit(-.4,-2,0)==='Cerca P1'
+      const jump=!f.move(p,0,2,.78)
+      f.fence(0,mesh,false)
+      const removed=!f.hit(-.4,-2,0)
+      f.piece('pared',0,0,.13,4,0,3)
+      p.x=-4;p.y=0
+      const slide=f.move(p,10,1,0)==='pared'&&p.x<-.34&&p.y>.99
+      const high=f.move(p,10,0,.84)==='pared'&&p.x<-.34
+      f.piece('banco',3,1,1,.4,.1,.62)
+      const landing=f.vertical(3,1,.73,.55)===.62
+      f.piece('techo',4,5,1,1,1.55,1.7)
+      const roof=Math.abs(f.vertical(4,5,.32,.6)-.4)<1e-6
+      f.people([{position:{x:3,y:4},userData:{uid:'R4'},scale:{x:.9}}])
+      p.x=3;p.y=3
+      const person=f.move(p,0,3,0)==='R4'&&p.y<3.61
+      f.people([])
+      const leaves=!f.move(p,0,1,0)
+      return {gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves}
+    }""")
+
+
+def verify():
+    url = environ.get("MATUYA_URL", "https://141.148.183.105/").rstrip("/") + "/"
+    credentials = None
+    if environ.get("MATUYA_USER"):
+        credentials = dict(
+            username=environ["MATUYA_USER"], password=environ["MATUYA_PASS"]
+        )
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            channel="chrome", args=["--enable-unsafe-swiftshader"]
+        )
+        page = browser.new_page(
+            http_credentials=credentials, viewport={"width": 1440, "height": 900}
+        )
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(url + "generaciones.html")
+        page.wait_for_selector("#portraits canvas")
+        options = page.locator(".porStage button")
+        options.first.click()
+        page.locator(".porControls button").nth(1).click()
+        page.wait_for_selector(".porStage button[aria-pressed=true]")
+        page.goto(url + "campo.html?camera=walk")
+        page.wait_for_selector("#people .agent")
+        assert page.input_value("#cameraMode") == "walk"
+        checks = physics_checks(page)
+        print(checks)
+        assert all(checks.values()), checks
+        assert page.is_checked("#invertTravel") and page.is_checked("#invertLook")
+        page.keyboard.down("s")
+        page.wait_for_function("!document.querySelector('#contact').hidden")
+        pos = page.locator("#worldCanvas").get_attribute("data-walk")
+        print("Obstáculo", page.inner_text("#contact"), pos)
+        assert float(pos.split(",")[1]) < -1.87
+        page.keyboard.up("s")
+        page.keyboard.down("w")
+        page.wait_for_function(
+            "Number(document.querySelector('#worldCanvas').dataset.walk.split(',')[1])< -2.15"
+        )
+        page.keyboard.up("w")
+        page.click("#worldCanvas", position={"x": 460, "y": 370})
+        page.keyboard.press("Space")
+        page.evaluate("document.exitPointerLock()")
+        page.select_option("#destinations", "government")
+        page.click("#farmTab")
+        page.wait_for_function(
+            "document.querySelector('#use').textContent.includes('Alcaldía')"
+        )
+        page.keyboard.press("e")
+        page.wait_for_selector("#socialTab[aria-pressed=true]")
+        assert page.inner_text("#siteTitle") == "Alcaldía"
+        page.click("#characters")
+        page.locator(".porStage button").first.click()
+        uid = page.locator("#portraits select").input_value()
+        page.locator("#portraits .porControls button").last.click()
+        page.wait_for_timeout(700)
+        print("Enfoque", uid, page.inner_text("#use"))
+        page.select_option("#cameraMode", "plan")
+        page.wait_for_selector("#timebar")
+        assert not errors, errors
+        browser.close()
+
+
+if __name__ == "__main__":
+    verify()

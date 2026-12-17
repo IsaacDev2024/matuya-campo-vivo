@@ -1,0 +1,20 @@
+main{max-width:1340px;padding-bottom:50px}
+input,textarea{font:inherit;background:white;color:var(--ink);border:1px solid #cedbd0;border-radius:7px;padding:9px;max-width:100%;accent-color:var(--green)}
+input[type=number]{width:86px;font-size:15px}input[type=range]{flex:1;min-width:130px;border:0;padding:0}
+summary{cursor:pointer;font-weight:600}details[open] summary{margin-bottom:12px}details p{margin:10px 0}
+.split{display:grid;grid-template-columns:1fr 1.28fr;gap:16px;margin:14px 0}
+#context,#reviewKey,.dim{color:var(--muted)}#context{margin-top:5px}
+#network svg{display:block;max-width:100%;margin:auto;height:252px}#network g[data-id]{cursor:pointer}
+#network text{font:bold 12px system-ui;text-anchor:middle;fill:var(--ink)}
+#network g:hover circle,#network g:focus circle{stroke:#dd9c43;stroke-width:3}
+#edges,#log{overflow:auto;max-height:130px;scrollbar-width:thin}
+#log{max-height:310px;margin-top:12px}
+#edges button,#log button{display:grid;grid-template-columns:60px 1fr auto;align-items:center;gap:6px;text-align:left;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 6px}
+#log button[aria-pressed=true],button.on,#sample .on{background:#194b40;color:white}
+#log span{font-size:12px;opacity:.86}#log strong{display:block}#family{margin:12px 0}#family button,#sample button{font-size:13px;padding:5px 9px;margin:2px}
+#decision{border-top:4px solid #29755e}#decision p,#macro p{margin-top:10px}
+#decision .split{margin-bottom:0}#decision details{margin:8px 0;padding:11px;overflow-wrap:anywhere}
+table{width:100%;font-size:13px;min-width:0}td,th{padding:7px 3px;text-align:right}td:first-child,th:first-child{text-align:left}textarea{display:block;width:100%;min-height:100px;margin:12px 0}
+#days{max-height:340px;overflow:auto}#trend button,#days button{padding:5px;margin:3px}#days button{width:98%;display:block;text-align:left}#record,#now{background:var(--green);color:white}#status{color:var(--green)}
+@media(max-width:850px){.split{grid-template-columns:1fr}header>div{padding-block:12px}h1{font-size:30px}section{padding:12px}#network svg{height:auto;width:100%}#log button{grid-template-columns:48px 1fr auto}#macro{overflow:auto}}
+@media print{header,.controls,#sampling,#search,#type,#record,.intro button{display:none}#log,#edges{max-height:none;overflow:visible}.split{display:block}section{margin-bottom:12px}#log button{break-inside:avoid}textarea{field-sizing:content}}

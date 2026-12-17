@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Red de vida · Matuya</title><link rel="icon" href="data:,"><link rel="stylesheet" href="analisis.css"><link rel="stylesheet" href="vida-red.css"></head>
+<body>
+<header><div><a class="brand" href="campo.html">Matuya</a><span class="sub">Red de vida</span><a href="generaciones.html" id="course">Generaciones ↗</a><a class="back" href="analisis.html">Observatorio ↗</a><button id="save" disabled>Informe JSON ↓</button><button id="print">Imprimir</button></div></header>
+<main>
+<div class="line intro"><div><small>CUADERNO DE CAMPO · AGENTES BESA</small><h1 id="name">Historia individual</h1><p id="context"></p></div><div class="line"><button id="prev">← Día</button><label>Día <input type="number" id="day" min="1"></label><button id="next">Día →</button><button id="now">Ahora</button></div></div>
+<section class="controls">
+<div class="line filters"><label>Hogar<select id="home"></select></label><label>Persona<select id="who"></select></label><label>Vista<select id="scope"><option value="one">Individual</option><option value="all">Familiar</option></select></label>
+<label for="minute">Hasta</label><input type="range" id="minute" min="0" max="1439"><input type="time" id="hour" aria-label="Hora de corte"></div>
+</section>
+<details id="sampling"><summary>Revisar una muestra reproducible</summary>
+<div class="line filters"><label>Tamaño <input id="size" type="number" value="10" min="1" max="1000"></label><label>Semilla <input id="seed" type="number" value="381"></label><button id="draw">Sortear sin reemplazo</button><span id="sample"></span></div><p>Cada sorteo parte del listado registrado al corte. La selección se conserva para seguir a las mismas personas al cambiar de día.</p></details>
+<p id="note" role="status">Abriendo el diario…</p>
+<div id="report" hidden>
+<div class="split"><section><div class="line"><h2>Red de interacciones</h2><small id="nLinks"></small></div>
+<div id="network"></div><div id="edges"></div><p class="hint">El grosor indica cuántos registros comparten. Un encuentro es una coincidencia de lugar muestreada cada 30 minutos en modo C. Selecciona un nodo para seguir a esa persona.</p></section>
+<section><div class="line"><h2>Actividad registrada</h2><small id="nSteps"></small></div>
+<div id="family"></div><div class="line filters"><input id="search" placeholder="Buscar acción, parcela, C…" aria-label="Buscar actividad"><select id="type" aria-label="Filtrar actividad"><option value="">Toda la jornada</option><option value="events">Sucesos</option><option value="social">Interacciones</option><option value="effect">Tareas completadas</option><option value="winner">Elección de parcela</option></select></div>
+<div id="log"></div></section></div>
+<section id="decision"></section>
+<details id="path"><summary id="pathTitle">Trayectoria individual</summary><div id="trend"></div><div id="days"></div></details>
+<div class="split"><section><h2>Lectura profesional</h2><p class="hint" id="reviewKey"></p>
+<label>Valoración <select id="rating"><option>Sin evaluar</option><option>Plausible</option><option>Dudoso</option><option>Inverosímil</option><option>Evidencia insuficiente</option></select></label>
+<textarea id="comment" maxlength="4000" placeholder="Anota el criterio, la evidencia de campo o la regla que revisarías." aria-label="Observaciones"></textarea>
+<button id="record">Guardar en este navegador</button> <span id="status" role="status"></span><p class="hint">Las notas son locales. Exporta el informe para conservarlas y compartirlas. Evita introducir datos personales reales.</p></section>
+<section><h2>Persona, hogar y pueblo</h2><div id="macro"></div></section></div>
+<details><summary>Alcance y reglas del registro</summary><p>Se guardan cambios de acción, motivo, emoción, hogar, saldo, asignación y avisos, tareas completadas, sucesos y controles horarios. El estado corresponde al instante indicado en cada fila. Los minutos intermedios y los pensamientos humanos quedan fuera del registro.</p><p>Los puntajes de parcela provienen de BESA. La agenda, los permisos y las responsabilidades familiares pueden limitar la elección antes de puntuar. Una emoción simultánea por sí sola no explica una acción. Las reglas y parámetros son hipótesis de simulación. <a href="fuentes.html">Consultar fuentes ↗</a></p></details>
+</div></main><script type="module" src="vida-red.js"></script></body></html>

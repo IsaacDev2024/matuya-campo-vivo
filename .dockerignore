@@ -1,0 +1,13 @@
+**
+!web/
+!web/**
+!campo/
+!campo/*.py
+!campo/*.sh
+!campo/Live.java
+!campo/confbesa.xml
+!campo/crops.json
+!deploy.py
+!campo/series.json
+!campo/Paths.java
+!campo/ecv.json

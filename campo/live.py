@@ -7,11 +7,14 @@ import subprocess
 import select
 import threading
 from .clock import Clock
+from . import humans, lab, estates, land, families, rural, community, trading
+from .society import Society
 from .agro import PROFILES, Agronomy, weather
 from copy import deepcopy
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get("CAMPO_STATE", ROOT / "campo/world.json"))
+MAX_FARMERS = 50
 CROPS = (*PROFILES, "empty")
 
 
@@ -25,12 +28,66 @@ class Bridge:
         )
 
     def step(self, world):
+        data = {k: world[k] for k in ("tick", "minute", "plots", "farmers")}
+        if getattr(self, "ready", False):
+            data["farmers"] = [
+                {k: v for k, v in f.items() if k not in ("last", "seen")}
+                for f in world["farmers"]
+            ]
+        if world["minute"] == 355 and "land" in world:
+            book = world["land"]
+            data["farmers"] = [
+                dict(
+                    f,
+                    invest=f["id"] in book["investors"],
+                    budget=f["cash"] - book["reserve"],
+                )
+                for f in data["farmers"]
+            ]
+            data.update(price=book["price"], fencePrice=book["fencePrice"])
+        if "lab" in world:
+            lab.bridge(world, data, self)
+            data["residents"] = humans.perceptions(world)
+        batch = self.exchange(data)
+        self.ready = True
+        if "lab" in world:
+            humans.receive(world, batch)
+            farmers = batch["farmers"]
+        else:
+            farmers = batch
+        for f, old in zip(farmers, world["farmers"], strict=True):
+            assert f["id"] == old["id"]
+            for key in ("last", "seen"):
+                f[key] = old[key] if key in old else [0] * len(world["plots"])
+                if f["effect"]:
+                    i = f["focus"]
+                    f[key] = f[key].copy()
+                    f[key][i] = (
+                        world["tick"] if key == "last" else world["plots"][i]["version"]
+                    )
+        return farmers
+
+    def sync(self, w):
+        ids = self.exchange(
+            dict(
+                registryOnly=True,
+                plots=w["plots"],
+                farmers=w["farmers"],
+                residents=[
+                    dict(uid=r["uid"]) for h in w["homes"] for r in h["relatives"]
+                ],
+            )
+        )
+        humans.verify(w, ids)
+
+    def exchange(self, data):
         print(
-            json.dumps({k: world[k] for k in ("tick", "minute", "plots", "farmers")}),
+            json.dumps(data),
             file=self.proc.stdin,
             flush=True,
         )
-        while select.select([self.proc.stdout], [], [], 8)[0]:
+        timeout = 15 if getattr(self, "ready", False) else 35
+        while select.select([self.proc.stdout], [], [], timeout)[0]:
             line = self.proc.stdout.readline()
             if not line:
                 break
@@ -51,7 +108,9 @@ class Bridge:
         self.proc.stdout.close()
 
 
-def initial():
+def initial(population=2):
+    if type(population) != int or not 1 <= population <= MAX_FARMERS:
+        raise ValueError("Población inicial fuera de 1–50")
     zones = json.loads((ROOT / "web/campo.json").read_text())["zones"]
     plots = []
     for i, z in enumerate(zones):
@@ -84,14 +143,23 @@ def initial():
                 checks=0,
             )
         )
+    farmers = []
+    for i in range(population):
+        j = (1, 11)[i] if i < 2 else (i * 5) % len(plots)
+        z = plots[j]
+        farmers.append(
+            dict(
+                id=i + 1,
+                x=z["x"] + (0.34 if i // 13 % 2 else -0.34) if i >= 2 else z["x"],
+                y=z["y"] + (0.32 if i // 26 else -0.32) if i >= 2 else z["y"],
+                goal=-1,
+            )
+        )
     return dict(
         tick=0,
         plots=plots,
-        farmers=[
-            dict(id=i + 1, x=plots[j]["x"], y=plots[j]["y"], goal=-1)
-            for i, j in enumerate((1, 11))
-        ],
-        serial=2,
+        farmers=farmers,
+        serial=population,
         paused=False,
         speed=1,
         log=[],
@@ -108,9 +176,17 @@ class World:
         clock=None,
         climate=weather,
         autosave=True,
+        society=None,
+        population=2,
+        regional=False,
+        expand=False,
+        realism=False,
+        seed=381,
     ):
         self.path = path
-        self.state = json.loads(path.read_text()) if path.exists() else initial()
+        self.state = (
+            json.loads(path.read_text()) if path.exists() else initial(population)
+        )
         self.state.setdefault("harvests", 0)
         self.agro = agro or Agronomy()
         self.climate = climate
@@ -131,11 +207,38 @@ class World:
             )
             for z in w["plots"]:
                 self.agro.plant(z, z["growth"])
+        self.society = society or Society()
+        if "society" not in w and path.exists() and autosave:
+            backup = path.with_name(path.name + ".pre-society")
+            if not backup.exists():
+                backup.write_bytes(path.read_bytes())
+        self.society.setup(w)
+        if regional:
+            land.expand(w, self.agro)
+        if "land" in w:
+            families.setup(w)
+            if expand or "regions" in w:
+                from . import regions, town
+
+                regions.expand(w, self.agro, self.society)
+                town.layout(w)
+            families.census(w)
+            rural.setup(w)
+            community.setup(w)
+            trading.setup(w)
+            estates.setup(w)
+            if realism and "town" in w:
+                lab.setup(w, seed)
+        self.capacity = 300 if "regions" in w else MAX_FARMERS
         self.bridge = bridge or Bridge()
+        if "lab" in w and hasattr(self.bridge, "sync"):
+            self.bridge.sync(w)
         self.clock = clock or Clock()
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.stop = threading.Event()
         self.error = None
+        self.history = None
+        self.revision = 0
 
     def save(self):
         if not self.autosave:
@@ -158,26 +261,68 @@ class World:
             self.clock.accrue(w)
             self.clock.changed.set()
         if op == "pause" and type(c.get("value")) is bool:
+            w.pop("jumpTo", None)
             w["paused"] = c["value"]
         elif (
             op == "speed"
             and type(c.get("value")) in (float, int)
             and 0.4 <= c["value"] <= 1440
         ):
+            w.pop("jumpTo", None)
             w["speed"] = c["value"]
             # No arrastrar un retraso grande al volver a la velocidad de observación.
             self.clock.pending = min(self.clock.pending, max(1, w["speed"] * 0.05))
         elif op == "until" and c.get("value") in (300, 360, 720, 840, 1020, 1080, 1260):
             steps = (int(c["value"]) - w["minute"]) % 1440 or 1440
-            for _ in range(steps):
-                self.advance(checkpoint=False)
+            if "regions" in w:
+                w["jumpTo"] = int(c["value"])
+            else:
+                for _ in range(steps):
+                    self.advance(checkpoint=False)
             self.clock.at = self.clock.now()
             self.clock.pending = 0.0
+        elif op in ("demand", "public", "mutual", "join"):
+            self.society.configure(w, c)
+        elif op == "shop" and "shop" in w:
+            trading.configure(w, c)
+        elif op in ("appointments", "seats", "gathering") and "life" in w:
+            community.configure(w, c)
+        elif op in ("channel", "canal") and "rural" in w:
+            rural.configure(w, c)
+        elif op == "care" and "care" in w and type(c.get("value")) == bool:
+            w["care"]["allowance"] = c["value"]
+            self.note(
+                "Apoyo al cuidado " + ("activado" if c["value"] else "desactivado")
+            )
+        elif op == "lab" and "lab" in w:
+            lab.configure(w, c)
+        elif op in ("fund", "invest", "buy", "fence", "list") and "land" in w:
+            estates.transact(w, c)
+        elif op == "title" and "land" in w and "town" not in w:
+            land.transfer(w, c)
         elif op == "remove":
             a = next((a for a in w["farmers"] if a["id"] == c["id"]), None)
             if not a:
                 raise ValueError("Agente ausente")
+            if "land" in w:
+                w["society"]["groups"][a["community"]]["cash"] += a["cash"]
+                book = w["land"]
+                book["revision"] += 1
+                if a["id"] in book["investors"]:
+                    book["investors"].remove(a["id"])
+                for plot in w["plots"]:
+                    if plot["owner"] == a["id"]:
+                        plot["listed"] = False
             w["farmers"].remove(a)
+            self.society.members(w)
+            if "lab" in w:
+                for z in w["plots"]:
+                    if a["id"] in (z["tenant"], z["owner"]):
+                        z.update(tenant=0, leaseEnd=0)
+            if "land" in w:
+                land.refresh(w)
+                families.refresh(w)
+                w["life"]["people"].pop(str(a["id"]), None)
             self.note(f"Se retiró C{a['id']}")
         else:
             i = c["plot"]
@@ -205,10 +350,27 @@ class World:
                     empty="Cultivo retirado",
                 )[op]
             elif op == "add":
-                if len(w["farmers"]) >= 8:
-                    raise ValueError("Máximo de 8 campesinos activos")
+                if len(w["farmers"]) >= self.capacity:
+                    raise ValueError(f"Máximo de {self.capacity} campesinos activos")
                 w["serial"] += 1
-                w["farmers"].append(dict(id=w["serial"], x=z["x"], y=z["y"], goal=-1))
+                w["farmers"].append(
+                    dict(
+                        id=w["serial"],
+                        x=z["x"],
+                        y=z["y"],
+                        goal=-1,
+                        district=z.get("district", 0),
+                        community=z["community"],
+                    )
+                )
+                self.society.members(w)
+                if "land" in w:
+                    w["farmers"][-1]["cash"] = 0
+                    land.refresh(w)
+                    families.refresh(w)
+                    families.census(w)
+                    rural.setup(w)
+                    community.setup(w)
                 label = f"Se incorporó C{w['serial']}"
             elif op in ("alert", "urgent", "clear", "dry") and z["crop"] != "empty":
                 if op == "dry":
@@ -225,10 +387,48 @@ class World:
             else:
                 raise ValueError("Acción no disponible")
             self.note(f"{label} · P{i + 1}")
+            if "lab" in w and op in ("urgent", "alert", "clear", *CROPS):
+                lab.perception.close(w, i, outcome="edición")
+                if z["alert"]:
+                    lab.perception.register(w, i, "operador")
+        if "lab" in w:
+            if op in ("remove", "add"):
+                lab.lifecourse.setup(w)
+                lab.bonds.setup(w)
+                if hasattr(self.bridge, "sync"):
+                    self.bridge.sync(w)
+                lab.perception.connect(w)
+                d = w["lab"]["dynamics"]
+                if op == "remove":
+                    partner = d["partners"].pop(str(c["id"]), None)
+                    if partner:
+                        d["partners"].pop(str(partner), None)
+                else:
+                    d["origin"][str(w["serial"])] = w["farmers"][-1]["home"]
+            lab.flush(w, self.history)
         self.save()
 
     def advance(self, checkpoint=True):
-        w = deepcopy(self.state)
+        # El grafo se actualiza solo al procesar efectos, bajo el mismo bloqueo.
+        # Durante la decisión no se modifica y no necesita 1225 copias por minuto.
+        society = self.state["society"]
+        memo = (
+            {}
+            if self.state["minute"] == 1439 and "lab" in self.state
+            else {id(society): society}
+        )
+        for f in self.state["farmers"]:
+            for k in ("last", "seen"):
+                if k in f:
+                    memo[id(f[k])] = f[k]
+        # Estas entradas se reemplazan completas, nunca se editan en sitio.
+        book = self.state.get("lab", {}).get("socialBook", {})
+        for p in book.get("people", {}).values():
+            for k in ("memory", "landmarks", "last", "options"):
+                if k in p:
+                    memo[id(p[k])] = p[k]
+        # La memoria y los acuerdos provisionales se publican al responder BESA.
+        w = deepcopy(self.state, memo)
         w["tick"] += 1
         w["minute"] = (w["minute"] + 1) % 1440
         if w["minute"] == 0:
@@ -245,16 +445,100 @@ class World:
                         ),
                         *w["log"][:11],
                     ]
+            if "rural" in w:
+                r = w["rural"]
+                r["stored"] = min(
+                    r["capacity"], r["stored"] + round(w["weather"]["rain"] * 0.8)
+                )
             w["day"] += 1
             w["weather"] = self.climate(w["day"])
+        if "lab" in w and w["minute"] == 0:
+            families.schedule(w)
+            if w["lab"]["flags"]["demography"]:
+                lab.dynamics.population(w)
+            lab.bonds.midnight(w)
+        self.society.prepare(w)
+        if "land" in w:
+            if "lab" in w:
+                lab.before(w)
+            if "lab" not in w or w["minute"] != 0:
+                families.schedule(w)
+            land.hire(w)
+            if "lab" in w:
+                lab.households.negotiate(w, {a["id"]: a for a in w["farmers"]})
+            rural.prepare(w)
+            community.prepare(w)
+            if "lab" in w:
+                lab.schedule(w)
+            accounts = {f["id"]: f for f in w["farmers"]}
         w["farmers"] = self.bridge.step(w)
+        if "land" in w:
+            for f in w["farmers"]:
+                for key in (
+                    "cash",
+                    "labor",
+                    "paidDay",
+                    "titles",
+                    "employer",
+                    "home",
+                    "homeX",
+                    "homeY",
+                    "earnings",
+                    "role",
+                    "age",
+                    "careToday",
+                    "careTotal",
+                    "careDuty",
+                    "domestic",
+                    "domesticToday",
+                    "familyTasks",
+                ):
+                    f[key] = accounts[f["id"]][key]
         self.state = w
+        if "lab" in w:
+            for f in w["farmers"]:
+                old = accounts[f["id"]]
+                for k in (
+                    "uid",
+                    "sex",
+                    "birthday",
+                    "category",
+                    "stage",
+                    "parents",
+                    "school",
+                    "missed",
+                    "path",
+                ):
+                    if k in old:
+                        f[k] = old[k]
+            lab.after(w, accounts)
+            # Ventana efímera para interpolar pasos saltados por la consulta HTTP.
+            if w["lab"]["flags"]["avoidance"] and w["lab"]["flags"]["roads"]:
+                frame = {
+                    a["uid"]: (a["x"], a["y"]) for a in w["farmers"] if not a["indoors"]
+                }
+                frame.update(
+                    {
+                        r["uid"]: (r["mapX"], r["mapY"])
+                        for h in w["homes"]
+                        for r in h["relatives"]
+                        if r.get("mapX") is not None
+                    }
+                )
+                self.steps = [*getattr(self, "steps", [])[-7:], (w["tick"], frame)]
+            else:
+                self.steps = []
+        if "care" in w:
+            families.count(w)
+            rural.account(w)
+            community.account(w)
         for a in w["farmers"]:
             effect = a["effect"]
             if not effect:
                 continue
             i = a["focus"]
             z = w["plots"][i]
+            kg = 0.0
             z["checks"] += 1
             if effect == "water":
                 z["water"] = min(100, z["water"] + 25)
@@ -270,6 +554,10 @@ class World:
                 if z["pest"]:
                     z.update(pest=False, protection=30)
                 w["inspections"] += 1
+            communal = trading.harvest(w, z, kg) if kg and "shop" in w else kg
+            self.society.work(w, a, z, communal)
+            if "land" in w:
+                land.work(w, a, z)
             msg = dict(
                 harvest="cosechó",
                 water="regó",
@@ -277,6 +565,42 @@ class World:
                 visit="revisó",
             )[effect]
             self.note(f"C{a['id']} {msg} P{i + 1}")
+        if w["minute"] == 355 and "land" in w:
+            estates.settle(w, self.history)
+        if w["minute"] == 1020:
+            before = [g["cash"] for g in w["society"]["groups"]]
+            if "rural" in w:
+                if "lab" in w:
+                    lab.livelihoods.share(w)
+                demand = rural.pantry(w, own_food=trading.own_food)
+                if "lab" in w:
+                    lab.livelihoods.prepare_market(w)
+                self.society.close_market(w, demand)
+                rural.settle(w, demand, before)
+                if "lab" in w:
+                    lab.livelihoods.exchange(w)
+                ledger = trading.Exchange(w).close(demand)
+                if self.history:
+                    self.history.market(w, ledger)
+            else:
+                self.society.close_market(w)
+            if "land" in w:
+                land.distribute(w, before)
+        if "homes" in w and w["minute"] == 1080:
+            families.share(w)
+            if "lab" in w:
+                lab.dynamics.ledger(w)
+        if "lab" in w:
+            if w["lab"]["flags"]["lifePlans"]:
+                lab.lifecourse.observe(w)
+            lab.bonds.finish(w, self.bridge)
+            if self.history:
+                self.history.journal.record(w, accounts)
+                self.history.archive.record(w)
+            w["lab"].pop("meetings", None)
+            lab.flush(w, self.history)
+        if self.history and w["minute"] % 60 == 0:
+            self.history.save(w)
         if checkpoint and w["tick"] % max(20, round(w["speed"] * 2)) == 0:
             self.save()
 
@@ -288,17 +612,35 @@ class World:
                     return
                 try:
                     self.clock.accrue(self.state)
-                    if not self.state["paused"]:
+                    if "jumpTo" in self.state:
+                        for _ in range(2):
+                            self.advance()
+                            if self.state["minute"] == self.state["jumpTo"]:
+                                del self.state["jumpTo"]
+                                self.save()
+                                break
+                        self.clock.at = self.clock.now()
+                        self.clock.pending = 0
+                    elif not self.state["paused"]:
                         # Lotes cortos para responder al editor incluso a un día por segundo.
                         self.clock.pending = min(
                             self.clock.pending, max(2, self.state["speed"] * 0.25)
                         )
-                        for _ in range(min(16, int(self.clock.pending))):
+                        for _ in range(
+                            min(
+                                2 if "regions" in self.state else 16,
+                                int(self.clock.pending),
+                            )
+                        ):
                             self.advance()
                             self.clock.pending -= 1
                         self.clock.accrue(self.state)
                     self.error = None
-                    delay = self.clock.delay(self.state)
+                    delay = (
+                        0.002
+                        if "jumpTo" in self.state
+                        else self.clock.delay(self.state)
+                    )
                 except (OSError, RuntimeError, ValueError) as e:
                     self.error = str(e)
                     self.bridge.close()
@@ -312,11 +654,17 @@ class World:
         with self.lock:
             if command is not None:
                 self.edit(command)
-            return dict(deepcopy(self.state), error=self.error)
+                self.revision += 1
+                if self.history:
+                    self.history.save(self.state, "edicion", command)
+            return dict(deepcopy(self.state), error=self.error, capacity=self.capacity)
 
     def close(self):
         self.stop.set()
         self.clock.changed.set()
         with self.lock:
             self.save()
+            if self.history:
+                self.history.save(self.state, "fin")
+                self.history.db.close()
             self.bridge.close()

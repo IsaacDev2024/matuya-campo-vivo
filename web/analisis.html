@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matuya · Observatorio</title><link rel="icon" href="data:,"><link rel="stylesheet" href="analisis.css">
+</head><body>
+<header><div><a href="campo.html" class="brand">Matuya</a><span class="sub">Observatorio</span><a href="generaciones.html">Generaciones ↗</a><a href="vida-red.html">Red de vida ↗</a><a class="back" href="campo.html">↖ Volver al mapa</a><button id="export" disabled>Descargar CSV ↓</button></div></header>
+<main>
+<div class="line intro"><div><small>CONDUCTA Y TERRITORIO</small><h1>Vida del pueblo</h1></div><div class="line"><span id="clock"></span><button id="refresh">Actualizar</button></div></div>
+<div class="line filters">
+<label>Zona<select id="zone"><option value="">Todo el pueblo</option><option value="0">Casco urbano</option><option value="1">Área rural</option></select></label>
+<label>Tierra del hogar<select id="land"><option value="">Todos los hogares</option><option value="0">Sin títulos</option><option value="1">Una parcela</option><option value="2">Varias parcelas</option></select></label>
+<label>Periodo<select id="period"><option>7</option><option selected>30</option><option>90</option></select></label>
+<label>Momento<select id="day"><option value="">Ahora</option></select></label>
+<button id="reset">Restablecer</button>
+</div>
+<p id="note" role="status">Consultando el mundo…</p>
+<div id="content" hidden>
+<div id="cards"></div>
+<div class="layout">
+<section><div class="line"><h2 id="title">Evolución</h2><select id="metric" aria-label="Indicador"></select></div>
+<div class="legend"><span>Selección</span><span>Pueblo</span><span id="third">Hogar</span><span id="fourth">Persona</span></div>
+<div id="chart"></div><div id="readout"></div><p class="hint" id="comparison"></p></section>
+<section><h2 id="distribution">Actividad actual</h2><div id="bars"></div><p id="barNote" class="hint"></p></section>
+</div>
+<section id="segments"><div class="line"><h2>Comparar grupos</h2><select id="group" aria-label="Agrupación"><option value="land">Por tenencia</option><option value="zone">Por zona</option></select></div><div class="scroll" id="summary"></div></section>
+<div class="layout detail">
+<section><div class="line"><h2>Hogares</h2><select id="sort" aria-label="Orden de hogares"><option value="gap">Mayor faltante</option><option value="stress">Mayor estrés</option><option value="cash">Menor saldo</option><option value="work">Mayor carga</option><option value="id">Número de hogar</option></select></div>
+<div id="homes" class="scroll"></div></section>
+<section><div class="line"><h2 id="family"></h2><select id="home" aria-label="Hogar"></select></div><p id="houseInfo"></p>
+<div id="members"></div><div id="person"></div></section></div>
+<div id="extended" hidden>
+<div class="layout"><section><h2 id="ego">Red personal</h2><div id="net"></div><div id="relations"></div><p class="hint">Azul · hogar u origen familiar. Verde · amistad por encuentros. Naranja · conflicto. Gris · contacto. Selecciona un nodo para explorar su red. Los filtros se restablecen al cambiar de persona.</p></section>
+<section><h2>Generaciones</h2><p id="censusD" class="hint"></p><div id="ageChart"></div><p class="hint">Agentes adultos frente a la ECV 2025 de Bolívar, centros poblados y rural disperso. Referencia ponderada de quienes se reconocen campesinos. Las edades dentro de los grupos son sintéticas.</p><p id="socialD" class="hint"></p></section></div>
+<section><div class="line"><h2>Movilidad de los hogares</h2><a href="history/movilidad.csv">Movilidad ↓</a><a href="history/patrimonio.csv">Patrimonio ↓</a></div><p class="hint" id="changes"></p><div class="scroll" id="trajectory"></div><p class="hint">El saldo neto por residente suma dinero y cuentas por cobrar, resta deudas y divide entre todos los integrantes. Se compara con el 60 % de la mediana local. Es un indicador de liquidez experimental. El patrimonio incluye tierra, cercas y ampliaciones a costo de referencia. Q1 y Q5 representan los extremos inferior y superior de la distribución.</p></section>
+<section style="margin:16px 0"><div class="line"><h2>Ensayo del subsidio de cuidado</h2><select id="effectGroup" aria-label="Grupo para políticas"></select></div><p class="hint">Diferencia media por hogar entre recibir y no recibir el apoyo en copias emparejadas, de las 03 h a las 18 h 15. Más y menos saldo cuentan hogares. El gasto total en UM corresponde al pueblo. Actualiza para incorporar réplicas terminadas.</p><div class="scroll" id="policyTable"></div></section>
+</div>
+<section id="events" hidden><h2>Decisiones recientes</h2><div id="log"></div></section>
+<section id="trials" hidden>
+<div class="line"><h2>Experimento de avisos</h2><select id="trialGroup" aria-label="Grupo experimental"></select></div>
+<p class="hint">Tres semillas · Siete días por variante · Comparación independiente de los filtros del pueblo. La mediana de respuesta con avisos mejoró en dos semillas y se mantuvo en una. El P90 y el número de incidentes sin verificar no cambiaron frente a la observación individual.</p>
+<div id="trialTable" class="scroll"></div>
+<p class="hint">Las demoras se calculan sobre incidentes reales verificados. Solo se muestran grupos y semillas con casos comparables. Ningún incidente emparejado tenía titular de vivienda rural. Las parcelas comunales se contabilizan aparte.</p>
+<p id="base" class="hint"></p></section>
+<details><summary>Cómo interpretar los datos</summary>
+<p>Ahora muestra la instantánea solicitada. Actualizar toma otra muestra. Las curvas son cortes diarios a las 18 h y excluyen el día en curso hasta que exista el corte. El periodo se mide en días simulados. Selecciona un punto para examinar ese día. Se utiliza la última sesión con cortes diarios, sin unir reinicios distintos.</p>
+<p>El saldo por persona, estrés, hambre y trabajo se promedian entre integrantes del registro laboral. Para ver los demás agentes BESA, abre Generaciones. La carga suma cuidado y tareas domésticas del día. El faltante es la media de kg sin cubrir por hogar al último cierre alimentario. El saldo familiar suma las UM de los agentes del hogar. El Gini mide desigualdad entre saldos familiares, de 0 a 1. La zona usa la ubicación actual de cada vivienda. La tenencia usa los títulos de cada corte. Los grupos pueden cambiar de composición.</p>
+<p>Las emociones y el estrés son estados del modelo. Una asociación entre series no demuestra causalidad. Un guion indica datos ausentes. Los vínculos familiares y las acciones detalladas solo se muestran cuando están registrados. El CSV contiene todas las series visibles, los tamaños de la selección y los identificadores sintéticos.</p>
+</details></div></main>
+<script type="module" src="analisis.js"></script></body></html>

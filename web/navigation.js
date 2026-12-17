@@ -1,0 +1,251 @@
+import {mapTouch,walkStick} from './tactil.js'
+import * as T from 'three'
+const $=id=>document.getElementById(id)
+const v=(...p)=>new T.Vector3(...p)
+const clamp=T.MathUtils.clamp
+
+// Una referencia común en el suelo. El modo a pie separa la mirada del desplazamiento.
+export function navigation(plan,controls,canvas,change,cancel,world,physics){
+ const lens=new T.PerspectiveCamera(56,1,.055,650)
+ lens.up.copy(plan.up)
+ const t=controls.target,held=new Map(),pointers=new Map()
+ const blocked=physics.hit
+ const pan=controls.panSpeed,turn=controls.rotateSpeed
+ let travel=1,look=1
+ for(const id of ['invertTravel','invertLook']){
+   const box=$(id),key='campo.'+id
+   try{box.checked=localStorage.getItem(key)!=='off'}catch{}
+   function apply(){
+     const sign=box.checked?-1:1
+     if(id==='invertTravel'){travel=sign;controls.panSpeed=pan*sign}
+     else{look=sign;controls.rotateSpeed=turn*sign}
+   }
+   box.onchange=()=>{apply();try{localStorage.setItem(key,box.checked?'on':'off')}catch{}}
+   apply()
+ }
+ const resetMap=mapTouch(canvas,plan,controls,cancel,zoom)
+ const stick=walkStick($('stick'),move)
+ // Dejar el botón derecho a OrbitControls para rotar de forma explícita.
+ controls.mouseButtons.LEFT=-1
+ controls.touches.ONE=controls.touches.TWO=-1
+ canvas.addEventListener('pointerdown',e=>{
+   const touch=e.pointerType==='touch'
+   controls.panSpeed=pan*(touch?1:travel)
+   controls.rotateSpeed=turn*(touch?.65:look)
+ },true)
+ let grounded=true,until=0
+ const indicator=$('contact')
+ let height=0,vz=0,running=false,phase=0,moved=false
+ function jump(){
+   if(mode==='walk'&&grounded){vz=4.6;grounded=false}
+ }
+ function land(){height=vz=0;grounded=true}
+ function free(){
+   land()
+   if(world.town){
+     const edge=world.town.half-6
+     t.x=clamp(t.x,-edge,edge);t.y=clamp(t.y,-edge,edge)
+   }
+   if(!blocked(t.x,t.y,0))return
+   for(let r=.25;r<=7;r+=.25)for(let i=0;i<16;i++){
+     const x=t.x+Math.sin(i*Math.PI/8)*r,y=t.y-Math.cos(i*Math.PI/8)*r
+     if(!blocked(x,y,0)){t.set(x,y,0);return}
+   }
+ }
+ $('jump').onclick=jump
+ window.addEventListener('keydown',e=>{
+   if(mode!=='walk'||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return
+   if(e.key==='Shift')running=true
+   if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}
+ })
+ window.addEventListener('keyup',e=>{if(e.key==='Shift')running=false})
+ window.addEventListener('blur',()=>running=false)
+ canvas.addEventListener('click',e=>{
+   if(mode==='walk'&&e.pointerType!=='touch'&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement){
+     canvas.focus({preventScroll:true})
+     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+   }
+ })
+ document.addEventListener('mousemove',e=>{
+   if(mode==='walk'&&document.pointerLockElement===canvas)rotate(e.movementX*.0024,-e.movementY*.0024)
+ })
+ let mode='plan',yaw=0,pitch=-.09
+ function resize(){
+   lens.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight)
+   lens.updateProjectionMatrix()
+ }
+ function walk(){
+   lens.position.copy(t);lens.position.z=1.03+height+(moved&&!height?.015*Math.sin(phase):0)
+   canvas.dataset.walk=[t.x,t.y,height].map(x=>x.toFixed(3)).join(',')
+   lens.lookAt(lens.position.clone().add(v(Math.sin(yaw),Math.cos(yaw),Math.tan(pitch))))
+ }
+ function set(next){
+   if(next===mode)return
+   cancel();held.clear();pointers.clear();resetMap();stick.reset()
+   const old=controls.object
+   const forward=old.getWorldDirection(v())
+   yaw=Math.atan2(forward.x,forward.y)
+   const span=mode==='plan'?32/plan.zoom:mode==='walk'?10:old.position.distanceTo(t)
+   mode=next
+   const strategic=mode==='plan',foot=mode==='walk'
+   $('cameraMode').value=next
+   $('foot').hidden=!foot
+   document.body.classList.toggle('walking',foot)
+   if(document.pointerLockElement===canvas)document.exitPointerLock()
+   if(foot){
+     canvas.focus({preventScroll:true})
+   }
+   running=false;land()
+   $('pad').hidden=!$('showPad').checked
+   controls.enabled=!foot
+   controls.object=strategic?plan:lens
+   controls.minDistance=strategic?0:1.7
+   controls.maxDistance=strategic?Infinity:230
+   controls.maxPolarAngle=strategic?1.18:1.52
+   controls.minPolarAngle=.02
+   controls.mouseButtons.LEFT=strategic?-1:T.MOUSE.ROTATE
+   controls.mouseButtons.RIGHT=strategic?T.MOUSE.ROTATE:T.MOUSE.PAN
+   controls.touches.ONE=strategic?-1:T.TOUCH.ROTATE
+   controls.touches.TWO=strategic?-1:T.TOUCH.DOLLY_PAN
+   lens.zoom=1;lens.fov=foot?72:56;resize()
+   if(foot){
+     pitch=-.09
+     t.addScaledVector(v(Math.sin(yaw),Math.cos(yaw),0),-4)
+     free();walk()
+   }else{
+     const dir=v(-Math.sin(yaw),-Math.cos(yaw),strategic?1.92:.64)
+     controls.object.position.copy(t).add(dir.setLength(strategic?300:clamp(span,6,48)))
+     if(strategic)plan.zoom=clamp(32/span,controls.minZoom,controls.maxZoom)
+     controls.object.updateProjectionMatrix();controls.update()
+   }
+   controls.object.updateMatrixWorld()
+   change(controls.object)
+ }
+ $('cameraMode').onchange=e=>set(e.target.value)
+ $('showPad').checked=false
+ $('showPad').onchange=()=>{$('pad').hidden=!$('showPad').checked}
+ $('showPad').onchange()
+ function zoom(factor){
+   if(mode==='walk'){
+     lens.fov=clamp(lens.fov/factor,35,90);resize()
+   }else if(mode==='orbit'){
+     lens.position.sub(t).multiplyScalar(1/factor).add(t);controls.update()
+   }else{
+     plan.zoom=clamp(plan.zoom*factor,controls.minZoom,controls.maxZoom)
+     plan.updateProjectionMatrix();controls.update()
+   }
+ }
+ function face(x,y,z){
+   if(mode!=='walk')return false
+   cancel();land()
+   canvas.focus({preventScroll:true})
+   // Preferir la vista frontal con línea de visión libre en calles estrechas.
+   for(const distance of [1.55,1.25,.88])for(const i of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6]){
+     const angle=i*Math.PI/6,s=Math.sin(angle),c=Math.cos(angle)
+     let clear=true
+     for(let d=distance;d>.18;d-=.09){
+       const px=x-s*d,py=y-c*d
+       if(blocked(px,py,0)||world.town&&Math.max(Math.abs(px),Math.abs(py))>world.town.half-6){clear=false;break}
+     }
+     if(clear){
+       yaw=angle;pitch=Math.atan2(z-1.03,distance)
+       t.set(x-s*distance,y-c*distance,0)
+       walk();return true
+     }
+   }
+   return false
+ }
+ function locate(x,y,span){
+   if(mode==='plan')return false
+   cancel()
+   t.set(x,y,0)
+   if(mode==='walk'){
+     canvas.focus({preventScroll:true});yaw=0;pitch=-.09;t.y-=Math.min(5,span/2);free();walk()
+   }else{
+     lens.position.copy(t).add(v(-Math.sin(yaw),-Math.cos(yaw),.75).setLength(clamp(span,4,210)))
+     controls.update()
+   }
+   return true
+ }
+ function rotate(a,b,sign=look){
+   a*=sign;b*=sign
+   if(mode==='walk'){yaw+=a;pitch=clamp(pitch+b,-1.37,1.37);return}
+   const cam=controls.object,off=cam.position.clone().sub(t),r=off.length()
+   const angle=Math.atan2(off.y,off.x)-a
+   const tilt=clamp(Math.acos(off.z/r)+b,controls.minPolarAngle,controls.maxPolarAngle)
+   cam.position.set(Math.cos(angle)*Math.sin(tilt),Math.sin(angle)*Math.sin(tilt),Math.cos(tilt)).multiplyScalar(r).add(t)
+ }
+ function move(dx,dy,seconds,sign=travel){
+   const cam=controls.object
+   const f=cam.getWorldDirection(v());f.z=0;f.normalize()
+   const velocity=mode==='walk'?(running?5.6:2.85):mode==='orbit'?Math.max(4,cam.position.distanceTo(t)*.6):18/plan.zoom
+   const delta=f.clone().cross(cam.up).multiplyScalar(dx).addScaledVector(f,dy).normalize().multiplyScalar(seconds*velocity*sign)
+   if(mode==='walk'){
+     const x=t.x,y=t.y
+     const obstacle=physics.move(t,delta.x,delta.y,height)
+     if(obstacle){
+       indicator.textContent='Paso bloqueado · '+obstacle
+       indicator.hidden=false;until=performance.now()+600
+     }
+     if(t.x!==x||t.y!==y){phase+=seconds*(running?15:10);moved=true}
+   }else{t.add(delta);cam.position.add(delta)}
+ }
+ const directions={w:[0,1],s:[0,-1],a:[-1,0],d:[1,0]}
+ function command(key,seconds){
+   if(directions[key])move(...directions[key],seconds,1)
+   else rotate((key==='right'?1:key==='left'?-1:0)*seconds*1.7,(key==='up'?1:key==='down'?-1:0)*seconds,1)
+ }
+ for(const button of $('pad').querySelectorAll('button')){
+   button.onpointerdown=e=>{
+     e.preventDefault();cancel();button.setPointerCapture(e.pointerId)
+     held.set(e.pointerId,button.dataset.move);command(button.dataset.move,.055)
+   }
+   button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>held.delete(e.pointerId)
+   button.onclick=e=>{if(e.detail===0)command(button.dataset.move,.12)}
+ }
+ function releaseTouch(){held.clear();pointers.clear();resetMap();stick.reset()}
+ window.addEventListener('blur',releaseTouch)
+ document.addEventListener('visibilitychange',releaseTouch)
+ canvas.addEventListener('pointerdown',e=>{
+   if(mode!=='walk'||document.pointerLockElement===canvas)return
+   canvas.focus({preventScroll:true})
+   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY])
+ })
+ canvas.addEventListener('pointermove',e=>{
+   const prev=pointers.get(e.pointerId)
+   if(!prev||mode!=='walk'||document.pointerLockElement===canvas)return
+   const dx=e.clientX-prev[0],dy=e.clientY-prev[1]
+   if(pointers.size===1){
+     if(e.pointerType==='touch'){
+       const sensitivity=2.6/Math.max(420,canvas.clientWidth)
+       rotate(dx*sensitivity,-dy*sensitivity,1)
+     }else rotate(-dx*.005,dy*.005)
+   }
+   else{
+     const [,other]=[...pointers].find(([id])=>id!==e.pointerId)
+     const distance=(x,y)=>Math.max(8,Math.hypot(x-other[0],y-other[1]))
+     zoom(distance(e.clientX,e.clientY)/distance(...prev))
+   }
+   pointers.set(e.pointerId,[e.clientX,e.clientY])
+ })
+ for(const type of ['pointercancel','pointerup','lostpointercapture'])canvas.addEventListener(type,e=>pointers.delete(e.pointerId))
+ canvas.addEventListener('wheel',e=>{if(mode==='walk'){e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}},{passive:false})
+ function recover(){
+   if(mode==='walk'&&blocked(t.x,t.y,height).startsWith('Cerca'))free()
+ }
+ return {set,zoom,face,locate,resize,move,recover,frame(dt){
+   for(const key of held.values())command(key,dt/1000)
+   if(mode==='walk'){
+     if(performance.now()>until)indicator.hidden=true
+     const seconds=Math.min(.1,dt*.001)
+     stick.frame(seconds)
+     const next=height+vz*seconds-6*seconds*seconds
+     vz-=12*seconds
+     height=physics.vertical(t.x,t.y,height,next)
+     grounded=next<height||height===0
+     if(grounded||height<next)vz=0
+     walk();moved=false
+   }
+   else controls.update()
+ }}
+}

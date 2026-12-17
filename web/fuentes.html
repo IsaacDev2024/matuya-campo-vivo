@@ -1,0 +1,159 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Fuentes · Matuya</title>
+<style>body{margin:auto;max-width:900px;padding:4vw;font:17px/1.6 system-ui;color:#233b33;background:#faf9f1;overflow-wrap:anywhere}
+h1,h2{font-family:Georgia;color:#174c39;line-height:1.2}h2{margin-top:2em;border-top:1px solid #acbbad;padding-top:1em}a{color:#126349}
+table{border-collapse:collapse;font-size:.88em}td,th{border:1px solid #b8c8be;padding:8px;text-align:left;vertical-align:top}th{background:#e3ecdf}code{font-size:.86em}</style>
+<a href="campo.html">Volver a Matuya</a><h1>Matuya · Fuentes y supuestos del escenario rural</h1>
+<p><strong>Versión 9 del estado · 16 de diciembre de 2026.</strong> Matuya es un laboratorio de hipótesis inspirado en María la Baja, Bolívar. Los hogares, saldos, turnos y votaciones son simulados. No se importaron microdatos de personas ni registros administrativos del distrito. No se deben interpretar las salidas como estimaciones municipales, pronósticos de producción o recomendaciones de riego.</p>
+<h2>Qué información entra al cálculo</h2>
+<table>
+<thead>
+<tr>
+<th>Origen</th>
+<th>Uso efectivo</th>
+<th>Alcance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TensioSim, geometría</td>
+<td>Coordenadas de los 13 polígonos centrales</td>
+<td>Copia verificada punto por punto</td>
+</tr>
+<tr>
+<td>TensioSim, agronomía</td>
+<td>Parámetros de ñame y arroz y adaptación de ecuaciones</td>
+<td>Herencia de software, sin validación independiente de los rendimientos</td>
+</tr>
+<tr>
+<td>ADR, DANE, publicaciones académicas y casos locales</td>
+<td>Selección de procesos, variables e indicadores</td>
+<td>Referencias conceptuales y contexto, sin ajuste estadístico</td>
+</tr>
+<tr>
+<td>Escenario Matuya</td>
+<td>Demografía, tiempo, precios, clima, agua, propiedad, costos y políticas</td>
+<td>Parámetros experimentales editables en el código o la interfaz</td>
+</tr>
+</tbody>
+</table>
+<h2>Insumos reproducibles de TensioSim</h2>
+<p>Se revisó la versión local de TensioSim en la revisión Git <code>803f12d6bcbdb7ff3303221c85d79d071cba7bfa</code>. Los dos archivos consultados estaban sin cambios locales.</p>
+<ul>
+<li><strong>T1 · Territorio.</strong> <code>assets/terrain/matuya.v1.json</code>, campo <code>zones[].polygon</code>. Coincide con los 13 polígonos de <code>web/matuya.json</code> y <code>web/campo.json</code>. El sistema es cartesiano local de imagen, sin CRS horizontal, elevación ni fecha de adquisición. La imagen original no está publicada. La transformación a coordenadas visuales se aplica en <code>campo/live.py</code> y <code>web/campo.js</code>. Los 32 lotes adicionales, casas, vías, río y edificios son representaciones sintéticas. No se deduce la superficie catastral del dibujo.</li>
+<li><strong>T2 · Producción.</strong> <code>lib/features/wellprod/domain/crop_growth_model.dart</code>, tipos CropType y CropParcel. SHA-256 del archivo consultado: <code>6724cbbe67d13fac40741f7e92bf7950adc609459df6c9c645c3634e81abfc19</code>. La adaptación en <code>campo/agro.py</code> y <code>campo/crops.json</code> simula una hectárea de cálculo por parcela. Ñame usa 210 días, 12.000 kg/ha potenciales y coeficiente 0,65. Arroz usa 135 días, 5.000 kg/ha y 0,95. La referencia a una tesis en comentarios del código no se verificó de forma independiente.</li>
+<li><strong>T3 · Extensiones.</strong> Maíz, plátano y fríjol usan perfiles de demostración. Las lluvias y la evapotranspiración se generan con la semilla 7819 más el día. Las alertas de plaga se disparan por reglas de humedad y edad o por edición. No se leen estaciones meteorológicas, sensores, precios SIPSA en vivo ni registros reales de plagas.</li>
+</ul>
+<h2>Fuentes institucionales y territoriales</h2>
+<p><strong>R1 · Agencia de Desarrollo Rural.</strong> <a href="https://www.adr.gov.co/wp-content/uploads/2026/04/DAT_MARIA_LA_BAJA.pdf#page=1">Ficha del distrito de adecuación de tierras de María la Baja, página 1</a>. La ficha identifica los embalses Matuya y Arroyo Hondo, la asociación administradora y un área neta de riego de 9.689 ha. Inspira el recurso compartido y la gestión de turnos en <code>rural.prepare</code>. El área y el número de beneficiarios del distrito no se extrapolan a los 45 lotes.</p>
+<p><strong>R2 · DANE.</strong> <a href="https://www.dane.gov.co/files/operaciones/ENUT/bol-ENUT-2024-2025-2.pdf">Encuesta Nacional de Uso del Tiempo, septiembre de 2024 a agosto de 2025, boletín técnico</a>. Véanse las tablas de participación en trabajo remunerado y no remunerado por dominio y sexo. El 93,4 % publicado para mujeres en centros poblados y rural disperso mide participación en trabajo no remunerado y actividades conexas. No mide horas de cuidado directo. Se registran por separado cuidado, cocina, huerta y trabajo agrícola familiar en <code>families.py</code> y <code>rural.py</code>. Las rotaciones del piloto no reproducen la distribución observada por sexo.</p>
+<p><strong>R3 · DANE y CASEN.</strong> <a href="https://www.dane.gov.co/files/investigaciones/notas-estadisticas-casen/doc-CASEN-CaracsociodemoCampesinadoCO.pdf#page=60">Caracterización sociodemográfica del campesinado colombiano, página 60</a>. Las categorías laborales motivan la distinción entre titularidad, trabajo familiar sin jornal y contratación remunerada. La asignación de 18 titulares no se estimó a partir de esta publicación.</p>
+<p><strong>R4 · DANE, SIPSA.</strong> <a href="https://agronet.gov.co/sites/default/files/2026-05/bol-SIPSASemanal-09may15may-2026.pdf#page=4">Boletín semanal de precios mayoristas, 9 al 15 de mayo de 2026, sección sobre comercialización</a>. Los ejemplos de negociación en finca y acopio, transporte y distribución de costos orientan el diseño de <code>rural.settle</code>. El caso de ahuyama comercializada en Santa Marta no permite inferir porcentajes del arroz o el ñame en Matuya.</p>
+<p><strong>R5 · Armada de Colombia.</strong> <a href="https://www.armada.mil.co/es/content/armada-colombia-comprometida-con-desarrollo-integral-los-campesinos-bolivar">Relato institucional del traslado de productores de Colú a mercados campesinos regionales</a>. Caso de María la Baja que ilustra la importancia del transporte para acceder a mercados. Sirve como ejemplo local, sin atribuir al municipio la frecuencia ni los costos del piloto.</p>
+<h2>Artículos y capítulos de investigación</h2>
+<p><strong>A1 · Bolívar Hernández, L. D. y López López, W. I. (2024).</strong> <a href="https://doi.org/10.7764/rts.100.107-119">Estudio de economía del cuidado con mujeres rurales de Boyacá</a>. Revista de Trabajo Social, 100, 107–119. <a href="https://revistatrabajosocial.uc.cl/index.php/RTS/article/view/80462">Ficha editorial</a>. Orienta la separación entre valoración del tiempo y pago efectivo. Boyacá es un contexto comparativo. La tarifa de 0,5 UM/h es hipotética.</p>
+<p><strong>A2 · Moreno Henao, J. M. y Osorio Varón, J. A. (2018).</strong> <a href="https://revistas.ut.edu.co/index.php/agroforesteria/article/view/1342">Balance económico de la agricultura familiar cafetera en Chaparral, Tolima</a>. Revista Agroforestería Neotropical, 1(7), 38–48. Su análisis de seis sistemas diversificados motiva la inclusión de autoconsumo y trabajo familiar. No se transfieren rendimientos cafeteros a Bolívar.</p>
+<p><strong>A3 · Luna-Galván, M.</strong> <a href="https://biblioteca-repositorio.clacso.edu.ar/bitstream/CLACSO/171218/1/Innovacion-ambiental.pdf#page=256">Capítulo 11 sobre acaparamiento de tierras y conflictos socioambientales en Montes de María</a>, <a href="https://doi.org/10.21892/978-958-5547-65-0.11">DOI del capítulo</a>. Casos de María la Baja y Ovejas. Aporta contexto sobre desigualdad de acceso a tierra y agua. El modelo distingue propiedad individual y uso comunal. No simula desplazamiento, despojo histórico ni títulos jurídicos reales.</p>
+<h2>Registro de decisiones del modelo</h2>
+<p>Todos los valores siguientes son supuestos de trabajo. UM representa una unidad monetaria ficticia sin conversión a pesos.</p>
+<table>
+<thead>
+<tr>
+<th>Módulo</th>
+<th>Regla inicial</th>
+<th>Referencia conceptual</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>land.py</code></td>
+<td>27 parcelas privadas, 18 comunales, 18 titulares y 32 agentes sin tierra. 4 UM por jornal y 80 u 8 UM de saldo inicial</td>
+<td>R3, A3</td>
+</tr>
+<tr>
+<td><code>families.py</code></td>
+<td>300 agentes y 150 familiares adicionales en 120 hogares del escenario ampliado. Cuidado diario de 300, 180, 90 o 45 minutos por edad infantil y 120 por mayor con apoyo. Bloques de 120 minutos. Reparto del 50 % de ingresos</td>
+<td>R2, A1</td>
+</tr>
+<tr>
+<td><code>rural.prepare</code> y <code>Live.java</code></td>
+<td>45 minutos de cocina y 30 de huerta por hogar. Prioridad al cuidado y las emergencias. El trabajo doméstico se cuenta al llegar al hogar</td>
+<td>R2, A1, A2</td>
+</tr>
+<tr>
+<td><code>rural.pantry</code></td>
+<td>El patio aporta hasta 0,9 o 1,5 kg según lluvia y trabajo. La ración de 3 kg equivale a una unidad de inventario experimental, sin interpretación nutricional. Menores de 12 años consumen media ración</td>
+<td>A2</td>
+</tr>
+<tr>
+<td><code>rural.prepare</code> y <code>live.py</code></td>
+<td>Capacidad de 40 turnos, 28 disponibles al inicio y tope diario de 12. Recarga redondeada de 0,8 por mm de lluvia. Se alternan veredas dando prioridad a los lotes más secos. Un turno añade 25 puntos de agua</td>
+<td>R1</td>
+</tr>
+<tr>
+<td><code>rural.vote</code></td>
+<td>Un voto por hogar habitado cada siete días. Menos de 6 UM por adulto o faltante alimentario favorecen finca. Con solidaridad mínima de 0,3 y distancia visual mayor a 22 o lluvia mayor a 10 mm se favorece acopio. En otro caso se favorece mercado. Los empates siguen el orden finca, mercado, acopio</td>
+<td>R4, R5. La votación es un diseño experimental</td>
+</tr>
+<tr>
+<td><code>rural.settle</code></td>
+<td>Costos sobre ventas privadas después de impuestos de 23 %, 8 % y 12 % en finca, mercado y acopio. Con lluvia superior a 10 mm se suman 1, 18 y 4 puntos. Merma diaria de plátano 4 %, ñame 0,8 %, arroz y maíz 0,2 %, fríjol 0,3 %</td>
+<td>R4, R5</td>
+</tr>
+<tr>
+<td><code>society.py</code></td>
+<td>Siete días de reserva, demanda base de 80 kg por producto, impuesto del 5 % y compras públicas hasta el 30 % de la oferta sujetas a presupuesto y almacenamiento</td>
+<td>Reglas experimentales. No representan una obligación legal</td>
+</tr>
+</tbody>
+</table>
+<h2>Cómo interpretar una prueba</h2>
+<p>Guarda la versión del código, el estado inicial, el día, las políticas y cada edición. Compara copias del mismo mundo. Revisa por hogar la identidad entre necesidad, huerta, entrega comunitaria y faltante. Contrasta la distribución del tiempo por persona, no solo el total. La merma se descuenta antes del cierre y los costos privados antes del reparto. Los contadores del módulo rural comienzan al migrar la partida.</p>
+<p>Para calibrar el escenario serían necesarios registros autorizados de turnos y caudales, calendarios agrícolas, diarios de uso del tiempo, precios en finca y destino, fletes y pérdidas por cultivo. La evidencia territorial, los artículos y la simulación representan niveles distintos de información. No se atribuyen relaciones causales a las cifras simuladas.</p>
+<h2>Versión 8 · Bienestar, salud, educación y vida social</h2>
+<p><strong>R6 · DANE.</strong> <a href="https://www.dane.gov.co/files/operaciones/ECV/cp-ECV-2025.pdf">Encuesta Nacional de Calidad de Vida 2025, comunicado de resultados</a>. Se toma la distinción entre asistencia escolar y otros componentes de calidad de vida. El modelo presenta varias dimensiones por separado. Los resultados nacionales no se usan como tasas de María la Baja.</p>
+<p><strong>R7 · DANE.</strong> <a href="https://sitios.dane.gov.co/enut_dashboard/">Tablero de uso del tiempo ENUT, categorías de actividades</a>. Motiva distinguir deporte, vida social y tiempo doméstico. Las horas del visor suman minutos de las personas que llegaron a cada actividad. No miden la duración de apertura de cada edificio.</p>
+<p><strong>R8 · Ministerio del Interior, 27 de marzo de 2026.</strong> <a href="https://www.mininterior.gov.co/noticias/comunicado-oficial/">Comunicado sobre pluralidad religiosa</a>. Referencia contextual para ofrecer opciones independientes de participación. Ninguna opción representa una medición de las creencias de habitantes reales.</p>
+<p>Las reglas de <code>campo/community.py</code> y <code>campo/Live.java</code> son experimentales. El día 1 equivale a lunes. De lunes a viernes todos los residentes de 5 a 17 años tienen clase de 07:00 a 12:00 por defecto. Si se limitan los cupos se priorizan ausencias previas. Las citas disponibles se asignan a las 08:30 a agentes libres según la antigüedad del turno. Se completan al acumular 30 minutos de presencia. El plazo inicial de 0 a 13 días y el siguiente de 21 días son un ejercicio de capacidad de servicio, sin interpretación médica. No se modelan enfermedades reales ni eficacia de tratamientos.</p>
+<p>Por las tardes hay rotación recreativa y formación sabatina. El domingo se puede optar individualmente por un encuentro religioso, una reunión vecinal o tiempo libre en casa. La distribución inicial se alterna por identificador. La coincidencia efectiva cada 30 minutos en una actividad compartida incrementa la confianza en 0,005, con el mismo criterio para las reuniones religiosas y laicas. El sueño, los faltantes alimentarios y la atención familiar se reportan sin combinarlos en una puntuación clínica ni de bienestar validada.</p>
+<h2>Versión 9 · Consumo y comercio minorista</h2>
+<p>El circuito de la plaza se inspira en R4 y R5 y en la distinción entre autoconsumo y venta de A2. Los valores que siguen son escenarios sintéticos. Ninguna cifra es una cotización de SIPSA ni una referencia nutricional.</p>
+<ul>
+<li>De cada cosecha privada, el hogar titular recibe 25 % y la vereda 75 %. Una cosecha comunal ingresa completa a la vereda. El inventario previo a la migración permanece en su lugar.</li>
+<li>A las 17:00 se calcula la demanda en kg equivalentes. Los básicos representan el 90 %, los huevos el 4 %, la leche el 5 % y el aceite el 1 %. La huerta y la despensa cubren básicos primero. Luego intervienen la distribución comunitaria, el apoyo público existente y la plaza minorista.</li>
+<li>El mercado comienza con 1.200 UM de capital independiente y sin mercancía. Las familias pueden vender lo que excede la reserva elegida, inicialmente dos días de básicos. La plaza rota el orden de compra, admite hasta 200 kg por producto en esta etapa y paga a los adultos del hogar en partes iguales. También puede comprar existencias comunitarias por encima de la reserva de siete días para cubrir faltantes locales.</li>
+<li>La plaza aparta primero los básicos demandados y ofrece el excedente a un mayorista externo con un máximo de 40 kg por cultivo multiplicado por el factor de demanda y una prima del 5 %. Las veredas conservan su canal mayorista independiente. Las cuentas de la plaza excluyen las ventas que las veredas realizan por su cuenta.</li>
+<li>Se piden al exterior los complementos y el maíz necesario para cubrir básicos faltantes. Los costos base de huevos, leche y aceite son 1,8, 1,2 y 3,2 UM por kg equivalente. El transporte añade 5 % o 20 % si la lluvia supera 10 mm. En ese caso solo llega el 60 % de la capacidad del camión. El pedido se reduce proporcionalmente si faltan fondos o capacidad. El límite inicial es 100 kg y el margen comercial es 15 %.</li>
+<li>La familia paga proporcionalmente al saldo de sus adultos. Se compran básicos en orden de precio y después huevos, leche y aceite. Ante escasez se asignan cupos proporcionales. Los cupos no comprados permanecen en bodega sin segunda ronda. Las mermas diarias de huevos, leche y aceite son 1 %, 8 % y 0,1 %. Los demás productos siguen las tasas del módulo rural.</li>
+<li>Los intercambios se liquidan en un cierre diario, sin simular desplazamientos individuales al comercio. Las decisiones corresponden a reglas del hogar y del mercado. No hay crédito, deuda, cambio de moneda ni transporte físico minuto a minuto.</li>
+</ul>
+<h3>Cómo leer los archivos</h3>
+<p>En <strong>Explorar → Mercado</strong> se encuentran los CSV del último mes simulado. También se pueden solicitar rangos con los parámetros desde y hasta de la API. La unidad física es el kg equivalente. Los cálculos conservan decimales aunque el panel redondee.</p>
+<table>
+<thead>
+<tr>
+<th>Archivo</th>
+<th>Interpretación</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>transacciones</td>
+<td>Una fila por movimiento de la plaza. Parte indica el hogar en family y retail, el índice de vereda en village y cero para exterior y merma. El importe siempre es positivo o cero.</td>
+</tr>
+<tr>
+<td>mercado</td>
+<td>Por producto, el inventario final es el inicial más compras familiares, comunitarias e importaciones, menos ventas internas, exportaciones y merma.</td>
+</tr>
+<tr>
+<td>canastas</td>
+<td>Por hogar, la necesidad es la suma de consumo propio, huerta, entrega comunitaria, compra y faltantes. La falta de presupuesto se mide sobre el cupo disponible.</td>
+</tr>
+<tr>
+<td>caja</td>
+<td>El saldo final es el inicial más ventas y exportaciones, menos pagos a familias, veredas y proveedores externos. La variación de caja no equivale al beneficio contable.</td>
+</tr>
+</tbody>
+</table>
+<p>En el CSV histórico de hogares, entregado_kg incluye desde la versión 9 el consumo propio y las compras además de la entrega comunitaria. El campo huerta_kg continúa separado. El nuevo CSV de canastas desglosa cada componente. Para distinguir versiones consulta el evento de inicio de sesión.</p></html>

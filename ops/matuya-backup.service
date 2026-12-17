@@ -1,0 +1,7 @@
+[Unit]
+Description=Copia local del mundo de Matuya
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/matuya-backup

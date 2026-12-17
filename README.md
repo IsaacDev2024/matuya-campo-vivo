@@ -1,10 +1,42 @@
 # Matuya · Campo vivo
 
+[Movilidad BESA y seguimiento de personas](campo/MOVILIDAD.md) · [Paseo diurno en 3D](https://141.148.183.105/paseo.html)
+
+[Habitantes 3D y recorrido en primera persona](campo/RECORRIDO_3D.md) · Modelos, controles, interacción y límites.
+
+[Vínculos, memoria y acuerdos BESA](campo/VINCULOS.md) · Desarrollo infantil, círculos, vocaciones, especialidades y formación de hogares.
+
+[Cómo funciona la sociedad de Matuya](campo/MODELO_SOCIAL.md) · Población, decisiones, instituciones y migración a un agente BESA por persona.
+
+[Campo · simulación en vivo](https://141.148.183.105/campo.html) · [Operación del servidor](campo/DINAMICA.md)
+
+[Generaciones y archivo 3D](https://141.148.183.105/generaciones.html) · [Ciclo de vida, aprendizaje y límites](campo/GENERACIONES.md)
+
+[Red de vida](https://141.148.183.105/vida-red.html) · [Guía de auditoría individual y familiar](campo/RED-DE-VIDA.md)
+
+[Laboratorio social](campo/DINAMICA.md) · Demografía, redes, patrimonio, subsidios y calibración ECV 2025.
+
+[Observatorio de comportamiento](https://141.148.183.105/analisis.html) · [Indicadores, resultados de las tres semillas y límites](campo/OBSERVATORIO.md)
+
+[Laboratorio de realismo](campo/REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.
+
 Simulación agrícola 3D con agentes BESA y reloj ajustable. Los campesinos inspeccionan parcelas, responden a alertas, riegan, cosechan y descansan. El mundo se guarda localmente y continúa mientras el servidor permanezca activo.
 
-![Campo vivo](campo/Vivo.png)
+En la pestaña **Sociedad** puedes experimentar con el mercado, las compras públicas y la ayuda entre comunidades. Consulta el [modelo económico y los resultados de cuatro escenarios](campo/SOCIEDAD.md).
 
-## Instalación
+![Territorio de Matuya](campo/Territorio.png)
+
+Consulta [fuentes de datos, artículos y supuestos](campo/FUENTES.md) o abre **Vereda → Fuentes y supuestos** dentro del simulador.
+
+Consulta [tierras, dinero, emociones y cámaras](campo/PATRIMONIO.md).
+
+## Docker con 300 campesinos
+
+El escenario tiene [un pueblo, 270 parcelas y 120 hogares](campo/REGIONES.md). Consulta [familias, tenencia y economía del cuidado](campo/FAMILIAS.md).
+
+Desde esta carpeta ejecuta `docker compose up -d --build --wait` y abre [Campo vivo](http://127.0.0.1:8770/). El reloj sigue activo al cerrar el navegador. Consulta la [guía de operación](campo/DOCKER.md) para conectar por SSH, configurar la población y recuperar una partida.
+
+## Instalación local sin Docker
 
 Usa macOS o Linux con Bash, curl, tar, shasum, un JDK 21 o posterior y Python 3.12. Configura JAVA_HOME o pon javac y java en el PATH. Para los experimentos de Refugio y las pruebas completas también necesitas [uv](https://docs.astral.sh/uv/).
 
@@ -172,3 +204,7 @@ El script requiere Blender en segundo plano y se probó con 5.3. El servidor loc
 ## Licencia
 
 [MIT](LICENSE) para las contribuciones propias. Consulta las [atribuciones y dependencias](THIRD_PARTY.md).
+
+Consulta la [guía de vida comunitaria, datos y mejoras futuras](campo/OBSERVACION.md).
+
+El [mercado familiar y sus reglas](campo/FUENTES.md) se consulta en **Explorar → Mercado**. Las [pruebas de capacidad](campo/OBSERVACION.md) incluyen mundos experimentales de hasta 150 agentes.

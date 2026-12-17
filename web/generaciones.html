@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generaciones · Matuya</title><link rel="icon" href="data:,"><link rel="stylesheet" href="analisis.css">
+<style>
+header a{font-size:13px}header>div{padding-block:10px}
+.panel{display:grid;grid-template-columns:1fr 1.15fr;gap:15px;margin:14px 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stats section{display:grid;gap:3px;padding:13px 18px}.stats strong{font:600 29px Georgia}
+#registry[hidden]{display:none}#band{background:#183f36;color:#fff}#band small{color:#ccecb7}
+#archive{color:#607660;background:#e5ecde;border-radius:10px;padding:13px;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#archive a,#detail a{color:#075d47;font-weight:bold;text-decoration:underline;text-underline-offset:3px}
+#archive a{margin-left:auto}
+#bars button,.legendRow{width:100%;border:none;border-radius:5px;display:grid;align-items:center;grid-template-columns:1fr 123px 1fr;gap:6px;text-align:center;font-size:13px;padding:7px 4px}
+#bars button.active,button.active{background:#e4efd6;font-weight:bold}
+.side{display:flex;align-items:center;gap:6px}.left{justify-content:flex-end}
+i{display:inline-block;border-radius:3px;height:16px;background:#288678}
+.right i{background:#c47837}.legendRow{color:var(--muted);font-size:12px;margin-top:10px}
+.legendRow span:first-child{text-align:right}.legendRow span:last-child{text-align:left}
+#detail{border-top:4px solid #09795d}#detail p,#events p{margin:8px 0}
+#detail button,#family button{padding:6px 9px;margin:3px 4px 2px 0;font-size:13px}
+#detail h2{font-size:27px;margin:3px 0}#detail h3{font-size:14px;margin:14px 0 5px}
+.track{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+input{padding:8px;border-radius:7px;border:1px solid #ccd8cf;color:inherit;font:inherit;max-width:130px}
+.list{max-height:360px;overflow:auto;margin-top:10px}
+.list button{width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);display:flex;gap:6px;font-size:13px}
+.list button b{min-width:48px}.list button span{margin-left:auto}
+#events{max-height:310px;overflow:auto}#events p{padding:8px 0;border-top:1px solid var(--line)}
+#events b{display:block;color:var(--green);font-size:12px}
+#group{margin:9px 0}
+#map[hidden]{display:none}#details{min-width:0}
+@media(max-width:850px){.panel{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}section{padding:12px}#archive a{margin:0}.list{max-height:190px}#bars button,.legendRow{grid-template-columns:1fr 104px 1fr;font-size:12px}h1{font-size:32px}.stats section{padding:10px}.line{gap:6px}#frame{max-width:100%}}
+#pulse{margin-top:14px}#dialogues{max-height:420px;overflow:auto}.panel>div{min-width:0}summary{cursor:pointer}#details{overflow-wrap:anywhere}</style><link rel="stylesheet" href="retratos.css?v=senderos3"><script type="importmap">{"imports":{"three":"./vendor/three.js","./personajes.js":"./personajes.js?v=senderos3","./retratos.js":"./retratos.js?v=senderos3"}}</script></head>
+<body>
+<header><div><a class="brand" href="campo.html">Matuya</a><span class="sub">Generaciones</span><a class="back" href="campo.html">Mapa en vivo</a><a href="vida-red.html">Red de vida</a><a href="analisis.html">Observatorio</a></div></header>
+<main>
+<div class="line intro"><div><small>HABITANTES Y FAMILIAS</small><h1>Generaciones</h1></div><div class="line"><b id="clock"></b><button id="now">Actualizar al presente</button></div></div>
+<div id="archive"><label for="frame">Archivo del pueblo</label><select id="frame" aria-label="Momento del pueblo"></select><button id="older">← Anterior</button><button id="newer">Siguiente →</button><a id="map" hidden>Explorar este corte en 3D ↗</a></div>
+<p id="note" role="status">Consultando el censo…</p>
+<div id="content" hidden>
+<div class="stats" id="totals"></div>
+<div class="line" id="registry" style="margin-top:12px;font-size:13px" hidden></div><section id="portraits" hidden></section><section id="pulse" hidden></section><div class="panel"><div>
+<section><div class="line"><h2>Etapas de vida</h2><button id="reset">Ver todos</button></div>
+<div class="legendRow"><span>Femenino</span><span>Edad</span><span>Masculino</span></div>
+<div id="bars"></div><p class="hint">Selecciona una etapa para filtrar el listado. Las barras representan todo el pueblo en el corte elegido.</p>
+<div class="line filters"><input id="term" type="search" placeholder="C1, R2, H14…" aria-label="Identificador o rol"><select id="sex" aria-label="Sexo"><option value="">Ambos sexos</option><option value="F">Femenino</option><option value="M">Masculino</option></select><select id="homes" aria-label="Hogar"></select></div>
+<div id="group"></div><div id="list" class="list"></div></section>
+</div>
+<div id="details"><section id="detail"></section>
+<section style="margin-top:14px"><h2>Diálogos BESA</h2><p class="hint">Últimos 80 intercambios almacenados hasta este corte. Abre uno para revisar las condiciones.</p><div id="dialogues"></div></section><section style="margin-top:14px"><h2>Historia personal</h2><p class="hint" id="before"></p><div id="events"></div></section></div></div>
+<details><summary>Cómo interpretar estos datos</summary><p>El sexo y los cumpleaños de los residentes iniciales son datos sintéticos. La categoría, la etapa de vida y el parentesco se presentan por separado. El modelo distingue dos valores de sexo y no representa la identidad de género.</p><p>Desde la migración cada habitante tiene un agente BESA. Los cortes anteriores conservan las rutinas previstas de familiares sin agente propio. R identifica a quien comenzó en el hogar y se conserva al adquirir el código laboral C. Los valores de necesidades son índices sintéticos de 0 a 100. Solo la respuesta de cuidado atendido suma un minuto. Las escenas históricas son de solo lectura y corresponden a instantes guardados.</p></details>
+</div></main><script type="module" src="generaciones.js?v=escuela4"></script></body></html>

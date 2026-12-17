@@ -1,0 +1,26 @@
+name: matuya
+services:
+  campo:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    read_only: true
+    tmpfs:
+      - /tmp:size=96m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      CAMPO_REALISM: "${CAMPO_REALISM:-0}"
+      CAMPO_EXPAND: "${CAMPO_EXPAND:-300}"
+      CAMPO_POPULATION: "${CAMPO_POPULATION:-50}"
+    ports:
+      - "127.0.0.1:${CAMPO_PORT:-8770}:8080"
+    volumes:
+      - mundo:/data
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  mundo:

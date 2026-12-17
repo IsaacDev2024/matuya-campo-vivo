@@ -43,7 +43,8 @@ public class Campo {
             structure.addBehavior("Recorrido");
             structure.bindGuard("Recorrido", Choose.class);
             farmers[i]=new Farmer(i,structure);
-            farmers[i].start();
+            // BESA espera con wait() sobre el agente. Evitar un signal() previo a la espera.
+                synchronized (farmers[i]) { farmers[i].start(); }
         }
         Gson gson = new Gson();
         Scanner input = new Scanner(System.in);

@@ -1,0 +1,168 @@
+import {Vector3} from 'three'
+
+const flags={avoidance:"Evasión peatonal (con caminos)",socialLife:"Desarrollo social",lifePlans:'Planes de vida',initiatives:'Metas y obras',workshops:'Talleres',council:'Liderazgo',demography:'Demografía',relations:'Conflictos',personality:'Personalidad',households:'Acuerdos de hogar',roads:'Rutas',commerce:'Compradores',credit:'Crédito',water:'Canales',climate:'Clima local',culture:'Calendario',migration:'Trabajo fuera',drought:'Sequía',closure:'Vía cerrada',crisis:'Crisis de precios'}
+const layers={
+ news:['Avisos','Dorado · señal   /   Turquesa · aviso recibido'],
+ contacts:['Contactos','Líneas desde la persona hasta sus contactos'],
+ care:['Cuidado','Naranja · pendiente   /   Verde · cubierto'],
+ cash:['Dinero','Azul · 10 UM o más   /   Naranja · menos de 10'],
+ water:['Agua','Azul · servicio   /   Rojo · sin servicio'],
+ land:['Tenencia','Oro · propia   /   Azul · arrendada   /   Verde · comunal'],
+ mood:['Emociones','Rojo · estrés > 54   /   Oro · alegría > 63   /   Verde · resto'],
+ health:['Salud','Rojo · reposo   /   Verde · sin reposo']
+}
+export function laboratory(boot,edit,show,look,canvas){
+ if(!boot.lab)return {update(){},frame(){},visible:()=>true}
+ const $=id=>document.getElementById(id)
+ const box=document.createElement('aside'),btn=document.createElement('button')
+ btn.textContent='Laboratorio';btn.id='labOpen';btn.setAttribute('aria-controls','labPanel')
+ $('resourceButton').before(btn)
+ box.id='labPanel'; box.hidden=true
+ document.querySelector('main').append(box)
+ box.innerHTML=`
+ <div class="line"><h2>Laboratorio</h2><button id="labExit">Cerrar</button></div>
+ <small id="labDate"></small>
+ <div class="grid"><select id="labLens" aria-label="Perspectiva"><option value="all">Investigador</option><option value="one">Individual</option></select>
+ <select id="layer" aria-label="Capa">${Object.entries(layers).map(([k,v])=>'<option value="'+k+'">'+v[0]+'</option>').join('')}</select></div>
+ <p id="labLegend"></p>
+ <div class="line"><select id="who" aria-label="Persona"></select><button id="locate">Enfocar</button><button id="residence">Casa</button><a id="bioLink" style="color:inherit">Red de vida ↗</a></div>
+ <p id="footStats"></p><p id="decision"></p><small id="memory"></small>
+ <div id="research">
+ <h3>Información</h3>
+ <select id="labMode"><option value="A">A · Global</option><option value="B">B · Observación propia</option><option value="C">C · Observación y avisos</option></select>
+ <p id="caseStats"></p><button id="inject">Señal incierta</button>
+ <details><summary>Población y territorio</summary><p id="lifeCounts"></p><button id="balance">Equilibrar residencias</button><button id="ages">Ajustar edades ECV</button><p>Solo en la copia inicial pausada. Cambios persistentes.</p></details>
+ <details open><summary>Escenario</summary><div id="labFlags">${Object.entries(flags).map(([k,v])=>'<label><input type="checkbox" id="flag-'+k+'"> '+v+'</label>').join('')}</div></details>
+ <details><summary>Agua y junta</summary>
+ <select id="allocation"><option value="turns">Turnos por tramo</option><option value="emergency">Emergencia</option><option value="current">Regla original</option></select>
+ <p id="service"></p><button id="vote">Convocar junta · obra de 18 UM</button></details>
+ <details><summary>Hogar y mercado</summary>
+ <p id="finances"></p><button id="leasePlot"></button><button id="extendHome"></button></details>
+ <details open><summary>Bitácora</summary><a href="history/decisiones.csv" download>Decisiones ↓</a> · <a href="history/laboratorio.csv" download>Hogares ↓</a><div id="labLog"></div></details></div>`
+ const sheet=document.createElement('canvas')
+ sheet.id='labMap';sheet.hidden=true
+ canvas.after(sheet)
+ const context=sheet.getContext('2d')
+ let w,i,f,byId,keys='',individual=false
+ const send=(key,value,extra={})=>edit({op:'lab',key,value,...extra})
+ btn.onclick=$('labExit').onclick=()=>{
+   box.hidden=!box.hidden;sheet.hidden=box.hidden
+   btn.setAttribute('aria-expanded',String(!box.hidden))
+   document.querySelector('main').classList.toggle('studying',!box.hidden)
+   show()
+ }
+ for(const id of ['labLens','layer','who'])$(id).onchange=show
+ $('labMode').onchange=e=>send('mode',e.target.value)
+ $('allocation').onchange=e=>send('policy',e.target.value)
+ for(const key in flags)$('flag-'+key).onchange=e=>send(key,e.target.checked)
+ for(const key of ['balance','ages'])$(key).onclick=()=>send(key,true)
+ $('vote').onclick=()=>send('proposal',true)
+ $('inject').onclick=()=>send('signal',i)
+ $('locate').onclick=()=>look(f.x,f.y,8)
+ $('residence').onclick=()=>look(f.homeX,f.homeY,9)
+ $('leasePlot').onclick=()=>send('lease',f.id,{plot:i,owner:w.plots[i].owner})
+ $('extendHome').onclick=()=>send('build',f.home)
+ const txt=(key,s)=>{$(key).textContent=s}
+ const visible=n=>!individual||w.lab.mode==='A'||w.lab.cases[n]?.source==='operador'||f?.reports?.includes(n)
+ function update(world,selected){
+   w=world;i=selected; individual=!box.hidden&&$('labLens').value==='one'
+   if(box.hidden)return
+   byId=new Map(w.farmers.map(a=>[a.id,a]))
+   const ids=[...byId.keys()].join()
+   if(keys!==ids){
+     keys=ids
+     const old=$('who').value
+     $('who').replaceChildren(...w.farmers.map(a=>new Option('C'+a.id,a.id)))
+     if(byId.has(+old))$('who').value=old
+   }
+   f=byId.get(+$('who').value)
+   if(!f){individual=false;txt('decision','Sin agentes activos');$('research').hidden=true;return}
+   $('bioLink').href='vida-red.html?id='+f.id+'&day='+w.day+'&minute='+w.minute
+   const l=w.lab,p=l.people[f.id],h=w.homes[f.home-1],z=w.plots[i],b=l.board
+   const flows=l.passages
+   txt('footStats',flows&&l.flags.avoidance&&l.flags.roads?
+    (individual?'':flows.outside+' en exterior · '+flows.running+' corriendo · '+flows.waiting+' esperando paso\n'+flows.detours+' desvíos · '+flows.waits+' esperas · '+flows.yields+' cesiones desde el paso '+flows.start)+
+    (f.passage?'\nC'+f.id+' · '+f.passage+' ante '+f.yieldTo:''):'Evasión peatonal inactiva')
+   txt('labDate',(l.calendar.name||'Inicio')+' · Semilla '+l.seed)
+   txt('labLegend',layers[$('layer').value][1]+(individual?' · Solo avisos y contactos personales':''))
+   for(const o of $('layer').options)o.disabled=individual&&!['news','contacts'].includes(o.value)
+   if(individual&&$('layer').selectedOptions[0].disabled)$('layer').value='news'
+   $('research').hidden=individual
+   txt('decision','C'+f.id+' · H'+f.home+' · '+(f.emotion||'Inicio')+'\n'+(f.action||'En espera')+(f.focus>=0?' en P'+(f.focus+1):'')+' · '+(f.reason||'Sin tarea')+'\n'+(f.alternatives||0)+' parcelas posibles'+(f.runnerUp>=0?' · Otra opción P'+(f.runnerUp+1):'')+'\n'+p.travel+' min de viaje · '+p.hours+' min domésticos acumulados')
+   txt('memory',(f.reports||[]).map(n=>{
+     const m=l.cases[n]?.known[f.id]
+     return 'P'+(n+1)+' · '+(m?.via?'vía C'+m.via+' desde C'+m.origin+' · '+Math.round(m.confidence*100)+'%':m?'observada':'aviso general')
+   }).join('\n')||'Sin señales conocidas')
+   if(individual)return
+   const d=l.dynamics
+   if(d){
+    txt('lifeCounts',d.births+' nacimientos · '+d.deaths+' fallecimientos · '+d.weddings+' matrimonios · '+d.swaps.length+' intercambios de residencia · '+Object.keys(d.tensions).length+' conflictos')
+    $('balance').disabled=!w.paused||w.tick!==l.started||!!d.swaps.length
+    $('ages').disabled=!w.paused||w.tick!==l.started||d.calibrated
+   }
+   $('labMode').value=l.mode;$('allocation').value=l.policy
+   for(const k in flags)$('flag-'+k).checked=l.flags[k]
+   txt('caseStats',Object.keys(l.cases).length+' abiertas · '+l.mail.length+' en tránsito · '+(l.counts.verificada||0)+' verificadas · '+(l.counts.falsa||0)+' falsas')
+   txt('inject','Simular falsa señal en P'+(i+1))
+   $('inject').disabled=z.alert||z.pest||z.crop==='empty'
+   txt('service',l.withoutWater+' hogares sin servicio\n'+l.segments.map((s,j)=>'T'+(j+1)+' · Estado '+Math.round(s.condition*100)+'% · '+s.served+' riegos').join('\n')+(b?'\nJunta D'+b.day+' · '+b.state+' · '+b.yes+' sí / '+b.no+' no':''))
+   $('vote').disabled=b?.state==='convocada'
+   txt('finances','H'+h.id+' · '+h.channel+' · Reserva '+h.reserveDays+' días\nDeuda '+h.debt.toFixed(2)+' UM · Vencida '+h.overdue.toFixed(2)+' UM\nPor cobrar '+h.receivable.toFixed(2)+' UM\n'+l.buyers.map(x=>x.name+' · '+Math.round(x.cash)+' UM · '+x.days+' días').join('\n')+'\nP'+(i+1)+(z.tenant?' arrendada a C'+z.tenant:z.owner?' de C'+z.owner:' comunal'))
+   txt('leasePlot','Arrendar P'+(i+1)+' a C'+f.id+' · 7 días · 6 UM')
+   $('leasePlot').disabled=!!z.tenant||!z.owner||z.owner===f.id||z.listed||f.cash<6
+   txt('extendHome','Ampliar H'+h.id+' · 25 UM')
+   $('extendHome').disabled=h.level>1
+   txt('labLog',l.events.slice(0,12).map(e=>'D'+e.day+' · '+Math.floor(e.minute/60)+'h'+String(e.minute%60).padStart(2,0)+' · '+e.text).join('\n'))
+ }
+ let last=-Infinity
+ function frame(camera){
+   if(box.hidden||!f||performance.now()-last<55)return
+   last=performance.now()
+   const W=canvas.clientWidth,H=canvas.clientHeight
+   if(sheet.width!==W||sheet.height!==H){sheet.width=W;sheet.height=H}
+   const ctx=context
+   ctx.clearRect(0,0,W,H)
+   const project=a=>{
+     const q=new Vector3(a.x,a.y,.9).project(camera)
+     return Math.abs(q.z)>1?null:[(1+q.x)*W/2,(1-q.y)*H/2]
+   }
+   const dot=(a,color,r=4)=>{
+     const point=project(a);if(!point)return
+     ctx.fillStyle=color;ctx.strokeStyle='#183b35';ctx.lineWidth=1.4
+     ctx.beginPath();ctx.arc(...point,r,0,7);ctx.fill();ctx.stroke()
+   }
+   const gold='#ffdf60',blue='#57c9ff',green='#9ae488',red='#ff765a',cyan='#60ffe2'
+   function link(a,b){
+     if(!a||!b)return
+     const x=project(a),y=project(b);if(!x||!y)return
+     ctx.beginPath();ctx.moveTo(...x);ctx.lineTo(...y);ctx.strokeStyle='#153c31';ctx.lineWidth=3;ctx.stroke()
+     ctx.strokeStyle=cyan;ctx.lineWidth=1.5;ctx.stroke();dot(b,cyan)
+   }
+   const layer=$('layer').value,l=w.lab
+   if(layer==='news')for(const c of Object.values(l.cases)){
+     if(!visible(c.plot))continue
+     const z=w.plots[c.plot]
+     dot(z,gold,7)
+     for(const [id,m] of Object.entries(c.known)){
+       if(m.until<w.tick||individual&&+id!==f.id)continue
+       link(m.via?byId.get(m.via):z,byId.get(+id))
+     }
+   }
+   if(layer==='contacts')for(const id of l.people[f.id].contacts)link(f,byId.get(id))
+   if(layer==='land')for(const z of w.plots){
+      if(!z.owner||z.owner===f.id||z.tenant===f.id)dot(z,z.tenant===f.id?blue:z.owner?gold:green)
+   }
+   for(const h of w.homes){
+     if(layer==='care')dot(h,h.provided<h.target?'#ff9c46':green)
+     if(layer==='water')dot(h,h.waterOK?blue:red)
+   }
+   for(const a of w.farmers){
+     if(layer==='health')dot(a,l.people[a.id].ill>w.day?red:green)
+     if(layer==='cash')dot(a,a.cash<10?'#ff9c46':blue)
+     if(layer==='mood')dot(a,a.stress>54?red:a.joy>63?gold:green)
+   }
+   if(l.flags.closure)link({x:-5,y:28},{x:5,y:28})
+   dot(f,'white',6)
+ }
+ return {update,frame,visible,get individual(){return individual}}
+}

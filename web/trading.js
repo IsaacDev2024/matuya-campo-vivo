@@ -1,0 +1,65 @@
+const $=id=>document.getElementById(id)
+const fmt=n=>(Math.abs(n)<.005?0:n).toLocaleString('es-CO',{maximumFractionDigits:2})
+const products={corn:'Maíz',rice:'Arroz',beans:'Fríjol',yam:'Ñame',banana:'Plátano',eggs:'Huevos',milk:'Leche',oil:'Aceite'}
+const sum=(rows,key)=>rows.reduce((n,row)=>n+row[key],0)
+const list=items=>Object.entries(items).filter(([,v])=>v>.00001).map(([k,v])=>products[k]+' '+fmt(v)+' kg').join(' · ')||'Sin existencias'
+
+export function receipt(home){
+ const box=$('shopping')
+ box.hidden=!home.pantry
+ if(!home.pantry)return
+ const r=home.receipt
+ $('pantryStock').textContent='Despensa · '+list(home.pantry)
+ $('receiptLines').textContent=r?[
+   'Ventas · '+fmt(r.sold)+' kg por '+fmt(r.earned)+' UM',
+   'Compras · '+fmt(r.purchased)+' kg por '+fmt(r.spent)+' UM',
+   ...(r.purchased?[list(r.items)]:[]),
+   'Faltó por escasez · '+fmt(r.unavailable)+' kg',
+   'Faltó por presupuesto · '+fmt(r.unaffordable)+' kg'
+ ].join('\n'):'Primer cierre pendiente'
+}
+export function marketPanel(boot,edit){
+ const section=$('shop')
+ section.hidden=!boot.shop
+ if(!boot.shop)return ()=>{}
+ for(const setting of ['reserve','markup','truck']){
+   $('shop-'+setting).onchange=e=>edit({op:'shop',setting,value:Number(e.target.value)})
+ }
+ let closed=-1
+ return w=>{
+   if($('socialPanel').hidden)return
+   const s=w.shop
+   for(const setting of ['reserve','markup','truck'])$('shop-'+setting).value=s[setting]
+   $('shopCash').textContent=fmt(s.cash)+' UM'
+   $('shopDay').textContent=s.day?'Cierre del día '+s.day:'Primer cierre a las 17:00'
+   $('shopStock').textContent=fmt(Object.values(s.stock).reduce((a,b)=>a+b,0))+' kg en bodega'
+   if(closed===s.day)return
+   closed=s.day
+   $('shopBalance').hidden=!s.day
+   if(!s.day)return
+   const f=Object.values(s.flows),q=s.summary
+   const rows=[
+     ['De familias',sum(f,'family'),-q.family],
+     ['De veredas',sum(f,'village'),-q.village],
+     ['Del exterior',sum(f,'imports'),-q.imports],
+     ['A familias',sum(f,'retail'),q.retail],
+     ['Al exterior',sum(f,'exports'),q.exports],
+     ['Merma',sum(f,'loss'),0]
+   ]
+   const table=(id,data)=>$(id).replaceChildren(...data.map(row=>{
+     const tr=document.createElement('tr')
+     for(const x of row){
+       const td=document.createElement('td')
+       td.textContent=typeof x==='number'?fmt(x):x
+       tr.append(td)
+     }
+     return tr
+   }))
+   table('cashFlow',rows)
+   const net=q.closing-q.opening
+   $('netFlow').textContent='Variación de caja · '+(net>0?'+':'')+fmt(net)+' UM'
+   table('stockFlow',Object.entries(s.flows).map(([k,v])=>[products[k],v.closing,v.price]))
+   const receipts=w.homes.map(h=>h.receipt).filter(Boolean)
+   $('gaps').textContent='Faltantes de las familias · '+fmt(sum(receipts,'unavailable'))+' kg por escasez y '+fmt(sum(receipts,'unaffordable'))+' kg por presupuesto.'
+ }
+}

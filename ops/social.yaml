@@ -1,0 +1,39 @@
+name: matuya-social
+services:
+  laboratorio:
+    build:
+      context: ..
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    read_only: true
+    tmpfs:
+      - /tmp:size=96m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "127.0.0.1:${SOCIAL_PORT:-8772}:8080"
+    environment:
+      CAMPO_EXPAND: "300"
+      CAMPO_REALISM: "1"
+      CAMPO_POPULATION: "50"
+    volumes:
+      - social:/data
+      - ${SOCIAL_RESULTS:?Indica la carpeta de resultados}:/results:ro
+  inicializar:
+    profiles: [setup]
+    build:
+      context: ..
+    read_only: true
+    network_mode: none
+    healthcheck:
+      disable: true
+    environment:
+      PYTHONPATH: /app
+    command: ["python", "/ops/initialize.py"]
+    volumes:
+      - social:/data
+      - ./initialize.py:/ops/initialize.py:ro
+      - ${SOCIAL_SNAPSHOT:?Indica una carpeta con world.json clasico}:/snapshot:ro
+volumes:
+  social:

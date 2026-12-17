@@ -1,26 +1,63 @@
 import BESA.Kernel.Agent.*;
 import BESA.Kernel.Agent.Event.*;
 import BESA.Kernel.System.AdmBESA;
-import com.google.gson.Gson;
+import com.google.gson.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** One BESA agent per active farmer. No priorities are computed by the viewer. */
+/** One BESA agent per resident. No priorities are computed by the viewer. */
 public class Live {
     static final Gson json = new Gson();
+    static final Gson output = new GsonBuilder().addSerializationExclusionStrategy(new ExclusionStrategy(){
+        public boolean shouldSkipClass(Class<?> type){return false;}
+        public boolean shouldSkipField(FieldAttributes field){
+            return field.getName().equals("last") || field.getName().equals("seen");
+        }
+    }).create();
     static class Plot {
+        int district,tenant;
         double x, y;
         String crop;
-        int version;
+        int version,community,owner,ownerHome;
+        boolean blocked, fenced;
+        double priceIndex;
         double growth;
         boolean alert, dry, urgent;
     }
     static class Mind extends StateBESA {
-        int id, goal = -1, visits, progress, focus = -1, revision;
+        transient Resident resident;
+        transient Care request;
+        String uid;
+        boolean invest; double budget, cash; int proposal=-1;
+        int district, id, goal = -1, visits, progress, focus = -1, revision;
+        transient Paths.Route route;
+        transient boolean placed;
+        String passage,yieldTo;
+        int waiting;
+        boolean stranded; int alternatives; int runnerUp=-1;
+        double[] winner, alternate;
+        boolean emergency;
+        String rule;
+        double helpX,helpY;
+        int helpHome;
         long[] last;
         int[] seen;
         double x,y,energy=90,hunger=12,fatigue=10,motivation=85,risk;
-        int knowledge, sleepMinutes;
+        double joy=45, stress=15, connection=48, relief;
+        String emotion="Calma", trigger="Inicio de jornada";
+        int knowledge, sleepMinutes, community, slot, titles, employer;
+        int[] reports,passes;
+        double curiosity, duty, resilience, friction;
+        boolean absent,limited,personal;
+        String assignment="";
+        double destX,destY;
+        boolean regional,careDuty;
+        int home,houseTask;
+        double meal,siteX,siteY;
+        String outing="";
+        double homeX,homeY;
+        boolean need;
+        double solidarity;
         boolean indoors;
         String task = "Esperando", action = "Libre", reason = "Sin cultivos";
         String effect = "";
@@ -28,14 +65,41 @@ public class Live {
     static class Perception extends DataBESA {
         Plot[] plots;
         long tick;
+        int price,fencePrice;
         int minute;
         boolean[] reserved;
+        int[] occupied;
+        boolean invest; double budget, cash;
+        int capacity, titles, employer;
+        int[] reports,passes;
+        double curiosity, duty, resilience, friction;
+        boolean absent,limited,personal;
+        String assignment="";
+        double destX,destY;
+        boolean regional,careDuty;
+        int home,houseTask;
+        double meal,siteX,siteY;
+        String outing="";
+        double homeX,homeY;
+        double helpX,helpY;
+        int helpHome;
+        boolean hasNeighbors;
+        int community;
+        boolean need;
+        double solidarity;
     }
+    static Paths roads;
     static class World {
+        boolean limited,personal,routing,avoidance;
+        double[][] walls;
         Plot[] plots;
         long tick;
+        int price,fencePrice;
         int minute;
         Mind[] farmers;
+        Resident[] residents;
+        boolean registryOnly;
+        Dialogue[] dialogues;
     }
     static final BlockingQueue<Mind> replies = new LinkedBlockingQueue<>();
 
@@ -44,12 +108,20 @@ public class Live {
             Mind m = (Mind)getAgent().getState();
             Perception p = (Perception)event.getData();
             decide(m,p);
+            if(m.request!=null){
+                Care c=m.request;
+                m.request=null;
+                c.answer=m.action.equals("Cuidando")?"atendido":m.task.equals("Cuidar")&&m.action.equals("Volviendo a casa")?"en camino":"aplazado";
+                deliver(c.sender,c);
+            }
             replies.add(m);
         }
 
         static final double STRIDE=.72, HOME_X=-7.62, HOME_Y=5.03;
 
         boolean walk(Mind m,double x,double y){
+            if(roads!=null)return roads.move(m,x,y);
+            m.route=null;
             double dx=x-m.x,dy=y-m.y,distance=Math.hypot(dx,dy);
             double fraction=distance>STRIDE ? STRIDE/distance : 1;
             m.x+=dx*fraction;
@@ -62,7 +134,7 @@ public class Live {
             m.progress=0;
             m.task=action;
             m.reason=reason;
-            if(goHome && walk(m,HOME_X,HOME_Y)){
+            if(goHome && walk(m,m.regional?m.homeX:HOME_X,m.regional?m.homeY:HOME_Y)){
                 m.action="Volviendo a casa";
                 m.energy=Math.max(0,m.energy-.07);
                 return;
@@ -73,21 +145,73 @@ public class Live {
             if(sleeping)m.sleepMinutes++;
             m.energy=Math.min(100,m.energy+(sleeping?.16:.05));
             if(action.equals("Desayunando") || action.equals("Almorzando") || action.equals("Cenando"))
-                m.hunger=Math.max(0,m.hunger-2);
+                m.hunger=Math.max(0,m.hunger-2*m.meal);
         }
 
         void plan(Mind m, Perception p) {
+            m.regional=p.regional;
+            m.meal=p.regional?p.meal:1;
+            m.homeX=p.homeX; m.homeY=p.homeY;
+            m.titles=p.titles;
+            m.employer=p.employer;
+            m.community=p.community;
+            m.need=p.need;
+            m.solidarity=p.solidarity;
             m.effect = "";
             m.indoors=false;
+            m.stranded=false;m.alternatives=0;m.runnerUp=-1;
+            m.winner=m.alternate=null;
+            m.emergency=false;
+            m.rule="Horario";
             int t=p.minute;
+            if(p.absent){
+                m.rule="Ausencia";
+                m.indoors=true;m.focus=m.goal=-1;m.progress=0;
+                m.reason="Trabajo temporal";m.action="Fuera del pueblo";
+                m.energy=Math.min(100,m.energy+.02);
+                m.hunger=Math.max(0,m.hunger-.05);return;
+            }
+            if(p.assignment.equals("Reposo")){
+                m.rule="Salud";
+                routine(m,"En reposo","Salud",true);return;
+            }
             m.hunger=Math.min(100,m.hunger+.09);
             m.risk=0;
             for(int i=0;i<p.plots.length;i++){
                 Plot z=p.plots[i];
-                if(!p.reserved[i] && !z.crop.equals("empty"))
-                    m.risk=Math.max(m.risk,z.urgent?100:z.alert?65:z.dry?30:0);
+                if(access(m,p,z,i) && (z.district==m.district || z.owner==m.id || z.tenant==m.id) && p.occupied[i]==0 && !z.crop.equals("empty"))
+                    m.risk=Math.max(m.risk,z.urgent?100:alert(p,z,i)?65:near(m,p,z)&&z.dry?30:0);
             }
-            boolean emergency=m.risk==100 && (m.energy>=35 || (m.reason.equals("Alerta urgente") && m.energy>=15));
+            boolean emergency=m.emergency=m.risk==100 && (m.energy>=35 || (m.reason.equals("Alerta urgente") && m.energy>=15));
+            if((p.careDuty || p.houseTask!=0) && !emergency){
+                m.rule="Responsabilidad doméstica";
+                m.focus=m.goal=-1;
+                m.progress=0;
+                m.reason=p.careDuty?"Cuidado familiar":"Labor doméstica";
+                m.task=p.careDuty?"Cuidar":p.houseTask==1?"Cocinar":"Huerta";
+                m.indoors=!walk(m,p.helpHome>0?p.helpX:m.homeX,p.helpHome>0?p.helpY:m.homeY);
+                m.action=!m.indoors?"Volviendo a casa":p.careDuty?"Cuidando":p.houseTask==1?"Cocinando":"En la huerta";
+                m.energy=Math.max(0,m.energy-.065);
+                return;
+            }
+            if(!emergency && !p.assignment.isEmpty() && m.energy>=18){
+                m.rule="Compromiso programado";
+                m.focus=m.goal=-1;m.progress=0;
+                m.reason=p.assignment;m.task=p.assignment;
+                m.action=walk(m,p.destX,p.destY)?"En camino":p.assignment;
+                m.energy=m.action.equals("Descanso voluntario")?Math.min(100,m.energy+.14):Math.max(0,m.energy-.06);return;
+            }
+            if(!emergency && !p.outing.isEmpty() && m.energy>=15){
+                m.rule="Salida programada";
+                m.focus=m.goal=-1;
+                m.progress=0;
+                m.reason=m.task=p.outing;
+                boolean traveling=walk(m,p.siteX,p.siteY);
+                m.indoors=!traveling && p.outing.equals("Tiempo libre");
+                m.action=traveling?"En camino":p.outing;
+                m.energy=Math.max(0,Math.min(100,m.energy+(traveling?-.07:p.outing.equals("En la cancha")?-.04:.02)));
+                return;
+            }
             if(!emergency){
                 if(t<300 || t>=1260){ routine(m,"Durmiendo","Descanso nocturno",true); return; }
                 if(t<330){ routine(m,"Despertando","Inicio del día",true); return; }
@@ -100,43 +224,89 @@ public class Live {
                     routine(m,t<765?"Almorzando":"Descansando","Pausa de mediodía",false);
                     return;
                 }
-                if(m.energy<15 || (m.action.equals("Recuperándose") && m.energy<25)){
-                    routine(m,"Recuperándose","Fatiga",false); return;
+                if(m.energy<(p.regional && m.stress>55?21:15) || (m.action.equals("Recuperándose") && m.energy<25)){
+                    m.rule="Fatiga"; routine(m,"Recuperándose","Fatiga",false); return;
                 }
             }
             m.energy=Math.max(0,m.energy-.095-m.hunger*.0003);
+            m.rule=emergency?"Emergencia":"Selección de parcela";
             int target = -1;
-            double best = -1e9;
+            double best = -1e9,second=-1e9;
             String task = "Esperando", reason = "Sin parcelas disponibles";
             for(int i=0;i<p.plots.length;i++){
                 Plot z = p.plots[i];
-                if(p.reserved[i] || z.crop.equals("empty")) continue;
+                if(!access(m,p,z,i) || p.reserved[i] || z.crop.equals("empty")) continue;
+                boolean local = z.community==m.community;
+                boolean family=p.regional && z.ownerHome==p.home && p.home>0;
+                boolean visible=near(m,p,z),notice=alert(p,z,i);
+                boolean irrigation=visible && z.dry && !z.blocked;
+                boolean mature=visible && z.growth>=100;
+                boolean permit=contains(p.passes,i);
+                boolean own=z.owner==m.id || z.tenant==m.id, hired=m.employer>0 && z.owner==m.employer;
+                if(z.district!=m.district && !own && !family && !hired && !permit)continue;
+                if(p.regional && !z.urgent && z.owner!=0 && !permit && !family && !own && !hired)continue;
+                if(!permit && !family && !own && !hired && !local && m.solidarity==0 && !z.urgent && p.hasNeighbors) continue;
                 boolean fresh = m.seen[i] != z.version;
-                double rank = z.urgent ? 6 : z.alert ? 5 : z.dry ? 4 : z.growth>=100 ? 3 : fresh ? 2 : 1;
+                // Se cubre una parcela por vez antes de asignar auxiliares.
+                boolean lead = p.occupied[i]==0;
+                double rank = !lead ? 1 : z.urgent ? 6 : notice ? 5 : irrigation ? 4 : mature ? 3 : fresh ? 2 : 1;
                 double distance = Math.hypot(z.x-m.x,z.y-m.y);
-                double score = rank*1000 + Math.min(150,(p.tick-m.last[i])*.25)
+                double score = -10000*p.occupied[i]+rank*1000 + Math.min(150,(p.tick-m.last[i])*.25)
                                - distance*(3-m.motivation/100) + (m.goal==i ? 60 : 0);
-                if(score <= best) continue;
+                // Ante necesidades equivalentes, pesan la reserva local y la confianza.
+                if(local) score+=8;
+                if(p.regional && m.connection<22 && family)score+=45;
+                else if(notice || irrigation || mature) score+=24*m.solidarity;
+                if(mature)score+=12*z.priceIndex+(local && m.need ? 35 : 0);
+                if(p.personal && fresh)score+=55*p.curiosity;
+                if(p.personal && notice && !own && !z.urgent)score+=52*p.duty-35*p.friction;
+                if(p.regional && !z.urgent && (own || hired))score+=12000;
+                if(p.regional && z.urgent && lead)score+=20000;
+                if(family && !own && !hired && m.employer==0 && m.titles==0)score+=lead?2400:40;
+                if(permit && notice)score+=14000;
+                m.alternatives++;
+                if(score<=second)continue;
+                double[] terms={score,rank*1000,-10000*p.occupied[i],Math.min(150,(p.tick-m.last[i])*.25),
+                    -distance*(3-m.motivation/100),m.goal==i?60:0,local?8:0,
+                    p.regional && m.connection<22 && family?45:(notice||irrigation||mature?24*m.solidarity:0),
+                    mature?12*z.priceIndex+(local && m.need?35:0):0,
+                    p.personal && fresh?55*p.curiosity:0,
+                    p.personal && notice && !own && !z.urgent?52*p.duty-35*p.friction:0,
+                    p.regional && !z.urgent && (own || hired)?12000:0,
+                    p.regional && z.urgent && lead?20000:0,
+                    family && !own && !hired && m.employer==0 && m.titles==0?(lead?2400:40):0,
+                    permit && notice?14000:0};
+                if(score<=best){second=score;m.runnerUp=i;m.alternate=terms;continue;}
+                second=best;m.runnerUp=target;m.alternate=m.winner;m.winner=terms;
                 best = score;
                 target = i;
-                task = z.alert ? "Inspeccionar" : z.dry ? "Regar" : z.growth>=100 ? "Cosechar" : "Revisar";
-                reason = z.urgent ? "Alerta urgente" : z.alert ? "Alerta de plaga" : z.dry ? "Suelo seco" :
-                         z.growth>=100 ? "Cultivo maduro" : fresh ? "Cultivo nuevo" : t<480 ? "Inspección matinal" : t>=1020 ? "Última ronda" : "Ronda de vigilancia";
+                task = !lead ? "Revisar" : notice ? "Inspeccionar" : irrigation ? "Regar" : mature ? "Cosechar" : "Revisar";
+                reason = !lead ? "Vigilancia por sector" : z.urgent ? "Alerta urgente" : notice ? "Alerta de plaga" : irrigation ? "Suelo seco" :
+                         mature ? "Cultivo maduro" : fresh ? "Cultivo nuevo" : t<480 ? "Inspección matinal" : t>=1020 ? "Última ronda" : "Ronda de vigilancia";
             }
+            if(p.regional && target>=0 && !p.plots[target].urgent && !alert(p,p.plots[target],target)){
+                int title=p.plots[target].owner;
+                reason=p.plots[target].tenant==m.id?"Parcela arrendada":title==0?"Faena comunal":title==m.id?"Finca propia":title==m.employer?"Jornal para C"+title:"Trabajo familiar";
+            }
+            int slot=target<0 ? -1 : p.occupied[target];
+            if(slot!=m.slot)m.progress=0;
+            m.slot=slot;
             if(target != m.goal || !task.equals(m.task) || (target>=0 && m.revision!=p.plots[target].version)) m.progress = 0;
             m.goal = m.focus = target;
             m.task = task;
             m.reason = reason;
             if(target < 0){ m.action = "En espera"; return; }
             Plot z = p.plots[target]; m.revision = z.version;
-            if(walk(m,z.x,z.y)){
+            double dx=p.capacity==1?0:((slot&1)==0?-.43:.43);
+            double dy=p.capacity==1?0:(slot<2?-.40:.40);
+            if(walk(m,z.x+dx,z.y+dy)){
                 m.action = "Caminando";
                 return;
             }
             m.action = task.equals("Regar") ? "Regando" : task.equals("Inspeccionar") ?
                        "Inspeccionando" : task.equals("Cosechar") ? "Cosechando" : "Revisando";
             if(++m.progress >= 10){
-                m.effect = z.alert ? "inspect" : z.dry ? "water" : z.growth>=100 ? "harvest" : "visit";
+                m.effect = slot>0 ? "visit" : alert(p,z,target) ? "inspect" : z.dry && !z.blocked ? "water" : z.growth>=100 ? "harvest" : "visit";
                 m.last[target]=p.tick;
                 m.seen[target]=z.version;
                 m.visits++;
@@ -145,56 +315,359 @@ public class Live {
                 m.goal=-1;
             }
         }
+        boolean near(Mind m, Perception p,Plot z){
+            return !p.limited || Math.abs(z.x-m.x)<=4 && Math.abs(z.y-m.y)<=4;
+        }
+        boolean contains(int[] list,int i){
+            if(list!=null)for(int n:list)if(n==i)return true;
+            return false;
+        }
+        boolean alert(Perception p,Plot z,int i){
+            return p.limited ? contains(p.reports,i) : z.alert;
+        }
+        boolean access(Mind m,Perception p,Plot z,int i){
+            if(contains(p.passes,i))return true;
+            if(z.tenant!=0)return z.tenant==m.id || z.urgent && z.owner==m.id;
+            return !z.fenced || z.owner==0 || z.owner==m.id || z.ownerHome==p.home || z.owner==p.employer;
+        }
+        // Una decisión diaria antes de contratar jornaleros.
+        int investment(Mind m,Perception p){
+            if(p.minute!=355 || !p.invest || p.budget<p.fencePrice || m.stress>65)return -1;
+            int best=-1;
+            double distance=Double.MAX_VALUE;
+            for(int i=0;i<p.plots.length;i++){
+                Plot z=p.plots[i];
+                if(z.owner==m.id && !z.fenced)return i;
+                if(z.owner!=0 || m.district!=z.district || p.titles>=3 ||
+                   p.budget<p.price+(z.fenced?p.fencePrice:0))continue;
+                double d=Math.hypot(z.x-p.homeX,z.y-p.homeY);
+                if(d<distance){best=i;distance=d;}
+            }
+            return best;
+        }
+        double bounds(double n){ return Math.max(0,Math.min(100,n)); }
+
+        // Tres escalas persistentes y un recuerdo positivo que se atenúa cada minuto.
+        void feel(Mind m){
+            boolean company=m.action.startsWith("En encuentro") || m.action.equals("En familia") ||
+                            m.action.equals("En la cancha") || m.action.equals("Cuidando");
+            boolean asleep=m.action.equals("Durmiendo");
+            boolean alarm=m.reason.equals("Alerta urgente");
+            boolean harvest=m.effect.equals("harvest"), solved=m.effect.equals("inspect");
+            m.relief=bounds(m.relief*.986+(harvest?42:solved?26:0));
+            m.connection=bounds(m.connection+(company?.52:asleep?0:-.026));
+            double load=.58*m.hunger+.38*m.fatigue+(alarm?60:0)+(m.cash<4?10:0);
+            m.stress=bounds(m.stress+((asleep?4:load)-m.stress)*.025-(company?.38:0)-(solved?12:0));
+            double equilibrium=37+.37*m.connection-.34*m.stress+(company?28:0)+m.relief;
+            m.joy=bounds(m.joy+.02*(equilibrium-m.joy)+(harvest?18:solved?10:0));
+            if(alarm && !solved){m.emotion="Alarma";m.trigger="Alerta urgente";}
+            else if(m.relief>15){m.emotion="Satisfacción";m.trigger=harvest?"Cosecha":solved?"Inspección completada":m.trigger;}
+            else if(m.stress>54){m.emotion="Preocupación";m.trigger=m.hunger>60?"Hambre":m.cash<4?"Poco dinero":"Cansancio";}
+            else if(company){m.emotion="Alegría";m.trigger=m.action;}
+            else if(m.connection<22){m.emotion="Soledad";m.trigger="Poco contacto social";}
+            else if(m.joy>63){m.emotion="Entusiasmo";m.trigger="Bienestar reciente";}
+            else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
+        }
         void decide(Mind m, Perception p){
+            m.cash=p.cash;
+            m.reports=p.reports;m.passes=p.passes;m.absent=p.absent;m.helpHome=p.helpHome;
+            m.assignment=p.assignment;
+            m.proposal=investment(m,p);
             plan(m,p);
             m.fatigue=100-m.energy;
-            m.motivation=Math.max(0,100-.55*m.fatigue-.35*m.hunger);
+            if(p.regional)feel(m);
+            if(p.personal)m.stress=bounds(m.stress-.06*p.resilience+.11*p.friction);
+            m.motivation=bounds(100-.55*m.fatigue-.35*m.hunger+(p.regional?.25*(m.joy-50)-.16*m.stress:0));
         }
     }
 
-    static class Farmer extends AgentBESA {
-        Farmer(Mind m, StructBESA s) throws Exception {
-            super("Campesino"+m.id,m,s,.91);
+    // Los eventos domésticos no contienen parcelas ni información financiera.
+    static class Resident extends DataBESA {
+        String uid,caregiver,interest,action,reason,answer;
+        int age,minute,target,served;
+        long tick;
+        double hunger=15,energy=80,connection=55;
+        boolean school,spontaneous,commuting,leavingSchool;
+        double homeX,homeY;
+        int patio;
+        Double mapX,mapY;
+        String gait,passage,yieldTo;
+        int waiting;
+        transient int pace;
+        transient double aimX,aimY;
+        transient boolean circuit;
+        double security=.5;
+        transient CountDownLatch ready;
+    }
+    static class Care extends DataBESA {
+        String sender,receiver,answer;
+        long tick;
+        transient CountDownLatch done;
+        Care(Resident r){
+            sender=r.uid;receiver=r.caregiver;tick=r.tick;done=r.ready;
+        }
+    }
+    static void deliver(String uid,Care msg){
+        try {agents.get(uid).sendEvent(new EventBESA(Contact.class.getName(),msg));}
+        catch(Exception ex){throw new IllegalStateException("Entrega fallida a "+uid,ex);}
+    }
+    public static class Contact extends GuardBESA {
+        public void funcExecGuard(EventBESA event){
+            Mind m=(Mind)getAgent().getState();
+            Care c=(Care)event.getData();
+            if(c.answer==null){
+                if(!m.uid.equals(c.receiver)||m.request!=null)throw new IllegalStateException("Turno repetido");
+                m.request=c;
+            }else{
+                Resident r=m.resident;
+                if(!m.uid.equals(c.sender)||r.tick!=c.tick)throw new IllegalStateException("Respuesta fuera de turno");
+                r.answer=c.answer;
+                if("atendido".equals(c.answer)){
+                    r.served++;
+                    r.connection=Math.min(100,r.connection+.35);
+                    if(r.age<2)r.hunger=Math.max(0,r.hunger-.32);
+                }
+            }
+            c.done.countDown();
+        }
+    }
+    public static class Domestic extends GuardBESA {
+        public void funcExecGuard(EventBESA event){
+            Mind m=(Mind)getAgent().getState();
+            Resident r=(Resident)event.getData();
+            m.resident=r;
+            int t=r.minute;
+            boolean sleep=t<360||t>=(r.age<12?1200:1260);
+            boolean school=r.school&&r.age>=5&&r.age<18&&t>=420&&t<720;
+            boolean meal=t>=360&&t<390||t>=780&&t<810||t>=1140&&t<1170;
+            r.answer=null;
+            if(sleep){r.action="Durmiendo";r.reason="Descanso nocturno";}
+            else if(school){r.action="En la escuela";r.reason="Jornada escolar de 07:00 a 12:00";}
+            else if(r.commuting){
+                r.action="Camino a la escuela";r.reason="Salida escolar del hogar";
+                r.circuit=true;r.aimX=17;r.aimY=8.5;
+            }
+            else if(r.age<2){
+                r.action=r.hunger>55?"Pidiendo alimento":r.energy<38?"Siesta":"Buscando contacto";
+                r.reason=r.hunger>55?"Hambre":r.energy<38?"Fatiga":"Necesidad de compañía";
+            }else if(meal){r.action="Comiendo";r.reason="Horario de comida";}
+            else if(r.energy<25){r.action="Descansando";r.reason="Fatiga";}
+            else if(r.age>=12&&r.age<18&&t>=900&&t<990){
+                r.action=r.interest==null?"Estudios":r.interest;r.reason="Interés formativo";
+            }else if(r.age<18){
+                r.action=t>=1080?"En familia":r.connection<45?"Juego compartido":"Explorando";
+                r.reason=t>=1080?"Fin de jornada":r.connection<45?"Necesidad de compañía":"Curiosidad";
+            }else if(r.age>=60){
+                r.action=r.connection<45?"Buscando compañía":t>=1080?"En familia":"Compartiendo saberes";
+                r.reason="Participación familiar";
+            }else{r.action=r.interest==null?"En familia":r.interest;r.reason="Plan personal";}
+            boolean rest=sleep||r.action.equals("Siesta")||r.action.equals("Descansando");
+            r.hunger=Math.max(0,Math.min(100,r.hunger+(meal&&r.age>=2?-.9:sleep?.015:.075)));
+            r.energy=Math.max(0,Math.min(100,r.energy+(rest?.16:school?-.07:-.055)));
+            boolean company=school||r.action.equals("En familia")||r.action.equals("Juego compartido");
+            r.connection=Math.max(0,Math.min(100,r.connection+(company?.09:sleep?0:-.04)));
+            // El agente doméstico decide el recorrido. El planificador arbitra el suelo.
+            int seed=Math.floorMod(r.uid.hashCode(),997);
+            boolean play=r.action.equals("Explorando")||r.action.equals("Juego compartido");
+            boolean stroll=r.age>=60&&(r.action.equals("Buscando compañía")||r.action.equals("Compartiendo saberes"));
+            if(!school && !r.leavingSchool && (play||stroll) && r.age>=2 && r.energy>26 && r.caregiver==null){
+                boolean run=play&&r.age>=4&&r.age<=14&&r.energy>43&&(t/9+seed)%4!=0;
+                r.pace=run?1:stroll?3:2;
+                r.circuit=true;
+                int leg=(t+seed)/(run?8:stroll?26:14);
+                double range=r.age<5?1:stroll?3:2.5;
+                r.aimX=r.homeX+(leg%2==0?range:-range);
+                r.aimY=r.homeY-(leg%4<2?1.5:2);
+                // Paseos en la plaza y carreras entre jardines para hogares cercanos.
+                if(Math.hypot(r.homeX,r.homeY)<18 && r.age>=6 && (t>=465&&t<650||t>=855&&t<1010)){
+                    r.aimX=leg%2==0?6.5:-6.5;
+                    r.aimY=(seed%2==0?1:-1)*(stroll?5.5:2+seed%2*3);
+                    if(run)r.aimX=((t+seed)/28%2==0?6.5:-6.5);
+                }
+            }
+            boolean ask=!r.spontaneous || (r.age<2&&(r.hunger>=45||r.connection<35+10*(.5-r.security)));
+            if(ask&&!sleep&&!school&&!r.commuting&&r.caregiver!=null&&r.served<r.target&&
+               (r.mapX==null||Math.hypot(r.mapX-r.homeX,r.mapY-r.homeY)<=2.5)){
+                deliver(r.caregiver,new Care(r));
+            }else r.ready.countDown();
+        }
+    }
+    /** Intercambio acotado. Solo el emisor evalúa su presupuesto y el receptor su reserva. */
+    static class Dialogue extends DataBESA {
+        String key,source,target,kind,status,reason;
+        int phase,offer,reserve,budget,price,ageA,ageB;
+        double initiative,openness,threshold;
+        boolean counter;
+        transient CountDownLatch done;
+    }
+    static void sendDialogue(String uid,Dialogue d){
+        try {agents.get(uid).sendEvent(new EventBESA(Converse.class.getName(),d));}
+        catch(Exception e){throw new IllegalStateException("Error de entrega "+d.key,e);}
+    }
+    public static class Converse extends GuardBESA {
+        public void funcExecGuard(EventBESA event){
+            Dialogue d=(Dialogue)event.getData();
+            Mind m=(Mind)getAgent().getState();
+            if(!m.uid.equals(d.phase%2==0?d.source:d.target))throw new IllegalStateException("Destino incorrecto");
+            if(d.phase==0){
+                if((d.kind.equals("noviazgo")||d.kind.equals("hogar")||d.kind.equals("asesoría"))&&(d.ageA<18||d.ageB<18)){
+                    d.status="omitida";d.reason="Requiere dos adultos";d.done.countDown();return;
+                }
+                if(d.initiative<d.threshold||d.offer>d.budget){
+                    d.status="omitida";d.reason="Iniciativa o saldo insuficiente";d.done.countDown();return;
+                }
+                d.phase=1;sendDialogue(d.target,d);return;
+            }
+            if(d.phase==1){
+                if(d.openness<d.threshold){
+                    d.status="rechazada";d.reason="Disposición inferior al umbral";
+                }else{
+                    d.counter=d.reserve>d.offer;
+                    d.price=Math.max(d.offer,d.reserve);
+                    d.status="propuesta";
+                }
+                d.phase=2;sendDialogue(d.source,d);return;
+            }
+            if(d.phase==2){
+                if(d.status.equals("propuesta")){
+                    boolean agree=d.price<=d.budget;
+                    d.status=agree?"aceptada":"rechazada";
+                    d.reason=!agree?"Contraoferta superior al presupuesto":d.counter?"Contraoferta aceptada":"Acuerdo mutuo";
+                }
+                d.phase=3;sendDialogue(d.target,d);return;
+            }
+            d.done.countDown();
+        }
+    }
+    static void dialogueBatch(Dialogue[] tasks)throws Exception{
+        CountDownLatch done=new CountDownLatch(tasks.length);
+        for(Dialogue task:tasks){
+            if(task.source.equals(task.target)||!agents.containsKey(task.source)||!agents.containsKey(task.target))
+                throw new IllegalArgumentException("Participante inexistente");
+            task.done=done;sendDialogue(task.source,task);
+        }
+        if(!done.await(5,TimeUnit.SECONDS))throw new IllegalStateException("Conversación incompleta");
+        System.out.println("LIVE "+output.toJson(tasks));
+    }
+    static class Human extends AgentBESA {
+        final Mind mind;
+        Human(Mind m, StructBESA s) throws Exception {
+            super("Persona"+m.uid,m,s,.91);
+            mind=m;
         }
         public void setupAgent() {}
         public void shutdownAgent() {}
     }
-
-    static final Map<Integer,Farmer> agents = new HashMap<>();
-    static void step(World w) throws Exception {
-        Set<Integer> active=new HashSet<>();
-        for(Mind m:w.farmers) active.add(m.id);
-        for(int id:new ArrayList<>(agents.keySet())){
-            if(!active.contains(id)){
-                AdmBESA.getInstance().killAgent(agents.remove(id).getAid(),.91);
+    static final Map<String,Human> agents=new ConcurrentHashMap<>();
+    static void register(World w) throws Exception {
+        Map<String,Mind> live=new LinkedHashMap<>();
+        for(Mind m:w.farmers){
+            if(m.uid==null)m.uid="C"+m.id;
+            if(live.put(m.uid,m)!=null)throw new IllegalArgumentException("uid duplicado "+m.uid);
+        }
+        if(w.residents!=null)for(Resident r:w.residents){
+            Mind m=new Mind();m.uid=r.uid;
+            if(live.put(m.uid,m)!=null)throw new IllegalArgumentException("uid duplicado "+m.uid);
+        }
+        for(String uid:new ArrayList<>(agents.keySet())){
+            if(!live.containsKey(uid))AdmBESA.getInstance().killAgent(agents.remove(uid).getAid(),.91);
+        }
+        for(Mind m:live.values()){
+            Human human=agents.get(m.uid);
+            if(human==null){
+                StructBESA s=new StructBESA();
+                s.addBehavior("Vida");
+                s.bindGuard("Vida",React.class);
+                s.bindGuard("Vida",Domestic.class);
+                s.bindGuard("Vida",Contact.class);
+                s.bindGuard("Vida",Converse.class);
+                human=new Human(m,s);
+                synchronized(human){human.start();}
+                agents.put(m.uid,human);
+            }
+            Mind current=human.mind;
+            if(m.id!=0&&current.id==0){
+                // Adultez. Cambian las capacidades dentro del mismo agente.
+                current.id=m.id;current.x=m.x;current.y=m.y;
+                current.energy=m.energy;current.hunger=m.hunger;current.connection=m.connection;
+                current.resident=null;
+            }
+            if(m.id!=0&&current.last==null){
+                current.last=new long[w.plots.length];current.seen=new int[w.plots.length];
             }
         }
+    }
+    static void household(World w)throws Exception{
+        CountDownLatch ready=new CountDownLatch(w.residents.length);
+        for(Resident r:w.residents){
+            r.tick=w.tick;r.minute=w.minute;r.ready=ready;
+            agents.get(r.uid).sendEvent(new EventBESA(Domestic.class.getName(),r));
+        }
+        if(!ready.await(3,TimeUnit.SECONDS))throw new IllegalStateException("Sin respuesta doméstica");
+    }
+    static class Batch {
+        Mind[] farmers;
+        Resident[] residents;
+        Set<String> registry;
+        Batch(World w){farmers=w.farmers;residents=w.residents;registry=agents.keySet();}
+    }
+    static void step(World w) throws Exception {
+        if(w.dialogues!=null){dialogueBatch(w.dialogues);return;}
+        if(!w.registryOnly&&!w.routing)roads=null;
+        else if(w.walls!=null)roads=new Paths(w.walls);
+        register(w);
+        if(w.registryOnly){
+            System.out.println("LIVE "+output.toJson(agents.keySet()));
+            return;
+        }
+        if(w.residents!=null)household(w);
+        if(roads!=null)roads.begin(w);
+        CountDownLatch finished=new CountDownLatch((int)agents.values().stream().filter(a->a.mind.request!=null).count());
         Perception p=new Perception();
         p.tick=w.tick;
         p.minute=w.minute;
         p.plots=w.plots;
         p.reserved=new boolean[w.plots.length];
-        for(int i=0;i<w.farmers.length;i++){
+        p.occupied=new int[w.plots.length];
+        p.capacity=Math.max(w.plots.length>13?2:1,(w.farmers.length+w.plots.length-1)/w.plots.length);
+        // Rotar cada hora el primer turno de elección cuando se comparten parcelas.
+        int start = p.capacity==1 || w.farmers.length==0 ? 0 : (int)(((w.tick-1)/60*w.plots.length)%w.farmers.length);
+        for(int turn=0;turn<w.farmers.length;turn++){
+            int i=(start+turn)%w.farmers.length;
             Mind m=w.farmers[i];
-            if(!agents.containsKey(m.id)){
-                if(m.last==null){
-                    m.last=new long[w.plots.length];
-                    m.seen=new int[w.plots.length];
-                }
-                StructBESA s=new StructBESA();
-                s.addBehavior("Cuidado");
-                s.bindGuard("Cuidado",React.class);
-                Farmer farmer=new Farmer(m,s);
-                farmer.start();
-                agents.put(m.id,farmer);
-            }
-            agents.get(m.id).sendEvent(new EventBESA(React.class.getName(),p));
+            Mind current=agents.get(m.uid).mind;
+            current.passage=null;current.yieldTo=null;
+            if(roads==null||!roads.traffic)current.waiting=0;
+            if(current.request!=null)current.request.done=finished;
+            p.regional=w.plots.length>13;
+            p.reports=m.reports;p.passes=m.passes;p.absent=m.absent;
+            p.limited=w.limited;p.personal=w.personal;
+            p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
+            p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.assignment=m.assignment;p.destX=m.destX;p.destY=m.destY;
+            p.cash=m.cash; p.invest=m.invest; p.budget=m.budget;
+            p.price=w.price; p.fencePrice=w.fencePrice;
+            p.outing=m.outing; p.siteX=m.siteX; p.siteY=m.siteY;
+            p.careDuty=w.residents==null?m.careDuty:current.request!=null &&
+                (m.careDuty || (current.energy>=18 && m.houseTask==0 && m.assignment.isEmpty() && m.outing.isEmpty()));
+            current.careDuty=p.careDuty;
+            p.home=m.home; p.houseTask=m.houseTask; p.meal=m.meal;
+            p.homeX=m.homeX; p.homeY=m.homeY;
+            p.titles=m.titles;
+            p.employer=m.employer;
+            p.community=m.community;
+            p.solidarity=m.solidarity;
+            p.need=m.need;
+            p.hasNeighbors=Arrays.stream(w.farmers).anyMatch(other->other.community!=m.community);
+            agents.get(m.uid).sendEvent(new EventBESA(React.class.getName(),p));
             Mind r=replies.poll(3,TimeUnit.SECONDS);
             if(r==null || r.id!=m.id) throw new IllegalStateException("Sin respuesta BESA");
-            if(r.focus>=0) p.reserved[r.focus]=true;
+            if(roads!=null)roads.finish(r);
+            if(r.focus>=0) p.reserved[r.focus]= ++p.occupied[r.focus]>=p.capacity;
             w.farmers[i]=r;
         }
-        System.out.println("LIVE "+json.toJson(w.farmers));
+        if(!finished.await(3,TimeUnit.SECONDS))throw new IllegalStateException("Sin confirmar cuidado");
+        System.out.println("LIVE "+output.toJson(w.residents==null?w.farmers:new Batch(w)));
     }
     public static void main(String[] args){
         try{

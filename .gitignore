@@ -16,3 +16,7 @@ campo/*.pre-clock
 *.class
 *.jar
 *.log
+campo/*.pre-society
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

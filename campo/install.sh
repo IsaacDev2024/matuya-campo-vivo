@@ -13,7 +13,7 @@ fetch() {
         curl -fsSL --retry 3 "$2" -o "$build/download"
         mv "$build/download" "$file"
     fi
-    printf '%s  %s\n' "$3" "$file" | shasum -a 256 -c -
+    printf '%s  %s\n' "$3" "$file" | { if command -v sha256sum >/dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi; }
 }
 fetch kernel.tar.gz https://codeload.github.com/SIDRePUJ/KernelBESA/tar.gz/1ea50462ae39d14b201aefcefb336f1f2491435b 1a5a20df4cb29735e829bd2e21415d2031eab06904aebe29ef51ecb3c43ad8ac
 fetch local.tar.gz https://codeload.github.com/SIDRePUJ/LocalBESA/tar.gz/0c89177fe7203a9bc6ee81de9673826b30e09ede b1370ae4094836bad504e0bdfc909c231777cb4e6b19963f4de962b59bac4d69

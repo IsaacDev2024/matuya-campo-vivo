@@ -1,0 +1,25 @@
+{
+  "source": "DANE ECV 2025 · Bolívar · centros poblados y rural disperso · autorreconocimiento campesino · 18+",
+  "counts": [
+    356,
+    486,
+    511,
+    441
+  ],
+  "weights": [
+    0.23247152017796588,
+    0.29944368997812904,
+    0.2611954101431966,
+    0.20688937970070861
+  ],
+  "bands": [
+    "18–29",
+    "30–44",
+    "45–59",
+    "60+"
+  ],
+  "sha256": [
+    "0291ab81145c47f1f7d540a6d04cfb318862b97d24ef15e0a1dc81194323b774",
+    "f179484d9908615946f49d04fec682ce8a406b6872d4a3bb2ed2be62f56e8e9e"
+  ]
+}
