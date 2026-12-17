@@ -2,6 +2,7 @@
 
 from collections import Counter
 from .metas import GOALS
+from . import aprendizaje as learn
 from .incertidumbre import knob
 from .evidence import event
 
@@ -83,6 +84,7 @@ def update(w):
         return
     # El censo puede cambiar entre pasos, incluso fuera del cierre diario.
     from .bonds import setup
+
     book = setup(w)["people"]
     workers = {a["id"]: a for a in w["farmers"]}
     for h in w["homes"]:
@@ -179,6 +181,7 @@ def agenda(w, a, p):
             "SpendFamilyTimeGoal",
             0.2 + q["social"] * (1 - a.get("connection", 50) / 100),
         )
+    learn.offer(w, a, options)
     joy, safe, hope = p["axes"]
     return dict(happiness=joy, security=safe, hope=hope, options=options)
 
@@ -201,12 +204,32 @@ def schedule(w, people):
         ):
             continue
         o = next(o for o in d["options"] if o["id"] == d["selected"])
+        if o.get("metric") and (
+            d.get("learningMode") != learn.mode(w)
+            or (o["metric"] == "coverage" and w["minute"] >= 1020)
+        ):
+            continue
         a.update(assignment=o["action"], destX=o["x"], destY=o["y"])
 
 
-def proposals(w):
+def proposals(w, residents=()):
     if not enabled(w) or not 960 <= w["minute"] < 1020:
         return {}
+    # Una solicitud presencial programada ocupa el turno antes del selector.
+    from math import hypot
+
+    caring = {
+        r["caregiver"]
+        for r in residents
+        if r.get("caregiver")
+        and not r.get("spontaneous")
+        and r["served"] < r["target"]
+        and not r["commuting"]
+        and (
+            r["mapX"] is None
+            or hypot(r["mapX"] - r["homeX"], r["mapY"] - r["homeY"]) < 2.499999
+        )
+    }
     result = {}
     for a in w["farmers"]:
         p = w["lab"]["socialBook"]["people"][a["uid"]]
@@ -215,6 +238,9 @@ def proposals(w):
         if (
             w["minute"] < 960 + a["id"] % 30
             or a.get("goal", -1) >= 0
+            or a["uid"] in caring
+            or a.get("houseTask")
+            or a.get("energy", 90) < 18
             or a.get("absent")
             or a.get("assignment")
             or a.get("outing")
@@ -232,6 +258,7 @@ def confirm(w, a, p):
             home=a["home"],
             minutes=0,
             beliefs=p["beliefs"],
+            learningMode=learn.mode(w),
             emotionWeight=knob(w, "emotion"),
             variability=knob(w, "variability"),
             context={
@@ -246,7 +273,12 @@ def confirm(w, a, p):
     if not d or d.get("done") or d["day"] != w["day"] or not 960 <= w["minute"] < 1080:
         return
     key = d["selected"]
-    if a["action"] != TASKS[key] or a.get("assignment") != TASKS[key]:
+    option = learn.selected(d)
+    metric = option.get("metric")
+    if metric and d.get("learningMode") != learn.mode(w):
+        return
+    action = learn.ACTIONS[metric] if metric else TASKS[key]
+    if a["action"] != action or a.get("assignment") != action:
         return
     d = dict(d, minutes=d["minutes"] + 1)
     p["intention"] = d
@@ -254,7 +286,7 @@ def confirm(w, a, p):
         return
     h = w["homes"][a["home"] - 1]
     q = w["lab"]["people"][str(a["id"])]
-    if key == "MaintainHouseGoal":
+    if key == "MaintainHouseGoal" or metric == "condition":
         h["condition"] = min(100, h["condition"] + 0.15)
     elif key == "GetTrainingGoal":
         q["skill"] = min(1, q["skill"] + 0.003)
@@ -265,7 +297,13 @@ def confirm(w, a, p):
     elif key == "SelfEvaluationGoal":
         p["accounts"] = dict(debt=h["debt"], cash=a["cash"])
     d.update(done=w["tick"], stressAfter=a.get("stress"))
-    event(w, "intención realizada", GOALS[key][0], a["id"], a["home"])
+    event(
+        w,
+        "intención realizada",
+        learn.KINDS[metric] if metric else GOALS[key][0],
+        a["id"],
+        a["home"],
+    )
 
 
 def observe(w):
@@ -284,6 +322,7 @@ def observe(w):
         if k:
             b["activity"][k] = b["activity"].get(k, 0) + n
     if w["minute"] == 1080:
+        learn.close(w)
         plans = [
             p["intention"]
             for p in b["people"].values()

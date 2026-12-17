@@ -3,7 +3,8 @@ import java.util.SplittableRandom;
 /** Deliberación pura invocada por la guardia React del residente. */
 final class Ebdi {
     static final class Option {
-        String id, action, family;
+        String id, action, family, metric;
+        Double priorBase, target, prob, benefit, cost, risk, social, observed;
         int tier;
         boolean active;
         double base, x, y, factor, score, probability;

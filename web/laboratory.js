@@ -33,6 +33,12 @@ export function laboratory(boot,edit,show,look,canvas){
  <h3>Información</h3>
  <select id="labMode"><option value="A">A · Global</option><option value="B">B · Observación propia</option><option value="C">C · Observación y avisos</option></select>
  <p id="caseStats"></p><button id="inject">Señal incierta</button>
+ <details id="learnPanel"><summary>Aprendizaje de metas</summary>
+ <label>Tratamiento <select id="learningMode">
+ <option value="A">A · Catálogo fijo</option><option value="P">P · Solo preferencias</option>
+ <option value="B">B · Individual</option><option value="C">C · Social</option>
+ <option value="D">D · Social y junta</option></select></label>
+ <p id="learnNote"></p><a href="estudio.html?view=town">Metas, difusión y coste del motor</a></details>
  <details id="riskPanel"><summary>Incertidumbre y recuperación</summary>
  <p>Los cambios se aplican al pueblo en vivo. Cada día a las 05:00 se evalúa un posible incidente.</p>
  ${Object.entries(controls).map(([k,v])=>'<label style="display:block">'+v+' <output id="val-'+k+'"></output><input style="display:block;width:100%" type="range" min="0" max="100" id="risk-'+k+'"></label>').join('')}
@@ -69,6 +75,7 @@ export function laboratory(boot,edit,show,look,canvas){
    slider.oninput=()=>txt('val-'+key,slider.value+' %')
    slider.onchange=()=>send(key,+slider.value)
  }
+ $('learningMode').onchange=e=>send('learningMode',e.target.value)
  $('riskStart').onclick=()=>send('incident',$('riskKind').value,{peak:+$('riskPeak').value,hours:+$('riskHours').value})
  for(const key in flags)$('flag-'+key).onchange=e=>send(key,e.target.checked)
  for(const key of ['balance','ages'])$(key).onclick=()=>send(key,true)
@@ -117,6 +124,9 @@ export function laboratory(boot,edit,show,look,canvas){
     $('ages').disabled=!w.paused||w.tick!==l.started||d.calibrated
    }
    $('labMode').value=l.mode;$('allocation').value=l.policy
+   $('learningMode').value=l.learningMode||'A'
+   $('learningMode').disabled=!l.flags.ebdi
+   txt('learnNote',!l.flags.ebdi?'Activa Metas y emociones eBDI en Escenario.':'Cierre diario a las 18:00. El cambio afecta a todo el pueblo y conserva su memoria.'+(l.learningMode==='D'?' Para convocar una junta se requieren Liderazgo y Canales.':''))
    $('riskPanel').hidden=!l.risk
    if(l.risk){
      for(const [k,v] of Object.entries(l.risk.settings)){

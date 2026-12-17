@@ -253,7 +253,8 @@ def exchange(w):
         ]
         j = max(range(len(scores)), key=scores.__getitem__)
         h["channel"] = "Plaza"
-        surplus = sum(h["pantry"].values()) - h["reserveDays"] * h["food"]["need"]
+        from .aprendizaje import protect
+        surplus = sum(h["pantry"].values()) - protect(w,h,h["reserveDays"] * h["food"]["need"])
         if surplus <= 0 or max(scores) < 1 - transport:
             continue
         b = buyers[j]

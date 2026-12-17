@@ -90,6 +90,11 @@ def day(w, people):
             l["segments"][b["target"]]["condition"] = 1
             l["repairs"] += 1
             b["state"] = "ejecutada"
+        if "learning" in b:
+            from .aprendizaje import write
+            for vote in write(w)["votes"]:
+                if vote["tick"]==b["learning"]:
+                    vote.update(state=b["state"],yes=b["yes"],no=b["no"],cost=b["cost"] if b["state"]=="ejecutada" else 0)
         event(w, "votación", f"{b['yes']} sí · {b['no']} no · {b['state']}")
 
 

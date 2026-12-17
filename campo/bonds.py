@@ -453,6 +453,9 @@ def apply(w, by, where, item):
     item["minute"] = w["minute"]
     p["last"] = q["last"] = item
     note(w, a, b, "diálogo", msg, where[u], item)
+    if accepted:
+        from .aprendizaje import transmit
+        transmit(w,item)
 
 
 def development(w, by, where):

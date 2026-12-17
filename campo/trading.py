@@ -169,11 +169,13 @@ class Exchange:
             if not family:
                 continue
             stock = h["pantry"]
-            surplus = sum(stock.values()) - (
+            floor = (
                 h["reserveDays"]
                 if self.w.get("lab", {}).get("flags", {}).get("commerce")
                 else self.s["reserve"]
             ) * h["food"]["need"] * (1 - SHARE)
+            from .aprendizaje import protect
+            surplus=sum(stock.values())-protect(self.w,h,floor)
             for k in sorted(stock, key=stock.get, reverse=True):
                 price = self.cost[k]
                 qty = min(

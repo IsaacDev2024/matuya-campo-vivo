@@ -11,6 +11,8 @@ from . import humans, lab, estates, land, families, rural, community, trading
 from .society import Society
 from .agro import PROFILES, Agronomy, weather
 from copy import deepcopy
+from collections import deque
+from time import perf_counter, process_time
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get("CAMPO_STATE", ROOT / "campo/world.json"))
@@ -19,6 +21,32 @@ CROPS = (*PROFILES, "empty")
 
 
 class Bridge:
+    plot_fields = "district tenant x y crop version community owner ownerHome blocked fenced priceIndex growth alert dry urgent".split()
+    sequence = 0
+    plot_state = None
+    exhaustive = False
+
+    def dispatch(self, data):
+        """Actualizar la caché solo una vez aceptada la secuencia."""
+        if self.exhaustive:
+            self.plot_state = None
+            return self.exchange(dict(data, exhaustive=True))
+        rows = [{k: z[k] for k in self.plot_fields if k in z} for z in data["plots"]]
+        packet = dict(data, plots=rows, plotSequence=self.sequence + 1)
+        old = self.plot_state
+        if old is not None and len(old) == len(rows):
+            delta = {i: z for i, z in enumerate(rows) if old[i] != z}
+            packet.pop("plots")
+            packet.update(plotBase=self.sequence, changes=delta)
+        response = self.exchange(packet)
+        if isinstance(response, dict) and response.get("resync"):
+            response = self.exchange(
+                dict(data, plots=rows, plotSequence=self.sequence + 1)
+            )
+        self.sequence += 1
+        self.plot_state = rows
+        return response
+
     def __init__(self):
         self.proc = subprocess.Popen(
             ["bash", str(ROOT / "campo/besa.sh"), "Live"],
@@ -46,9 +74,19 @@ class Bridge:
             ]
             data.update(price=book["price"], fencePrice=book["fencePrice"])
         if "lab" in world:
-            lab.bridge(world, data, self)
             data["residents"] = humans.perceptions(world)
-        batch = self.exchange(data)
+            lab.bridge(world, data, self)
+        start = perf_counter()
+        batch = self.dispatch(data)
+        self.measurement = dict(
+            bridgeMs=1000 * (perf_counter() - start),
+            requestBytes=self.packet_size,
+            agendas=len(data.get("agendas", {})),
+            decisions=sum(bool(f.get("decision")) for f in batch["farmers"])
+            if "lab" in world
+            else 0,
+            selectorMs=batch.get("agendaNs", 0) / 1e6 if isinstance(batch, dict) else 0,
+        )
         self.ready = True
         if "lab" in world:
             humans.receive(world, batch)
@@ -81,8 +119,10 @@ class Bridge:
         humans.verify(w, ids)
 
     def exchange(self, data):
+        payload = json.dumps(data, separators=(",", ":"))
+        self.packet_size = len(payload) + 1
         print(
-            json.dumps(data),
+            payload,
             file=self.proc.stdin,
             flush=True,
         )
@@ -237,6 +277,7 @@ class World:
         self.lock = threading.RLock()
         self.stop = threading.Event()
         self.error = None
+        self.samples = deque(maxlen=120)
         self.history = None
         self.revision = 0
 
@@ -408,7 +449,32 @@ class World:
             lab.flush(w, self.history)
         self.save()
 
+    def performance(self):
+        rows = list(self.samples)
+        if not rows:
+            return {}
+        latencies = sorted(r["ms"] for r in rows)
+        return dict(
+            steps=len(rows),
+            p50=latencies[(len(rows) - 1) // 2],
+            p95=latencies[(len(rows) * 95 - 1) // 100],
+            **{
+                k: sum(r.get(k, 0) for r in rows)
+                for k in (
+                    "ms",
+                    "pythonMs",
+                    "bridgeMs",
+                    "requestBytes",
+                    "agendas",
+                    "decisions",
+                    "selectorMs",
+                )
+            },
+        )
+
     def advance(self, checkpoint=True):
+        started = perf_counter()
+        cpu = process_time()
         # El grafo se actualiza solo al procesar efectos, bajo el mismo bloqueo.
         # Durante la decisión no se modifica y no necesita 1225 copias por minuto.
         society = self.state["society"]
@@ -423,8 +489,18 @@ class World:
                     memo[id(f[k])] = f[k]
         # Estas entradas se reemplazan completas, nunca se editan en sitio.
         book = self.state.get("lab", {}).get("socialBook", {})
+        if "learning" in book:
+            memo[id(book["learning"])] = book["learning"]
         for p in book.get("people", {}).values():
-            for k in ("memory", "landmarks", "last", "options", "episodes", "intention", "beliefs"):
+            for k in (
+                "memory",
+                "landmarks",
+                "last",
+                "options",
+                "episodes",
+                "intention",
+                "beliefs",
+            ):
                 if k in p:
                     memo[id(p[k])] = p[k]
         # La memoria y los acuerdos provisionales se publican al responder BESA.
@@ -555,7 +631,14 @@ class World:
                 if z["pest"]:
                     z.update(pest=False, protection=30)
                     if lab.ebdi.enabled(w):
-                        lab.event(w,"control fitosanitario","Plaga eliminada",a["id"],a["home"],a["focus"])
+                        lab.event(
+                            w,
+                            "control fitosanitario",
+                            "Plaga eliminada",
+                            a["id"],
+                            a["home"],
+                            a["focus"],
+                        )
                 w["inspections"] += 1
             communal = trading.harvest(w, z, kg) if kg and "shop" in w else kg
             self.society.work(w, a, z, communal)
@@ -609,6 +692,14 @@ class World:
             self.history.save(w)
         if checkpoint and w["tick"] % max(20, round(w["speed"] * 2)) == 0:
             self.save()
+
+        self.samples.append(
+            dict(
+                ms=1000 * (perf_counter() - started),
+                pythonMs=1000 * (process_time() - cpu),
+                **getattr(self.bridge, "measurement", {}),
+            )
+        )
 
     def run(self):
         while not self.stop.is_set():

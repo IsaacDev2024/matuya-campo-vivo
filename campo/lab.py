@@ -1,6 +1,6 @@
 """Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
 
-from . import ebdi
+from . import ebdi, aprendizaje
 from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
@@ -39,6 +39,7 @@ def setup(w, seed=381):
     if "lab" in w:
         for k, v in FLAGS.items():
             w["lab"]["flags"].setdefault(k, v)
+        w["lab"].setdefault("learningMode", "C")
         risk.setup(w)
         dynamics.setup(w)
         lifecourse.setup(w)
@@ -46,6 +47,7 @@ def setup(w, seed=381):
         return
     w["lab"] = dict(
         mode="C",
+        learningMode="C",
         seed=seed,
         flags=FLAGS.copy(),
         events=[],
@@ -72,7 +74,9 @@ def configure(w, c):
     v = c.get("value")
     if not isinstance(k, str):
         raise ValueError("Escenario inválido")
-    if k in risk.DEFAULTS:
+    if k == "learningMode" and isinstance(v, str) and v in aprendizaje.MODES:
+        l[k] = v
+    elif k in risk.DEFAULTS:
         risk.configure(w, k, v)
     elif k == "incident":
         risk.start(w, v, True, c.get("peak"), c.get("hours"))
@@ -221,7 +225,7 @@ def flush(w, history):
 def bridge(w, data, engine):
     flags = w["lab"]["flags"]
     data.update(
-        agendas=ebdi.proposals(w),
+        agendas=ebdi.proposals(w, data.get("residents", [])),
         choiceSeed=w["lab"]["seed"],
         variability=risk.knob(w, "variability"),
         emotionWeight=risk.knob(w, "emotion"),

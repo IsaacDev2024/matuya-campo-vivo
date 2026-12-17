@@ -40,6 +40,7 @@ public class Live {
         double pressure;
         Choice choice;
         Ebdi.Agenda decision;
+        transient long selectionNs;
         boolean emergency;
         String rule;
         double helpX,helpY;
@@ -68,6 +69,7 @@ public class Live {
     }
     static class Perception extends DataBESA {
         Ebdi.Agenda agenda;
+        BitSet candidates;
         long choiceSeed; double variability, emotionWeight;
         Plot[] plots;
         long tick;
@@ -95,7 +97,40 @@ public class Live {
         double solidarity;
     }
     static Paths roads;
+    // Una instantánea por paso. El índice solo descarta casos imposibles.
+    static final class LandIndex {
+        final Map<Integer,BitSet> district=new HashMap<>(), title=new HashMap<>(), home=new HashMap<>();
+        final BitSet all=new BitSet();
+        final boolean full;
+        LandIndex(Plot[] plots,boolean full){
+            this.full=full;
+            for(int i=0;i<plots.length;i++){
+                Plot z=plots[i];all.set(i);
+                if(full || z.crop.equals("empty"))continue;
+                district.computeIfAbsent(z.district,k->new BitSet()).set(i);
+                if(z.owner>0)title.computeIfAbsent(z.owner,k->new BitSet()).set(i);
+                if(z.tenant>0)title.computeIfAbsent(z.tenant,k->new BitSet()).set(i);
+                if(z.ownerHome>0)home.computeIfAbsent(z.ownerHome,k->new BitSet()).set(i);
+            }
+        }
+        void include(BitSet result,BitSet group){if(group!=null)result.or(group);}
+        BitSet forAgent(Mind m,Perception p){
+            if(full || m.id<=0)return all;
+            BitSet mask=new BitSet();
+            include(mask,district.get(m.district));
+            include(mask,title.get(m.id));
+            include(mask,title.get(p.employer));
+            include(mask,home.get(p.home));
+            if(p.passes!=null)for(int i:p.passes)if(i>=0&&i<p.plots.length)mask.set(i);
+            return mask;
+        }
+    }
+    static Plot[] previous;
+    static long sequence;
     static class World {
+        long plotSequence,plotBase;
+        Map<Integer,Plot> changes;
+        boolean exhaustive;
         Map<String,Ebdi.Agenda> agendas;
         long choiceSeed; double variability, emotionWeight;
         boolean limited,personal,routing,avoidance;
@@ -157,7 +192,7 @@ public class Live {
         }
 
         void plan(Mind m, Perception p) {
-            m.decision=null;
+            m.decision=null;m.selectionNs=0;
             m.regional=p.regional;
             m.meal=p.regional?p.meal:1;
             m.homeX=p.homeX; m.homeY=p.homeY;
@@ -186,7 +221,7 @@ public class Live {
             }
             m.hunger=Math.min(100,m.hunger+.09);
             m.risk=0;
-            for(int i=0;i<p.plots.length;i++){
+            for(int i=p.candidates.nextSetBit(0);i>=0;i=p.candidates.nextSetBit(i+1)){
                 Plot z=p.plots[i];
                 if(access(m,p,z,i) && (z.district==m.district || z.owner==m.id || z.tenant==m.id) && p.occupied[i]==0 && !z.crop.equals("empty"))
                     m.risk=Math.max(m.risk,z.urgent?100:alert(p,z,i)?65:near(m,p,z)&&z.dry?30:0);
@@ -239,8 +274,10 @@ public class Live {
             }
             if(!emergency && p.agenda!=null && m.energy>=18 && m.goal<0){
                 m.decision=p.agenda;
+                long start=System.nanoTime();
                 Ebdi.Option o=p.agenda.choose(p.choiceSeed ^ Long.rotateLeft(p.tick,23)
                     ^ m.uid.hashCode()*0xD1342543DE82EF95L,p.variability,p.emotionWeight,m.stress);
+                m.selectionNs=System.nanoTime()-start;
                 m.rule="Deliberación eBDI";
                 m.focus=m.goal=-1;m.progress=0;
                 m.reason=m.task=m.assignment=o.action;
@@ -254,7 +291,7 @@ public class Live {
             String otherTask=null,otherReason=null;
             double best = -1e9,second=-1e9;
             String task = "Esperando", reason = "Sin parcelas disponibles";
-            for(int i=0;i<p.plots.length;i++){
+            for(int i=p.candidates.nextSetBit(0);i>=0;i=p.candidates.nextSetBit(i+1)){
                 Plot z = p.plots[i];
                 if(!access(m,p,z,i) || p.reserved[i] || z.crop.equals("empty")) continue;
                 boolean local = z.community==m.community;
@@ -650,10 +687,22 @@ public class Live {
         Mind[] farmers;
         Resident[] residents;
         Set<String> registry;
-        Batch(World w){farmers=w.farmers;residents=w.residents;registry=agents.keySet();}
+        long agendaNs;
+        Batch(World w){for(Mind f:w.farmers)agendaNs+=f.selectionNs;farmers=w.farmers;residents=w.residents;registry=agents.keySet();}
     }
     static void step(World w) throws Exception {
         if(w.dialogues!=null){dialogueBatch(w.dialogues);return;}
+        if(w.changes!=null){
+            if(previous==null || w.plotBase!=sequence || w.plotSequence!=sequence+1){
+                System.out.println("LIVE {\"resync\":true}");
+                return;
+            }
+            w.plots=previous.clone();
+            for(var entry:w.changes.entrySet())w.plots[entry.getKey()]=entry.getValue();
+        }
+        if(!w.registryOnly){
+            previous=w.plots;sequence=w.plotSequence;
+        }
         if(!w.registryOnly&&!w.routing)roads=null;
         else if(w.walls!=null)roads=new Paths(w.walls);
         register(w);
@@ -664,6 +713,8 @@ public class Live {
         if(w.residents!=null)household(w);
         if(roads!=null)roads.begin(w);
         CountDownLatch finished=new CountDownLatch((int)agents.values().stream().filter(a->a.mind.request!=null).count());
+        LandIndex index=new LandIndex(w.plots,w.exhaustive);
+        boolean mixed=w.farmers.length>0 && Arrays.stream(w.farmers).anyMatch(a->a.community!=w.farmers[0].community);
         Perception p=new Perception();
         p.choiceSeed=w.choiceSeed;p.variability=w.variability;p.emotionWeight=w.emotionWeight;
         p.tick=w.tick;
@@ -704,7 +755,8 @@ public class Live {
             p.community=m.community;
             p.solidarity=m.solidarity;
             p.need=m.need;
-            p.hasNeighbors=Arrays.stream(w.farmers).anyMatch(other->other.community!=m.community);
+            p.hasNeighbors=mixed;
+            p.candidates=index.forAgent(current,p);
             agents.get(m.uid).sendEvent(new EventBESA(React.class.getName(),p));
             Mind r=replies.poll(3,TimeUnit.SECONDS);
             if(r==null || r.id!=m.id) throw new IllegalStateException("Sin respuesta BESA");
