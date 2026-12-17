@@ -52,6 +52,7 @@ class Humans(TestCase):
         self.obj.advance()
         w = self.obj.state
         self.assertEqual(set(humans.registry(w)), original | {uid})
+        self.assertEqual(len(w["lab"]["socialBook"]["people"][uid]["axes"]), 3)
         self.assertEqual(w["humanRegistry"]["agents"], len(original) + 1)
         self.assertTrue(dynamics.death(w, w["farmers"][-1]))
         self.obj.advance()

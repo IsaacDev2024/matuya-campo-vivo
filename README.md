@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Metas eBDI, cobertura y auditoría por hogar](campo/EBDI.md)
+
 [Incertidumbre, decisiones BESA y recuperación](campo/INCERTIDUMBRE.md)
 
 [Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](campo/ESTUDIO.md)

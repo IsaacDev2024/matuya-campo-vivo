@@ -81,7 +81,9 @@ def enabled(w):
 def update(w):
     if not enabled(w):
         return
-    book = w["lab"]["socialBook"]["people"]
+    # El censo puede cambiar entre pasos, incluso fuera del cierre diario.
+    from .bonds import setup
+    book = setup(w)["people"]
     workers = {a["id"]: a for a in w["farmers"]}
     for h in w["homes"]:
         family = [workers[i] for i in h["members"] if i in workers]

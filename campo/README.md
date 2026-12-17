@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Metas eBDI, cobertura y auditoría por hogar](EBDI.md)
+
 [Incertidumbre, decisiones BESA y recuperación](INCERTIDUMBRE.md)
 
 [Laboratorio de realismo](REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.

@@ -1,5 +1,7 @@
 # Matuya · Fuentes y supuestos del escenario rural
 
+[Metas eBDI, cobertura y auditoría por hogar](EBDI.md)
+
 [Incertidumbre, decisiones BESA y recuperación](INCERTIDUMBRE.md)
 
 [Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](ESTUDIO.md)
