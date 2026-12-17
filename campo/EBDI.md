@@ -74,3 +74,5 @@ docker run --rm -i --network none --no-healthcheck --read-only --tmpfs /tmp matu
 Ninguno de los 46 UID comunes cambió de meta. El factor emocional es compartido por opciones de la misma categoría y puede mantener el orden cuando se elige el máximo. En el caso controlado de test_besa, con peso del 100 % y base estratégica de 0,4, la esperanza alta lleva la puntuación a 0,50 y la baja a 0,26. Se cruza así el umbral de 0,45 y cambia la elección. El caso controlado comprueba la regla. La pareja de escenarios no demuestra un efecto agregado ni permite generalizar a otros días.
 
 Por separado, en una copia aislada con 450 residentes y reloj situado al inicio de la tarde del día siguiente se registraron 46 elecciones y 21 realizaciones en la prueba de integración previa a la corrección del alta de recién nacidos. Este corte sirvió para verificar la interfaz y el seguimiento hasta las 18:00. No es una observación del mundo en producción.
+
+[Perfil de CPU y diseño experimental de metas emergentes](METAS_EMERGENTES.md)
