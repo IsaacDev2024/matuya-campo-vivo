@@ -25,6 +25,21 @@ public class Live {
         boolean alert, dry, urgent;
     }
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
+    // Oferta efímera enviada al agente. El inventario y la contabilidad viven en Python.
+    static class Travel {
+        String vehicle,choice,mode,ride;
+        boolean shop,driver,volunteer,passenger,ticket;
+        double need,skill,reserve,fuel,condition,x,y,distance;
+        void choose(Mind m,Perception p){
+            if(p.absent)return;
+            if(shop && m.stress<80 && need>=8){
+                if(need>=18 && skill>=.45 && p.cash>=90)choice="Moto";
+                else if(p.cash>=32)choice="Bicicleta";
+            }
+            volunteer=driver && m.energy>=28 && m.stress<80 && !p.careDuty && (p.houseTask==0 || p.duty>=.35);
+            ticket=passenger && p.cash>=reserve+.12 && m.energy<85 && !p.careDuty && p.houseTask==0;
+        }
+    }
     static class StoreBid {
         boolean owner, eligible;
         double ambition,risk,skill,score,ask,margin,offer,previous,remaining,sold;
@@ -75,6 +90,7 @@ public class Live {
     }
     static class Mind extends StateBESA {
         StoreBid storeBid;
+        Travel travel;
         RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
@@ -121,6 +137,7 @@ public class Live {
     }
     static class Perception extends DataBESA {
         StoreBid storeBid;
+        Travel travel;
         RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
@@ -219,7 +236,27 @@ public class Live {
         static final double STRIDE=.72, HOME_X=-7.62, HOME_Y=5.03;
 
         boolean walk(Mind m,double x,double y){
-            if(roads!=null)return roads.move(m,x,y);
+            if(roads!=null){
+                Travel v=m.travel;
+                if(v!=null && v.vehicle!=null && v.condition>=25 && !m.careDuty){
+                    double d=Math.hypot(x-m.x,y-m.y);
+                    boolean moto=v.vehicle.equals("Moto");
+                    int n=moto && v.fuel>=.05 && d>=3 ? 3 : !moto && d>=1.5 && m.energy>25 ? 2 : 1;
+                    if(n>1){
+                        v.mode=v.vehicle;
+                        boolean moving=true;
+                        for(int i=0;i<n && moving;i++){
+                            double a=m.x,b=m.y;
+                            moving=roads.move(m,x,y);
+                            if(a==m.x && b==m.y)break;
+                            v.distance+=Math.min(.708,Math.hypot(a-m.x,b-m.y));
+                        }
+                        if(!moto)m.energy=Math.max(0,m.energy-.025*v.distance);
+                        return moving;
+                    }
+                }
+                return roads.move(m,x,y);
+            }
             m.route=null;
             double dx=x-m.x,dy=y-m.y,distance=Math.hypot(dx,dy);
             double fraction=distance>STRIDE ? STRIDE/distance : 1;
@@ -270,6 +307,13 @@ public class Live {
                 m.reason="Trabajo temporal";m.action="Fuera del pueblo";
                 m.energy=Math.min(100,m.energy+.02);
                 m.hunger=Math.max(0,m.hunger-.05);return;
+            }
+            if(m.travel!=null && m.travel.ride!=null){
+                m.rule="Ruta colectiva";m.action=m.task=m.travel.ride;
+                m.reason="Trayecto reservado";m.focus=m.goal=-1;m.progress=0;
+                m.x=m.travel.x;m.y=m.travel.y;m.indoors=true;m.route=null;
+                m.energy=Math.max(0,m.energy-.045);m.hunger=Math.min(100,m.hunger+.09);
+                return;
             }
             if(p.assignment.equals("Reposo")){
                 m.rule="Salud";
@@ -502,6 +546,8 @@ public class Live {
             else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
         }
         void decide(Mind m, Perception p){
+            m.travel=p.travel;
+            if(m.travel!=null)m.travel.choose(m,p);
             m.storeBid=p.storeBid;
             if(m.storeBid!=null && !p.absent)m.storeBid.choose(p.cash,m.stress);
             m.repairBid=p.repairBid;
@@ -534,6 +580,7 @@ public class Live {
         long tick;
         double companyBias;
         double pressure,hunger=15,energy=80,connection=55;
+        boolean busOffer,board,bus;
         boolean school,spontaneous,commuting,leavingSchool;
         double homeX,homeY;
         int patio;
@@ -588,7 +635,9 @@ public class Live {
             boolean school=r.school&&r.age>=5&&r.age<18&&t>=420&&t<720;
             boolean meal=t>=360&&t<390||t>=780&&t<810||t>=1140&&t<1170;
             r.answer=null;
-            if(sleep){r.action="Durmiendo";r.reason="Descanso nocturno";}
+            r.board=r.busOffer && r.age>=5 && r.age<18 && !sleep;
+            if(r.bus){r.action="En ruta escolar";r.reason="Cupo en el colectivo";r.commuting=true;}
+            else if(sleep){r.action="Durmiendo";r.reason="Descanso nocturno";}
             else if(school){r.action="En la escuela";r.reason="Jornada escolar de 07:00 a 12:00";}
             else if(r.commuting){
                 r.action="Camino a la escuela";r.reason="Salida escolar del hogar";
@@ -806,6 +855,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.travel=m.travel;
             p.storeBid=m.storeBid;
             p.repairBid=m.repairBid;
             p.realtyBid=m.realtyBid;

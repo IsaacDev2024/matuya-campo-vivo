@@ -9,7 +9,7 @@ export function householdModels(scene){
    const active=new Set()
    let seat=0
    for(const h of w.homes)for(const [i,r] of h.relatives.entries()){
-     if(!r.uid||r.action==='Durmiendo'||(!r.action&&(w.minute<360||w.minute>=1200)))continue
+     if(!r.uid||r.action==='En ruta escolar'||r.action==='Durmiendo'||(!r.action&&(w.minute<360||w.minute>=1200)))continue
      const school=w.humanRegistry?r.action==='En la escuela':r.attended&&w.minute>=420&&w.minute<720
      if(school&&w.life?.schoolPolicy)continue
      active.add(r.uid)

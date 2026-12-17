@@ -55,7 +55,7 @@ export function collisionWorld(half){
  }
  function vehicles(rows){
    trucks.clear()
-   for(const {x,y,angle,name} of rows)add(trucks,{x,y,name,a:1.04,b:.49,bottom:0,top:1.12,cos:Math.cos(angle),sin:Math.sin(angle),mobile:true})
+   for(const {x,y,angle,name,a=1.04,b=.49,top=1.12} of rows)add(trucks,{x,y,name,a,b,bottom:0,top,cos:Math.cos(angle),sin:Math.sin(angle),mobile:true})
  }
  function contacts(x,y,visit,includePeople=true){
    const k=key(cell(x),cell(y))

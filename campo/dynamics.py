@@ -244,6 +244,8 @@ def death(w, a):
         due[heir["uid"]] = due.get(heir["uid"],0)+due.pop(a["uid"])
     vivienda.inherit(w,a["uid"],heir["uid"])
     empresas.inherit(w,a["uid"],heir["uid"])
+    from . import movilidad
+    movilidad.inherit(w,a["uid"],heir["uid"])
     w["farmers"].remove(a)
     w["life"]["people"].pop(str(u), None)
     d["deaths"] += 1
@@ -567,6 +569,8 @@ def ledger(w):
                 w["land"]["price"] + int(z["fenced"]) * w["land"]["fencePrice"]
             )
     business = empresas.equity(w)
+    for uid,v in w["lab"].get("socialBook",{}).get("mobility",{}).get("fleet",{}).items():
+        business[uid]+=v["price"]*v["condition"]/100
     residential = vivienda.equity(w,{a["uid"]:a for a in people.values()}) if (w["lab"].get("titlesInitialized") or vivienda.enabled(w)) else None
     for h, x in rows:
         # Mantener comparable la serie de capital productivo y mejoras.

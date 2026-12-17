@@ -141,7 +141,14 @@ class Humans(TestCase):
             self.obj.advance()
             pupils = enrolled()
             if minute == 405:
-                self.assertTrue(all(r["action"] == "Camino a la escuela" for r in pupils))
+                trip = self.obj.state.get("bus", {})
+                riders = set(trip.get("children", []))
+                self.assertEqual(riders, {r["uid"] for r in pupils if r["action"] == "En ruta escolar"})
+                for r in pupils:
+                    if r["uid"] in riders:
+                        self.assertEqual((r["mapX"], r["mapY"]), (trip["x"], trip["y"]))
+                    else:
+                        self.assertEqual(r["action"], "Camino a la escuela")
             elif minute < 720:
                 self.assertEqual(self.obj.state["life"]["attendance"]["present"], len(pupils))
                 self.assertTrue(all(r["action"] == "En la escuela" and r.get("mapX") is None for r in pupils))

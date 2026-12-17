@@ -1,3 +1,4 @@
+import {mount} from './movilidad.js'
 import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
 import {sanitation} from './aseo.js'
@@ -680,8 +681,10 @@ renderer.setAnimationLoop(now=>{
    a.root.visible=people&&agentSize>=6&&!a.indoor&&visible(a.root.position.clone().add(vec(0,0,.57)).project(camera))
    if(!a.root.visible){a.tag.hidden=true;continue}
    if(!moving&&a.gathering)a.root.rotation.z=Math.atan2(-a.target.x,a.target.y)
-   const seated=a.resting&&!moving
-   if(agentSize>=24)a.animate(state.paused?0:now,moving,false,seated,a.working)
+   const riding=agentSize>=24&&a.person.riding
+   mount(a,riding)
+   const seated=!!riding||a.resting&&!moving
+   if(agentSize>=24)a.animate(state.paused?0:now,moving,false,seated,a.working,riding)
    const pos=a.root.position.clone().add(vec(0,0,seated?1.2:1.5)).project(camera)
    a.tag.hidden=agentSize<25||!view.textVisible(pos)||a.inside||pos.z>1||pos.z< -1
    if(!a.tag.hidden && agents.size>13){

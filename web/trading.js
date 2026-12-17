@@ -41,6 +41,18 @@ export function marketPanel(boot,edit,look){
      btn.onclick=()=>look(v.x,v.y,6)
      return btn
    }))
+   const panel=$('passengers')
+   const modes=['Moto','Bicicleta']
+   const vehicles=modes.map(kind=>w.farmers.find(f=>f.riding===kind&&!f.indoors)).filter(Boolean)
+   const links=[...(w.bus?[{label:'Colectivo escolar · '+(w.bus.back?'Regreso':'Ida')+' · '+w.bus.children.length+' escolares',...w.bus}]:[]),
+     ...vehicles.map(a=>({label:a.riding+' · '+a.uid,x:a.x,y:a.y}))]
+   while(panel.children.length>links.length)panel.lastChild.remove()
+   links.forEach(({label,x,y},i)=>{
+     const btn=panel.children[i]||panel.appendChild(document.createElement('button'))
+     btn.textContent='Ver '+label;btn.onclick=()=>look(x,y,6)
+   })
+   panel.hidden=!links.length
+   panel.previousElementSibling.hidden=!links.length
    if(closed===s.day)return
    closed=s.day
    $('shopBalance').hidden=!s.day

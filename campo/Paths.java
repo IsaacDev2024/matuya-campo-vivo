@@ -91,6 +91,7 @@ final class Paths {
         }
         if(w.residents!=null)for(Live.Resident r:w.residents){
             Live.Mind m=Live.agents.get(r.uid).mind;
+            if(r.bus)continue;
             if("Durmiendo".equals(r.action)||"En la escuela".equals(r.action)){
                 m.route=null;r.mapX=r.mapY=null;m.waiting=0;continue;
             }
@@ -104,6 +105,7 @@ final class Paths {
             place(m,a);
         }
         if(w.residents!=null)for(Live.Resident r:w.residents){
+            if(r.bus)continue;
             if("Durmiendo".equals(r.action)||"En la escuela".equals(r.action))continue;
             Live.Mind m=Live.agents.get(r.uid).mind;
             m.focus=-1;m.stranded=false;m.passage=m.yieldTo=null;

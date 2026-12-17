@@ -1,0 +1,8 @@
+{"day": 333, "minute": 350, "owners": 6, "bikes": 3, "distance": 0, "trips": 0, "school": 0, "driver": 0, "fares": 0, "subsidy": 0}
+{"day": 333, "minute": 390, "owners": 6, "bikes": 3, "distance": 0, "trips": 1, "school": 0, "driver": 0, "fares": 0.16, "subsidy": 0.68}
+{"day": 333, "minute": 400, "owners": 6, "bikes": 3, "distance": 0, "trips": 1, "school": 5, "driver": 1, "fares": 0.16, "subsidy": 0.68}
+{"day": 333, "minute": 419, "owners": 6, "bikes": 3, "distance": 0, "trips": 1, "school": 5, "driver": 1, "fares": 0.16, "subsidy": 0.68}
+{"day": 333, "minute": 420, "owners": 6, "bikes": 3, "distance": 0, "trips": 1, "school": 0, "driver": 0, "fares": 0.16, "subsidy": 0.68}
+{"day": 333, "minute": 720, "owners": 6, "bikes": 3, "distance": 504.3564, "trips": 2, "school": 0, "driver": 0, "fares": 0.32, "subsidy": 1.36}
+{"day": 333, "minute": 735, "owners": 6, "bikes": 3, "distance": 504.3564, "trips": 2, "school": 5, "driver": 1, "fares": 0.32, "subsidy": 1.36}
+{"day": 333, "minute": 750, "owners": 6, "bikes": 3, "distance": 504.3564, "trips": 2, "school": 0, "driver": 0, "fares": 0.32, "subsidy": 1.36}
