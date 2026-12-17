@@ -1,5 +1,6 @@
 """Inventario público, vivienda y demanda. Los índices se expresan sobre 100."""
 
+from .incertidumbre import knob, intensity
 from .evidence import event, stream
 from .dynamics import SITES
 
@@ -59,13 +60,14 @@ def start(w):
     day = w["day"]
     for name, asset in v["assets"].items():
         rng = stream(w, "breakdown", day, name)
-        fault = rng.random() < 0.035
+        wear = knob(w, "wear") / 0.3
+        fault = rng.random() < 0.035 * wear
         asset["condition"] = round(
             max(
                 0,
                 asset["condition"]
-                - rng.uniform(0.4, 1.8)
-                - min(2, w["weather"]["rain"] * 0.04)
+                - wear * rng.uniform(0.4, 1.8)
+                - wear * min(2, w["weather"]["rain"] * 0.04)
                 - 32 * fault,
             ),
             2,
@@ -79,7 +81,14 @@ def start(w):
     for h in households:
         n = len(h["members"]) + len(h["relatives"])
         h["condition"] = round(
-            max(0, h["condition"] - 0.08 - 0.035 * n - 0.005 * w["weather"]["rain"]), 2
+            max(
+                0,
+                h["condition"]
+                - knob(w, "wear")
+                / 0.3
+                * (0.08 + 0.035 * n + 0.005 * w["weather"]["rain"]),
+            ),
+            2,
         )
         h["powerDemand"] = round(0.8 + 0.45 * n + 0.15 * h["level"], 2)
         demand += h["powerDemand"]
@@ -159,7 +168,9 @@ def repair(w, job, task, a):
             a["home"],
             amount=cost,
         )
-    task["work"] += 1
+    task["work"] += (0.5 + knob(w, "recovery")) * (
+        1 - 0.75 * intensity(w, "institucional")
+    )
     if task["work"] < (360 if job == "Construcción" else 90):
         return
     if "lot" in task:

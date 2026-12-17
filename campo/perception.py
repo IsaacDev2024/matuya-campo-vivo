@@ -1,6 +1,7 @@
 """Información local, transmisión con origen verificable y permisos de visita."""
 
 from math import hypot
+from .incertidumbre import knob, intensity
 from .evidence import event, stream, profile
 
 
@@ -170,6 +171,9 @@ def inform(w, c, a, people, via=0, origin=0, hops=0):
             return
     p = profile(w, a)
     confidence = 1 if not via else l["trust"].get(f"{u}-{origin}", p["trust"])
+    if via:
+        confidence *= (.6+knob(w,"influence"))*(1-.7*intensity(w,"comunitario"))
+        confidence = min(1,confidence)
     if (
         via
         and l["flags"].get("relations")

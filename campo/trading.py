@@ -1,5 +1,6 @@
 """Mercado minorista. Cantidades en kg equivalentes y pagos en UM."""
 
+from .incertidumbre import knob, intensity
 from .society import BASE, EPS, inventory, move, record
 
 # Participación de la canasta y costo mayorista de los complementos.
@@ -128,7 +129,9 @@ class Exchange:
             self.left *= min(1,(road+10*(shifts.get("Transporte",0)>=60))/80)
             self.left *= min(1,service(w,"Mercado")/75)
         self.cost = {k: w["society"]["market"]["prices"][k] for k in BASE}
-        self.cost.update({k: c for k, (_, c) in EXTRAS.items()})
+        self.left *= 1 - .8*intensity(w,"ambiental")
+        factor = 1 + knob(w,"volatility")*intensity(w,"económico")
+        self.cost.update({k: c*factor for k, (_, c) in EXTRAS.items()})
         self.s["prices"] = {
             k: round(p * (1 + self.s["markup"]), 4) for k, p in self.cost.items()
         }

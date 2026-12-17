@@ -222,7 +222,8 @@ def plan(w, people):
             scores.pop("Visita vecinal")
         from .memoria import weigh
         factors = weigh(w,a,scores)
-        mode = max(scores, key=scores.get)
+        from .incertidumbre import project
+        mode, selection = project(w,a,scores)
         peer = (
             max(
                 friends,
@@ -242,6 +243,7 @@ def plan(w, people):
             done=0,
             target=120,
             scores=scores,
+            selection=selection,
             factors=factors,
             peer=peer,
         )

@@ -1,5 +1,7 @@
 import {Vector3} from 'three'
 
+const controls={variability:'Variabilidad de decisiones',influence:'Influencia social',wear:'Desgaste material',incidence:'Probabilidad diaria de incidente',emotion:'Peso del estrés en la elección',forget:'Olvido de reconciliaciones',recovery:'Recuperación y reparaciones',volatility:'Recargo máximo de importación'}
+const incidents={personal:'Tensión personal',familiar:'Sobrecarga del hogar',comunitario:'Desconfianza en avisos',económico:'Alza de complementos',ambiental:'Transporte reducido',institucional:'Demora en obras'}
 const flags={careers:"Contratos y pensiones",infrastructure:"Infraestructura y servicios",psychology:"Memoria y decisiones",avoidance:"Evasión peatonal (con caminos)",socialLife:"Desarrollo social",lifePlans:'Planes de vida',initiatives:'Metas y obras',workshops:'Talleres',council:'Liderazgo',demography:'Demografía',relations:'Conflictos',personality:'Personalidad',households:'Acuerdos de hogar',roads:'Rutas',commerce:'Compradores',credit:'Crédito',water:'Canales',climate:'Clima local',culture:'Calendario',migration:'Trabajo fuera',drought:'Sequía',closure:'Vía cerrada',crisis:'Crisis de precios'}
 const layers={
  news:['Avisos','Dorado · señal   /   Turquesa · aviso recibido'],
@@ -31,6 +33,14 @@ export function laboratory(boot,edit,show,look,canvas){
  <h3>Información</h3>
  <select id="labMode"><option value="A">A · Global</option><option value="B">B · Observación propia</option><option value="C">C · Observación y avisos</option></select>
  <p id="caseStats"></p><button id="inject">Señal incierta</button>
+ <details id="riskPanel"><summary>Incertidumbre y recuperación</summary>
+ <p>Los cambios se aplican al pueblo en vivo. Cada día a las 05:00 se evalúa un posible incidente.</p>
+ ${Object.entries(controls).map(([k,v])=>'<label style="display:block">'+v+' <output id="val-'+k+'"></output><input style="display:block;width:100%" type="range" min="0" max="100" id="risk-'+k+'"></label>').join('')}
+ <p id="riskStatus"></p>
+ <select id="riskKind" aria-label="Incidente">${Object.entries(incidents).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select>
+ <div class="grid"><label>Intensidad % <input type="number" id="riskPeak" min="1" max="100" value="50" style="width:5em"></label><label>Horas <input type="number" id="riskHours" min="1" max="72" value="12" style="width:5em"></label></div>
+ <button id="riskStart">Provocar incidente</button>
+ <a href="estudio.html?view=town">Ver evolución del pueblo</a></details>
  <details><summary>Población y territorio</summary><p id="lifeCounts"></p><button id="balance">Equilibrar residencias</button><button id="ages">Ajustar edades ECV</button><p>Solo en la copia inicial pausada. Cambios persistentes.</p></details>
  <details open><summary>Escenario</summary><div id="labFlags">${Object.entries(flags).map(([k,v])=>'<label><input type="checkbox" id="flag-'+k+'"> '+v+'</label>').join('')}</div></details>
  <details><summary>Agua y junta</summary>
@@ -54,6 +64,12 @@ export function laboratory(boot,edit,show,look,canvas){
  for(const id of ['labLens','layer','who'])$(id).onchange=show
  $('labMode').onchange=e=>send('mode',e.target.value)
  $('allocation').onchange=e=>send('policy',e.target.value)
+ for(const key in controls){
+   const slider=$('risk-'+key)
+   slider.oninput=()=>txt('val-'+key,slider.value+' %')
+   slider.onchange=()=>send(key,+slider.value)
+ }
+ $('riskStart').onclick=()=>send('incident',$('riskKind').value,{peak:+$('riskPeak').value,hours:+$('riskHours').value})
  for(const key in flags)$('flag-'+key).onchange=e=>send(key,e.target.checked)
  for(const key of ['balance','ages'])$(key).onclick=()=>send(key,true)
  $('vote').onclick=()=>send('proposal',true)
@@ -101,6 +117,14 @@ export function laboratory(boot,edit,show,look,canvas){
     $('ages').disabled=!w.paused||w.tick!==l.started||d.calibrated
    }
    $('labMode').value=l.mode;$('allocation').value=l.policy
+   $('riskPanel').hidden=!l.risk
+   if(l.risk){
+     for(const [k,v] of Object.entries(l.risk.settings)){
+       const slider=$('risk-'+k)
+       if(slider&&!slider.matches(':active')){slider.value=v;txt('val-'+k,v+' %')}
+     }
+     txt('riskStatus',l.risk.active.map(e=>incidents[e.kind]+' · '+Math.round(100*e.level)+' % · '+(w.tick<e.until?(e.until-w.tick)+' min hasta recuperación':'en recuperación')).join('\n')||'Sin incidentes activos')
+   }
    for(const k in flags)$('flag-'+k).checked=l.flags[k]
    txt('caseStats',Object.keys(l.cases).length+' abiertas · '+l.mail.length+' en tránsito · '+(l.counts.verificada||0)+' verificadas · '+(l.counts.falsa||0)+' falsas')
    txt('inject','Simular falsa señal en P'+(i+1))

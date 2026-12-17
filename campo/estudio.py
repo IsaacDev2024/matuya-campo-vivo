@@ -34,7 +34,12 @@ def timeline(history, w, a):
                 ):
                     continue
                 key = r["action"], r.get("reason"), r.get("focus"), r.get("emotion")
-                if prev == key and not r.get("effect") and not r.get("events"):
+                if (
+                    prev == key
+                    and not r.get("choice")
+                    and not r.get("effect")
+                    and not r.get("events")
+                ):
                     continue
                 prev = key
                 rows.append(
@@ -51,6 +56,8 @@ def timeline(history, w, a):
                             "cash",
                             "energy",
                             "pre",
+                            "choice",
+                            "pressure",
                             "winner",
                             "alternate",
                             "events",
@@ -213,6 +220,7 @@ def study(w, uid, history):
         tick=w["tick"],
         seed=l["seed"],
         flags=l["flags"],
+        risk=l.get("risk"),
         roster=roster,
         sample=sample,
         person=person,

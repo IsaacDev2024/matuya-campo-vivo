@@ -24,6 +24,7 @@ public class Live {
         double growth;
         boolean alert, dry, urgent;
     }
+    record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
     static class Mind extends StateBESA {
         transient Resident resident;
         transient Care request;
@@ -36,6 +37,8 @@ public class Live {
         int waiting;
         boolean stranded; int alternatives; int runnerUp=-1;
         double[] winner, alternate;
+        double pressure;
+        Choice choice;
         boolean emergency;
         String rule;
         double helpX,helpY;
@@ -63,6 +66,7 @@ public class Live {
         String effect = "";
     }
     static class Perception extends DataBESA {
+        long choiceSeed; double variability, emotionWeight;
         Plot[] plots;
         long tick;
         int price,fencePrice;
@@ -90,6 +94,7 @@ public class Live {
     }
     static Paths roads;
     static class World {
+        long choiceSeed; double variability, emotionWeight;
         boolean limited,personal,routing,avoidance;
         double[][] walls;
         Plot[] plots;
@@ -160,7 +165,7 @@ public class Live {
             m.effect = "";
             m.indoors=false;
             m.stranded=false;m.alternatives=0;m.runnerUp=-1;
-            m.winner=m.alternate=null;
+            m.winner=m.alternate=null;m.choice=null;
             m.emergency=false;
             m.rule="Horario";
             int t=p.minute;
@@ -231,6 +236,7 @@ public class Live {
             m.energy=Math.max(0,m.energy-.095-m.hunger*.0003);
             m.rule=emergency?"Emergencia":"Selección de parcela";
             int target = -1;
+            String otherTask=null,otherReason=null;
             double best = -1e9,second=-1e9;
             String task = "Esperando", reason = "Sin parcelas disponibles";
             for(int i=0;i<p.plots.length;i++){
@@ -276,13 +282,32 @@ public class Live {
                     p.regional && z.urgent && lead?20000:0,
                     family && !own && !hired && m.employer==0 && m.titles==0?(lead?2400:40):0,
                     permit && notice?14000:0};
-                if(score<=best){second=score;m.runnerUp=i;m.alternate=terms;continue;}
-                second=best;m.runnerUp=target;m.alternate=m.winner;m.winner=terms;
-                best = score;
-                target = i;
-                task = !lead ? "Revisar" : notice ? "Inspeccionar" : irrigation ? "Regar" : mature ? "Cosechar" : "Revisar";
-                reason = !lead ? "Vigilancia por sector" : z.urgent ? "Alerta urgente" : notice ? "Alerta de plaga" : irrigation ? "Suelo seco" :
+                String nextTask = !lead ? "Revisar" : notice ? "Inspeccionar" : irrigation ? "Regar" : mature ? "Cosechar" : "Revisar";
+                String nextReason = !lead ? "Vigilancia por sector" : z.urgent ? "Alerta urgente" : notice ? "Alerta de plaga" : irrigation ? "Suelo seco" :
                          mature ? "Cultivo maduro" : fresh ? "Cultivo nuevo" : t<480 ? "Inspección matinal" : t>=1020 ? "Última ronda" : "Ronda de vigilancia";
+                if(score<=best){
+                    second=score;m.runnerUp=i;m.alternate=terms;
+                    otherTask=nextTask;otherReason=nextReason;
+                    continue;
+                }
+                second=best;m.runnerUp=target;m.alternate=m.winner;m.winner=terms;
+                otherTask=task;otherReason=reason;
+                best=score;target=i;task=nextTask;reason=nextReason;
+            }
+            // Una sola elección al iniciar una tarea. No interrumpe el recorrido.
+            if(p.variability>0 && m.goal<0 && !emergency && m.runnerUp>=0 &&
+               !p.plots[target].urgent && !p.plots[m.runnerUp].urgent &&
+               m.winner[1]==m.alternate[1] && m.winner[2]==m.alternate[2] && best-second<=120){
+                double temp=p.variability*(65+40*p.curiosity+p.emotionWeight*.7*m.stress);
+                double prob=1/(1+Math.exp((best-second)/temp));
+                double draw=new SplittableRandom(p.choiceSeed ^ Long.rotateLeft(p.tick,29)
+                    ^ (long)m.uid.hashCode()*0x9E3779B97F4A7C15L).nextDouble();
+                m.choice=new Choice(target,m.runnerUp,temp,prob,draw,draw<prob);
+                if(draw<prob){
+                    int first=target;target=m.runnerUp;m.runnerUp=first;
+                    double[] terms=m.winner;m.winner=m.alternate;m.alternate=terms;
+                    task=otherTask;reason=otherReason;
+                }
             }
             if(p.regional && target>=0 && !p.plots[target].urgent && !alert(p,p.plots[target],target)){
                 int title=p.plots[target].owner;
@@ -356,13 +381,13 @@ public class Live {
             boolean harvest=m.effect.equals("harvest"), solved=m.effect.equals("inspect");
             m.relief=bounds(m.relief*.986+(harvest?42:solved?26:0));
             m.connection=bounds(m.connection+(company?.52:asleep?0:-.026));
-            double load=.58*m.hunger+.38*m.fatigue+(alarm?60:0)+(m.cash<4?10:0);
+            double load=42*m.pressure+.58*m.hunger+.38*m.fatigue+(alarm?60:0)+(m.cash<4?10:0);
             m.stress=bounds(m.stress+((asleep?4:load)-m.stress)*.025-(company?.38:0)-(solved?12:0));
             double equilibrium=37+.37*m.connection-.34*m.stress+(company?28:0)+m.relief;
             m.joy=bounds(m.joy+.02*(equilibrium-m.joy)+(harvest?18:solved?10:0));
             if(alarm && !solved){m.emotion="Alarma";m.trigger="Alerta urgente";}
             else if(m.relief>15){m.emotion="Satisfacción";m.trigger=harvest?"Cosecha":solved?"Inspección completada":m.trigger;}
-            else if(m.stress>54){m.emotion="Preocupación";m.trigger=m.hunger>60?"Hambre":m.cash<4?"Poco dinero":"Cansancio";}
+            else if(m.stress>54){m.emotion="Preocupación";m.trigger=m.pressure>.25?"Incidente cercano":m.hunger>60?"Hambre":m.cash<4?"Poco dinero":"Cansancio";}
             else if(company){m.emotion="Alegría";m.trigger=m.action;}
             else if(m.connection<22){m.emotion="Soledad";m.trigger="Poco contacto social";}
             else if(m.joy>63){m.emotion="Entusiasmo";m.trigger="Bienestar reciente";}
@@ -386,7 +411,7 @@ public class Live {
         String uid,caregiver,interest,action,reason,answer;
         int age,minute,target,served;
         long tick;
-        double hunger=15,energy=80,connection=55;
+        double pressure,hunger=15,energy=80,connection=55;
         boolean school,spontaneous,commuting,leavingSchool;
         double homeX,homeY;
         int patio;
@@ -463,7 +488,7 @@ public class Live {
             }else{r.action=r.interest==null?"En familia":r.interest;r.reason="Plan personal";}
             boolean rest=sleep||r.action.equals("Siesta")||r.action.equals("Descansando");
             r.hunger=Math.max(0,Math.min(100,r.hunger+(meal&&r.age>=2?-.9:sleep?.015:.075)));
-            r.energy=Math.max(0,Math.min(100,r.energy+(rest?.16:school?-.07:-.055)));
+            r.energy=Math.max(0,Math.min(100,r.energy+(rest?.16:(school?-.07:-.055)-.04*r.pressure)));
             boolean company=school||r.action.equals("En familia")||r.action.equals("Juego compartido");
             r.connection=Math.max(0,Math.min(100,r.connection+(company?.09:sleep?0:-.04)));
             // El agente doméstico decide el recorrido. El planificador arbitra el suelo.
@@ -624,6 +649,7 @@ public class Live {
         if(roads!=null)roads.begin(w);
         CountDownLatch finished=new CountDownLatch((int)agents.values().stream().filter(a->a.mind.request!=null).count());
         Perception p=new Perception();
+        p.choiceSeed=w.choiceSeed;p.variability=w.variability;p.emotionWeight=w.emotionWeight;
         p.tick=w.tick;
         p.minute=w.minute;
         p.plots=w.plots;
@@ -646,6 +672,7 @@ public class Live {
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
             p.assignment=m.assignment;p.destX=m.destX;p.destY=m.destY;
             // Incorporar encuentros de proximidad registrados tras el paso anterior.
+            current.pressure=m.pressure;
             current.connection=m.connection;
             p.cash=m.cash; p.invest=m.invest; p.budget=m.budget;
             p.price=w.price; p.fencePrice=w.fencePrice;

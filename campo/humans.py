@@ -25,6 +25,7 @@ def verify(w, registered):
 
 
 def perceptions(w):
+    from .incertidumbre import pressure
     # La negociación propone un cuidador. Se ofrece el turno a un destinatario.
     rota = {}
     available = {}
@@ -51,6 +52,7 @@ def perceptions(w):
                 a.pop("message", None)
             row = dict(
                 uid=a["uid"],
+                pressure=pressure(w,a,h["id"]),
                 homeX=h["x"],
                 homeY=h["y"],
                 patio=patio,

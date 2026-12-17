@@ -1,5 +1,6 @@
 """Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
 
+from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
@@ -36,6 +37,7 @@ def setup(w, seed=381):
     if "lab" in w:
         for k, v in FLAGS.items():
             w["lab"]["flags"].setdefault(k, v)
+        risk.setup(w)
         dynamics.setup(w)
         lifecourse.setup(w)
         bonds.setup(w)
@@ -51,6 +53,7 @@ def setup(w, seed=381):
         started=w["tick"],
         policy="turns",
     )
+    risk.setup(w)
     if w["tick"] == 0:
         lifecourse.initial_children(w)
     perception.setup(w)
@@ -67,7 +70,11 @@ def configure(w, c):
     v = c.get("value")
     if not isinstance(k, str):
         raise ValueError("Escenario inválido")
-    if k == "mode" and v in ("A", "B", "C"):
+    if k in risk.DEFAULTS:
+        risk.configure(w, k, v)
+    elif k == "incident":
+        risk.start(w, v, True, c.get("peak"), c.get("hours"))
+    elif k == "mode" and v in ("A", "B", "C"):
         if v != l["mode"]:
             l.update(mode=v, mail=[], requests=[], permits={})
             for case in l["cases"].values():
@@ -100,6 +107,7 @@ def configure(w, c):
 def before(w):
     l = w["lab"]
     flags = l["flags"]
+    risk.advance(w)
     if w["minute"] == 0 and flags["climate"]:
         w["weather"] = climate(w)
     if flags["relations"] and w["minute"] % 60 == 0:
@@ -116,6 +124,7 @@ def before(w):
             assignment="",
             helpHome=0,
             absent=p["away"] > w["day"],
+            pressure=risk.pressure(w, a, a["home"]),
             friction=min(4, tension.get(a["id"], 0)),
             curiosity=p["curiosity"],
             duty=p["duty"],
@@ -208,6 +217,9 @@ def flush(w, history):
 def bridge(w, data, engine):
     flags = w["lab"]["flags"]
     data.update(
+        choiceSeed=w["lab"]["seed"],
+        variability=risk.knob(w, "variability"),
+        emotionWeight=risk.knob(w, "emotion"),
         limited=w["lab"]["mode"] != "A",
         personal=flags["personality"],
         routing=flags["roads"],

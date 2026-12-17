@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from math import log2
-from .evidence import stream
+from .incertidumbre import knob
 from .humans import registry
 
 IMPORTANT = {
@@ -97,12 +97,14 @@ def weigh(w, a, scores):
     p = w["lab"]["socialBook"]["people"][uid]
     h = w["homes"][a["home"] - 1]
     grief = max(0, p.get("mourningUntil", 0) - w["day"]) / 14
-    visits = sum(
-        1
-        for e in p.get("episodes", [])
-        if e["kind"] == "reconciliación" and w["day"] - e["day"] < 14
+    bias = min(
+        0.12,
+        sum(
+            0.03 * (1 - knob(w, "forget")) ** max(0, w["day"] - e["day"])
+            for e in p.get("episodes", [])
+            if e["kind"] == "reconciliación" and w["day"] - e["day"] < 14
+        ),
     )
-    bias = min(0.12, 0.03 * visits)
     support = 0.06 if w.get("village", {}).get("outreach") else 0
     strain = (
         0.12 * int(not h.get("powerOK", True)) + 0.1 * int(h.get("condition", 100) < 65)
@@ -111,9 +113,11 @@ def weigh(w, a, scores):
     )
     delta = {}
     for key in scores:
-        noise = stream(w, "choice", w["day"], uid, key).uniform(-0.055, 0.055)
+        noise = 0  # El sorteo se aplica una sola vez, al elegir el proyecto.
         effect = {
-            "Visita vecinal": bias + 0.12 * grief + support,
+            "Visita vecinal": bias * knob(w, "influence") / 0.4
+            + 0.12 * grief
+            + support,
             "Descanso voluntario": 0.35 * grief + strain,
             "Faena habitual": -0.18 * grief,
         }.get(key, 0)

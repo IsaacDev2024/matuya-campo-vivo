@@ -140,6 +140,7 @@ class Journal:
             if (
                 prior == sig
                 and t % 60
+                and not a.get("choice")
                 and not a.get("effect")
                 and u not in events
                 and not (a["focus"] >= 0 and old.get("goal") == -1)
@@ -148,7 +149,7 @@ class Journal:
             p = lab["people"].get(str(u), {})
             row = fields(
                 a,
-                "action task reason rule focus effect emotion trigger emergency stranded passage yieldTo waiting alternatives runnerUp energy hunger motivation connection stress joy cash x y careToday domesticToday age role uid category stage sex birthday parents contract lastTeacher school missed path titles employer helpHome",
+                "action task reason rule focus effect emotion trigger emergency stranded passage yieldTo waiting pressure choice alternatives runnerUp energy hunger motivation connection stress joy cash x y careToday domesticToday age role uid category stage sex birthday parents contract lastTeacher school missed path titles employer helpHome",
             )
             row.update(
                 minute=t,
