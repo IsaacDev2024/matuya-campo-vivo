@@ -185,17 +185,30 @@ def archive(path, start):
     ) as db:
         db.execute("pragma query_only=on")
         # Liberar el cursor antes de descomprimir para no retener al escritor.
+        cold = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cortes'"
+        ).fetchone()
+        source = (
+            "(select dia,paso,minuto from escenas union all select dia,paso,minuto from cortes)"
+            if cold
+            else "escenas"
+        )
         cuts = db.execute(
-            "select dia,max(paso) from escenas where minuto=1080 and dia>=? group by dia order by dia",
+            f"select dia,max(paso) from {source} where minuto=1080 and dia>=? group by dia order by dia",
             (start,),
         ).fetchall()
         for day, step in cuts:
             item = db.execute(
                 "select estado from escenas where paso=?", (step,)
             ).fetchone()
-            if not item:
+            blob = item[0] if item else None
+            if blob is None and cold:
+                from campo.archivo import scene
+
+                blob = scene(db, step)
+            if not blob:
                 continue
-            w = json.loads(gzip.decompress(item[0]))
+            w = json.loads(gzip.decompress(blob))
             assert (w["day"], w["minute"], w["tick"]) == (day, 1080, step)
             row = observe(w, prev)
             prev = dict(day=day, ids=row.pop("ids")) if "ids" in row else None

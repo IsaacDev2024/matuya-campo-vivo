@@ -16,6 +16,8 @@ services:
     environment:
       CAMPO_EXPAND: "300"
       CAMPO_REALISM: "1"
+      CAMPO_PARQUET: "${CAMPO_PARQUET:-0}"
+      CAMPO_HOT_DAYS: "30"
       CAMPO_POPULATION: "50"
     volumes:
       - social:/data

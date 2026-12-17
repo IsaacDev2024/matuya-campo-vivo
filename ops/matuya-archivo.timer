@@ -1,0 +1,10 @@
+[Unit]
+Description=Archivar el detalle científico de Matuya
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

@@ -9,6 +9,7 @@ from . import lifecourse, bonds, municipal, territorio, oficios, memoria
 
 FLAGS = dict(
     ebdi=True,
+    reflection=True,
     careers=True,
     infrastructure=True,
     housingMarket=True,

@@ -59,6 +59,20 @@ function performancePanel(r){
  return panel('Coste del motor · últimos '+r.steps+' pasos',stats([['Mediana',num(r.p50)+' ms'],['Percentil 95',num(r.p95)+' ms'],['Puente por paso',num(r.bridgeMs/r.steps)+' ms'],['Envío por paso',num(r.requestBytes/r.steps/1024)+' KiB']])+
  '<p>'+r.agendas+' propuestas · '+r.decisions+' decisiones de tarde · '+num(r.selectorMs)+' ms acumulados dentro del selector Java.</p><p class="sub">CPU del proceso Python '+num(r.pythonMs)+' ms. El tiempo del puente incluye el selector y la espera. Los tiempos se solapan. La ventana se reinicia al arrancar el servidor.</p>',true)
 }
+function autobiography(){
+ const m=state.memoryV2
+ if(!m)return ''
+ const d=m.plan
+ const status=m.enabled?'':'<p class="sub">La reflexión está desactivada en este corte o modo.</p>'
+ const summary=stats([['Episodios propios',m.own.length],['Relatos recibidos',m.heard.length],['Planes realizados',m.own.filter(e=>e.done).length]])
+ const plan=d?'<h3>Decisión del día '+d.day+' · '+esc(d.situation)+'</h3>'+
+ '<p>Primera elección · '+goalName(d.initial||d.selected)+'<br>Alternativa · '+(d.fallback?goalName(d.fallback):'Sin otra opción compatible')+'</p>'+
+ (d.switched?'<p>Cambió en el paso '+d.switched+' tras 30 minutos sin avance. Las probabilidades corresponden a la primera elección.</p>':'')+
+ table(['Meta','Recuerdos','Experiencia','Relato','Fuente','Ajuste al puntaje'],d.options.map(o=>[goalName(o.id),num(o.samples),num(o.recall),num(o.socialSignal),o.witness?jump(o.witness):'—',num(o.adjustment)])):'<p>Sin deliberación registrada con memoria en este corte.</p>'
+ const own=m.own.length?table(['Día','Meta','Contexto','Minutos','Resultado','Cambio de estrés','Valor aprendido'],m.own.map(e=>[e.day,goalName(e.goal),esc(e.context),e.minutes,e.done?'Realizada':'Incompleta',num(e.stressDelta),num(e.reward)])):'<p>Los episodios se registran al cierre de las 18:00.</p>'
+ const heard=m.heard.length?table(['Día','Fuente','Meta','Valor comunicado','Diálogo'],m.heard.map(e=>[e.day,jump(e.source),goalName(e.goal),num(e.reward),esc(e.dialogue)])):'<p>Aún no hay relatos de otros habitantes.</p>'
+ return panel('Memoria autobiográfica y social',status+summary+plan+'<h3>Experiencias propias</h3>'+own+'<h3>Experiencias compartidas</h3>'+heard+'<p class="sub">La variación del estrés se mide hasta el cierre. Otros sucesos del día también pueden influir.</p>',true)
+}
 function personalGoals(s,c){
  if(!c||!s.axes)return ''
  const d=s.intention, name=goalName
@@ -106,7 +120,7 @@ function life(){
  panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
  (h.wearTotal!=null?'<h3>Conservación del inmueble</h3><p>Daño pendiente '+num(h.condition==null?null:100-h.condition)+' · deterioro acumulado '+num(h.wearTotal)+' · restaurado '+num(h.restored)+' puntos · valor estimado '+num(h.valuation)+' UM'+(h.unfinished?' · En construcción':'')+'</p>':'')+
  '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
- repairs(true)+propertyPanel(true)+schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
+ autobiography()+repairs(true)+propertyPanel(true)+schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
  panel('Plan personal',plan+(project?.selection?details('Sorteo semanal',project.selection):'')+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
  panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
  panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
@@ -287,11 +301,12 @@ async function load(uid='',tick=''){
      throw Error(data.error||'No se pudo consultar el archivo')
    }
    state=data
-   options('cut',[['','Ahora'],...data.frames.map(([k,d,t])=>[k,'Día '+d+' · '+time(t)])],tick)
+   const archived=new Set(data.coldDays||[])
+   options('cut',[['','Ahora'],...data.frames.map(([k,d,t])=>[k,'Día '+d+' · '+time(t)+(archived.has(d)?' · Parquet':'')])],tick)
    const homes=[...new Set(data.roster.map(a=>a.home))].sort((a,b)=>a-b)
    options('home',homes.map(h=>[h,'Hogar H'+h]),data.family.id)
    options('person',data.roster.map(a=>[a.uid,a.uid+' · '+a.age+' años · H'+a.home]),data.person.uid)
-   $('notice').textContent=(tick?'Archivo':'Última consulta')+' · Día '+data.day+' · '+time(data.minute)+' · Paso '+data.tick+' · Semilla '+data.seed+(data.territory.sample?'':' · Sin indicadores nuevos en este corte')
+   $('notice').textContent=(tick?(archived.has(data.day)?'Archivo Parquet':'Archivo reciente'):'Última consulta')+' · Día '+data.day+' · '+time(data.minute)+' · Paso '+data.tick+' · Semilla '+data.seed+(data.territory.sample?'':' · Sin indicadores nuevos en este corte')
    $('download').disabled=false;render()
  }catch(e){if(seq===version){$('notice').textContent=e.message;state=null;$('content').replaceChildren()}}
 }

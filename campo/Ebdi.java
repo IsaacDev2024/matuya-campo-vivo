@@ -5,7 +5,9 @@ final class Ebdi {
     static final class Option {
         String id, action, family, metric;
         Double alignment, priorBase, target, prob, benefit, cost, risk, social, observed;
-        Integer workHome;
+        Integer workHome, samples;
+        Double recall, socialSignal, adjustment;
+        String witness, conversation;
         int tier;
         boolean active;
         double base, x, y, factor, score, probability;
@@ -14,7 +16,7 @@ final class Ebdi {
         double happiness, security, hope;
         Option[] options;
         double temperature, draw, stressBefore;
-        String selected;
+        String selected, fallback;
         Option choose(long seed, double variability, double emotion, double stress) {
             stressBefore=stress;
             int tier=4;
@@ -29,6 +31,10 @@ final class Ebdi {
                 };
                 o.factor=1+emotion*(raw-1);
                 o.score=o.base*o.factor;
+                if(o.tier>1 && o.recall!=null){
+                    o.adjustment=.18*o.recall+.06*(o.socialSignal==null?0:o.socialSignal);
+                    o.score=Math.max(0,o.score+o.adjustment);
+                }
                 o.active=o.tier!=2 || o.score>=.45;
                 if(o.active)tier=Math.min(tier,o.tier);
             }
@@ -49,6 +55,14 @@ final class Ebdi {
                 sum+=o.probability;
             }
             selected=result.id;
+            Option second=null;
+            if(result.recall!=null && tier>1 && result.metric==null && result.workHome==null){
+                for(Option o:options){
+                    if(o==result || !o.active || o.tier!=tier || o.metric!=null || o.workHome!=null) continue;
+                    if(second==null || o.score>second.score) second=o;
+                }
+            }
+            fallback=second==null?null:second.id;
             return result;
         }
     }

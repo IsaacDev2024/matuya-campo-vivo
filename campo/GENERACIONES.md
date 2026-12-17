@@ -1,5 +1,7 @@
 # Generaciones, aprendizaje y archivo 3D
 
+En producción, [el archivo de dos niveles](MEMORIA_Y_ARCHIVO.md) reemplaza la caducidad de 90 días descrita para el modo clásico.
+
 [Habitantes 3D y recorrido en primera persona](RECORRIDO_3D.md) · Modelos, controles, interacción y límites.
 
 [Vínculos, memoria y acuerdos BESA](VINCULOS.md) · Desarrollo infantil, círculos, vocaciones, especialidades y formación de hogares.

@@ -5,6 +5,7 @@ import json
 import os
 import sqlite3
 import zlib
+from . import archivo
 
 TERMS = "total prioridad ocupación recencia distancia continuidad localidad vínculo mercado curiosidad deber propiedad urgencia familia permiso".split()
 
@@ -218,9 +219,8 @@ class Journal:
                         for key, rows in self.pending.items()
                     ),
                 )
-                self.db.execute(
-                    "DELETE FROM traza_besa WHERE dia<=?", (day - self.days,)
-                )
+                if not archivo.enabled():
+                    self.db.execute("DELETE FROM traza_besa WHERE dia<=?", (day-self.days,))
             self.totals = {key: v for key, v in self.totals.items() if key[0] >= day}
             self.pending.clear()
             self.error = None
@@ -245,6 +245,9 @@ class Journal:
             params,
         ):
             member(i, h)
+        if not roster:
+            for r in sorted(archivo.traces(db,d,t,metadata=True),key=lambda x:x["inicio"]):
+                member(r["agente"],r["hogar"])
         for (day, i, h), items in self.pending.items():
             if day == d and items[0]["minute"] <= t:
                 member(i, h)
@@ -275,6 +278,9 @@ class Journal:
                 (*params, h),
             ):
                 collect(i, h, session, json.loads(zlib.decompress(blob)))
+        if not rows:
+            for r in archivo.traces(db,d,t,homes=homes):
+                collect(r["agente"],r["hogar"],r["sesion"],json.loads(r["datos"]))
         for (day, i, h), items in self.pending.items():
             if day == d and h in homes:
                 collect(i, h, self.run, items)

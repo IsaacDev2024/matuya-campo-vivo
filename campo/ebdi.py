@@ -6,7 +6,7 @@ from .metas import GOALS
 from . import aprendizaje as learn, criterios, obras
 from .incertidumbre import knob
 from .evidence import event
-from . import inmuebles
+from . import inmuebles, biografia
 
 # Las actividades exclusivas permiten confirmar la llegada y separar el viaje.
 TASKS = {
@@ -190,6 +190,7 @@ def agenda(w, a, p):
         )
     learn.offer(w, a, options)
     obras.propose(w, a, options, TASKS[obras.JOB])
+    biografia.recall(w,a,p,options)
     joy, safe, hope = p["axes"]
     return dict(happiness=joy, security=safe, hope=hope, options=options)
 
@@ -217,6 +218,7 @@ def schedule(w, people):
             or a["houseTask"]
         ):
             continue
+        d=biografia.alternative(w,a,p,d)
         o = next(o for o in d["options"] if o["id"] == d["selected"])
         if o.get("workHome") and (
             not obras.enabled(w) or d["learningMode"] != learn.mode(w)
@@ -286,6 +288,8 @@ def confirm(w, a, p):
             },
             condition=w["homes"][a["home"] - 1].get("condition"),
         )
+        if biografia.enabled(w):
+            d["situation"]=biografia.context(a)
         d["uid"] = a["uid"]
         option = learn.selected(d)
         if option.get("workHome"):
@@ -379,6 +383,7 @@ def observe(w):
         if k:
             b["activity"][k] = b["activity"].get(k, 0) + n
     if w["minute"] == 1080:
+        biografia.close(w)
         learn.close(w)
         plans = [
             p["intention"]

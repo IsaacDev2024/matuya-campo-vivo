@@ -8,7 +8,7 @@ RUN mkdir campo/build && javac --release 21 -encoding UTF-8 -cp '.deps/bin/besa.
 
 FROM python:3.12-slim-bookworm
 WORKDIR /app
-RUN pip install --no-cache-dir Flask==3.1.3 waitress==3.0.2 && mkdir /data && chown 10001:10001 /data
+RUN pip install --no-cache-dir Flask==3.1.3 waitress==3.0.2 pyarrow==19.0.1 && mkdir /data && chown 10001:10001 /data
 COPY --from=java /opt/jre /opt/jre
 COPY --from=java /app/.deps/bin .deps/bin/
 COPY --from=java /app/.deps/lib .deps/lib/

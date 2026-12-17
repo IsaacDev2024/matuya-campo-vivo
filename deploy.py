@@ -188,6 +188,7 @@ def application(world, clock, monitor=None):
                     raise
                 return jsonify(error="Persona ausente en este corte"),404
             data["frames"]=archive.index()
+            data["coldDays"]=[r[0] for r in archive.db.execute("SELECT DISTINCT dia FROM cortes")]
             if not k and hasattr(world,"performance"):data["performance"]=world.performance()
             raw=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode()
         headers={"Cache-Control":"private, no-store","Vary":"Accept-Encoding"}

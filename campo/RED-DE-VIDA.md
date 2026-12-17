@@ -1,5 +1,7 @@
 # Red de vida de Matuya
 
+En producción, [el archivo de dos niveles](MEMORIA_Y_ARCHIVO.md) reemplaza la caducidad de 90 días descrita para el modo clásico.
+
 [Vínculos, memoria y acuerdos BESA](VINCULOS.md) · Desarrollo infantil, círculos, vocaciones, especialidades y formación de hogares.
 
 [Panel privado del laboratorio social](https://141.148.183.105/vida-red.html) · [Observatorio](https://141.148.183.105/analisis.html)

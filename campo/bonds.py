@@ -456,6 +456,8 @@ def apply(w, by, where, item):
     if accepted:
         from .aprendizaje import transmit
         transmit(w,item)
+        from .biografia import exchange
+        exchange(w,item)
 
 
 def development(w, by, where):

@@ -503,6 +503,8 @@ class World:
             memo[id(book["learning"])] = book["learning"]
         for p in book.get("people", {}).values():
             for k in (
+                "autobiography",
+                "testimony",
                 "memory",
                 "landmarks",
                 "last",

@@ -2,6 +2,7 @@
 
 import json
 import zlib
+from . import archivo, biografia
 from collections import Counter
 from . import ebdi, aprendizaje, obras, agenda, inmuebles, vivienda, circuito
 from .oficios import JOBS
@@ -22,6 +23,8 @@ def timeline(history, w, a):
                 (day, a["id"], w["minute"]),
             )
         ]
+        if not blocks:
+            blocks=[json.loads(r["datos"]) for r in archivo.traces(j.db,day,w["minute"],agent=a["id"])]
         blocks.extend(
             items for (d, i, _), items in j.pending.items() if d == day and i == a["id"]
         )
@@ -231,6 +234,7 @@ def study(w, uid, history):
         learning=aprendizaje.report(w,uid),
         housing=obras.report(w,h["id"]),
         appointments=agenda.report(w,uid,h["id"]),
+        memoryV2=biografia.report(w,p),
         maintenance=circuito.report(w,uid,roster),
         propertyMarket=vivienda.report(w,h,uid),
         buildings=dict(occupied=len(w["homes"]),critical=sum(x.get("condition",100)<60 for x in w["homes"]),
