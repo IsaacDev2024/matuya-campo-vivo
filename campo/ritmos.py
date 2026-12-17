@@ -45,6 +45,12 @@ SITES = {
     "relevo": ("Ronda de madrugada", 1, 5, 1430, 1780, 3, 0, "Vigilando la plaza", ""),
 }
 PUBLIC = {"ronda", "relevo"}
+LOCAL = {
+    "plaza": "Restaurante de la plaza",
+    "cafe": "Café bar y música",
+    "horno": "Tienda de pan",
+    "mercado": "Mercado de madrugada",
+}
 
 
 def enabled(w):
@@ -128,6 +134,11 @@ def build(w, people, day, previous):
             else:
                 p["wake"] = p["start"]
                 p["bed"] = p["wake"] - rng.randint(400, 450)
+    learned = (
+        w["lab"]["socialBook"].get("pueblo", {}).get("people", {})
+        if w["lab"]["flags"].get("habitos")
+        else {}
+    )
     weekend = (day - 1) % 7 in (4, 5)
     for k, (name, x, y, start, end, n, limit, _, visit) in SITES.items():
         if not limit:
@@ -139,6 +150,9 @@ def build(w, people, day, previous):
             a = people[u]
             return (
                 draw
+                + 0.35 * learned.get(u, {}).get("habits", {}).get(k, 0)
+                + 0.1 * (learned.get(u, {}).get("suggested") == k)
+                - 0.5 * (learned.get(u, {}).get("goal") == "Recuperar sueño")
                 + 0.55 * p["social"]
                 + 0.25 * p["curiosity"]
                 - 0.016 * hypot(a["homeX"] - x, a["homeY"] - y)
@@ -288,6 +302,11 @@ def pair(w, group):
         bonds.touch(profiles[u], v, w["day"])
         bonds.touch(profiles[v], u, w["day"])
         p["partner"], q["partner"] = v, u
+        from . import tejido
+
+        b = w["lab"]["socialBook"].get("pueblo")
+        if b:
+            tejido.encounter(w, b, u, v)
 
 
 def observe(w):
@@ -334,12 +353,19 @@ def observe(w):
             if p["staff"]:
                 pay(w, a, p)
             elif staff and p["minutes"] >= 3:
-                food(w, a, p)
+                if not p.get("purchase"):
+                    food(w, a, p)
+                    if p.get("purchase") and w["lab"]["flags"].get("locales"):
+                        p["attendants"] = [
+                            person["uid"] for person, plan in group if plan["staff"]
+                        ]
         if group or start <= t < end:
             places.append(
                 {
                     "key": k,
-                    "name": name,
+                    "name": LOCAL.get(k, name)
+                    if w["lab"]["flags"].get("locales")
+                    else name,
                     "x": x,
                     "y": y,
                     "staff": staff,

@@ -25,7 +25,7 @@ def verify(w, registered):
 
 
 def perceptions(w):
-    from . import movilidad, ritmos
+    from . import movilidad, ritmos, pueblo
     from .incertidumbre import pressure
     from .ebdi import bias
     # La negociación propone un cuidador. Se ofrece el turno a un destinatario.
@@ -79,6 +79,7 @@ def perceptions(w):
             )
             movilidad.rider(w,a,row)
             ritmos.resident(w,a,row)
+            pueblo.perceive(w,a,row)
             rows.append(row)
             if row["target"] > row["served"] and not (
                 row["commuting"] or row["school"] and 420 <= w["minute"] < 720
@@ -112,6 +113,8 @@ def receive(w, batch):
     for row in results:
         uid = row["uid"]
         h, a = relatives[uid]
+        if w["minute"]==1080 and row.get("signals"):
+            a["signals"]=row["signals"]
         who = row.get("caregiver")
         answer = row.get("answer")
         if row["tick"] != w["tick"] or row["served"] != a["received"] + int(

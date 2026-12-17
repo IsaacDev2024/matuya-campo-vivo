@@ -2,7 +2,7 @@
 
 import json
 import zlib
-from . import archivo, biografia, empresas, movilidad, ritmos
+from . import archivo, biografia, empresas, movilidad, ritmos, pueblo
 from collections import Counter
 from . import ebdi, aprendizaje, obras, agenda, inmuebles, vivienda, circuito
 from .oficios import JOBS
@@ -234,6 +234,7 @@ def study(w, uid, history):
         learning=aprendizaje.report(w,uid),
         housing=obras.report(w,h["id"]),
         appointments=agenda.report(w,uid,h["id"]),
+        pueblo=pueblo.report(w,uid),
         rhythms=ritmos.report(w,uid),
         mobility=movilidad.report(w,uid),
         businesses=empresas.report(w,uid,h["id"]),

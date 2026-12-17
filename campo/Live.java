@@ -26,6 +26,19 @@ public class Live {
     }
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
     // Oferta efímera enviada al agente. El inventario y la contabilidad viven en Python.
+    static class Signals {
+        double load,trust,civic,organize;
+        boolean ballot,join,carer,producer,member,worry,delegate;
+        String need,vote;
+        void respond(double connection,double hunger){
+            if(join){
+                member=civic+.06*(trust-.5)+.0003*(connection-50)>.967;
+                delegate=organize+.04*(trust-.5)>.94;
+            }
+            if(ballot && civic+.4*trust>.55)
+                vote=carer || load>52 ? "Cuidados" : producer && hunger<52 ? "Producción" : "Equidad";
+        }
+    }
     static class Rhythm {
         String activity;
         boolean staff,accepted,declined,sleeping,snack,company;
@@ -100,6 +113,7 @@ public class Live {
     static class Mind extends StateBESA {
         StoreBid storeBid;
         Travel travel;
+        Signals signals;
         Rhythm rhythm;
         RepairBid repairBid;
         RealtyBid realtyBid;
@@ -148,6 +162,7 @@ public class Live {
     static class Perception extends DataBESA {
         StoreBid storeBid;
         Travel travel;
+        Signals signals;
         Rhythm rhythm;
         RepairBid repairBid;
         RealtyBid realtyBid;
@@ -369,6 +384,19 @@ public class Live {
                 m.energy=Math.max(0,m.energy-.065);
                 return;
             }
+            if(!emergency && p.signals!=null && p.signals.need!=null &&
+                    p.assignment.isEmpty() && p.outing.isEmpty() &&
+                    (p.rhythm==null || p.rhythm.activity==null && (!p.rhythm.sleeping || p.signals.need.equals("Desvelo")))){
+                String need=p.signals.need;
+                m.rule="Autorregulación";
+                if(need.equals("Siesta") || need.equals("Desvelo")){
+                    routine(m,need,"Presión de sueño",true);
+                    if(m.action.equals("Siesta"))m.energy=Math.min(100,m.energy+.09);
+                }else{
+                    m.action=m.task=need;m.reason="Necesidad fisiológica";m.focus=m.goal=-1;
+                }
+                return;
+            }
             if(!emergency && p.rhythm!=null && !p.careDuty){
                 Rhythm r=p.rhythm;
                 if(r.sleeping && p.assignment.isEmpty() && p.outing.isEmpty()){
@@ -537,7 +565,7 @@ public class Live {
             }
             m.action = task.equals("Regar") ? "Regando" : task.equals("Inspeccionar") ?
                        "Inspeccionando" : task.equals("Cosechar") ? "Cosechando" : "Revisando";
-            if(++m.progress >= 10){
+            if(++m.progress >= 10+(m.signals==null?0:(int)(m.signals.load/24))){
                 m.effect = slot>0 ? "visit" : alert(p,z,target) ? "inspect" : z.dry && !z.blocked ? "water" : z.growth>=100 ? "harvest" : "visit";
                 m.last[target]=p.tick;
                 m.seen[target]=z.version;
@@ -601,6 +629,8 @@ public class Live {
             else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
         }
         void decide(Mind m, Perception p){
+            m.signals=p.signals;
+            if(m.signals!=null)m.signals.respond(m.connection,m.hunger);
             m.rhythm=p.rhythm;
             if(m.rhythm!=null && m.rhythm.snack)m.hunger=Math.max(0,m.hunger-15);
             m.travel=p.travel;
@@ -626,12 +656,14 @@ public class Live {
             m.fatigue=100-m.energy;
             if(p.regional)feel(m);
             if(p.personal)m.stress=bounds(m.stress-.06*p.resilience+.11*p.friction);
+            if(m.signals!=null)m.stress=bounds(m.stress+.00035*m.signals.load+(m.signals.worry?.012:0));
             m.motivation=bounds(100-.55*m.fatigue-.35*m.hunger+(p.regional?.25*(m.joy-50)-.16*m.stress:0));
         }
     }
 
     // Los eventos domésticos no contienen parcelas ni información financiera.
     static class Resident extends DataBESA {
+        Signals signals;
         String uid,caregiver,interest,action,reason,answer;
         int age,minute,target,served;
         long tick;
@@ -687,8 +719,10 @@ public class Live {
             Mind m=(Mind)getAgent().getState();
             Resident r=(Resident)event.getData();
             m.resident=r;
+            if(r.signals!=null)r.signals.respond(r.connection,r.hunger);
             int t=r.minute;
             boolean sleep=r.customSleep?r.asleep:t<360||t>=(r.age<12?1200:1260);
+            if(r.signals!=null && "Desvelo".equals(r.signals.need))sleep=false;
             boolean school=r.school&&r.age>=5&&r.age<18&&t>=420&&t<720;
             boolean meal=t>=360&&t<390||t>=780&&t<810||t>=1140&&t<1170;
             r.answer=null;
@@ -700,6 +734,7 @@ public class Live {
                 r.action="Camino a la escuela";r.reason="Salida escolar del hogar";
                 r.circuit=true;r.aimX=17;r.aimY=8.5;
             }
+            else if(!meal && r.signals!=null && r.signals.need!=null){r.action=r.signals.need;r.reason="Autorregulación";}
             else if(r.age<2){
                 r.action=r.hunger>55?"Pidiendo alimento":r.energy<38?"Siesta":"Buscando contacto";
                 r.reason=r.hunger>55?"Hambre":r.energy<38?"Fatiga":"Necesidad de compañía";
@@ -912,6 +947,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.signals=m.signals;
             p.rhythm=m.rhythm;
             p.travel=m.travel;
             p.storeBid=m.storeBid;

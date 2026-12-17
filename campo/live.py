@@ -490,6 +490,9 @@ class World:
         # Estas entradas se reemplazan completas, nunca se editan en sitio.
         book = self.state.get("lab", {}).get("socialBook", {})
         minute=self.state["minute"]
+        # Los balances sociales se escriben solo en los cuartos de hora.
+        if "pueblo" in book and (minute+1)%15:
+            memo[id(book["pueblo"])]=book["pueblo"]
         if "appointments" in book and not (539<=minute<660 or minute==1080):
             memo[id(book["appointments"])]=book["appointments"]
         if "housing" in book and not (958<=minute<1081 or 539<=minute<660):

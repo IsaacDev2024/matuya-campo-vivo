@@ -101,6 +101,41 @@ function collectiveGoals(c){
  '<details id="goalCatalog"><summary>Catálogo de '+rows.length+' metas</summary><p>1 · deber, 2 · estratégica, 3 · abierta. Los minutos de actividad y los eventos incluyen rutinas independientes de la elección. Las metas pendientes carecen de ejecución verificada.</p>'+table(['Meta','Nivel','Registro','Elegidas','Realizadas','Min de actividad','Eventos'],rows)+'</details>'+
  (days?'<h3>Cierres a las 18:00</h3>'+days+'<p class="sub">Cambio medio de estrés entre elección y finalización entre quienes completaron su meta. Es una asociación descriptiva.</p>':''),true)
 }
+const placeNames={plaza:'Restaurante',cafe:'Café bar',horno:'Tienda de pan',mercado:'Mercado',ronda:'Vigilancia',relevo:'Relevo'}
+const outcomes={delegates:'Integrantes de juntas',adults:'Población adulta',sleeping:'Personas dormidas',load:'Carga fisiológica media',debt:'Deuda de sueño media (min)',stress:'Estrés medio del grupo laboral',isolated:'Trabajadores con conexión baja',effects:'Acciones agrícolas por hora',gini:'Gini del efectivo laboral',members:'Personas asociadas',fund:'Fondo solidario (UM)',external:'Ingresos externos acumulados (UM)',absent:'Trabajadores ausentes'}
+let outcome='sleeping'
+function logSocial(rows){
+ return rows.length?table(['Momento','Suceso','Detalle','Personas'],rows.map(x=>[x.day+' · '+time(x.minute),esc(x.kind),esc(x.text),x.users.map(jump).join(' ')])):'<p>Sin sucesos registrados en este corte.</p>'
+}
+function healthPanel(){
+ const b=state.pueblo,p=b?.person
+ if(!p)return ''
+ const h=p.health
+ return panel('Bienestar y decisiones de '+esc(state.person.uid),
+ stats([['Carga física',num(h.fisica)],['Carga mental',num(h.mental)],['Sed',num(h.sed)],['Necesidad de aseo',num(h.aseo)],['Sueño anterior',h.ayer==null?'Sin día completo':num(h.ayer)+' min'],['Deuda estimada',num(h.deuda)+' min'],['Reputación',num(p.reputation)],['Cooperativa',p.member?'Miembro':'Sin afiliación'],['Junta',p.delegate?'Participa':'—'],['Destino laboral',esc(p.destination)]])+
+ '<p>'+esc(h.etapa)+' · '+esc(p.goal||'Sin objetivo aprendido esta jornada')+'</p>'+
+ (p.episode?'<p>Última experiencia evaluada · '+esc(p.episode.action)+' · recompensa '+num(p.episode.score)+'</p>':'')+
+ table(['Hogar','Carga / 100','Cooperativa'],b.family.map(r=>[jump(r.uid),num(r.load),r.member?'Sí':'—']))+
+ '<details><summary>Aprendizaje y sucesos personales</summary>'+table(['Actividad','Preferencia'],Object.entries(p.habits).map(([k,v])=>[esc(placeNames[k]),num(v)]))+logSocial(p.diary||[])+'</details>',true)
+}
+function community(){
+ const b=state.pueblo
+ if(!b)return panel('Vida en comunidad','Este corte todavía no tiene mediciones sociales.')
+ const s=b.samples,last=s.at(-1),max=Math.max(1,...s.map(x=>x[outcome]))
+ const graph=s.length?'<svg class="chart" viewBox="0 0 740 175" role="img" aria-label="'+outcomes[outcome]+'"><path stroke="#bbccc5" d="M8 154H732"/><polyline stroke="#14775d" stroke-width="3" fill="none" points="'+s.map((r,i)=>(9+722*i/Math.max(1,s.length-1))+','+(154-140*r[outcome]/max)).join(' ')+'"/>'+s.map((r,i)=>'<circle fill="#136451" r="3" cx="'+(9+722*i/Math.max(1,s.length-1))+'" cy="'+(154-140*r[outcome]/max)+'"><title>Día '+r.day+' · '+time(r.minute)+' · '+num(r[outcome])+'</title></circle>').join('')+'</svg><div class="row"><span>Día '+s[0].day+' · '+time(s[0].minute)+'</span><b>Último valor · '+num(last[outcome])+'</b><span>Día '+last.day+' · '+time(last.minute)+'</span></div>':'<p>La primera medición se publica a la próxima hora en punto.</p>'
+ return stats([['Fondo común',num(b.fund)+' UM'],['Aportes',num(b.dues)+' UM'],['Hospedajes',num(b.visits)],['Ventas externas y hospedaje',num(b.external)+' UM'],['Casos abiertos',b.cases.filter(r=>r.status==='Abierto').length]])+
+ '<div class="grid">'+panel('Vida en comunidad','<select id="outcome" aria-label="Serie social">'+Object.entries(outcomes).map(([k,v])=>'<option value="'+k+'" '+(outcome===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+graph+
+ '<p class="sub">Hasta siete días de cortes horarios. El sueño se estima cada 15 minutos. La deuda requiere un día completo de seguimiento.</p>',true)+
+ panel('Decisión municipal','<p>Prioridad vigente · <b>'+esc(b.platform||'Pendiente de votación')+'</b></p>'+bars(b.votes||{})+'<p>Próxima elección · '+(b.nextVote?'día '+b.nextVote:'primera asamblea')+' a las 18:00</p>')+
+ panel('Actividad de los locales',table(['Lugar','Ventas','Importe UM','Comisión UM'],Object.entries(b.venues).map(([k,x])=>[esc(placeNames[k]),x.sales,num(x.total),num(x.commission)])))+
+ panel('Comunidades',table(['Sector','Personas','Carga media','Asociados'],b.groups.map(g=>[esc(g.name),g.people,num(g.load),g.members])))+
+ panel('Juntas de sector',table(['Sector','Representante','Integrantes'],(b.boards||[]).map(r=>[esc(r.name),jump(r.chair),r.seats])))+
+ panel('Participación de adultos',last?.adults&&state.flags.cooperativas?stats([['Cooperativa',num(100*last.members/last.adults)+' %'],['Juntas',num(100*last.delegates/last.adults)+' %']])+'<p class="sub">Referencia nacional de 2023 · 1,4 % en cooperativas de trabajo y 5,1 % en juntas de acción comunal. Los grupos del modelo tienen funciones distintas. <a href="https://www.dane.gov.co/files/operaciones/ECP/bol-ECP-2023.pdf#page=16" rel="noreferrer">DANE · ECP, tabla 10</a></p>':'Sin medición de participación.')+
+ panel('Relaciones regionales',table(['Destino','Noches','Kg vendidos','UM','Jornadas fuera'],Object.entries(b.trade).map(([k,x])=>[esc(k),x.nights,num(x.exports),num(x.revenue),x.workers])))+
+ panel('Convivencia y reparación',table(['Día','Participantes','Pérdida UM','Restitución UM','Estado'],b.cases.map(c=>[c.day,c.users.map(jump).join(' '),num(c.amount),num(c.returned),esc(c.status)])),true)+
+ panel('De los sucesos a las personas',logSocial(b.events),true)+'</div>'
+}
+
 function life(){
  const {person:p,family:h,timeline,dialogues,milestones}=state,s=p.social,project=p.traits.project
  const peers=Object.entries(s.links||{}).sort((a,b)=>b[1].strength-a[1].strength)
@@ -120,7 +155,7 @@ function life(){
  panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
  (h.wearTotal!=null?'<h3>Conservación del inmueble</h3><p>Daño pendiente '+num(h.condition==null?null:100-h.condition)+' · deterioro acumulado '+num(h.wearTotal)+' · restaurado '+num(h.restored)+' puntos · valor estimado '+num(h.valuation)+' UM'+(h.unfinished?' · En construcción':'')+'</p>':'')+
  '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
- autobiography()+rhythmsPanel(true)+traffic(true)+mobility(true)+enterprise(true)+repairs(true)+propertyPanel(true)+schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
+ healthPanel()+autobiography()+rhythmsPanel(true)+traffic(true)+mobility(true)+enterprise(true)+repairs(true)+propertyPanel(true)+schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
  panel('Plan personal',plan+(project?.selection?details('Sorteo semanal',project.selection):'')+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
  panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
  panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
@@ -341,10 +376,11 @@ function review(){
 function render(){
  document.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)))
  if(!state)return
- $('content').innerHTML=({life,work,town,review}[view]||life)()
+ $('content').innerHTML=({life,work,town,community,review}[view]||life)()
  const params=new URLSearchParams({uid:state.person.uid,view})
  if($('cut').value)params.set('tick',state.tick)
  history.replaceState(null,'','?'+params)
+ if($('outcome'))$('outcome').onchange=e=>{outcome=e.target.value;render()}
  if($('metric'))$('metric').onchange=e=>{metric=e.target.value;render()}
  if($('audit')){
    const d=$('decision'),row=()=>state.timeline[d.value]
@@ -403,5 +439,5 @@ $('home').onchange=()=>load(state?.roster.find(r=>r.home===Number($('home').valu
 $('download').onclick=()=>download('matuya-'+state.person.uid+'-'+state.tick,state)
 $('tabs').onclick=e=>{if(e.target.dataset.view){view=e.target.dataset.view;render()}}
 $('content').onclick=e=>{if(e.target.dataset.uid){view='life';load(e.target.dataset.uid,$('cut').value)}}
-if(!['life','work','town','review'].includes(view))view='life'
+if(!['life','work','town','community','review'].includes(view))view='life'
 load(query.get('uid')||'',query.get('tick')||'')
