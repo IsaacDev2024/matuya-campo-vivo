@@ -2,6 +2,8 @@
 
 [Motor adaptativo · implementación, controles y límites](campo/MOTOR_ADAPTATIVO.md)
 
+[Observación de metas · cierres del pueblo y cuatro ensayos aislados](campo/OBSERVACION_METAS.md)
+
 [Motor BESA y rendimiento](campo/MOTOR.md) · [Diseño de aprendizaje individual y colectivo](campo/APRENDIZAJE.md)
 
 [Metas eBDI, cobertura y auditoría por hogar](campo/EBDI.md)

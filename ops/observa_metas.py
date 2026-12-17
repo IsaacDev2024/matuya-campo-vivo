@@ -1,0 +1,160 @@
+"""Auditoría de cierres del simulador. Solo lee escenas, no arranca el motor."""
+
+import argparse
+import gzip
+import json
+import sqlite3
+from pathlib import Path
+from collections import Counter
+from contextlib import closing
+
+METRICS = ("coverage", "condition", "energy")
+EPS = 1e-6
+
+
+def baskets(w):
+    rows = [
+        h
+        for h in w["homes"]
+        if (h.get("food") or {}).get("day") == w["day"] and h["food"]["need"] > 0
+    ]
+    receipts = [h for h in rows if (h.get("receipt") or {}).get("day") == w["day"]]
+    gap = sum(h["food"]["missing"] for h in rows)
+    unavailable = sum(h["receipt"]["unavailable"] for h in receipts)
+    money = sum(h["receipt"]["unaffordable"] for h in receipts)
+    demand = sum(h["food"]["need"] for h in rows)
+    extra = sum(
+        max(
+            0,
+            h["food"]["need"] * 0.10
+            - sum(h["receipt"]["items"].get(k, 0) for k in ("eggs", "milk", "oil")),
+        )
+        for h in receipts
+    )
+    return dict(
+        homes=len(rows),
+        receipts=len(receipts),
+        affected=sum(h["food"]["missing"] > EPS for h in rows),
+        demand=demand,
+        missing=gap,
+        unavailable=unavailable,
+        unaffordable=money,
+        extraGap=extra,
+        enoughTwoDays=sum(
+            sum(h.get("pantry", {}).values()) >= 2 * h["food"]["need"] for h in rows
+        ),
+        largeGap=sum(h["food"]["missing"] >= 0.1 * h["food"]["need"] for h in rows),
+    )
+
+
+def observe(w, previous=None):
+    day = w["day"]
+    lab = w["lab"]
+    book = lab["socialBook"]
+    r = book.get("learning", {})
+    valid = r.get("closed") == day
+    out = dict(
+        day=day,
+        step=w["tick"],
+        seed=lab["seed"],
+        workers=len(w["farmers"]),
+        mode=lab.get("learningMode") if valid else None,
+        food=baskets(w),
+    )
+    if not valid:
+        return out
+    people = r["persons"]
+    data = {k: Counter() for k in METRICS}
+    households = {k: set() for k in data}
+    targets = {k: Counter() for k in data}
+    exits = Counter()
+    events = []
+    for uid, p in people.items():
+        for metric, g in p["goals"].items():
+            m = data[metric]
+            m["active"] += 1
+            households[metric].add(g["home"])
+            targets[metric][str(g["target"])] += 1
+            if g["parent"]:
+                m["receivedActive"] += 1
+                if g["trials"]:
+                    m["adoptedActive"] += 1
+            if g["since"] == day:
+                m["received" if g["parent"] else "independent"] += 1
+        for e in p["episodes"]:
+            if e["day"] != day or e["event"] == "preferencia":
+                continue
+            events.append(e)
+            m = data[e["metric"]]
+            if e["event"] == "evaluada":
+                m["evaluated"] += 1
+                if e.get("success"):
+                    m["successful"] += 1
+            if e["event"] == "retirada":
+                exits[e["reason"]] += 1
+                m["retired"] += 1
+            if e["event"] == "rechazo":
+                m["rejected"] += 1
+    for p in book["people"].values():
+        d = p.get("intention") or {}
+        if d.get("day") != day:
+            continue
+        o = next((o for o in d.get("options", []) if o["id"] == d["selected"]), {})
+        if o.get("metric") in data:
+            m = data[o["metric"]]
+            m["chosen"] += 1
+            m["completed"] += int(bool(d.get("done")))
+    for k in data:
+        data[k]["homes"] = len(households[k])
+        data[k]["distinctTargets"] = len(targets[k])
+    old_ids = (
+        previous.get("ids", set()) if previous and previous["day"] == day - 1 else None
+    )
+    ids = {g["id"] for p in people.values() for g in p["goals"].values()}
+    retired = {e["goal"] for e in events if e["event"] == "retirada"}
+    out.update(
+        metrics=data,
+        exits=exits,
+        unexplained=len(old_ids - ids - retired) if old_ids is not None else None,
+        origins=len({g["root"] for p in people.values() for g in p["goals"].values()}),
+        truncated=sum(
+            len(p["episodes"]) == 20 and p["episodes"][-1]["day"] == day
+            for p in people.values()
+        ),
+        ids=ids,
+        summary=next((row for row in r["days"] if row["day"] == day), None),
+    )
+    return out
+
+
+def archive(path, start):
+    prev = None
+    with closing(
+        sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+    ) as db:
+        db.execute("pragma query_only=on")
+        # Liberar el cursor antes de descomprimir para no retener al escritor.
+        cuts = db.execute(
+            "select dia,max(paso) from escenas where minuto=1080 and dia>=? group by dia order by dia",
+            (start,),
+        ).fetchall()
+        for day, step in cuts:
+            item = db.execute(
+                "select estado from escenas where paso=?", (step,)
+            ).fetchone()
+            if not item:
+                continue
+            w = json.loads(gzip.decompress(item[0]))
+            assert (w["day"], w["minute"], w["tick"]) == (day, 1080, step)
+            row = observe(w, prev)
+            prev = dict(day=day, ids=row.pop("ids")) if "ids" in row else None
+            yield row
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--db", type=Path, default=Path("/data/history.sqlite"))
+    ap.add_argument("--start", type=int, default=220)
+    args = ap.parse_args()
+    for row in archive(args.db, args.start):
+        print(json.dumps(row, ensure_ascii=False))

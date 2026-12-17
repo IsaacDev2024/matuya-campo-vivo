@@ -26,6 +26,7 @@ def publish(name, content):
     os.replace(f.name, root / name)
 
 
+publish("observacion.html", (project / "web/observacion.html").read_text())
 publish("campo.html", (project / "web/campo.html").read_text())
 publish(".htaccess", auth + sep + rules)
 print("Campo publicado", health["tick"], health["registry"]["agents"])

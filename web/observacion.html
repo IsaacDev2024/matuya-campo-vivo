@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metas entre cierres · Matuya</title>
+<style>
+body{max-width:960px;margin:auto;padding:4vw;background:#f4f3eb;color:#173931;font:16px/1.55 system-ui}
+a{color:#006754}h1,h2{line-height:1.14}h1{font: bold clamp(32px,5vw,54px) Georgia;margin:24px 0 10px}
+section{background:#fffefa;padding:clamp(14px,3vw,32px);border:1px solid #dddccc;border-radius:16px;margin:24px 0}
+h2{margin:0 0 14px}select,button{font:inherit;color:inherit;padding:8px;border:1px solid #95aba1;border-radius:7px;background:white}
+button{background:#175746;color:white;cursor:pointer}label{display:inline-block;margin:4px 10px 4px 0}
+div{overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:10px;border-bottom:1px solid #dce2d8}th:first-child,td:first-child{text-align:left}
+th{font-size:14px;background:#e9efe4}small{display:block;margin-top:12px;color:#476259}summary{cursor:pointer}
+</style>
+<nav><a href="campo.html">← Campo</a> &nbsp; / &nbsp; <a href="estudio.html?view=town">Estudio del pueblo</a></nav>
+<h1>¿Cómo cambian las metas?</h1>
+<p>Compara dos fotografías del pueblo a las 18:00. Cada meta pertenece a una persona. Dos vecinos pueden llegar al mismo objetivo por su cuenta.</p>
+<section>
+<h2>Archivo del pueblo</h2>
+<label>Desde <select id="start"></select></label>
+<label>Hasta <select id="end"></select></label>
+<button onclick="location.reload()">Actualizar</button>
+<p id="status" role="status">Consultando cierres…</p>
+<div id="results"></div>
+<small>Las altas propias y recibidas aparecen solo en el segundo corte. Las ausentes figuran solo en el primero. Una ausencia por sí sola no confirma el abandono. Las adoptadas son todas las recibidas que siguen activas y ya tuvieron una prueba evaluable.</small>
+</section>
+<section>
+<h2>Experimento aislado · día 220</h2>
+<p>Cuatro copias de la misma tarde, con 156 decisiones por copia. Los agentes con aprendizaje recibieron siete cierres previos como memoria inicial.</p>
+<div><table><thead><tr><th>Aprendizaje</th><th>Camión</th><th>Metas aprendidas elegidas</th><th>Tareas terminadas</th><th>Faltante</th></tr></thead>
+<tbody><tr><td>Sin aprendizaje</td><td>100 kg</td><td>0</td><td>80</td><td>22,1 kg</td></tr>
+<tr><td>Individual</td><td>100 kg</td><td>46</td><td>81</td><td>22,1 kg</td></tr>
+<tr><td>Social</td><td>100 kg</td><td>46</td><td>81</td><td>22,1 kg</td></tr>
+<tr><td>Social</td><td>250 kg</td><td>46</td><td>81</td><td>0 kg</td></tr></tbody></table></div>
+<p>El camión más grande cubrió la demanda de esa tarde. Una sola tarde no permite estimar el efecto a largo plazo del aprendizaje social.</p>
+<a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/OBSERVACION_METAS.md">Método y datos del experimento ↗</a>
+</section>
+<script>
+const el=id=>document.getElementById(id)
+async function study(tick=''){
+ const r=await fetch('study?tick='+tick,{cache:'no-store'})
+ if(!r.ok)throw Error('No se pudo consultar el archivo.')
+ const w=await r.json()
+ if(tick && w.tick!==Number(tick))throw Error('El corte ya no está disponible.')
+ return w
+}
+let version=0
+async function compare(){
+ const seq=++version,a=el('start').value,b=el('end').value
+ el('results').replaceChildren()
+ el('status').textContent='Comparando…'
+ try{
+  if(+a>=+b)throw Error('Selecciona un cierre final posterior al inicial.')
+  const [x,y]=await Promise.all([study(a),study(b)])
+  if(seq!==version)return
+  for(const w of [x,y])if(w.learning?.days[0]?.day!==w.day)throw Error('Falta el registro de aprendizaje del día '+w.day)
+  const old=x.learning.goals,now=y.learning.goals
+  const before=new Set(old.map(g=>g.id)),after=new Set(now.map(g=>g.id))
+  const added=now.filter(g=>!before.has(g.id)),lost=old.filter(g=>!after.has(g.id))
+  el('status').textContent='Metas activas · '+old.length+' → '+now.length+' · '+new Set(now.map(g=>g.home)).size+' hogares al cierre final'
+  const t=document.createElement('table')
+  function row(values,tag='td'){
+   const r=t.insertRow()
+   for(const v of values)r.appendChild(document.createElement(tag)).textContent=v
+  }
+  row(['Objetivo','Iniciales','Altas propias','Altas recibidas','Ausentes','Finales','Adoptadas'],'th')
+  for(const [key,name] of Object.entries({coverage:'Despensa',condition:'Vivienda',energy:'Energía'})){
+   const count=l=>l.filter(g=>g.metric===key).length
+   row([name,count(old),count(added.filter(g=>!g.parent)),count(added.filter(g=>g.parent)),count(lost),count(now),count(now.filter(g=>g.parent&&g.trials))])
+  }
+  el('results').append(t)
+  for(const [name,group,tick] of [['Altas recibidas',added.filter(g=>g.parent),b],['Ausentes',lost,a],['Altas propias',added.filter(g=>!g.parent),b]]){
+   if(!group.length)continue
+   const d=document.createElement('details')
+   d.appendChild(document.createElement('summary')).textContent=name+' · consultar titulares ('+group.length+')'
+   for(const g of group){
+    const link=document.createElement('a')
+    link.href='estudio.html?'+new URLSearchParams({uid:g.uid,tick})
+    link.textContent=g.uid+' · '+g.id
+    d.append(link,document.createElement('br'))
+   }
+   el('results').append(d)
+  }
+ }catch(e){if(seq===version)el('status').textContent=e.message}
+}
+async function init(){
+ const w=await study()
+ const days=new Set(w.learning.days.map(d=>d.day))
+ const cuts=w.frames.filter(([,d,m])=>m===1080&&days.has(d)).sort((a,b)=>b[0]-a[0])
+ if(cuts.length<2)throw Error('Se necesitan dos cierres archivados con aprendizaje.')
+ for(const id of ['start','end']){
+  for(const [tick,day] of cuts)el(id).add(new Option('Día '+day,tick))
+  el(id).selectedIndex=id==='start'?1:0
+  el(id).onchange=compare
+ }
+ await compare()
+}
+init().catch(e=>el('status').textContent=e.message)
+</script></html>
