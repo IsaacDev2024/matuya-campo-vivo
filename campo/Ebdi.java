@@ -5,6 +5,7 @@ final class Ebdi {
     static final class Option {
         String id, action, family, metric;
         Double alignment, priorBase, target, prob, benefit, cost, risk, social, observed;
+        Integer workHome;
         int tier;
         boolean active;
         double base, x, y, factor, score, probability;

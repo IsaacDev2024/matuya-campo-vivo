@@ -4,6 +4,8 @@
 
 [Observación de metas · cierres del pueblo y cuatro ensayos aislados](campo/OBSERVACION_METAS.md)
 
+[Planes de vivienda · presupuesto, materiales y contratación](campo/OBRAS_FAMILIARES.md)
+
 [Motor BESA y rendimiento](campo/MOTOR.md) · [Diseño de aprendizaje individual y colectivo](campo/APRENDIZAJE.md)
 
 [Metas eBDI, cobertura y auditoría por hogar](campo/EBDI.md)

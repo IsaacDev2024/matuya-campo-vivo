@@ -3,7 +3,7 @@
 from collections import Counter
 from math import ceil
 from .metas import GOALS
-from . import aprendizaje as learn, criterios
+from . import aprendizaje as learn, criterios, obras
 from .incertidumbre import knob
 from .evidence import event
 
@@ -12,6 +12,7 @@ TASKS = {
     "DoVoidGoal": "Pausa fisiológica",
     "SelfEvaluationGoal": "Revisando cuentas del hogar",
     "MaintainHouseGoal": "Conservando la vivienda",
+    obras.JOB: "Reparación por encargo",
     "GetPriceListGoal": "Consultando precios",
     "GetTrainingGoal": "Estudio campesino",
     "FindNewsGoal": "Escuchando el clima",
@@ -165,7 +166,11 @@ def agenda(w, a, p):
         offer("DoVoidGoal", 1 - a["energy"] / 100)
     if h.get("overdue", 0) > 0:
         offer("SelfEvaluationGoal", 0.6 + min(0.4, h["overdue"] / 20))
-    if w["lab"]["flags"]["infrastructure"] and h.get("condition", 100) < 80:
+    if (
+        w["lab"]["flags"]["infrastructure"]
+        and h.get("condition", 100) < 80
+        and not (obras.enabled(w) and obras.current(w, a["home"]))
+    ):
         offer("MaintainHouseGoal", 1 - h["condition"] / 150)
     if q["skill"] < 0.45 and q["curiosity"] > 0.55:
         offer("GetTrainingGoal", q["curiosity"] * (1 - q["skill"]), (17, 11))
@@ -183,6 +188,7 @@ def agenda(w, a, p):
             0.2 + q["social"] * (1 - a.get("connection", 50) / 100),
         )
     learn.offer(w, a, options)
+    obras.propose(w, a, options, TASKS[obras.JOB])
     joy, safe, hope = p["axes"]
     return dict(happiness=joy, security=safe, hope=hope, options=options)
 
@@ -194,7 +200,13 @@ def schedule(w, people):
     for a in people.values():
         p = book[a["uid"]]
         d = p.get("intention")
-        if not d or d["day"] != w["day"] or d.get("done") or d["home"] != a["home"]:
+        if (
+            not d
+            or d["day"] != w["day"]
+            or d.get("done")
+            or d.get("blocked")
+            or d["home"] != a["home"]
+        ):
             continue
         if (
             a["absent"]
@@ -205,6 +217,10 @@ def schedule(w, people):
         ):
             continue
         o = next(o for o in d["options"] if o["id"] == d["selected"])
+        if o.get("workHome") and (
+            not obras.enabled(w) or d["learningMode"] != learn.mode(w)
+        ):
+            continue
         if o.get("metric") and (
             d.get("learningMode") != learn.mode(w)
             or (o["metric"] == "coverage" and w["minute"] >= 1020)
@@ -271,6 +287,8 @@ def confirm(w, a, p):
         )
         d["uid"] = a["uid"]
         option = learn.selected(d)
+        if option.get("workHome"):
+            obras.accept(w, a, d, option)
         if option.get("metric") == "condition":
             gap = option["target"] - d["condition"]
             blocks = max(
@@ -279,11 +297,21 @@ def confirm(w, a, p):
             d.update(plannedMinutes=10 * blocks, repairs=0, improvement=0.0)
         p["intention"] = d
     d = p.get("intention")
-    if not d or d.get("done") or d["day"] != w["day"] or not 960 <= w["minute"] < 1080:
+    if (
+        not d
+        or d.get("done")
+        or d.get("blocked")
+        or d["day"] != w["day"]
+        or not 960 <= w["minute"] < 1080
+    ):
         return
     key = d["selected"]
     option = learn.selected(d)
     metric = option.get("metric")
+    if option.get("workHome") and (
+        not obras.enabled(w) or d["learningMode"] != learn.mode(w)
+    ):
+        return
     if metric and d.get("learningMode") != learn.mode(w):
         return
     action = learn.ACTIONS[metric] if metric else TASKS[key]
@@ -295,7 +323,10 @@ def confirm(w, a, p):
         return
     h = w["homes"][a["home"] - 1]
     q = w["lab"]["people"][str(a["id"])]
-    if metric == "condition":
+    if option.get("workHome"):
+        if obras.execute(w, a, d, option) or d.get("blocked"):
+            return
+    elif metric == "condition":
         before = h["condition"]
         if before < option["target"] - 1e-8:
             h["condition"] = min(100, before + 0.15)
@@ -328,6 +359,10 @@ def confirm(w, a, p):
 
 
 def observe(w):
+    if w["minute"] == 959:
+        obras.prepare(w)
+    if w["minute"] == 1080:
+        obras.close(w)
     if not enabled(w):
         return
     b = w["lab"]["socialBook"]

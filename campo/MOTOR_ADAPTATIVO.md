@@ -44,6 +44,8 @@ La condición de cobertura mide un estado, además de utilizar la política de r
 
 ## Percepción, proyectos y planes de varias sesiones
 
+La [planificación familiar de vivienda](OBRAS_FAMILIARES.md) coordina presupuesto y materiales antes de la agenda individual. En un plan privado activo, cada bloque de conservación requiere una unidad y respeta la reserva para un encargo aceptado.
+
 La política sustituible [criterios.py](criterios.py) interpreta risk como tolerancia al riesgo r entre 0 y 1. Usa responsabilidad d (duty) y resiliencia v (resilience) existentes. Si falta un rasgo se usa 0,5. Los coeficientes son hipótesis experimentales sin calibración empírica. No se introduce un sorteo adicional ni se atribuyen conductas por sexo o edad.
 
 | Magnitud | Regla por persona |

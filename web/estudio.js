@@ -69,7 +69,8 @@ function personalGoals(s,c){
  const basis=criteria&&['B','C','D'].includes(d.learningMode)?
   '<p>Propósito · '+esc(criteria.purpose||'Sin definir')+' · Proyecto pendiente · '+esc(criteria.project||'Ninguno')+'</p>'+
   '<p>Tolerancia al riesgo '+num(criteria.tolerance)+' · Umbrales personales de energía '+num(criteria.energyLimit)+', vivienda '+num(criteria.conditionLimit)+' y faltante básico '+num(100*criteria.shortageLimit)+' % · Reserva de referencia '+num(criteria.buffer)+' días.</p>':''
- const decision=d?'<h3>'+name(d.selected)+'</h3><p>Día '+d.day+' · paso '+d.tick+' · '+d.minutes+' de '+(d.plannedMinutes||10)+' min en destino · '+(d.done?'realizada':d.day<state.day||state.minute>=1080?'sin completar':'en curso')+'</p>'+
+ const decision=d?'<h3>'+name(d.selected)+'</h3><p>Día '+d.day+' · paso '+d.tick+' · '+d.minutes+' de '+(d.plannedMinutes||10)+' min en destino · '+(d.blocked?esc(d.blocked):d.done?'realizada':d.day<state.day||state.minute>=1080?'sin completar':'en curso')+'</p>'+
+ (d.wageCents?'<p>Encargo en H'+num(d.options.find(o=>o.id===d.selected)?.workHome)+' · oferta '+money(d.wageCents)+' · cobrado '+money(d.paidCents||0)+'</p>':'')+
  (d.plannedMinutes?'<p>Conservación · '+d.repairs+' sesiones efectivas · +'+num(d.improvement)+' puntos aportados · meta al cierre '+num(d.options.find(o=>o.id===d.selected)?.target)+'</p>':'')+
  basis+table(['Alternativa','Nivel','Base total','Afinidad incluida','Riesgo descontado','Factor emocional','Puntaje','Probabilidad'],d.options.map(o=>[name(o.id),o.tier,num(o.base),num(o.alignment||0),num(o.risk||0),num(o.factor),num(o.score),o.active?num(100*o.probability)+' %':'Bajo umbral']))+
  '<p>Temperatura '+num(d.temperature)+' · sorteo '+num(d.draw)+' · estrés al elegir '+num(d.stressBefore)+(d.done?' · al terminar '+num(d.stressAfter):'')+'</p>'+details('Evidencia al elegir',d):'<p>Sin deliberación de tarde registrada. La escuela, los cuidados y los turnos tienen sus propias reglas.</p>'
@@ -104,17 +105,37 @@ function life(){
  '<h3>Muestras de actividad del día '+esc(s.sampleDay)+'</h3>'+bars(s.samples||{}))+
  panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
  '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
- personalGoals(s,state.cognition)+learningPanel(true)+
+ familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
  panel('Plan personal',plan+(project?.selection?details('Sorteo semanal',project.selection):'')+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
  panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
  panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
  panel('Interacciones',dialogues.map(r=>'<details><summary>Día '+r.day+' · '+time(r.minute)+' · '+esc(r.kind)+' · '+esc(r.status)+'</summary>'+jump(r.source)+' → '+jump(r.target)+'<pre>'+esc(JSON.stringify(r,null,2))+'</pre></details>').join('')||'Sin diálogos registrados.',true)+'</div>'
 }
+const money=cents=>num(cents/100)+' UM'
+function familyWork(p){
+ if(!p)return ''
+ const rows=p.history.map(e=>[e.day+' · '+time(e.minute),esc(e.stage),e.uid?jump(e.uid):'—',esc(e.reason),e.amount?money(e.amount):'—'])
+ return panel('Plan familiar de vivienda · H'+p.home,
+  '<p>Meta '+esc(p.goal)+' de '+jump(p.owner)+' · condición '+num(p.start)+' → '+num(p.target)+' · día '+p.day+' · <b>'+esc(p.stage)+'</b></p>'+
+  stats([['Fondo disponible',money(p.fund)],['Materiales disponibles',p.units+' unidades'],['Compra acumulada',money(p.materials)],['Jornales acumulados',money(p.wages)]])+
+  '<p>Al planificar, faltaban '+p.needed+' bloques de diez minutos. Presupuesto de la jornada '+money(p.budget)+'.</p>'+
+  '<p>Trabajo registrado en esa jornada · '+(Object.entries(p.contributors).map(([uid,n])=>jump(uid)+' ('+n+' bloques)').join(', ')||'Sin bloques efectivos')+'</p>'+
+  '<div style="overflow:auto">'+table(['Día y hora','Etapa','Persona','Motivo','Importe'],rows)+'</div>'+
+  '<p class="sub">Últimos 12 registros. Una oferta solo genera un pago cuando se ejecuta el bloque. Los acumulados corresponden al hogar.</p>',true)
+}
+function worksOverview(){
+ const rows=state.housing?.rows||[]
+ if(!rows.length)return panel('Obras familiares','Sin planes registrados en este corte.',true)
+ const total=k=>rows.reduce((sum,p)=>sum+p[k],0)
+ return panel('Obras familiares',stats([['Planes activos',rows.filter(p=>p.active).length],['Bloques acumulados',total('blocks')],['Materiales comprados',money(total('materials'))],['Jornales pagados',money(total('wages'))]])+
+ '<p>Selecciona al titular para consultar el plan familiar. Los importes y bloques son acumulados.</p>'+
+ '<div style="overflow:auto;max-height:420px">'+table(['Hogar','Titular','Meta','Última etapa','Fondo','Unidades','Bloques','Pagos por trabajo'],rows.map(p=>['H'+p.home,jump(p.owner),esc(p.goal),esc(p.stage),money(p.fund),p.units,p.blocks,money(p.wages)]))+'</div>',true)
+}
 function work(){
  const {territory:v,municipal:m,openings}=state
  const contracts=Object.entries(v.contracts||{})
  return stats([['Contratos',contracts.length],['Vacantes',openings.length],['Pagado hoy',num(v.paid)+' UM'],['Por pagar',num(Object.values(v.due||{}).reduce((a,b)=>a+b,0)/100)+' UM'],['Pensiones',num(v.pension)+' UM'],['Recaudo',num(v.taxes)+' UM']])+
- '<div class="grid">'+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
+ '<div class="grid">'+worksOverview()+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
  '<p class="sub">Vacantes · '+(openings.map(esc).join(', ')||'Ninguna')+'</p>',true)+
  panel('Puestos municipales',table(['Servicio','Turno','Presente'],Object.entries(m.staff||{}).map(([j,u])=>[esc(j),jump(u),m.working[j]?'Sí':'—'])))+
  panel('Actividad laboral y etapas',bars(state.roles))+

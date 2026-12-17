@@ -3,7 +3,7 @@
 import json
 import zlib
 from collections import Counter
-from . import ebdi, aprendizaje
+from . import ebdi, aprendizaje, obras
 from .oficios import JOBS
 from .evidence import stream
 from .memoria import entropy
@@ -229,6 +229,7 @@ def study(w, uid, history):
         flags=l["flags"],
         risk=l.get("risk"),
         learning=aprendizaje.report(w,uid),
+        housing=obras.report(w,h["id"]),
         cognition=ebdi.report(w, h["id"]) if ebdi.enabled(w) else None,
         roster=roster,
         sample=sample,

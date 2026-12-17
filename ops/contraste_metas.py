@@ -89,7 +89,20 @@ def replay(folder, treatment, truck=None):
                             outcome[e["event"]] += 1
                             if e.get("success") and e["event"] == "evaluada":
                                 outcome["logros_" + e["metric"]] += 1
+                projects = list(book.get("housing", {}).get("plans", {}).values())
                 result = dict(
+                    housing=dict(
+                        households=len(projects),
+                        accepted=sum(p["accepted"] for p in projects),
+                        offered=sum(bool(p["invite"]) for p in projects),
+                        paid=sum(p["paid"] for p in projects),
+                        shared=sum(len(p["contributors"]) > 1 for p in projects),
+                        complete=sum(p["stage"] == "Cumplida" for p in projects),
+                        **{
+                            k: sum(p[k] for p in projects)
+                            for k in ("blocks", "units", "wages", "materials", "fund")
+                        },
+                    ),
                     mode=treatment,
                     tick=w["tick"],
                     minute=w["minute"],

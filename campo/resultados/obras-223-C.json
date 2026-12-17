@@ -1,0 +1,17 @@
+{
+  "startTick": 319920,
+  "endTick": 320280,
+  "day": 223,
+  "seed": 381,
+  "mode": "C",
+  "households": 108,
+  "stages": {
+    "Reprogramar": 96,
+    "Ahorro": 12
+  },
+  "materials": 12360,
+  "wages": 180,
+  "fund": 2700,
+  "units": 276,
+  "blocks": 33
+}
