@@ -10,6 +10,8 @@ from .evidence import event, profile, stream
 
 ECV = json.loads(Path(__file__).with_name("ecv.json").read_text())
 SITES = [(x, y) for y in (15, -15, 18, -18, 21, -21) for x in (-25, 25)]
+# Ampliar por pares al norte y al sur, dentro de la ronda de cultivos.
+SITES += [(sign*x, y) for x in range(2,26,3) for y in (25,-25) for sign in (-1,1)]
 
 
 def setup(w):
@@ -235,6 +237,11 @@ def death(w, a):
     lifecourse.milestone(
         w, a, h["id"], "fallecimiento", f"{a['uid']} · {a['age']} años"
     )
+    from .memoria import grief
+    grief(w,h,a["uid"])
+    due=w.get("village",{}).get("due",{})
+    if a["uid"] in due:
+        due[heir["uid"]] = due.get(heir["uid"],0)+due.pop(a["uid"])
     w["farmers"].remove(a)
     w["life"]["people"].pop(str(u), None)
     d["deaths"] += 1
@@ -299,6 +306,14 @@ def wedding(w, a, b):
         receivable=0,
         reserveDays=2,
     )
+    v = w.get("village",{})
+    if v.get("ready")==d["weddings"]:
+        h.update(condition=100,level=2)
+        del v["ready"]
+        v.pop("constructionSite",None)
+    elif v.get("tasks",{}).get("Construcción",{}).get("lot")==d["weddings"]:
+        task=v["tasks"].pop("Construcción")
+        h["condition"]=round(65+35*task["work"]/360,2)
     w["homes"].append(h)
     for p, q in [(a, b), (b, a)]:
         d["origin"].setdefault(str(p["id"]), p["home"])
@@ -375,6 +390,8 @@ def population(w):
                 and stream(w, "elder", day, h["id"], r["role"]).random()
                 < min(0.25, 0.015 * 1.09 ** (r["age"] - 60)) / 365
             ):
+                from .memoria import grief
+                grief(w,h,r["uid"])
                 h["relatives"].remove(r)
                 d["deaths"] += 1
                 lifecourse.milestone(w, r, h["id"], "fallecimiento", r["role"])

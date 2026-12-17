@@ -25,7 +25,7 @@ function pulse(){
 function social(a){
  const p=a.socialLife
  if(!p)return ''
- let s='<h3>Vínculos y aprendizaje</h3>'+line('Sociabilidad · curiosidad',[p.social,p.curiosity].map(num).join(' · '))
+ let s='<a href="estudio.html?uid='+encodeURIComponent(a.uid)+(tick?'&tick='+tick:'')+'">Auditar decisiones ↗</a><h3>Vínculos y aprendizaje</h3>'+line('Sociabilidad · curiosidad',[p.social,p.curiosity].map(num).join(' · '))
  if(a.age<18)s+=line('Seguridad percibida · '+p.mood,num(p.security)+' / 1')
  if(a.lastTeacher)s+='<p>Último docente en clase · '+(w.residents.some(r=>r.uid===a.lastTeacher)?person(a.lastTeacher):esc(a.lastTeacher))+'</p>'
  if(p.lessons||a.age>=5&&a.age<18)s+=line('Aprendizaje · clases individuales',num(p.schoolScore)+' / 1 · '+p.lessons)

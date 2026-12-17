@@ -46,7 +46,8 @@ def day(w, people):
             )
         # El abastecimiento doméstico precede al agrícola, 20 hogares por turno.
         r = w["rural"]
-        supply = min(6, r["stored"])
+        from .territorio import service
+        supply = min(6, round(service(w,"Acueducto")/12), r["stored"])
         r["stored"] -= supply
         homes = sorted(
             w["homes"],

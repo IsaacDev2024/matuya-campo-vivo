@@ -645,6 +645,8 @@ public class Live {
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
             p.assignment=m.assignment;p.destX=m.destX;p.destY=m.destY;
+            // Incorporar encuentros de proximidad registrados tras el paso anterior.
+            current.connection=m.connection;
             p.cash=m.cash; p.invest=m.invest; p.budget=m.budget;
             p.price=w.price; p.fencePrice=w.fencePrice;
             p.outing=m.outing; p.siteX=m.siteX; p.siteY=m.siteY;

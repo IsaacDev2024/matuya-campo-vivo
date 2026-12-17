@@ -1,3 +1,4 @@
+import {publicWorks} from './obras.js'
 import {sanitation} from './aseo.js'
 import {sample,trace,advance,sightline,ground} from './marchas.js'
 import {interaction} from './caminata.js'
@@ -19,7 +20,7 @@ import {OrbitControls} from './vendor/OrbitControls.js'
 import {sow,random,inside} from './plantas.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
-const drawWaste=sanitation(scene)
+const drawWaste=sanitation(scene),drawWorks=publicWorks(scene)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
 renderer.setPixelRatio(Math.min(1.6,devicePixelRatio))
 renderer.shadowMap.enabled=true
@@ -264,6 +265,7 @@ function show(){
  drawShop(w)
  drawLife(w)
  drawWaste(w.municipal)
+ drawWorks(w)
  drawRural(w)
  families.display(w)
  sample(w)

@@ -11,7 +11,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
-      CAMPO_REALISM: "${CAMPO_REALISM:-0}"
+      CAMPO_REALISM: "${CAMPO_REALISM:-1}"
       CAMPO_EXPAND: "${CAMPO_EXPAND:-300}"
       CAMPO_POPULATION: "${CAMPO_POPULATION:-50}"
     ports:

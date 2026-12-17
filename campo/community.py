@@ -157,7 +157,10 @@ def prepare(w):
             for p in people.values():
                 p.update(activity="", spent=0)
         if t == 510:
-            life["remaining"] = life["appointments"]
+            from .territorio import service
+            shifts = w.get("village",{}).get("shifts",{})
+            bonus = sum(shifts.get(j,0)>=30 for j in ("Medicina","Enfermería","Auxiliar de cuidado"))
+            life["remaining"] = round((life["appointments"]+bonus)*min(1,service(w,"Centro de salud")/75)) if life["appointments"] else 0
         free = [
             f
             for f in w["farmers"]

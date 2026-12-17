@@ -121,6 +121,12 @@ class Exchange:
         self.left = self.s["truck"] * (
             0.4 if w.get("lab", {}).get("flags", {}).get("closure") else 1
         )
+        from .territorio import service
+        if w.get("lab",{}).get("flags",{}).get("infrastructure"):
+            shifts = w.get("village",{}).get("shifts",{})
+            road = min(service(w,"Vía norte"),service(w,"Vía sur"))
+            self.left *= min(1,(road+10*(shifts.get("Transporte",0)>=60))/80)
+            self.left *= min(1,service(w,"Mercado")/75)
         self.cost = {k: w["society"]["market"]["prices"][k] for k in BASE}
         self.cost.update({k: c for k, (_, c) in EXTRAS.items()})
         self.s["prices"] = {
@@ -148,7 +154,10 @@ class Exchange:
                 retail=0.0,
                 exports=0.0,
             )
-            self.trade("loss", 0, k, qty * DECAY[k], 0, False)
+            shifts=self.w.get("village",{}).get("shifts",{})
+            active=self.w.get("lab",{}).get("flags",{}).get("careers")
+            handling=1-.1*sum(shifts.get(job,0)>=60 for job in ("Comercio","Tienda")) if active else 1
+            self.trade("loss", 0, k, qty * DECAY[k]*handling, 0, False)
 
     def source(self, homes, needs):
         # Oferta familiar limitada por caja y espacio de acopio. Se rota el primer turno.

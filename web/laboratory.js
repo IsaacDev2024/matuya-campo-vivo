@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 
-const flags={avoidance:"Evasión peatonal (con caminos)",socialLife:"Desarrollo social",lifePlans:'Planes de vida',initiatives:'Metas y obras',workshops:'Talleres',council:'Liderazgo',demography:'Demografía',relations:'Conflictos',personality:'Personalidad',households:'Acuerdos de hogar',roads:'Rutas',commerce:'Compradores',credit:'Crédito',water:'Canales',climate:'Clima local',culture:'Calendario',migration:'Trabajo fuera',drought:'Sequía',closure:'Vía cerrada',crisis:'Crisis de precios'}
+const flags={careers:"Contratos y pensiones",infrastructure:"Infraestructura y servicios",psychology:"Memoria y decisiones",avoidance:"Evasión peatonal (con caminos)",socialLife:"Desarrollo social",lifePlans:'Planes de vida',initiatives:'Metas y obras',workshops:'Talleres',council:'Liderazgo',demography:'Demografía',relations:'Conflictos',personality:'Personalidad',households:'Acuerdos de hogar',roads:'Rutas',commerce:'Compradores',credit:'Crédito',water:'Canales',climate:'Clima local',culture:'Calendario',migration:'Trabajo fuera',drought:'Sequía',closure:'Vía cerrada',crisis:'Crisis de precios'}
 const layers={
  news:['Avisos','Dorado · señal   /   Turquesa · aviso recibido'],
  contacts:['Contactos','Líneas desde la persona hasta sus contactos'],

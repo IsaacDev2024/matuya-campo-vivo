@@ -1,0 +1,16 @@
+<!doctype html><html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estudio social · Matuya</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="estudio.css">
+</head><body>
+<header><nav><a href="campo.html"><b>Matuya</b> / Campo</a><a href="analisis.html">Observatorio</a><a href="generaciones.html">Generaciones</a><a href="fuentes.html">Fuentes</a></nav></header>
+<main>
+<div class="row"><div><small>OBSERVATORIO SOCIAL</small><h1>Del habitante al pueblo</h1></div>
+<div class="actions"><button id="refresh">Actualizar</button><button id="download" disabled>Exportar corte ↓</button></div></div>
+<div class="filters"><label>Momento<select id="cut"><option value="">Ahora</option></select></label>
+<label>Hogar<select id="home"></select></label><label>Habitante<select id="person"></select></label></div>
+<p role="status" id="notice">Consultando el archivo…</p>
+<div id="tabs"><button data-view="life">Persona y hogar</button><button data-view="work">Empleo y territorio</button><button data-view="town">Indicadores</button><button data-view="review">Validación</button></div>
+<article id="content"></article>
+<footer>Modelo experimental · Los parámetros sociales son hipótesis de simulación. Cada corte es de solo lectura.</footer>
+</main><script type="module" src="estudio.js"></script></body></html>

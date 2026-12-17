@@ -154,6 +154,7 @@ def day(w, people):
                 not a["titles"]
                 and not a.get("rents")
                 and not a["employer"]
+                and not a.get("contract")
                 and not a["absent"]
                 and p["ill"] <= d
                 and not (
@@ -292,7 +293,7 @@ def assign(w, people):
         if p["ill"] > d and 360 <= t < 1080 and a["outing"] != "En consulta":
             a.update(assignment="Reposo", careDuty=False, houseTask=0)
             continue
-        if p["planned"] != d or a["careDuty"] or a["houseTask"]:
+        if a["assignment"] or p["planned"] != d or a["careDuty"] or a["houseTask"]:
             continue
         job = p["plan"] in JOBS
         if (

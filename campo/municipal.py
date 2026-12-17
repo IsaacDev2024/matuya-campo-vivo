@@ -78,7 +78,7 @@ def appoint(w, by, jobs):
         if not free(a):
             a = by.get(uid)
         if not free(a) and (job == "Docencia" or job in SANITATION):
-            a = min((p for p in by.values() if p["uid"] not in book["staff"].values()
+            a = min((p for p in by.values() if not p.get("contract") and p["uid"] not in book["staff"].values()
                      and p["uid"] not in state["cover"].values()
                      and p["age"] >= 18 and free(p)),
                     key=lambda p: hypot(p["x"]-x, p["y"]-y) - 3*profile(w, p)["skill"],
@@ -109,10 +109,14 @@ def account(w, jobs):
                 continue
             s["teacher"] = uid
             s["taught"] += 1
+            from .territorio import service
+            quality = min(1,service(w,"Colegio")/80)
+            if "Dirección escolar" in w.get("village",{}).get("working",{}):
+                quality=min(1,quality+.05)
             for h in w["homes"]:
                 for pupil in h["relatives"]:
                     if pupil.get("action") == "En la escuela":
-                        pupil["skill"] = min(1, pupil.get("skill", 0) + 0.0004 / 300)
+                        pupil["skill"] = min(1, pupil.get("skill", 0) + quality*0.0004 / 300)
                         pupil["lastTeacher"] = uid
         if job in SANITATION:
             key = s["routes"].get(uid)

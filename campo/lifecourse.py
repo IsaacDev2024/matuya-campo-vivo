@@ -220,6 +220,8 @@ def plan(w, people):
         ]
         if not friends:
             scores.pop("Visita vecinal")
+        from .memoria import weigh
+        factors = weigh(w,a,scores)
         mode = max(scores, key=scores.get)
         peer = (
             max(
@@ -240,6 +242,7 @@ def plan(w, people):
             done=0,
             target=120,
             scores=scores,
+            factors=factors,
             peer=peer,
         )
         event(

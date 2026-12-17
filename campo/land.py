@@ -90,6 +90,7 @@ def hire(w):
         f["employer"] = 0
         if (
             not f["titles"]
+            and not f.get("contract")
             and not f.get("absent")
             and w.get("lab", {}).get("people", {}).get(str(f["id"]), {}).get("ill", 0)
             <= w["day"]

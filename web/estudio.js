@@ -1,0 +1,147 @@
+const $=id=>document.getElementById(id)
+const esc=x=>String(x??'—').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const num=x=>x==null?'—':Number(x).toLocaleString('es-CO',{maximumFractionDigits:3})
+const time=m=>[Math.floor(m/60),m%60].map(x=>String(x).padStart(2,'0')).join(':')
+const table=(headers,rows)=>'<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+const panel=(title,body,full=false)=>'<section class="'+(full?'full':'')+'"><h2>'+title+'</h2>'+body+'</section>'
+const stats=items=>'<div class="stats">'+items.map(([k,v])=>'<div class="stat"><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'
+const details=(label,obj)=>'<details><summary>'+label+'</summary><pre>'+esc(JSON.stringify(obj,null,2))+'</pre></details>'
+const jump=u=>state.roster.some(r=>r.uid===u)?'<button class="link" data-uid="'+esc(u)+'">'+esc(u)+'</button>':esc(u)
+const meter=v=>'<meter min="0" max="100" value="'+Number(v)+'"></meter> '+num(v)
+const query=new URLSearchParams(location.search)
+let state,version=0,view=query.get('view')||'life',metric='social'
+const byJob=(name)=>state.territory.contracts?.[name]
+function bars(values){
+ const pairs=Object.entries(values).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...Object.values(values))
+ return '<div class="bars">'+pairs.map(([k,v])=>'<span>'+esc(k)+'</span><i style="width:'+100*v/max+'%"></i><b>'+num(v)+'</b>').join('')+'</div>'
+}
+function reasoning(r){
+ const before=r.pre||{},chosen=r.winner||{},next=r.alternate||{}
+ const factors=[...new Set([...Object.keys(chosen),...Object.keys(next)])]
+ const compare=factors.length?table(['Factor de parcela','Elegida','Alternativa'],factors.map(k=>[esc(k),num(chosen[k]||0),num(next[k]||0)])):''
+ const vitals=r.pre?table(['Estado','Antes','Después'],[['Energía',num(before.energy),num(r.energy)],['Saldo UM',num(before.cash),num(r.cash)]]):''
+ return '<details><summary><b>'+time(r.minute)+'</b> '+esc(r.action)+' · '+esc(r.reason)+'</summary>'+
+  '<p>'+esc([r.rule,r.emotion,r.trigger].filter(Boolean).join(' · '))+'</p>'+vitals+compare+
+  (r.events||[]).map(e=>'<p>'+esc(e.text)+'</p>').join('')+details('Registro original',r)+'</details>'
+}
+function life(){
+ const {person:p,family:h,timeline,dialogues,milestones}=state,s=p.social,project=p.traits.project
+ const peers=Object.entries(s.links||{}).sort((a,b)=>b[1].strength-a[1].strength)
+ const plan=project?'<p>'+esc(project.mode)+' · '+num(project.done)+' de '+num(project.target)+' min</p>'+table(['Alternativa','Base','Contexto','Azar','Total'],Object.entries(project.scores||{}).map(([k,v])=>{
+   const f=project.factors?.[k]||{}
+   return [esc(k),num(f.base),num(f.adjust),num(f.noise),num(v)]
+ })):'Todavía no hay plan semanal en este corte.'
+ const diary=timeline.map(reasoning).join('')
+ const past=$('cut').value?'&tick='+state.tick:''
+ return stats([['Habitante',esc(p.uid)],['Edad',p.age+' años'],['Saldo personal',num(p.cash)],['Energía',num(p.energy)],['Diversidad diaria',num(p.diversity)+' bits']])+
+ '<div class="grid">'+panel(esc(p.job),'<p><b>'+esc(p.action)+'</b> · '+esc(p.reason)+'</p><p>'+esc(p.emotion||s.mood)+' · '+esc(p.trigger||p.role)+'</p>'+
+ (s.mourningUntil>state.day?'<p>Duelo por '+esc(s.loss)+' hasta el día '+s.mourningUntil+'</p>':'')+
+ (p.lastTeacher?'<p>Último docente '+jump(p.lastTeacher)+'</p>':'')+
+ '<a href="campo.html?uid='+encodeURIComponent(p.uid)+past+'">Localizar en Campo ↗</a> · <a href="generaciones.html?uid='+encodeURIComponent(p.uid)+past+'">Perfil ↗</a>'+
+ details('Rasgos y experiencia',p.traits)+(byJob(p.job)?.uid===p.uid?details('Selección del contrato',byJob(p.job)):'')+
+ '<h3>Muestras de actividad del día '+esc(s.sampleDay)+'</h3>'+bars(s.samples||{}))+
+ panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
+ '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
+ panel('Plan personal',plan+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
+ panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
+ panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
+ panel('Interacciones',dialogues.map(r=>'<details><summary>Día '+r.day+' · '+time(r.minute)+' · '+esc(r.kind)+' · '+esc(r.status)+'</summary>'+jump(r.source)+' → '+jump(r.target)+'<pre>'+esc(JSON.stringify(r,null,2))+'</pre></details>').join('')||'Sin diálogos registrados.',true)+'</div>'
+}
+function work(){
+ const {territory:v,municipal:m,openings}=state
+ const contracts=Object.entries(v.contracts||{})
+ return stats([['Contratos',contracts.length],['Vacantes',openings.length],['Pagado hoy',num(v.paid)+' UM'],['Por pagar',num(Object.values(v.due||{}).reduce((a,b)=>a+b,0)/100)+' UM'],['Pensiones',num(v.pension)+' UM'],['Recaudo',num(v.taxes)+' UM']])+
+ '<div class="grid">'+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
+ '<p class="sub">Vacantes · '+(openings.map(esc).join(', ')||'Ninguna')+'</p>',true)+
+ panel('Puestos municipales',table(['Servicio','Turno','Presente'],Object.entries(m.staff||{}).map(([j,u])=>[esc(j),jump(u),m.working[j]?'Sí':'—'])))+
+ panel('Actividad laboral y etapas',bars(state.roles))+
+ panel('Infraestructura',table(['Activo','Estado / 100'],Object.entries(v.assets||{}).map(([name,a])=>[esc(name),meter(a.condition)]))+'<p>Electricidad · '+num(v.power)+' / '+num(v.demand)+' unidades</p>')+
+ panel('Obras',table(['Lugar','Oficio','Minutos'],Object.entries(v.tasks||{}).map(([j,a])=>[esc(a.name),esc(j),a.work]))+'<p>'+num(v.repairs)+' reparaciones · '+num(v.built)+' viviendas terminadas · '+num(v.recycled)+' residuos clasificados</p>')+
+ panel('Sectores al inicio del día',table(['Sector','Hogares','Saldo medio (UM)','Estado medio','Sin electricidad'],Object.entries(v.zones||{}).map(([k,z])=>[esc(k),z.homes,num(z.cash),num(z.condition),z.outages])),true)+'</div>'
+}
+const metrics={social:'Actividades del pueblo · bits',individual:'Persona media · bits',household:'Hogar medio · bits',economic:'Distribución del saldo · bits',gini:'Gini de saldos',condition:'Estado de activos',energy:'Hogares sin electricidad',water:'Hogares sin agua',pending:'Residuos pendientes',balance:'Tesorería · UM',teaching:'Clase con docente · min',uncovered:'Clase sin docente · min'}
+function town(){
+ const {territory:v,metrics:m}=state,points=(v.days||[]).filter(d=>d[metric]!=null)
+ const values=points.map(d=>d[metric]),max=Math.max(...values),min=Math.min(...values)
+ const xy=values.map((a,i)=>[12+716*i/Math.max(1,values.length-1),max===min?96:178-162*(a-min)/(max-min)])
+ const svg='<svg class="chart" viewBox="0 0 740 195" role="img" aria-label="Serie de '+metrics[metric]+'"><polyline points="'+xy.join(' ')+'" stroke="#11755e" stroke-width="3" fill="none"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#165746"><title>Día '+points[i].day+' · '+num(values[i])+'</title></circle>').join('')+'</svg>'
+ return stats([['Personas',state.roster.length],['Gini',num(m.gini)],['Instituciones',num(m.institutional)+' bits'],['Residuos por zona',num(m.territorial)+' bits'],['Tesorería',num(m.balance)]])+
+ '<div class="grid">'+panel('Evolución diaria','<select id="metric" aria-label="Indicador">'+Object.entries(metrics).map(([k,v])=>'<option value="'+k+'" '+(metric===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
+ (points.length?svg+'<div class="row"><span>Día '+points[0].day+' · '+num(values[0])+'</span><span>Día '+points.at(-1).day+' · '+num(values.at(-1))+'</span></div>':'Sin muestras.')+
+ '<p class="sub">Última muestra de cada día, cada 15 minutos simulados. El último día puede estar incompleto.</p>',true)+panel('Actividad en este corte',bars(state.distribution))+
+ panel('Cómo leer la diversidad','<p>Shannon mide cómo se reparten las observaciones. Más bits indican mayor diversidad. No puntúa el bienestar ni el realismo.</p><p>Persona utiliza muestras de su día. Hogar y pueblo comparan las actividades simultáneas. Instituciones reparte los minutos entre oficios y territorio distribuye los residuos pendientes entre zonas. La concentración económica se mide también con el Gini de saldos individuales de trabajadores.</p>'+details('Configuración del experimento',state.flags))+'</div>'
+}
+function download(name,obj){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}))
+ const a=document.createElement('a');a.href=url;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function review(){
+ return '<div class="grid">'+panel('Muestra de auditoría','<p>Hasta dos residentes por grupo de edad y zona urbana o rural, con semilla '+state.seed+'. Cada código abre sus registros.</p>'+state.sample.map(jump).join(' '),true)+panel('Auditar una decisión','<p>Elige una decisión y registra tu juicio. La evaluación se descarga en tu dispositivo. Evita datos personales de participantes.</p><form id="audit"><label>Registro<select id="decision">'+state.timeline.map((r,i)=>'<option value="'+i+'">'+time(r.minute)+' · '+esc(r.action)+'</option>').join('')+'</select></label><p id="evidence"></p><label>Evaluación<select id="rating"><option>Sin evidencia suficiente</option><option>Plausible</option><option>Poco plausible</option><option>Contradice la observación</option></select></label><label>Dimensión<select id="criterion"><option>Motivación</option><option>Horario</option><option>Distancia</option><option>Remuneración</option><option>Relación familiar</option></select></label><p></p><button '+(state.timeline.length?'':'disabled')+'>Descargar evaluación</button></form>')+
+ panel('Contraste con observaciones','<p>Carga un CSV agregado y anonimizado con columnas <b>indicador,observado,n</b>. Se compara con la muestra seleccionada. El archivo permanece en este navegador.</p><input type="file" id="csv" accept=".csv"><p id="error"></p><div id="comparison"></div>'+details('Indicadores admitidos y unidades',metrics)+'<p class="sub">Exige la misma unidad, población y hora. Una diferencia pequeña no demuestra validez. Usa observaciones independientes para contrastar un ajuste.</p>')+'</div>'
+}
+function render(){
+ document.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)))
+ if(!state)return
+ $('content').innerHTML=({life,work,town,review}[view]||life)()
+ const params=new URLSearchParams({uid:state.person.uid,view})
+ if($('cut').value)params.set('tick',state.tick)
+ history.replaceState(null,'','?'+params)
+ if($('metric'))$('metric').onchange=e=>{metric=e.target.value;render()}
+ if($('audit')){
+   const d=$('decision'),row=()=>state.timeline[d.value]
+   d.onchange=()=>$('evidence').textContent=row()?.reason||'Sin registros'
+   d.onchange()
+   $('audit').onsubmit=e=>{
+     e.preventDefault()
+     download('evaluacion-'+state.person.uid+'-'+row().tick,{version:1,uid:state.person.uid,tick:row().tick,day:state.day,seed:state.seed,decision:row(),rating:$('rating').value,criterion:$('criterion').value})
+   }
+   $('csv').onchange=async e=>{
+     const f=e.target.files[0];if(!f)return
+     $('comparison').textContent='';$('error').textContent=''
+     try{
+       if(f.size>100000)throw Error()
+       const [head,...lines]=(await f.text()).trim().split(/\r?\n/)
+       if(head!=='indicador,observado,n'||!lines.length)throw Error()
+       const rows=lines.map(line=>{
+         const [k,val,n,...extra]=line.split(',')
+         if(!Object.hasOwn(metrics,k)||!val?.trim()||!Number.isFinite(+val)||!Number.isSafeInteger(+n)||+n<1||extra.length)throw Error()
+         const sim=state.metrics[k]
+         return [metrics[k],num(+n),num(+val),num(sim),sim==null?'—':num(sim-val)]
+       })
+       $('comparison').innerHTML=table(['Indicador','n','Observado','Modelo','Diferencia'],rows)
+     }catch{$('error').textContent='Revisa encabezado, indicadores y valores numéricos. Usa punto decimal.'}
+   }
+ }
+}
+function options(id,values,selected){
+ $(id).replaceChildren(...values.map(([k,v])=>new Option(v,k)))
+ $(id).value=String(selected)
+}
+async function load(uid='',tick=''){
+ const seq=++version
+ $('notice').textContent='Consultando el corte…';$('download').disabled=true
+ try{
+   const r=await fetch('study?'+new URLSearchParams({uid,tick}))
+   const data=await r.json()
+   if(seq!==version)return
+   if(!r.ok){
+     if(uid&&r.status===404&&data.error?.startsWith('Persona'))return load('',tick)
+     throw Error(data.error||'No se pudo consultar el archivo')
+   }
+   state=data
+   options('cut',[['','Ahora'],...data.frames.map(([k,d,t])=>[k,'Día '+d+' · '+time(t)])],tick)
+   const homes=[...new Set(data.roster.map(a=>a.home))].sort((a,b)=>a-b)
+   options('home',homes.map(h=>[h,'Hogar H'+h]),data.family.id)
+   options('person',data.roster.map(a=>[a.uid,a.uid+' · '+a.age+' años · H'+a.home]),data.person.uid)
+   $('notice').textContent=(tick?'Archivo':'Última consulta')+' · Día '+data.day+' · '+time(data.minute)+' · Paso '+data.tick+' · Semilla '+data.seed+(data.territory.sample?'':' · Sin indicadores nuevos en este corte')
+   $('download').disabled=false;render()
+ }catch(e){if(seq===version){$('notice').textContent=e.message;state=null;$('content').replaceChildren()}}
+}
+$('cut').onchange=()=>load($('person').value,$('cut').value)
+$('person').onchange=$('refresh').onclick=() =>load($('person').value,$('cut').value)
+$('home').onchange=()=>load(state?.roster.find(r=>r.home===Number($('home').value))?.uid,$('cut').value)
+$('download').onclick=()=>download('matuya-'+state.person.uid+'-'+state.tick,state)
+$('tabs').onclick=e=>{if(e.target.dataset.view){view=e.target.dataset.view;render()}}
+$('content').onclick=e=>{if(e.target.dataset.uid)load(e.target.dataset.uid,$('cut').value)}
+if(!['life','work','town','review'].includes(view))view='life'
+load(query.get('uid')||'',query.get('tick')||'')

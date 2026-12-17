@@ -148,7 +148,7 @@ class Journal:
             p = lab["people"].get(str(u), {})
             row = fields(
                 a,
-                "action task reason rule focus effect emotion trigger emergency stranded passage yieldTo waiting alternatives runnerUp energy hunger motivation connection stress joy cash x y careToday domesticToday age role uid category stage sex birthday parents lastTeacher school missed path titles employer helpHome",
+                "action task reason rule focus effect emotion trigger emergency stranded passage yieldTo waiting alternatives runnerUp energy hunger motivation connection stress joy cash x y careToday domesticToday age role uid category stage sex birthday parents contract lastTeacher school missed path titles employer helpHome",
             )
             row.update(
                 minute=t,

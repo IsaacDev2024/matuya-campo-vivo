@@ -3,9 +3,12 @@
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria
 
 FLAGS = dict(
+    careers=True,
+    infrastructure=True,
+    psychology=True,
     socialLife=True,
     lifePlans=True,
     initiatives=False,
@@ -122,6 +125,8 @@ def before(w):
     tenants = {z["tenant"] for z in w["plots"] if z["tenant"]}
     for a in people.values():
         a["rents"] = a["id"] in tenants
+    territorio.start(w)
+    oficios.prepare(w, people)
     commons.day(w, people)
     households.day(w, people)
     if w["minute"] == 330:
@@ -134,6 +139,7 @@ def before(w):
 def schedule(w):
     people = {a["id"]: a for a in w["farmers"]}
     commons.assign(w, people)
+    oficios.assign(w, people)
     households.assign(w, people)
     initiatives.schedule(w, people)
     bonds.schedule(w, people)
@@ -184,6 +190,7 @@ def after(w, accounts):
         totals["outside"] = len(outside)
         totals["running"] = sum(a.get("gait") == "Corriendo" for a in outside)
         totals["waiting"] = sum(a.get("passage") == "espera" for a in outside)
+    oficios.account(w)
     municipal.account(w, bonds.JOBS)
     households.account(w)
     commons.account(w)

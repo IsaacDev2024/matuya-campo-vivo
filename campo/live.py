@@ -424,7 +424,7 @@ class World:
         # Estas entradas se reemplazan completas, nunca se editan en sitio.
         book = self.state.get("lab", {}).get("socialBook", {})
         for p in book.get("people", {}).values():
-            for k in ("memory", "landmarks", "last", "options"):
+            for k in ("memory", "landmarks", "last", "options", "episodes"):
                 if k in p:
                     memo[id(p[k])] = p[k]
         # La memoria y los acuerdos provisionales se publican al responder BESA.
@@ -500,6 +500,7 @@ class World:
                 old = accounts[f["id"]]
                 for k in (
                     "uid",
+                    "contract",
                     "sex",
                     "birthday",
                     "category",
@@ -594,6 +595,8 @@ class World:
             if w["lab"]["flags"]["lifePlans"]:
                 lab.lifecourse.observe(w)
             lab.bonds.finish(w, self.bridge)
+            lab.memoria.update(w)
+            lab.memoria.observe(w)
             if self.history:
                 self.history.journal.record(w, accounts)
                 self.history.archive.record(w)

@@ -81,6 +81,7 @@ def staff(w, people):
         a
         for a in people.values()
         if a.get("id")
+        and not a.get("contract")
         and a["age"] >= 18
         and not a.get("absent")
         and profile(w, a)["ill"] <= d
@@ -204,6 +205,7 @@ def proposal(w, a, b, kind):
             + 0.22 * x["security"]
             + 0.35 * bond(x, y["uid"])
             + 0.09 * x["curiosity"]
+            - (.08 if w["lab"]["flags"].get("psychology") and x.get("mourningUntil",0)>w["day"] else 0)
             - (0.12 if x.get("declined", {}).get(y["uid"], -1) >= w["day"] else 0),
             3,
         )

@@ -35,6 +35,8 @@ export function lifePanel(boot,edit){
      pin.textContent=total?'Escuela · '+total+' en clase':'Escuela'
    }
    if($('lifePanel').hidden)return
+   const v=w.village
+   $('works').textContent=v?[w.lab.flags.careers?Object.keys(v.contracts).length+' contratos · '+Object.keys(v.working).length+' en servicio':'Contratos suspendidos',w.lab.flags.infrastructure?Object.keys(v.tasks).length+' obras pendientes · '+(v.outages??0)+' hogares sin electricidad':'Infraestructura suspendida'].join(' · '):''
    const s=w.municipal
    $('serviceBlock').hidden=!s
    if(s){

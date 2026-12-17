@@ -165,6 +165,36 @@ def application(world, clock, monitor=None):
             blob = gzip.decompress(blob)
         return Response(blob, mimetype="application/json", headers=headers)
 
+    @app.get("/study")
+    def study():
+        from campo.estudio import study as report
+        uid = request.args.get("uid","")
+        k = request.args.get("tick", "")
+        if k and (not k.isascii() or not k.isdigit() or len(k)>16):
+            return jsonify(error="Paso inválido"),400
+        with world.lock:
+            if not world.history or "lab" not in world.state:
+                return jsonify(error="Archivo no disponible"),404
+            archive = world.history.archive
+            blob = archive.lookup(int(k)) if k else None
+            if k and not blob:
+                return jsonify(error="Corte no disponible"),404
+        old = json.loads(gzip.decompress(blob)) if blob else None
+        with world.lock:
+            try:
+                data = report(old or world.state,uid,world.history)
+            except KeyError as exc:
+                if exc.args != (uid,):
+                    raise
+                return jsonify(error="Persona ausente en este corte"),404
+            data["frames"]=archive.index()
+            raw=json.dumps(data,ensure_ascii=False,separators=(",",":")).encode()
+        headers={"Cache-Control":"private, no-store","Vary":"Accept-Encoding"}
+        if request.accept_encodings["gzip"]:
+            raw=gzip.compress(raw,compresslevel=2)
+            headers["Content-Encoding"]="gzip"
+        return Response(raw,mimetype="application/json",headers=headers)
+
     @app.get("/dialogues")
     @app.get("/milestones")
     def milestones():

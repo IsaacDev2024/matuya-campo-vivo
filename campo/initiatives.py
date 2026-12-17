@@ -144,7 +144,7 @@ def contract(w, people):
     workers = [
         a
         for a in people.values()
-        if not (a["titles"] or a["employer"] or a.get("rents") or a["absent"])
+        if not (a.get("contract") or a["titles"] or a["employer"] or a.get("rents") or a["absent"])
         and profile(w, a)["ill"] <= d
         and str(a["id"]) not in firms
     ]
