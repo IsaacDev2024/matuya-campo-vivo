@@ -1,6 +1,6 @@
 """Hipótesis experimentales con interruptores y contabilidad explícita."""
 
-from . import commons, households
+from . import commons, households, circuito
 from .evidence import event, profile
 from .trading import wallet
 
@@ -62,6 +62,10 @@ def morning(w, people):
                 if (
                     goal == "Ampliar la vivienda"
                     and savings >= reserve + 25
+                    and not h.get("buildPlan")
+                    and not h.get("unfinished")
+                    and ("deed" not in h or h["deed"]["owner"] == a["uid"])
+                    and not flags.get("housingMarket")
                     and a in available
                 ):
                     projects.append((p["attachment"], savings - reserve, a["id"]))
@@ -141,12 +145,37 @@ def contract(w, people):
     if not lab["flags"]["workshops"]:
         return
     firms = lab.setdefault("shops", {})
+    limit = 8
+    reserved = set()
+    if circuito.active(w):
+        b = circuito.book(w)
+        previous = b.get("days", [])[1:8]
+        # Una plaza adicional por cada cinco pedidos diarios que quedaron sin atender.
+        backlog = sum(day["unmet"] for day in previous) / max(1, len(previous))
+        limit += min(len(people) // 20, int(backlog // 5))
+        b["limit"] = limit
+        slots = lab["socialBook"].get("appointments", {}).get("slots", {})
+        reserved = {
+            u for u, r in slots.items() if r["day"] == d and r["status"] == "Reservado"
+        }
+        for key, firm in list(firms.items()):
+            a = people.get(int(key))
+            if a and d - firm.setdefault("lastSale", d) >= 14 and a["cash"] < 10:
+                del firms[key]
+                circuito.note(w, a, "Cierre por falta de liquidez")
     workers = [
         a
         for a in people.values()
-        if not (a.get("contract") or a["titles"] or a["employer"] or a.get("rents") or a["absent"])
+        if not (
+            a.get("contract")
+            or a["titles"]
+            or a["employer"]
+            or a.get("rents")
+            or a["absent"]
+        )
         and profile(w, a)["ill"] <= d
         and str(a["id"]) not in firms
+        and a["uid"] not in reserved
     ]
     workers.sort(
         key=lambda a: (
@@ -164,7 +193,7 @@ def contract(w, people):
         and not a["absent"]
         and profile(w, a)["ill"] <= d
     ]
-    if workers and len(firms) < 8:
+    if workers and len(firms) < limit:
         for a in sorted(owners, key=lambda a: -profile(w, a)["ambition"]):
             if str(a["id"]) in firms:
                 continue
@@ -223,6 +252,7 @@ def schedule(w, people):
     lab = w["lab"]
     if w["minute"] == 360:
         contract(w, people)
+        circuito.match(w, people)
     if not lab["flags"]["workshops"] or not 420 <= w["minute"] < 720:
         return
     for s in lab.get("shifts", []):
@@ -242,7 +272,12 @@ def schedule(w, people):
             or a["assignment"] not in ("", *households.JOBS)
         ):
             continue
-        a.update(assignment=SHIFT, destX=-22, destY=-10)
+        if "site" in s:
+            if circuito.active(w):
+                h = w["homes"][s["site"] - 1]
+                a.update(assignment=circuito.ACTION, destX=h["x"], destY=h["y"])
+        else:
+            a.update(assignment=SHIFT, destX=-22, destY=-10)
 
 
 def account(w, people):
@@ -251,6 +286,16 @@ def account(w, people):
         return
     for s in lab.get("shifts", []):
         a, b = people.get(s["owner"]), people.get(s["worker"])
+        if "site" in s:
+            if a and b and s["day"] == w["day"] and s["minutes"] < 90:
+                if (
+                    b["action"] == circuito.ACTION
+                    and b.get("assignment") == circuito.ACTION
+                ):
+                    s["minutes"] += 1
+                if s["minutes"] == 90 or w["minute"] == 720:
+                    circuito.finish(w, s, people)
+            continue
         if not a or not b or b["action"] != SHIFT or s["day"] != w["day"]:
             continue
         s["minutes"] += 1
@@ -260,6 +305,7 @@ def account(w, people):
         wage = s["wage"]
         sale = 5 if not lab["flags"]["closure"] else 2
         wage = min(wage, a["cash"] + sale)
+        firm["lastSale"] = w["day"]
         firm["sales"] += sale
         firm["wages"] += wage
         lab["workIncome"] += sale

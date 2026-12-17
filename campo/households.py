@@ -41,7 +41,7 @@ def build(w, c):
     members = [a for a in w["farmers"] if a["home"] == n]
     if h.get("buildPlan") or h.get("unfinished"):
         raise ValueError("Hay una obra en curso")
-    if "deed" in h and not any(a["uid"]==h["deed"]["owner"] for a in members):
+    if "deed" in h and not any(a["uid"] == h["deed"]["owner"] for a in members):
         raise ValueError("Se requiere un titular residente")
     if h["level"] >= 2 or wallet(members) < 25:
         raise ValueError("Se requiere una vivienda básica y 25 UM")
@@ -78,6 +78,15 @@ def day(w, people):
             p.update(shift=0, plan="", planned=0)
             if p["away"] == d:
                 p["away"] = 0
+                if p.pop("apprenticeship", False):
+                    p["skill"] = min(1, p["skill"] + 0.06)
+                    event(
+                        w,
+                        "oficio regional",
+                        "Regreso con experiencia en taller",
+                        a["id"],
+                        a["home"],
+                    )
                 event(w, "retorno", "Regresó al hogar", a["id"], a["home"])
             elif p["away"] > d:
                 a["cash"] += 3
@@ -151,6 +160,45 @@ def day(w, people):
                 profile(w, a)["away"] = d + 7
                 a["absent"] = True
                 event(w, "viaje", "Trabajo temporal durante 7 días", a["id"], h["id"])
+    if (
+        t == 330
+        and d % 7 == 2
+        and flags.get("regionalSkills")
+        and flags["workshops"]
+        and not flags["closure"]
+    ):
+        # Una plaza semanal de intercambio. Se conserva al menos otro adulto en casa.
+        options = []
+        for a in people.values():
+            p = profile(w, a)
+            if (
+                a["age"] >= 18
+                and not a["absent"]
+                and not a.get("contract")
+                and not a["titles"]
+                and not a.get("employer")
+                and not a.get("careDuty")
+                and p["ill"] <= d
+                and p["curiosity"] > 0.6
+                and p["skill"] < 0.5
+                and p.get("nextTrip", 0) <= d
+                and any(
+                    i != a["id"]
+                    and i in people
+                    and people[i]["age"] >= 18
+                    and not people[i]["absent"]
+                    for i in w["homes"][a["home"] - 1]["members"]
+                )
+            ):
+                options.append(a)
+        if options:
+            a = max(
+                options,
+                key=lambda x: profile(w, x)["curiosity"] - profile(w, x)["skill"],
+            )
+            profile(w, a).update(away=d + 4, apprenticeship=True, nextTrip=d + 56)
+            a["absent"] = True
+            event(w, "viaje", "Aprendizaje regional de cuatro días", a["id"], a["home"])
     if t == 361 and flags["households"]:
         for a in people.values():
             p = profile(w, a)

@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Diez frentes de la simulación · mantenimiento, empleo y decisiones públicas](campo/CIRCUITO.md)
+
 [Motor adaptativo · implementación, controles y límites](campo/MOTOR_ADAPTATIVO.md)
 
 [Observación de metas · cierres del pueblo y cuatro ensayos aislados](campo/OBSERVACION_METAS.md)

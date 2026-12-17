@@ -494,6 +494,11 @@ class World:
             memo[id(book["appointments"])]=book["appointments"]
         if "housing" in book and not (958<=minute<1081 or 539<=minute<660):
             memo[id(book["housing"])] = book["housing"]
+        # La ronda modifica planes a las 05:59 y 06:00, y al liquidar la mañana.
+        if "maintenance" in book and not (358<=minute<=359 or 419<=minute<720):
+            memo[id(book["maintenance"])]=book["maintenance"]
+        for row in book.get("realty",{}).get("events",[]):
+            memo[id(row)]=row
         if "learning" in book:
             memo[id(book["learning"])] = book["learning"]
         for p in book.get("people", {}).values():

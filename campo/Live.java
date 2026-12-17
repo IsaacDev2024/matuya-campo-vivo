@@ -25,6 +25,17 @@ public class Live {
         boolean alert, dry, urgent;
     }
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
+    static class RepairBid {
+        double damage, trust, score, stress;
+        int aid, wait;
+        boolean example;
+        String choice;
+        void choose(double cash, double currentStress) {
+            stress=currentStress;
+            score=damage+Math.min(10,wait)*1.5+trust*4+(example?3:0)-stress*.05;
+            choice=cash<11-aid?"Ahorrar":score<13?"Observar":"Contratar";
+        }
+    }
     static class RealtyBid {
         String kind, choice;
         int cost, lot;
@@ -49,6 +60,7 @@ public class Live {
         double distance;
     }
     static class Mind extends StateBESA {
+        RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
         transient Resident resident;
@@ -93,6 +105,7 @@ public class Live {
         String effect = "";
     }
     static class Perception extends DataBESA {
+        RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
         Ebdi.Agenda agenda;
@@ -473,6 +486,8 @@ public class Live {
             else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
         }
         void decide(Mind m, Perception p){
+            m.repairBid=p.repairBid;
+            if(m.repairBid!=null)m.repairBid.choose(p.cash,m.stress);
             m.realtyBid=p.realtyBid;
             if(m.realtyBid!=null && !p.absent)m.realtyBid.choose(p.cash,m.stress);
             m.quote=p.quote;
@@ -773,6 +788,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.repairBid=m.repairBid;
             p.realtyBid=m.realtyBid;
             p.quote=m.quote;
             p.agenda=w.agendas==null?null:w.agendas.get(m.uid);

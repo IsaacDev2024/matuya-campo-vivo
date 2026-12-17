@@ -1,0 +1,45 @@
+# De una gotera a la economía del pueblo
+
+En [Contratos y obras](https://141.148.183.105/estudio.html?view=work), **Mantenimiento y economía local** reúne pedidos, capacidad, jornales, ventas y subsidios. Selecciona una persona en los movimientos para ver **Decisión de mantenimiento**. Compara la última intención individual con el resultado de la orden y con la demanda del día. En el [mapa](https://141.148.183.105/campo.html) aparecen andamios durante la reparación y una estructura lateral por etapas durante la ampliación.
+
+## Alcance de los diez frentes
+
+| Frente | Mecanismo en esta entrega | Límite |
+| --- | --- | --- |
+| 1. Autonomía BESA | La persona evalúa daño, espera, confianza, ejemplo social, estrés y efectivo. Un intento frustrado aumenta la prioridad siguiente. | El repertorio de mantenimiento está definido en Java. Ahorrar conserva efectivo sin abrir una cuenta separada. |
+| 2. Empresas y trabajo | Los talleres contratan, compiten por pedidos y reponen herramientas. La demanda insatisfecha modifica los cupos. Un establecimiento ilíquido puede cerrar. | Sector de reparaciones. Las demás ramas empresariales quedan por modelar. |
+| 3. Entropía | La condición de la casa y la herramienta evoluciona con uso, desgaste y restauración. | Quedan fuera los ciclos de otros bienes y los residuos de obra. |
+| 4. Auditoría | Se enlazan cliente, oficial y taller. Hay historial de 30 rondas, 120 movimientos y última decisión por titular vivo. | La traza explica una regla del simulador. Estimar efectos causales exige escenarios comparables. |
+| 5. Crecimiento urbano | Aparecen los andamios, las hiladas y el progreso de las ampliaciones en la vivienda existente. El modelo final usa la extensión del nivel 2. | La distribución de calles y solares todavía depende del plano existente. El andamio es decorativo. |
+| 6. Cultura | Un contacto que acaba de reparar sirve de ejemplo. Hay transmisión de habilidad a trabajadores más jóvenes del hogar. | La transmisión es una regla familiar simplificada. |
+| 7. Gobierno | Una consulta cada 14 días puede habilitar subsidios, sujetos al saldo municipal. | Es una medida de política pública específica. |
+| 8. Región | Una plaza semanal de aprendizaje temporal fuera del pueblo permite ganar experiencia y enviar remesas. | El destino se representa mediante ausencia temporal. |
+| 9. Calibración | Se compara la exposición al deterioro observada en la simulación y ajustada por edad con los pesos ECV existentes. | Los costos y parámetros de conducta siguen siendo hipótesis. |
+| 10. Escala | Se evitan copias innecesarias del libro y se miden por separado la preparación y las respuestas BESA. | El ensayo doméstico mide un subsistema. La población de producción sigue su curso demográfico. |
+
+## Secuencia y contabilidad
+
+La coordinación está en [lab.py](lab.py). [circuito.py](circuito.py) gestiona pedidos e informes. [Live.java](Live.java) ejecuta RepairBid.choose dentro del agente. [initiatives.py](initiatives.py) coordina contratación y [households.py](households.py) la movilidad. El visor [obras.js](../web/obras.js) consume el estado y [estudio.js](../web/estudio.js) presenta los resultados.
+
+1. A las 05:59 se examinan viviendas con condición de hasta 94 sobre 100. Se excluyen ampliaciones activas y viviendas inconclusas. Se requiere un titular adulto residente presente. Los arrendamientos quedan pendientes de un mecanismo de autorización del propietario.
+2. En la consulta, cada trabajador adulto presente apoya el subsidio si solidaridad + 0,25 por condición inferior a 85 + 0,10 por efectivo inferior a 15 supera 0,65. Se requiere mayoría absoluta de los participantes. Si prospera, una casa por debajo de 85 puede recibir hasta 2 UM. La tesorería verifica saldo al pagar.
+3. El agente preserva 5 UM y considera el precio de 6 UM menos la ayuda prevista. Si falta dinero elige ahorrar. Con efectivo suficiente contrata desde 13 puntos, de lo contrario observa. La puntuación es daño + 1,5 × mínimo(espera, 10) + 4 × confianza + 3 por ejemplo vecinal − 0,05 × estrés. La espera aumenta al aplazar o quedar pendiente y se reinicia tras una entrega completa.
+4. A las 06:00 los talleres negocian el jornal habitual. Se excluyen trabajadores con reservas vigentes de la agenda. Las solicitudes se ordenan por puntuación y luego por identificador. Se evitan pedidos del propio hogar del oficial o empresario. Cada turno acepta como máximo un encargo. Los turnos sin pedido local conservan la actividad externa.
+5. El límite base de ocho talleres aumenta por cada cinco solicitudes diarias sin atender, según el promedio de hasta siete rondas previas, con un incremento máximo de un taller por cada veinte trabajadores. Puede abrir uno al día mediante una inversión de 10 UM. Tras 14 días sin ventas y menos de 10 UM del dueño el taller cierra. La caja empresarial está integrada en la del propietario.
+6. Entre las 07:00 y el mediodía solo se acredita la acción efectiva de reparar el inmueble asignado. El desplazamiento, los cuidados y las emergencias pueden demorarla. Con 90 minutos se termina el servicio. Al mediodía se prorratean los trabajos incompletos. La fracción es minutos efectivos / 90. Se redondean precio, aporte y salario a centavos. El propietario paga precio menos subsidio, el municipio aporta la ayuda, el trabajador recibe el jornal y el empresario retiene la diferencia. Si la reserva de 5 UM impide el pago, cambia el titular o la condición ya llega a 100, se reprograma sin cobro ni restauración. Los presupuestos se vuelven a evaluar cada día.
+7. La condición mejora hasta 8 puntos por turno. La herramienta pierde hasta 8 puntos al desgaste de referencia de 30 %. Con menos de 20 puntos, el empresario con 10 UM o más compra la reposición por 4 UM a la cooperativa. La destreza del oficial gana hasta 0,012 y la confianza del cliente hasta 0,01. Hasta cuatro contactos reciben el ejemplo durante siete días. Trabajadores del hogar al menos 16 años menores aprenden el 5 % de la brecha positiva de habilidad.
+
+Los interruptores **Pedidos de reparación**, **Talleres** e **Infraestructura** habilitan el ciclo. El registro de propietarios procede del [mercado inmobiliario](MERCADO_VIVIENDA.md). **Liderazgo**, **Desarrollo social** y **Calendario** permiten variar la consulta, la difusión y la transmisión familiar. Para comparar réplicas, fija los controles antes de la jornada y conserva la escena inicial.
+
+## Movilidad y contraste colombiano
+
+**Aprendizaje regional** requiere talleres y vía abierta. Cada día con resto 2 al dividir por 7 se ofrece una salida de cuatro días a un adulto presente, sin tierra, empleo agrícola, contrato o turno de cuidado activo, con otro adulto presente en casa. Entre candidatos saludables con curiosidad superior a 0,6 y destreza menor de 0,5 se maximiza curiosidad menos destreza. El intervalo mínimo individual es de 56 días. La remesa sigue la regla existente de 3 UM cada medianoche intermedia y el regreso suma hasta 0,06 de habilidad. **Trabajo fuera** controla por separado la migración laboral anterior.
+
+El informe calcula la proporción de adultos en casas con condición inferior a 85. Para ajustar por edad, multiplica cada proporción de grupo por su peso de [ECV 2025, Bolívar](DINAMICA.md#calibración-parcial-con-microdatos) y suma. Si falta un grupo se muestra «Sin cobertura». [Pesos y huellas de los archivos](ecv.json) y [código de extracción](../ops/ecv.py). El indicador se refiere a adultos y el umbral es experimental. Evita interpretarlo como déficit habitacional oficial.
+
+## Reproducción y trazabilidad
+
+* Ejecuta `bash ops/pruebas.sh` con Docker y `python ops/verificar_obras.py` con Playwright y Chrome. La prueba gráfica registra el número de piezas en cuatro etapas, incluida la retirada de andamios.
+* Ejecuta `python -m ops.ensayo_circuito /ruta/escena.json` con una copia de medianoche. La prueba rápida adelanta el reloj hasta las 05:50 y procesa 371 minutos. Usa `--full` para incluir la madrugada. El archivo fuente permanece intacto. La escena privada queda fuera del repositorio.
+* En [los resultados agregados](resultados/circuito.jsonl), día 333, semilla 381, hubo 80 solicitudes, 18 decisiones de ahorrar y 25 de observar. Se asignaron siete turnos. El primer ensayo solo remuneraba la entrega completa con 3,52 UM. Al reconocer 80 minutos parciales adicionales, se pagaron 6,65 UM en jornales por 170 minutos. Hubo 78 pedidos sin atención, una señal para investigar la disponibilidad y el acceso. La votación fue de 134 apoyos entre 298 participantes.
+* Ejecuta `python -m ops.escala_circuito` en una copia aislada con BESA. La preparación mide diez rondas con un titular por hogar sintético. La segunda medición usa 20 pasos después del calentamiento con residentes de 65 años, una parcela vacía y sin agricultores. Incluye serialización y comunicación con Java. En el servidor las medianas domésticas para 449, 1.000 y 2.000 personas fueron 20,553, 39,269 y 93,794 ms. Los tiempos varían con la carga. Faltan pruebas sostenidas con rutas, producción agrícola, historia y navegador antes de escalar el mundo completo.

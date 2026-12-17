@@ -3,7 +3,7 @@ import * as T from 'three'
 // La vivienda en reserva y la obra ocupan el mismo solar. Al entrar una
 // familia, el modelo permanente de territory.js sustituye esta representación.
 export function publicWorks(scene){
- const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.9}),320)
+ let mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.9}),320)
  mesh.count=0
  scene.add(mesh)
  let key=''
@@ -18,9 +18,34 @@ export function publicWorks(scene){
  return (w,physics)=>{
    const v=w.lab?.flags?.infrastructure?w.village:null
    if(!v){mesh.count=0;key='';physics?.sites([]);return}
-   const current=JSON.stringify([v.tasks,v.constructionSite,v.vacant])
+   const jobs=(w.lab.shifts??[]).filter(s=>s.site&&s.day===w.day&&s.minutes<90&&w.minute<720)
+   const houses=w.homes.filter(h=>h.buildPlan)
+   const stages=houses.map(h=>[h.id,Math.floor(5*h.buildPlan.minutes/h.buildPlan.target)])
+   const current=JSON.stringify([v.tasks,v.constructionSite,v.vacant,stages,jobs.map(s=>[s.site,Math.floor(s.minutes/30)])])
    if(current===key)return
    key=current;mesh.count=0
+   const capacity=320+12*(houses.length+jobs.length)
+   if(mesh.instanceMatrix.count<capacity){
+     scene.remove(mesh);mesh.dispose()
+     mesh=new T.InstancedMesh(mesh.geometry,mesh.material,capacity)
+     mesh.count=0;scene.add(mesh)
+   }
+   for(const [id,stage] of stages){
+     const {x,y}=w.homes[id-1]
+     for(const side of [-1,1]){
+       part(x+1.14,y+.48*side,.56,.055,.055,1.12,0x98653d)
+       part(x+.82,y+.48*side,.89,.68,.06,.07,0xc3915e)
+     }
+     part(x+1.14,y,.91,.1,1.06,.06,0xd4ae77)
+     for(let i=0;i<=stage;i++)part(x+1.1,y,.1+i*.14,.11,.88,.125,i%2?0xbd653e:0xdf8346)
+   }
+   for(const s of jobs){
+     const {x,y}=w.homes[s.site-1]
+     for(const dx of [-.67,.67])part(x+dx,y-.91,.55,.05,.05,1.1,0x385764)
+     part(x,y-.91,.75,1.51,.15,.075,0xbf8749)
+     part(x,y-.91,1.05,1.4,.04,.065,0xebaa31)
+     for(let i=0;i<=Math.floor(s.minutes/30);i++)part(x-.4+i*.28,y-.91,.87,.23,.11,.16,0xad5230)
+   }
    for(const [job,task] of Object.entries(v.tasks)){
      const {x,y}=task
      for(const d of [-.5,.5]){

@@ -1,0 +1,7 @@
+{"day": 333, "minute": 359, "seed": 381, "vote": {"yes": 134, "total": 298, "until": 347, "passed": false}, "stats": {"day": 333, "requests": 80, "assigned": 0, "partial": 0, "done": 0, "payroll": 0, "aid": 0, "sales": 0, "unmet": 0}, "decisions": {"Contratar": 80, "Ahorrar": 18, "Observar": 25}, "minutes": 0, "seconds": 3.525}
+{"day": 333, "minute": 360, "seed": 381, "vote": {"yes": 134, "total": 298, "until": 347, "passed": false}, "stats": {"day": 333, "requests": 80, "assigned": 7, "partial": 0, "done": 0, "payroll": 0, "aid": 0, "sales": 0, "unmet": 73}, "decisions": {"Contratar": 80, "Ahorrar": 18, "Observar": 25}, "minutes": 0, "seconds": 4.058}
+{"day": 333, "minute": 500, "seed": 381, "vote": {"yes": 134, "total": 298, "until": 347, "passed": false}, "stats": {"day": 333, "requests": 80, "assigned": 7, "partial": 0, "done": 0, "payroll": 0, "aid": 0, "sales": 0, "unmet": 73}, "decisions": {"Contratar": 80, "Ahorrar": 18, "Observar": 25}, "minutes": 0, "seconds": 43.222}
+{"day": 333, "minute": 720, "seed": 381, "vote": {"yes": 134, "total": 298, "until": 347, "passed": false}, "stats": {"day": 333, "requests": 80, "assigned": 7, "partial": 1, "done": 1, "payroll": 6.65, "aid": 0.0, "sales": 11.33, "unmet": 78}, "decisions": {"Contratar": 80, "Ahorrar": 18, "Observar": 25}, "minutes": 170, "seconds": 95.322}
+{"agents": 449, "prepareMs": 0.726, "domesticMs": 20.553, "maxMs": 37.731}
+{"agents": 1000, "prepareMs": 1.634, "domesticMs": 39.269, "maxMs": 67.834}
+{"agents": 2000, "prepareMs": 5.52, "domesticMs": 93.794, "maxMs": 179.25}

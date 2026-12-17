@@ -1,6 +1,6 @@
 """Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
 
-from . import ebdi, aprendizaje, agenda, inmuebles, vivienda
+from . import ebdi, aprendizaje, agenda, inmuebles, vivienda, circuito
 from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
@@ -19,6 +19,8 @@ FLAGS = dict(
     initiatives=False,
     council=False,
     workshops=False,
+    maintenance=True,
+    regionalSkills=True,
     personality=True,
     households=True,
     roads=True,
@@ -162,6 +164,8 @@ def schedule(w):
     commons.assign(w, people)
     oficios.assign(w, people)
     households.assign(w, people)
+    if w["minute"] == 359:
+        circuito.prepare(w,people)
     initiatives.schedule(w, people)
     bonds.schedule(w, people)
     lifecourse.learn(w)
@@ -219,6 +223,8 @@ def after(w, accounts):
     agenda.agree(w)
     agenda.observe(w)
     vivienda.settle(w)
+    if w["minute"] == 359 and circuito.active(w):
+        circuito.decide(w)
     municipal.account(w, bonds.JOBS)
     households.account(w)
     commons.account(w)
