@@ -8,7 +8,7 @@ Esta entrega implementa una primera versión acotada de aprendizaje. Mantiene un
 
 1. En **Campo → Laboratorio**, con la perspectiva de investigador, abrir **Aprendizaje de metas**. Es necesario que esté activo **Metas y emociones eBDI**. El control es independiente de los modos de percepción A/B/C del laboratorio.
 2. En **Estudio social → Indicadores** consultar **Aprendizaje y difusión**. Un identificador G representa un objetivo individual. Abrir su procedencia y pulsar el UID del titular o el transmisor. El corte elegido se conserva.
-3. En **Persona y hogar → Aprendizaje personal** revisar muestras, preferencias y episodios. En **Emociones y metas eBDI** contrastar el puntaje y las alternativas. La realización de diez minutos en destino y el cumplimiento del objetivo medido al cierre son observaciones diferentes.
+3. En **Persona y hogar → Aprendizaje personal** revisar muestras, preferencias y episodios. En **Emociones y metas eBDI** contrastar el puntaje y las alternativas. La realización de los bloques previstos en destino y el cumplimiento del objetivo medido al cierre son observaciones diferentes.
 4. A las 18:00 se evalúan los resultados y se buscan necesidades repetidas. Una partida recién migrada carece de muestras previas. Una nueva meta propia requiere al menos dos cierres con evidencia y podrá competir en una tarde posterior. La aparición de metas no está garantizada.
 5. El panel de coste se calcula sobre hasta 120 pasos del proceso actual. Los cortes históricos omiten estas métricas operativas para no presentar mediciones futuras como datos del pasado.
 
@@ -34,22 +34,50 @@ Al cierre se conservan hasta siete muestras del hogar actual por trabajador pres
 
 | Indicador | Señal repetida en siete días | Objetivo construido | Plan y comprobación |
 |---|---|---|---|
-| Energía | Dos o más cierres bajo 40 | Media de esos valores redondeada hacia arriba más 2, máximo 50 | Pausa en casa si la energía es menor que el objetivo más 12. Se contrasta con la energía de las 18:00. |
-| Cobertura | Dos o más canastas con faltantes y demanda positiva | Uno más el techo de la suma de fracciones faltantes, entre 2 y 5 días | Organizar la despensa antes del mercado. Comparar kg en despensa divididos por demanda diaria del hogar con el objetivo. |
-| Vivienda | Dos o más cierres con infraestructura activa y condición bajo 90 | Mejor condición de esos cierres más 0,1 puntos, máximo 100 | Conservación preventiva en el hogar. Tras diez minutos efectivos se suman 0,15 puntos hasta 100 y se observa la condición al cierre. |
+| Energía | Dos o más cierres bajo el umbral personal de energía | Media de esos valores redondeada hacia arriba más 2, máximo 50 | Pausa en casa si la energía es menor que el objetivo más 12. Se contrasta con la energía de las 18:00. |
+| Cobertura | Dos o más señales de escasez de básicos | Entre 2 y 5 días según faltante, margen personal y reserva comercial | Organizar la despensa antes del mercado. Comparar kg en despensa divididos por demanda diaria del hogar con el objetivo. |
+| Vivienda | Dos o más cierres con infraestructura activa y condición bajo el umbral personal | Mejor condición de esos cierres más 0,1 puntos, máximo 100 | Conservación preventiva en el hogar. Por cada bloque de diez minutos efectivos se suman 0,15 puntos hasta 100, con un máximo de tres bloques por tarde y se observa la condición al cierre. |
 
 Cada titular mantiene como máximo un objetivo de cada indicador. Dos hogares que llegan al mismo umbral por su cuenta tienen orígenes distintos. El número de orígenes no representa el número de ideas únicas. No se ofrece un plan con la misma acción que una opción de referencia ya presente. Los objetivos de vivienda y alimentación requieren los módulos correspondientes. La reserva se propone con existencias y demanda conocidas hasta las 16:50.
 
 La condición de cobertura mide un estado, además de utilizar la política de reserva existente. Si la acción termina antes de las 17:00, [livelihoods.py](livelihoods.py) y [trading.py](trading.py) aplican como mínimo de inventario protegido para las ventas de ese día el mayor entre la regla de referencia y el objetivo por demanda. No se modifica el autoconsumo ni el intercambio solidario previo. Dos miembros del mismo hogar no suman dos reservas. No se genera alimento. El producto disponible puede ser insuficiente y una venta evitada puede reducir los ingresos. La cobertura se evalúa en días de demanda equivalente y no mide suficiencia nutricional ni predice una tormenta.
+
+## Percepción, proyectos y planes de varias sesiones
+
+La política sustituible [criterios.py](criterios.py) interpreta risk como tolerancia al riesgo r entre 0 y 1. Usa responsabilidad d (duty) y resiliencia v (resilience) existentes. Si falta un rasgo se usa 0,5. Los coeficientes son hipótesis experimentales sin calibración empírica. No se introduce un sorteo adicional ni se atribuyen conductas por sexo o edad.
+
+| Magnitud | Regla por persona |
+|---|---|
+| Umbral de energía | 40 + 8 × (0,5 − v) + 4 × (0,5 − r) |
+| Umbral de vivienda | 90 + 8 × (d − 0,5) + 4 × (0,5 − r) |
+| Fracción mínima de faltante básico | 0,01 + 0,08 × r |
+| Margen de reserva en días | 1,5 − r |
+
+Se resta del faltante total la parte no adquirida de huevos, leche y aceite según el recibo del día. Sin recibo se descuenta conservadoramente el total previsto de complementos. Solo hay señal si faltan más de 0,000001 kg de básicos y se alcanza la fracción mínima respecto a demanda total o la cobertura es inferior al margen personal. La falta de complementos sigue registrada en los recibos. Este plan protege cosechas ante ventas y no resuelve el suministro externo.
+
+Se calcula el piso minorista F en días multiplicando reserveDays por la proporción de básicos (0,9). Con F ≥ 5 se omite la nueva meta. El objetivo es el máximo de 2, el techo de F más el margen y uno más el techo de la suma de las fracciones básicas faltantes, limitado a 5. Solo se ofrece si objetivo y existencias superan F en el momento de decidir. El stock y la política familiar pueden cambiar antes de vender. No se garantiza una venta evitada.
+
+En B, C y D, la afinidad se añade a la base después de aplicar la preferencia. A y P conservan sus reglas. La prioridad de los deberes de nivel 1 queda intacta.
+
+| Proyecto semanal vigente y pendiente | Opciones con +0,08 |
+|---|---|
+| Formación práctica | Capacitación |
+| Descanso voluntario | Ocio o pausa aprendida |
+| Faena habitual | Precios o noticias del clima |
+| Visita vecinal | Ninguna opción equivalente de tarde. Conserva su programación propia |
+
+La aspiración de aprender un oficio aporta 0,04 a capacitación, asegurar ingresos a precios y sostener la producción a noticias del clima. La afinidad puede sumar 0,12. No concede minutos al proyecto semanal de 120 minutos. La guardia React de BESA sigue seleccionando entre las alternativas disponibles. La ficha personal permite revisar por día la señal, umbrales, proyecto pendiente, afinidad y descuento por riesgo. Los cierres anteriores conservan sus mediciones, sin inferir un faltante básico retrospectivo ni eliminar metas ya aprendidas.
+
+Para conservación aprendida se estima al elegir el número de bloques como el techo de la distancia al objetivo dividida por 0,15. Se limita a tres y al tiempo disponible hasta las 18:00. El viaje y las interrupciones no suman trabajo. Cada bloque completo registra su mejora, incluso si se interrumpe el resto. Se revisa el estado compartido al terminar cada bloque para evitar otra reparación cuando alguien ya alcanzó el objetivo. El mantenimiento de catálogo conserva un bloque. El plan puede terminar sin alcanzar el objetivo. Solo se aprende de planes terminados y se reconoce éxito según el estado de cierre. La agenda de otra tarde puede volver a elegir la meta mientras esté vigente.
 
 ## Cómo elige BESA
 
 [ebdi.py](ebdi.py) prepara las opciones. El generador adjunta el indicador, el valor observado, la meta y los términos de la puntuación. [Ebdi.java](Ebdi.java) realiza la selección dentro de React. La base experimental de una alternativa aprendida es la siguiente.
 
 ```text
-base = 0,22 + 0,95 × P − coste − riesgo + incentivo social
+base = 0,22 + 0,95 × P − coste − riesgo + incentivo social + afinidad
 coste = mínimo(0,18, 0,002 × distancia Manhattan al hogar)
-riesgo = 0,08 / (1 + pruebas evaluables)
+riesgo = 0,08 × (1,5 − tolerancia) / (1 + pruebas evaluables)
 incentivo social = 0,04 solo para la primera prueba de una meta recibida
 ```
 

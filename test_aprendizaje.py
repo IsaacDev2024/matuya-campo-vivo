@@ -244,3 +244,139 @@ class Learning(TestCase):
             y = slow.dispatch(deepcopy(w))
             self.assertEqual(x, y)
             w["farmers"] = x
+
+
+class Criteria(TestCase):
+    def test_receipts_and_tolerance(self):
+        w = make()
+        for i, h in enumerate(w["homes"]):
+            w["lab"]["people"][str(i + 1)].update(risk=0.1 if i == 0 else 0.9)
+            h["food"]["missing"] = 0.04
+            h["receipt"] = dict(day=1, items=dict(eggs=0.04, milk=0.05, oil=0.01))
+        w["homes"][2]["receipt"]["items"]["eggs"] = 0
+        w["homes"][3]["pantry"]["corn"] = 0.25
+        learn.close(w)
+        advance(w)
+        for h in w["homes"]:
+            h["receipt"]["day"] = 2
+        learn.close(w)
+        p = learn.state(w)["persons"]
+        self.assertEqual(
+            [u for u, row in p.items() if "coverage" in row["goals"]], ["C1", "C4"]
+        )
+        self.assertAlmostEqual(p["C3"]["samples"][0]["stapleGap"], 0)
+
+    def test_project_and_priority(self):
+        w = make()
+        close_twice(w)
+        a = w["farmers"][0]
+        q = w["lab"]["people"]["1"]
+        q.update(
+            goal="Aprender un oficio",
+            project=dict(
+                mode="Formación práctica", day=1, until=8, done=60, target=120
+            ),
+        )
+
+        def scores():
+            opts = [
+                dict(id="GetTrainingGoal", base=0.4, tier=t, action="Estudio")
+                for t in (1, 2)
+            ]
+            learn.offer(w, a, opts)
+            return [o["base"] for o in opts]
+
+        self.assertEqual(scores(), [0.4, 0.52])
+        q["project"]["done"] = 120
+        self.assertEqual(scores(), [0.4, 0.44])
+        w["lab"]["learningMode"] = "P"
+        self.assertEqual(scores(), [0.4, 0.4])
+
+    def test_non_binding_reserve(self):
+        w = make()
+        close_twice(w)
+        w["minute"] = 980
+        h = w["homes"][0]
+        h["reserveDays"] = 3
+        opts = []
+        learn.offer(w, w["farmers"][0], opts)
+        self.assertFalse(opts)
+        h["reserveDays"] = 1
+        h["pantry"]["corn"] = 0.1
+        learn.offer(w, w["farmers"][0], opts)
+        self.assertFalse(opts)
+
+    def test_thresholds_and_uncertainty(self):
+        w = make()
+        for i, risk in enumerate((0.1, 0.9)):
+            w["lab"]["people"][str(i + 1)].update(
+                risk=risk, duty=1 - risk, resilience=risk
+            )
+            w["farmers"][i]["energy"] = 40
+            w["homes"][i]["condition"] = 90
+        learn.close(w)
+        advance(w)
+        learn.close(w)
+        people = learn.state(w)["persons"]
+        self.assertEqual(set(people["C1"]["goals"]), {"energy", "condition"})
+        self.assertFalse(people["C2"]["goals"])
+        opts = []
+        learn.offer(w, w["farmers"][0], opts)
+        self.assertAlmostEqual(opts[0]["risk"], 0.112)
+
+    def test_repair_blocks_and_interruption(self):
+        w = make()
+        w["minute"] = 975
+        h = w["homes"][0]
+        h["condition"] = 85
+        action = learn.ACTIONS["condition"]
+        a = dict(
+            w["farmers"][0],
+            action=action,
+            assignment=action,
+            decision=dict(
+                selected="G9", options=[dict(id="G9", metric="condition", target=86)]
+            ),
+        )
+        p = {"beliefs": {}}
+
+        def work(n):
+            for _ in range(n):
+                ebdi.confirm(w, a, p)
+                w["tick"] += 1
+                w["minute"] += 1
+
+        work(10)
+        d = p["intention"]
+        self.assertEqual((d["plannedMinutes"], d["repairs"]), (30, 1))
+        self.assertNotIn("done", d)
+        a["assignment"] = "Cuidado"
+        work(5)
+        self.assertEqual(p["intention"]["minutes"], 10)
+        a["assignment"] = action
+        work(20)
+        self.assertAlmostEqual(h["condition"], 85.45)
+        self.assertTrue(p["intention"]["done"])
+        self.assertEqual(p["intention"]["improvement"], 0.45)
+        self.assertEqual(d["repairs"], 1)
+
+    def test_shared_repair_stops_at_target(self):
+        w = make()
+        w["minute"] = 965
+        action = learn.ACTIONS["condition"]
+        a = dict(
+            w["farmers"][0],
+            action=action,
+            assignment=action,
+            decision=dict(
+                selected="G2", options=[dict(id="G2", metric="condition", target=96)]
+            ),
+        )
+        p = {"beliefs": {}}
+        ebdi.confirm(w, a, p)
+        w["homes"][0]["condition"] = 96
+        for _ in range(9):
+            ebdi.confirm(w, a, p)
+        self.assertTrue(p["intention"]["done"])
+        self.assertEqual(w["homes"][0]["condition"], 96)
+        self.assertEqual(p["intention"]["repairs"], 0)

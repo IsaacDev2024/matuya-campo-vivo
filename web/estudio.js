@@ -34,13 +34,20 @@ function learningPanel(individual=false){
  const l=state.learning
  if(!l)return ''
  const p=l.person,goals=individual?Object.values(p?.goals||{}):l.goals
+ const samples=individual?(p?.samples||[]).filter(s=>s.energyLimit!=null):[]
+ const history=samples.length?'<h3>Cómo percibió sus necesidades</h3>'+
+  '<p>Valor observado / umbral personal. Se requieren dos señales en siete días. Para la despensa se descuenta el faltante de complementos y se considera la reserva disponible.</p>'+
+  '<div style="overflow:auto">'+table(['Día','Energía','Vivienda','Faltante básico (%)','Reserva (días)','Proyecto pendiente'],samples.map(s=>[
+   s.day,num(s.energy)+' / '+num(s.energyLimit),num(s.condition)+' / '+num(s.conditionLimit),
+   (s.need?num(100*s.stapleGap/s.need):'—')+' / '+num(100*s.shortageLimit),
+   num(s.coverage)+' / '+num(s.buffer),esc(s.project||'Ninguno')]))+'</div>':''
  const entries=goals.map(g=>[esc(g.id),jump(g.uid)+' · H'+g.home,esc(l.kinds[g.metric])+' ≥ '+num(g.target),
    g.via?jump(g.via)+' · '+esc(g.parent):'Propia',esc(g.root),g.wins+' / '+g.trials,num(g.prob*100)+' %',g.expires])
  const log=individual?p?.episodes||[]:l.log
  const activity=table(['Día','Persona','Hecho','Meta','Origen','Resultado'],log.map(r=>[r.day,jump(r.uid||state.person.uid),esc(r.event),esc(r.goal),r.via?jump(r.via):esc(r.root),r.success==null?esc(r.reason):r.success?'Cumplida':'No alcanzada']))
  const title=individual?'Aprendizaje personal':'Aprendizaje y difusión'
  const summary=individual?'':stats([['Metas en memoria',goals.length],['Orígenes',new Set(goals.map(g=>g.root)).size],['Hogares con adopción',new Set(goals.filter(g=>g.parent&&g.trials).map(g=>g.home)).size],['Último cierre',l.days[0]?.day??'—']])
- return panel(title,'<p>Modo '+esc(l.mode)+' · '+esc(l.modes[l.mode])+'</p>'+summary+
+ return panel(title,'<p>Modo '+esc(l.mode)+' · '+esc(l.modes[l.mode])+'</p>'+summary+history+
  '<p class="sub">Las metas aprendidas tienen código G y se evalúan a las 18:00. Llegar al destino no garantiza el resultado. Una adopción requiere una prueba evaluable de una meta recibida.</p>'+
  (entries.length?'<details '+(individual?'open':'')+'><summary>Metas y procedencia · '+entries.length+'</summary>'+table(['ID','Titular','Objetivo','Recibida de','Raíz','Éxitos / pruebas','Estimación','Vence'],entries)+'</details>':'<p>Sin metas aprendidas en este corte.</p>')+
  (log.length?'<details><summary>Episodios recientes</summary>'+activity+'</details>':'')+
@@ -58,8 +65,13 @@ function personalGoals(s,c){
  const axes=stats(['Felicidad','Seguridad','Esperanza'].map((label,i)=>[label,num(s.axes[i])]))
  const family=Object.keys(c.family.selected)
  const summary=family.length?table(['Meta del hogar','Elegidas','Realizadas'],family.map(k=>[name(k),c.family.selected[k],c.family.done[k]||0])):'Sin elecciones en el hogar durante este día.'
- const decision=d?'<h3>'+name(d.selected)+'</h3><p>Día '+d.day+' · paso '+d.tick+' · '+d.minutes+' de 10 min en destino · '+(d.done?'realizada':d.day<state.day||state.minute>=1080?'sin completar':'en curso')+'</p>'+
- table(['Alternativa','Nivel','Base','Factor emocional','Puntaje','Probabilidad'],d.options.map(o=>[name(o.id),o.tier,num(o.base),num(o.factor),num(o.score),o.active?num(100*o.probability)+' %':'Bajo umbral']))+
+ const criteria=d?.criteria
+ const basis=criteria&&['B','C','D'].includes(d.learningMode)?
+  '<p>Propósito · '+esc(criteria.purpose||'Sin definir')+' · Proyecto pendiente · '+esc(criteria.project||'Ninguno')+'</p>'+
+  '<p>Tolerancia al riesgo '+num(criteria.tolerance)+' · Umbrales personales de energía '+num(criteria.energyLimit)+', vivienda '+num(criteria.conditionLimit)+' y faltante básico '+num(100*criteria.shortageLimit)+' % · Reserva de referencia '+num(criteria.buffer)+' días.</p>':''
+ const decision=d?'<h3>'+name(d.selected)+'</h3><p>Día '+d.day+' · paso '+d.tick+' · '+d.minutes+' de '+(d.plannedMinutes||10)+' min en destino · '+(d.done?'realizada':d.day<state.day||state.minute>=1080?'sin completar':'en curso')+'</p>'+
+ (d.plannedMinutes?'<p>Conservación · '+d.repairs+' sesiones efectivas · +'+num(d.improvement)+' puntos aportados · meta al cierre '+num(d.options.find(o=>o.id===d.selected)?.target)+'</p>':'')+
+ basis+table(['Alternativa','Nivel','Base total','Afinidad incluida','Riesgo descontado','Factor emocional','Puntaje','Probabilidad'],d.options.map(o=>[name(o.id),o.tier,num(o.base),num(o.alignment||0),num(o.risk||0),num(o.factor),num(o.score),o.active?num(100*o.probability)+' %':'Bajo umbral']))+
  '<p>Temperatura '+num(d.temperature)+' · sorteo '+num(d.draw)+' · estrés al elegir '+num(d.stressBefore)+(d.done?' · al terminar '+num(d.stressAfter):'')+'</p>'+details('Evidencia al elegir',d):'<p>Sin deliberación de tarde registrada. La escuela, los cuidados y los turnos tienen sus propias reglas.</p>'
  return panel('Emociones y metas eBDI',axes+'<p class="sub">Escalas de −1 a 1. Los extremos inferiores representan tristeza, inseguridad e incertidumbre.</p>'+details('Percepciones actuales',s.beliefs)+decision+'<h3>Hogar · día '+state.day+'</h3>'+summary,true)
 }

@@ -94,6 +94,13 @@ def replay(folder, treatment, truck=None):
                     tick=w["tick"],
                     minute=w["minute"],
                     choices=len(plans),
+                    repairBlocks=sum(i.get("repairs", 0) for i in plans),
+                    partialRepairs=sum(
+                        bool(i.get("repairs")) and not i.get("done") for i in plans
+                    ),
+                    aligned=sum(
+                        bool(learn.selected(i).get("alignment")) for i in plans
+                    ),
                     done=sum(bool(i.get("done")) for i in plans),
                     selected=Counter(
                         learn.selected(i).get("metric", "base") for i in plans

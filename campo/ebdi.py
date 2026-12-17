@@ -1,8 +1,9 @@
 """Percepciones, oportunidades y evidencia de metas. La guardia BESA elige."""
 
 from collections import Counter
+from math import ceil
 from .metas import GOALS
-from . import aprendizaje as learn
+from . import aprendizaje as learn, criterios
 from .incertidumbre import knob
 from .evidence import event
 
@@ -261,6 +262,7 @@ def confirm(w, a, p):
             learningMode=learn.mode(w),
             emotionWeight=knob(w, "emotion"),
             variability=knob(w, "variability"),
+            criteria=criterios.profile(w, a),
             context={
                 k: w["lab"]["people"][str(a["id"])].get(k)
                 for k in ("skill", "curiosity", "ambition", "social")
@@ -268,6 +270,13 @@ def confirm(w, a, p):
             condition=w["homes"][a["home"] - 1].get("condition"),
         )
         d["uid"] = a["uid"]
+        option = learn.selected(d)
+        if option.get("metric") == "condition":
+            gap = option["target"] - d["condition"]
+            blocks = max(
+                1, min(3, ceil((gap - 1e-8) / 0.15), (1080 - w["minute"]) // 10)
+            )
+            d.update(plannedMinutes=10 * blocks, repairs=0, improvement=0.0)
         p["intention"] = d
     d = p.get("intention")
     if not d or d.get("done") or d["day"] != w["day"] or not 960 <= w["minute"] < 1080:
@@ -282,11 +291,23 @@ def confirm(w, a, p):
         return
     d = dict(d, minutes=d["minutes"] + 1)
     p["intention"] = d
-    if d["minutes"] < 10:
+    if d["minutes"] % 10:
         return
     h = w["homes"][a["home"] - 1]
     q = w["lab"]["people"][str(a["id"])]
-    if key == "MaintainHouseGoal" or metric == "condition":
+    if metric == "condition":
+        before = h["condition"]
+        if before < option["target"] - 1e-8:
+            h["condition"] = min(100, before + 0.15)
+            d["repairs"] = d.get("repairs", 0) + 1
+            d["improvement"] = round(
+                d.get("improvement", 0) + h["condition"] - before, 4
+            )
+        if h["condition"] < option["target"] - 1e-8 and d["minutes"] < d.get(
+            "plannedMinutes", 10
+        ):
+            return
+    elif key == "MaintainHouseGoal":
         h["condition"] = min(100, h["condition"] + 0.15)
     elif key == "GetTrainingGoal":
         q["skill"] = min(1, q["skill"] + 0.003)

@@ -4,7 +4,7 @@ import java.util.SplittableRandom;
 final class Ebdi {
     static final class Option {
         String id, action, family, metric;
-        Double priorBase, target, prob, benefit, cost, risk, social, observed;
+        Double alignment, priorBase, target, prob, benefit, cost, risk, social, observed;
         int tier;
         boolean active;
         double base, x, y, factor, score, probability;

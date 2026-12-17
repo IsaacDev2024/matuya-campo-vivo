@@ -65,3 +65,23 @@ ensayo C --truck 250 > C250.jsonl
 ## Siguiente contraste propuesto
 
 Separar la falta de complementos del agotamiento de reservas básicas. Comparar la regla vigente con una que considere magnitud del déficit y existencias antes de generar una meta. Repetir B y C con varias semillas durante al menos dos periodos de vigencia de 14 días. Medir por clase los encuentros con receptores elegibles, rechazos, adopciones, pruebas exitosas, retiradas y faltante por hogar. Esto permitirá distinguir falta de oportunidad de transmisión de falta de eficacia.
+
+## Segunda prueba con percepción individual y planes de conservación
+
+Se repitió la tarde del día 220 con la [política de umbrales personales y planes](MOTOR_ADAPTATIVO.md) en [B](resultados/planes-220-B.jsonl) y [C](resultados/planes-220-C.jsonl). Mismo estado de partida, siete cierres reconstruidos, semilla 381 y 100 kg de transporte. Para contrastar con el motor anterior se pueden consultar los agregados de la primera prueba o su versión en el commit c0084ec.
+
+| Resultado | C anterior | C con planes |
+|---|---:|---:|
+| Metas iniciales de despensa | 294 | 0 |
+| Metas iniciales de vivienda | 235 | 228 |
+| Metas iniciales de energía | 39 | 40 |
+| Decisiones | 156 | 157 |
+| Planes terminados | 81 | 79 |
+| Metas aprendidas elegidas | 46 | 36 |
+| Objetivos evaluados y alcanzados | 8 de 28 | 0 de 22 |
+| Estado medio de las viviendas | 81,805 | 81,861 |
+| Faltante de la canasta (kg) | 22,1 | 22,1 |
+
+En la segunda prueba hubo 28 elecciones con afinidad positiva. Este conteo incluye tanto la aspiración como el proyecto y no identifica cuántas elecciones habrían cambiado al quitar la afinidad. Los 35 planes de conservación seleccionados aportaron 71 bloques de trabajo. Tres quedaron incompletos después de aportar al menos un bloque. Se eligió una pausa aprendida. Hubo 14 elecciones aprendidas sin desenlace. Los ocho éxitos anteriores eran de despensa. Cambió el conjunto de objetivos evaluados y no se puede interpretar la diferencia como una medida aislada del aprendizaje.
+
+Las huellas de elecciones en B y C volvieron a coincidir. Una tarde no alcanza para evaluar transmisión social ni para decidir si el desgaste diario de la vivienda permite sostener la mejora. El nuevo filtro no soluciona la falta de complementos. Conviene medir por separado días con faltante básico, oportunidades de venta, exposición entre hogares y diferencia entre reparación y desgaste. Todos los valores proceden de copias experimentales. En el servidor se conservaron los objetivos y recuerdos existentes.

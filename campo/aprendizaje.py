@@ -4,6 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from math import ceil, log2
 from .evidence import event
+from . import criterios as policy
 
 MODES = {
     "A": "Catálogo fijo",
@@ -127,10 +128,16 @@ def offer(w, a, options):
     p = state(w).get("persons", {}).get(a["uid"])
     if not p:
         return
+    profile = policy.profile(w, a)
     for o in options:
         if o["tier"] > 1 and o["id"] in p["preferences"]:
             o["priorBase"] = o["base"]
             o["base"] = round(o["base"] * (0.8 + 0.4 * p["preferences"][o["id"]]), 4)
+        if m != "P" and o["tier"] > 1:
+            bonus = policy.alignment(profile, o["id"])
+            if bonus:
+                o["alignment"] = bonus
+                o["base"] = round(o["base"] + bonus, 4)
     if m == "P":
         return
     h = w["homes"][a["home"] - 1]
@@ -150,7 +157,10 @@ def offer(w, a, options):
         if k == "condition" and (not flags["infrastructure"] or value >= g["target"]):
             continue
         if k == "coverage" and (
-            not flags["commerce"] or value <= 0 or w["minute"] > 1010
+            not flags["commerce"]
+            or value <= 0
+            or w["minute"] > 1010
+            or not policy.can_protect(h, g["target"])
         ):
             continue
         action = ACTIONS[k]
@@ -159,9 +169,10 @@ def offer(w, a, options):
         # B = beneficio estimado. Costes de tiempo y riesgo expresados en la misma escala.
         benefit = 0.95
         cost = min(0.18, 0.002 * (abs(a["x"] - a["homeX"]) + abs(a["y"] - a["homeY"])))
-        risk = 0.08 / (1 + g["trials"])
+        risk = 0.08 * (1.5 - profile["tolerance"]) / (1 + g["trials"])
         social = 0.04 if g["parent"] and not g["trials"] else 0
-        base = 0.22 + g["prob"] * benefit - cost - risk + social
+        bonus = policy.alignment(profile, k)
+        base = bonus + 0.22 + g["prob"] * benefit - cost - risk + social
         options.append(
             dict(
                 id=g["id"],
@@ -177,6 +188,7 @@ def offer(w, a, options):
                 benefit=benefit,
                 cost=cost,
                 risk=risk,
+                alignment=bonus,
                 social=social,
                 observed=value,
             )
@@ -224,7 +236,7 @@ def learn(w, r, a, sample):
         outcome = None
         if d.get("done"):
             if k and sample[k] is not None:
-                outcome = sample[k] >= opt["target"]
+                outcome = sample[k] + 1e-8 >= opt["target"]
             elif not k:
                 outcome = a.get("stress", 100) <= d["stressBefore"]
         g = p["goals"].get(k)
@@ -246,6 +258,7 @@ def learn(w, r, a, sample):
                     observed=sample[k],
                     target=g["target"],
                     decision=d["tick"],
+                    improvement=d.get("improvement"),
                     minutes=d["minutes"],
                 )
             else:
@@ -255,6 +268,7 @@ def learn(w, r, a, sample):
                     u,
                     "sin desenlace",
                     g,
+                    improvement=d.get("improvement"),
                     minutes=d["minutes"],
                     decision=d["tick"],
                 )
@@ -308,25 +322,14 @@ def learn(w, r, a, sample):
     for k in KINDS:
         if k in p["goals"] or p.get("cooldown", {}).get(k, 0) > w["day"]:
             continue
-        cases = [
-            s
-            for s in p["samples"]
-            if s[k] is not None
-            and (
-                s["energy"] < 40
-                if k == "energy"
-                else s["condition"] < 90
-                if k == "condition"
-                else s["missing"] > 0
-            )
-        ]
+        cases = [s for s in p["samples"] if policy.signal(k, s)]
         if len(cases) < 2:
             continue
         values = [s[k] for s in cases]
         if k == "coverage":
-            target = min(
-                5, max(2, ceil(sum(s["missing"] / s["need"] for s in cases)) + 1)
-            )
+            target = policy.reserve_target(w["homes"][a["home"] - 1], cases, sample)
+            if target is None:
+                continue
         elif k == "energy":
             target = min(50, ceil(sum(values) / len(values)) + 2)
         else:
@@ -435,6 +438,8 @@ def close(w):
         food = h.get("food") or {}
         measured = food.get("day") == w["day"] and food.get("need", 0) > 0
         sample = dict(
+            **policy.profile(w, a),
+            stapleGap=policy.staple_gap(h, w["day"]) if measured else None,
             day=w["day"],
             tick=w["tick"],
             home=a["home"],
