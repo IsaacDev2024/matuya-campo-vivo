@@ -47,6 +47,42 @@ def baskets(w):
     )
 
 
+def housing(book, day):
+    """Flujos de la tarde separados del stock acumulado por vivienda."""
+    b = book.get("housing") or {}
+    if b.get("closed") != day:
+        return None
+    plans = list(b["plans"].values())
+    today = [p for p in plans if p["day"] == day]
+    return dict(
+        households=len(today),
+        stages=Counter(p["stage"] for p in today),
+        offers=sum(bool(p["invite"]) for p in today),
+        considered=sum(
+            1
+            for person in book["people"].values()
+            if (d := person.get("intention") or {}).get("day") == day
+            and any(
+                o["id"] == "AlternativeWorkGoal" and o.get("workHome")
+                for o in d.get("options", [])
+            )
+        ),
+        accepted=sum(p["accepted"] for p in today),
+        paid=sum(p["paid"] for p in today),
+        shared=sum(len(p["contributors"]) > 1 for p in today),
+        blocks=sum(sum(p["contributors"].values()) for p in today),
+        inventory=dict(
+            units=sum(p["units"] for p in plans),
+            fundCents=sum(p["fund"] for p in plans),
+        ),
+        cumulative=dict(
+            blocks=sum(p["blocks"] for p in plans),
+            materialsCents=sum(p["materials"] for p in plans),
+            wagesCents=sum(p["wages"] for p in plans),
+        ),
+    )
+
+
 def observe(w, previous=None):
     day = w["day"]
     lab = w["lab"]
@@ -60,6 +96,7 @@ def observe(w, previous=None):
         workers=len(w["farmers"]),
         mode=lab.get("learningMode") if valid else None,
         food=baskets(w),
+        housing=housing(book, day),
     )
     if not valid:
         return out

@@ -75,3 +75,27 @@ class Observation(TestCase):
             self.assertEqual(rows[1]["unexplained"], 0)
             self.assertEqual(rows[0]["food"]["affected"], 0)
             self.assertEqual(before, path.read_bytes())
+
+    def test_work_today_vs_cumulative(self):
+        w = scene(2)
+        self.assertIsNone(observe(w)["housing"])
+        plan = dict(
+            day=2,
+            stage="Reprogramar",
+            invite="C2",
+            accepted=True,
+            paid=True,
+            contributors={"C1": 1, "C2": 1},
+            units=1,
+            fund=0,
+            blocks=5,
+            materials=240,
+            wages=30,
+        )
+        w["lab"]["socialBook"]["housing"] = dict(
+            closed=2, plans={"1": plan, "2": dict(plan, day=1)}
+        )
+        row = observe(w)["housing"]
+        self.assertEqual((row["paid"], row["blocks"], row["shared"]), (1, 2, 1))
+        self.assertEqual(row["cumulative"]["blocks"], 10)
+        self.assertEqual(row["inventory"]["units"], 2)

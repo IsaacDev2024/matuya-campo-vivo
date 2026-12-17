@@ -36,3 +36,11 @@ Se repitió la [tarde del día 220](OBSERVACION_METAS.md) en modo C con la misma
 Los precios, el rendimiento y los umbrales son hipótesis de simulación. Una tarde con esas reglas no valida el comportamiento de una población colombiana. Para evaluar el modelo conviene seguir varias semanas, comparar hogares por liquidez y registrar la brecha diaria, el tiempo en ahorro, las invitaciones, el trabajo ejecutado, la participación municipal y las metas retiradas.
 
 Una [segunda prueba independiente](resultados/obras-223-C.json) partió de la escena archivada del día 223 a las 12:00 y avanzó con el nuevo motor hasta las 18:00. Conservó la memoria de esa escena. Hubo 108 planes, 33 bloques efectivos, seis jornales pagados y ninguna obra completada. Esta prueba no continúa la copia del día 220. Las diferencias entre tardes también reflejan estados iniciales distintos.
+
+## Primer cierre del pueblo activo
+
+El [día 224 a las 18:00](resultados/obras-pueblo-224.json), paso 321720, se registraron 108 planes y 100 invitaciones. Solo tres llegaron a figurar en las opciones de una decisión de tarde. Dos se eligieron, se ejecutaron y se pagaron. Las otras 97 invitaciones sin deliberación no deben interpretarse como rechazos. Conviene estudiar la disponibilidad de los candidatos antes de comprometer más fondos.
+
+Se ejecutaron ocho bloques y quedaron 301 de las 309 unidades compradas. El fondo agregado conservó 29,40 UM, las cooperativas recibieron 123,60 UM y los jornales ascendieron a 0,60 UM. Se reprogramaron 101 planes y siete quedaron en ahorro. Ningún objetivo familiar se completó en ese cierre.
+
+El [lector de cierres](../ops/observa_metas.py) expone housing cuando existe un cierre de obras. Los campos offers, considered, accepted, paid, shared y blocks corresponden a esa tarde. inventory muestra las existencias y el fondo al cierre. cumulative conserva los acumulados en bloques y centavos. En una vivienda, las unidades compradas a partir de los kits deben igualar los bloques acumulados más las unidades restantes.
