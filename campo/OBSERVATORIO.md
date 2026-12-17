@@ -1,5 +1,7 @@
 # Observatorio de Matuya
 
+[Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](ESTUDIO.md)
+
 [Laboratorio social](DINAMICA.md) · Demografía, redes, patrimonio, subsidios y calibración ECV 2025.
 
 [Entrar al panel](https://141.148.183.105/analisis.html) con el acceso habitual del sitio. El panel publicado lee la partida compartida. La copia privada del laboratorio y sus operaciones siguen aisladas. El panel no envía comandos al mundo.

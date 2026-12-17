@@ -1,5 +1,7 @@
 # Matuya · Fuentes y supuestos del escenario rural
 
+[Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](ESTUDIO.md)
+
 [Laboratorio social](DINAMICA.md) · Demografía, redes, patrimonio, subsidios y calibración ECV 2025.
 
 [Laboratorio de realismo](REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.

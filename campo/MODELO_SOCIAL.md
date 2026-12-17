@@ -1,5 +1,7 @@
 # Cómo funciona la sociedad de Matuya
 
+[Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](ESTUDIO.md)
+
 [Movilidad BESA y seguimiento de personas](MOVILIDAD.md) · [Paseo diurno en 3D](https://141.148.183.105/paseo.html)
 
 [Habitantes 3D y recorrido en primera persona](RECORRIDO_3D.md) · Modelos, controles, interacción y límites.

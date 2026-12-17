@@ -22,6 +22,9 @@ Si el puerto local está ocupado, cambia el primer 8770 y la URL del navegador. 
 
 ## Configuración y arquitectura
 
+Compose para instalaciones nuevas activa CAMPO_REALISM=1 con el [estudio social](ESTUDIO.md). Para un escenario clásico usa CAMPO_REALISM=0. El Compose de desarrollo utiliza su propio volumen. El servicio de producción consolidado utiliza matuya_dinamica, el contenedor matuya-social y el puerto interno 8772. No iniciar otra réplica sobre la partida activa. El dominio público sigue en /campo.html.
+
+
 - Compose inicia una semilla de 50 y la amplía a 300 agentes BESA con 120 hogares, 150 familiares y 270 parcelas. Consulta [migración, operación y navegación](REGIONES.md). CAMPO_PORT vale 8770.
 - Configura CAMPO_EXPAND=0 para un volumen nuevo clásico y CAMPO_POPULATION entre 1 y 50. La ampliación de partidas existentes requiere una copia previa. Consulta [familias y economía del cuidado](FAMILIAS.md).
 - Dockerfile compila BESA y Live.java con Java 21 y verifica las descargas mediante SHA-256. La imagen final ejecuta Python 3.12 y una JVM que ajusta automáticamente el heap y el número de procesadores. El navegador renderiza el mapa 3D. El servidor puede funcionar sin GPU.

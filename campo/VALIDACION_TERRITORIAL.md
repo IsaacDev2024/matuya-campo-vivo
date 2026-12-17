@@ -26,3 +26,13 @@ Guardar versión del escenario, zona amplia, modalidad de uso de la tierra, meca
 ## Contraste posterior
 
 Comparar tiempos y decisiones de las copias de control y tratamiento con la misma semilla. Reportar medianas, percentil 90 y pendientes por grupo. Si una regla se contradice sistemáticamente, revisar su estructura antes de ajustar coeficientes. Mantener el escenario anterior como referencia y documentar las diferencias.
+
+## Instrumento disponible
+
+La pestaña **Validación** del [Estudio social](https://141.148.183.105/estudio.html?view=review) admite observaciones agregadas locales. El encabezado literal del CSV es `indicador,observado,n`. Se usa punto decimal, una fila por indicador y tamaño muestral entero positivo. Los identificadores y unidades se consultan en la página. Ejemplos de unidades son los minutos de clase con docente para teaching, los hogares sin agua para water y el índice de concentración entre 0 y 1 para gini. Conservar fuera de la aplicación los metadatos de muestreo, territorio, fecha y método de medición. El navegador calcula modelo menos observado. No se realiza un ajuste automático ni se envían registros al servidor.
+
+El juicio profesional registra persona sintética, paso, semilla, dimensión y evaluación. La unidad de análisis es un cambio de actividad registrado. La herramienta no infiere causalidad a partir del juicio ni verifica por sí sola que los grupos sean comparables.
+
+## Verificación del instrumento
+
+[Ensayo técnico pareado](resultados/contratos-90min.jsonl) con versión 78d712e9e652, 450 residentes, semilla 381 y pasos 300800 a 300890. Cada rama avanzó 90 minutos continuos en un contenedor de pruebas. En la muestra de las 06:45 del día 210 se observaron cero contratos en el control y 16 con la política. Había cero puestos nuevos en servicio en ambos brazos. La entropía de actividades fue respectivamente 2,6488 y 2,6740 bits. Se mantuvo el mismo saldo municipal. Es una verificación funcional de horizonte corto con una semilla. No estima ingresos diarios ni efectos de largo plazo. El archivo contiene resultados simulados y el hash de la instantánea privada. No contiene microdatos de campo.

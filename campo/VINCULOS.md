@@ -49,7 +49,7 @@ A las 05:30 se asignan cinco especialidades por siete días. La selección combi
 
 ## De la relación al hogar
 
-Con Demografía activa, a las 19:30 se consideran personas adultas del registro laboral en el mismo distrito, de distinto hogar y origen, sin pareja formal ni ausencia y con al menos dos trabajadores en cada hogar. Se comprueba filiación directa y progenitores compartidos conocidos. No se dispone de genealogías completas. Después de tres días de contacto se puede proponer noviazgo. Un encuentro de pareja rechazado termina el noviazgo. Tras 21 días, en la revisión semanal, pueden acordar formar hogar. A medianoche se vuelve a verificar la elegibilidad y se intenta ocupar uno de los doce emplazamientos de [dynamics.py](dynamics.py). Un acuerdo puede quedar sin ejecutar por falta de cupo. Verificar el hito de matrimonio y el nuevo identificador de hogar.
+Con Demografía activa, a las 19:30 se consideran personas adultas del registro laboral en el mismo distrito, de distinto hogar y origen, sin pareja formal ni ausencia y con al menos dos trabajadores en cada hogar. Se comprueba filiación directa y progenitores compartidos conocidos. No se dispone de genealogías completas. Después de tres días de contacto se puede proponer noviazgo. Un encuentro de pareja rechazado termina el noviazgo. Tras 21 días, en la revisión semanal, pueden acordar formar hogar. A medianoche se vuelve a verificar la elegibilidad y se intenta ocupar uno de los 44 emplazamientos de [dynamics.py](dynamics.py). Un acuerdo puede quedar sin ejecutar por falta de cupo. Verificar el hito de matrimonio y el nuevo identificador de hogar.
 
 ## Evidencia y pruebas
 
