@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Sin eliminar imágenes, volúmenes, historial ni puntos de recuperación.
+set -euo pipefail
+umask 077
+cd /var/backups/matuya
+docker builder prune --all --force --filter until=48h --max-used-space 512MB | tail -1
+df -h .
+data=$(docker volume inspect matuya_dinamica --format '{{.Mountpoint}}')
+db=$(stat -c %s "$data/history.sqlite")
+free=$(df -B1 --output=avail . | tail -1)
+# Procurar espacio para la siguiente copia transaccional y margen para WAL.
+if (( free < db + 4294967296 )); then
+  echo 'Espacio insuficiente para el margen de copia de Matuya. Revisar el disco.' >&2
+  exit 1
+fi

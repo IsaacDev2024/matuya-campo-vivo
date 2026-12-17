@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Guarda el último par de copias horarias en Borg antes de un despliegue.
+set -euo pipefail
+umask 077
+cd /var/backups/matuya
+repo=$PWD/archivo.borg
+[[ -d "$repo" ]] || borg init --encryption=none "$repo"
+exec 9>/run/lock/matuya-copia.lock
+flock -w 1800 9
+tmp=$(mktemp -d .corte.XXXXXXXX)
+trap 'rm -f "$tmp"/{history.sqlite,world.json.gz,SHA256SUMS}; rmdir "$tmp"' EXIT
+[[ -s campo/history.sqlite && ! -L campo/history.sqlite ]]
+world=$(find campo -maxdepth 1 -type f -name 'world-????-??-??-??.json.gz' -printf '%f\n' | sort | tail -1)
+[[ -n "$world" ]]
+now=$(date +%s)
+for name in "campo/$world" campo/history.sqlite; do
+  if (( now - $(stat -c %Y "$name") > 7200 )); then
+    echo "Copia antigua. Ejecuta systemctl start matuya-backup.service y vuelve a probar." >&2
+    exit 1
+  fi
+done
+# Dos enlaces temporales sobre archivos que matuya-backup reemplaza por rename.
+ln campo/history.sqlite "$tmp/history.sqlite"
+ln "campo/$world" "$tmp/world.json.gz"
+flock -u 9
+(
+  cd "$tmp"
+  gzip -t world.json.gz
+  archive="corte-$(date -u +%Y%m%dT%H%M%SZ)"
+  sha256sum world.json.gz history.sqlite >SHA256SUMS
+  nice -n 10 borg create --stats --compression zstd,4 \
+    --chunker-params buzhash,14,19,16,4095 "$repo::$archive" world.json.gz history.sqlite SHA256SUMS
+  for name in world.json.gz history.sqlite; do
+    nice -n 10 borg extract --stdout "$repo::$archive" "$name" | sha256sum | \
+      awk -v file="$name" '{ print $1 "  " file }'
+  done | cmp SHA256SUMS -
+  echo "$archive verificado a partir de $world"
+)

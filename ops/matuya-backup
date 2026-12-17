@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+exec 9>/run/lock/matuya-copia.lock
+flock -w 1800 9
 dir=/var/backups/matuya/campo
 mkdir -p "$dir"
 source_dir=$(docker volume inspect matuya_dinamica --format '{{.Mountpoint}}')

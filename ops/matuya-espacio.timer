@@ -1,0 +1,10 @@
+[Unit]
+Description=Revisar el disco de Matuya diariamente
+
+[Timer]
+OnCalendar=*-*-* 04:35:00 UTC
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

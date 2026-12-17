@@ -1,0 +1,11 @@
+[Unit]
+Description=Control de espacio y caché de compilación de Matuya
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/matuya-espacio
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

@@ -1,5 +1,7 @@
 # Campo vivo en Docker
 
+Para el despliegue social consulta [almacenamiento y recuperación](ALMACENAMIENTO.md).
+
 [Laboratorio de realismo](REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.
 
 ## Arranque y acceso

@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Almacenamiento, deduplicación y recuperación](campo/ALMACENAMIENTO.md)
+
 [Diez frentes de la simulación · mantenimiento, empleo y decisiones públicas](campo/CIRCUITO.md)
 
 [Motor adaptativo · implementación, controles y límites](campo/MOTOR_ADAPTATIVO.md)
