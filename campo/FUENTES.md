@@ -1,5 +1,7 @@
 # Matuya · Fuentes y supuestos del escenario rural
 
+[Incertidumbre, decisiones BESA y recuperación](INCERTIDUMBRE.md)
+
 [Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](ESTUDIO.md)
 
 [Laboratorio social](DINAMICA.md) · Demografía, redes, patrimonio, subsidios y calibración ECV 2025.
@@ -102,3 +104,10 @@ En **Explorar → Mercado** se encuentran los CSV del último mes simulado. Tamb
 | caja | El saldo final es el inicial más ventas y exportaciones, menos pagos a familias, veredas y proveedores externos. La variación de caja no equivale al beneficio contable. |
 
 En el CSV histórico de hogares, entregado_kg incluye desde la versión 9 el consumo propio y las compras además de la entrega comunitaria. El campo huerta_kg continúa separado. El nuevo CSV de canastas desglosa cada componente. Para distinguir versiones consulta el evento de inicio de sesión.
+
+## WellProdSim y trazabilidad de las decisiones
+
+- Rivera, Serrano y González (2023), [World Model for the WellProdSim Agent-Based Social Simulator](https://perfilesycapacidades.javeriana.edu.co/es/publications/world-model-for-the-wellprodsim-agent-based-social-simulator/). Antecedente del mundo agrícola, su entorno y la cooperación entre agentes.
+- Serrano y González (2024), [Emotional BDI Model (eBDI) of the Peasants Families WellProdSim Social Simulator](https://doi.org/10.1007/978-3-031-75233-9_8). El [resumen institucional](https://perfilesycapacidades.javeriana.edu.co/es/publications/emotional-bdi-model-ebdi-ofthepeasants-families-wellprodsim-socia/) explica cómo el estado emocional influye en la evaluación y activación de metas.
+- En TensioSim, revisión `803f12d6bcbdb7ff3303221c85d79d071cba7bfa`, los archivos `lib/features/wellprod/domain/peasant_goals_catalog.dart` y `ebdi_emotional_axes.dart` atribuyen a la tesis el catálogo de 41 metas y los ejes felicidad/tristeza, seguridad/inseguridad y esperanza/incertidumbre. Se consultaron estos archivos y los resúmenes académicos. Queda pendiente cotejar el texto doctoral íntegro. Matuya usa sus propias variables emocionales y un subconjunto de proyectos.
+- Las dos temperaturas Softmax, límites, incidentes, tiempos de remisión y porcentajes iniciales son hipótesis experimentales de Matuya. No se atribuyen a la tesis ni a observaciones representativas de Colombia.

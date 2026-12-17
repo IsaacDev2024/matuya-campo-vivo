@@ -1,5 +1,7 @@
 # Estudio social de Campo
 
+[Incertidumbre, decisiones BESA y recuperación](INCERTIDUMBRE.md)
+
 [Volver al simulador](https://141.148.183.105/campo.html) · [Abrir el estudio](https://141.148.183.105/estudio.html) · [Contraste territorial](VALIDACION_TERRITORIAL.md) · [Fuentes y supuestos](FUENTES.md)
 
 ## Recorrido de auditoría

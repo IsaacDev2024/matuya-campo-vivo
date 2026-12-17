@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Incertidumbre, decisiones BESA y recuperación](campo/INCERTIDUMBRE.md)
+
 [Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](campo/ESTUDIO.md)
 
 [Movilidad BESA y seguimiento de personas](campo/MOVILIDAD.md) · [Paseo diurno en 3D](https://141.148.183.105/paseo.html)

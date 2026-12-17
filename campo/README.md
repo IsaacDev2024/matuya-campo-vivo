@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Incertidumbre, decisiones BESA y recuperación](INCERTIDUMBRE.md)
+
 [Laboratorio de realismo](REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.
 
 [Entrar al mundo compartido](http://127.0.0.1:8765/campo.html) · [Abrir la comparación histórica](http://127.0.0.1:8765/ensayo.html)
