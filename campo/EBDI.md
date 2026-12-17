@@ -56,3 +56,21 @@ Los registros son aproximaciones observables. Por ejemplo, la contratación agr�
 **Experimento sugerido.** En copias con estado y semilla comunes, comparar pesos emocionales 0 y 70 %, manteniendo los demás controles y repitiendo con distintas semillas. El peso también modifica la temperatura de otros selectores. Para aislar el efecto de los multiplicadores hay que fijar la variabilidad en cero y contrastar agentes con idénticas percepciones. Comparar elecciones, hogares alcanzados, minutos en destino, tasa de realización y estrés. El cambio de estrés solo incluye a quienes finalizaron y está sujeto a selección. Registrar también viajes interrumpidos y quienes no pudieron deliberar. Los coeficientes y horarios no están calibrados con una muestra de campo.
 
 La batería de [pruebas](../test_ebdi.py) usa guardias BESA reales y comprueba prioridad, peso emocional, emergencia, llegada, ejecución única, archivo y desactivación. Se incluye en [ops/pruebas.sh](../ops/pruebas.sh).
+
+## Ensayo pareado de referencia
+
+Con la imagen e2d4af3d878d, el [ensayo de tarde](../ops/ensayo_ebdi.py) inicia 50 trabajadores en un escenario sintético, sitúa el reloj en 15:59 y conserva el mismo estado inicial para los dos tratamientos. No simula la mañana. Para repetirlo desde la raíz del proyecto en una máquina de pruebas se puede usar lo siguiente.
+
+```sh
+docker build -t matuya-ensayo .
+docker run --rm -i --network none --no-healthcheck --read-only --tmpfs /tmp matuya-ensayo python - < ops/ensayo_ebdi.py
+```
+
+| Semilla | Variabilidad | Peso emocional | Elecciones | Hogares | Realizadas | Cambio medio de estrés de quienes completaron |
+|---|---:|---:|---:|---:|---:|---:|
+| 381 | 0 % | 0 % | 46 | 46 | 25 | +1,25 |
+| 381 | 0 % | 70 % | 46 | 46 | 25 | +1,25 |
+
+Ninguno de los 46 UID comunes cambió de meta. El factor emocional es compartido por opciones de la misma categoría y puede mantener el orden cuando se elige el máximo. En el caso controlado de test_besa, con peso del 100 % y base estratégica de 0,4, la esperanza alta lleva la puntuación a 0,50 y la baja a 0,26. Se cruza así el umbral de 0,45 y cambia la elección. El caso controlado comprueba la regla. La pareja de escenarios no demuestra un efecto agregado ni permite generalizar a otros días.
+
+Por separado, en una copia aislada con 450 residentes y reloj situado al inicio de la tarde del día siguiente se registraron 46 elecciones y 21 realizaciones en la prueba de integración previa a la corrección del alta de recién nacidos. Este corte sirvió para verificar la interfaz y el seguimiento hasta las 18:00. No es una observación del mundo en producción.
