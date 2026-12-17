@@ -196,6 +196,62 @@ def region(w, b, by):
             b["people"][a["uid"]]["destination"] = name
 
 
+def traditions(w, b, by):
+    """Una visita sostenida pesa una sola vez por persona y noche."""
+    flags = w["lab"]["flags"]
+    if not flags.get("costumbres") or not flags.get("rhythms"):
+        return
+    rhythm = w["lab"]["socialBook"].get("rhythm", {})
+    if rhythm.get("day") != w["day"] - 1 or b.get("lastTradition") == rhythm["day"]:
+        return
+    b["lastTradition"] = rhythm["day"]
+    norms = b.setdefault("traditions", {})
+    for sector, g in enumerate(w["society"].get("groups", [])):
+        population = [
+            a
+            for a in by.values()
+            if a.get("id")
+            and a.get("community") == sector
+            and a["age"] >= 18
+            and not a.get("absent")
+        ]
+        if not population:
+            continue
+        visits = [rhythm["plans"].get(a["uid"], {}) for a in population]
+        for site in ("plaza", "cafe", "horno", "mercado"):
+            key = f"{sector}/{site}"
+            p = norms.setdefault(
+                key, {"name": g["name"], "site": site, "value": 0, "history": []}
+            )
+            n = sum(
+                q.get("site") == site
+                and not q.get("staff")
+                and q.get("minutes", 0) >= 10
+                for q in visits
+            )
+            old = p["value"]
+            p["value"] = round(0.75 * old + 0.25 * n / len(visits), 6)
+            p["history"] = [
+                *p["history"][-13:],
+                {
+                    "day": rhythm["day"],
+                    "visits": n,
+                    "population": len(visits),
+                    "value": p["value"],
+                },
+            ]
+            if old < 0.05 <= p["value"] or old >= 0.05 > p["value"]:
+                tejido.record(
+                    w,
+                    b,
+                    "Costumbre",
+                    g["name"]
+                    + " · "
+                    + site
+                    + (" en ascenso" if old < 0.05 else " en descenso"),
+                )
+
+
 def learn(w, b, by):
     if not w["lab"]["flags"].get("habitos") or not w["lab"]["flags"].get("rhythms"):
         return
@@ -300,6 +356,7 @@ def after(w):
         b["rooms"] = []
         region(w, b, by)
     if t == 720:
+        traditions(w, b, by)
         learn(w, b, by)
         tejido.households(w, b, by)
         tejido.justice(w, b, by)

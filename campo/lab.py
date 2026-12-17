@@ -32,6 +32,7 @@ FLAGS = dict(
     mobility=True,
     traffic=True,
     rhythms=True,
+    costumbres=True,
     **{k:True for k in pueblo.SWITCHES},
     coordination=True,
     credit=False,

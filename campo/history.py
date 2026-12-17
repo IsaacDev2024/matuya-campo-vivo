@@ -192,6 +192,8 @@ class History:
         self.journal = Journal(self.db, self.run)
         from .chronicle import Archive
 
+        from .replay import Recorder
+        self.replay = Recorder(self.db)
         self.archive = Archive(self.db, self.journal.days)
         self.db.commit()
 

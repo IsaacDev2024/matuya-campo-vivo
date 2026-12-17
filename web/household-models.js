@@ -34,7 +34,7 @@ export function householdModels(scene){
      g.visible=people&&size>=6&&visible(g.position.clone().setZ(.5*g.scale.x).project(camera))
      if(g.visible){
        m.detail(size)
-       if(size>=24)m.animate(paused?0:now,moving,m.person.gait==='Corriendo')
+       if(size>=24)m.animate(paused?0:now,moving,m.person.gait==='Corriendo',false,false,false,m.person.action)
      }
    }
  }

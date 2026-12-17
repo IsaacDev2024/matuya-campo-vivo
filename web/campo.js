@@ -344,13 +344,14 @@ function show(){
      scene.remove(a.root);a.card.remove();a.tag.remove();agents.delete(f.id);a=null
    }
    if(!a)a=farmer(f)
-   trace(a,f,f.x,f.y)
+   const garden=f.action==='En la huerta'?w.homes?.[f.home-1]:null
+   trace(a,f,garden?garden.x+.54:f.x,garden?garden.y-1.16:f.y)
    const next=vec(f.x,f.y,.05)
    a.walking=!!a.target&&a.target.distanceTo(next)>.025
    if(a.walking)a.root.rotation.z=Math.atan2(next.x-a.target.x,a.target.y-next.y)
    a.target=next
    a.root.visible=!f.indoors&&(w.paused||w.speed<=2)
-   a.root.userData.indoors=a.indoor=f.indoors
+   a.root.userData.indoors=a.indoor=f.indoors&&!garden
    a.inside=overviewMode||f.indoors
    a.resting=f.reason==='Pausa de mediodía'
    a.gathering=boot.town&&f.action==='En encuentro vecinal'
@@ -667,6 +668,7 @@ renderer.setAnimationLoop(now=>{
      p.field.material.color.set(z.dry?0xffbc6a:0xffffff)
    }
    if(p.field)p.field.visible=draw
+   if(draw&&!state.paused)p.field.userData.breeze.value=now*.001
    if(!active) return
    if(!draw&&z.crop!=='empty')p.soil.material.color.set(z.dry?0xe1ad62:({corn:0xb6b74d,banana:0x578431,rice:0xa9c968,beans:0x719149,yam:0x779f45})[z.crop])
    else p.soil.material.color.set(z.dry?0xd9a160:0x90572f)
@@ -687,7 +689,7 @@ renderer.setAnimationLoop(now=>{
    const riding=agentSize>=24&&a.person.riding
    mount(a,riding)
    const seated=!!riding||a.resting&&!moving
-   if(agentSize>=24)a.animate(state.paused?0:now,moving,false,seated,a.working,riding)
+   if(agentSize>=24)a.animate(state.paused?0:now,moving,false,seated,a.working,riding,a.person.effect==="harvest"?"Sembrando":a.person.action)
    const pos=a.root.position.clone().add(vec(0,0,seated?1.2:1.5)).project(camera)
    a.tag.hidden=agentSize<25||!view.textVisible(pos)||a.inside||pos.z>1||pos.z< -1
    if(!a.tag.hidden && agents.size>13){

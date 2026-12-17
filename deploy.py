@@ -165,6 +165,48 @@ def application(world, clock, monitor=None):
             blob = gzip.decompress(blob)
         return Response(blob, mimetype="application/json", headers=headers)
 
+    @app.get("/replay/example")
+    def replay_example():
+        example = world.path.with_name("plaza-385.json.gz")
+        if not example.is_file():
+            return jsonify(error="Ejemplo no instalado"), 404
+        data = example.read_bytes()
+        headers = {"Cache-Control": "private, no-store", "Vary": "Accept-Encoding"}
+        if request.accept_encodings["gzip"]:
+            headers["Content-Encoding"] = "gzip"
+        else:
+            data = gzip.decompress(data)
+        return Response(data, mimetype="application/json", headers=headers)
+
+    @app.get("/replay")
+    def replay():
+        from campo.replay import clip
+
+        headers = {"Cache-Control": "private, no-store", "Vary": "Accept-Encoding"}
+        with world.lock:
+            store = getattr(world.history, "replay", None)
+            if not store:
+                return jsonify(error="Registro no disponible"), 404
+            now = world.state["tick"]
+            if not request.args:
+                catalog = store.index(now)
+                catalog["example"] = hasattr(world,"path") and world.path.with_name("plaza-385.json.gz").is_file()
+                return jsonify(catalog), 200, headers
+            try:
+                start, end = (int(request.args[k]) for k in ("start", "end"))
+                if not 0 <= start <= end <= now or end-start > 120:
+                    raise ValueError
+            except (ValueError, KeyError):
+                return jsonify(error="Intervalo inválido, máximo 121 minutos"), 400
+            recording = store.read(start, end)
+        if not recording:
+            return jsonify(error="Hay minutos sin registro en este intervalo"), 404
+        raw = clip(recording)
+        if request.accept_encodings["gzip"]:
+            raw = gzip.compress(raw, compresslevel=2, mtime=0)
+            headers["Content-Encoding"] = "gzip"
+        return Response(raw, mimetype="application/json", headers=headers)
+
     @app.get("/study")
     def study():
         from campo.estudio import study as report

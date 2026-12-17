@@ -1,3 +1,4 @@
+import {gestures} from './gestos.js'
 import * as T from 'three'
 
 // Geometrías compartidas. El uid mantiene la paleta al cambiar de hogar u ocupación.
@@ -195,13 +196,15 @@ export function character(r,portrait=false){
  part(miniature,tube,shirt,0,0,.37,.19,.17,.72)
  globe(miniature,hair,0,0,.87,.18)
  root.add(miniature);miniature.visible=false
+ let pose
  function detail(size){
    const close=size>=24||baby
+   if(!close&&pose)pose(0,false,null)
    shadow.visible=close;body.visible=close
    for(const leg of legs)leg.visible=close
    miniature.visible=!close
  }
- function animate(clock,moving,running=false,seated=false,working=false,riding=false){
+ function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null){
    if(baby)return
    const phase=clock*(running?.016:elder?.0055:.009)+n
    const stride=moving?Math.sin(phase)*(running?.85:elder?.26:.5):0
@@ -220,6 +223,8 @@ export function character(r,portrait=false){
      arms[i].rotation.x=riding?-.95:cane?-.08:seated?-.66:-f*.82
      elbows[i].rotation.x=cane?-.12:running&&moving?-1.15:-.18-Math.abs(f)*.34
    }
+   if(action&&!pose)pose=gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age})
+   pose?.(clock,moving,riding?null:action)
  }
  return {root,body,legs,arms,detail,animate,signature:signature(r)}
 }

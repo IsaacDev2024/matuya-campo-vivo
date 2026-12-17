@@ -129,6 +129,11 @@ function community(){
  panel('Decisión municipal','<p>Prioridad vigente · <b>'+esc(b.platform||'Pendiente de votación')+'</b></p>'+bars(b.votes||{})+'<p>Próxima elección · '+(b.nextVote?'día '+b.nextVote:'primera asamblea')+' a las 18:00</p>')+
  panel('Actividad de los locales',table(['Lugar','Ventas','Importe UM','Comisión UM'],Object.entries(b.venues).map(([k,x])=>[esc(placeNames[k]),x.sales,num(x.total),num(x.commission)])))+
  panel('Comunidades',table(['Sector','Personas','Carga media','Asociados'],b.groups.map(g=>[esc(g.name),g.people,num(g.load),g.members])))+
+ panel('Costumbres por sector','<p>Visitas de al menos diez minutos entre adultos del grupo laboral. La tendencia combina las últimas jornadas y modifica las invitaciones siguientes.</p><a href="campo.html?replay=last">Ver la última hora en cámara lenta ↗</a>'+
+ table(['Sector','Actividad','Noche','Visitas','Tendencia','Cambio diario'],Object.values(b.traditions||{}).map(r=>{
+ const a=r.history.at(-1),z=r.history.at(-2)
+ return [esc(r.name),esc(placeNames[r.site]),a.day,a.visits+' / '+a.population,num(100*r.value)+' %',z?num(100*(r.value-z.value))+' pp':'—']
+ }))+details('Historial de las últimas 14 noches',b.traditions||{}),true)+
  panel('Juntas de sector',table(['Sector','Representante','Integrantes'],(b.boards||[]).map(r=>[esc(r.name),jump(r.chair),r.seats])))+
  panel('Participación de adultos',last?.adults&&state.flags.cooperativas?stats([['Cooperativa',num(100*last.members/last.adults)+' %'],['Juntas',num(100*last.delegates/last.adults)+' %']])+'<p class="sub">Referencia nacional de 2023 · 1,4 % en cooperativas de trabajo y 5,1 % en juntas de acción comunal. Los grupos del modelo tienen funciones distintas. <a href="https://www.dane.gov.co/files/operaciones/ECP/bol-ECP-2023.pdf#page=16" rel="noreferrer">DANE · ECP, tabla 10</a></p>':'Sin medición de participación.')+
  panel('Relaciones regionales',table(['Destino','Noches','Kg vendidos','UM','Jornadas fuera'],Object.entries(b.trade).map(([k,x])=>[esc(k),x.nights,num(x.exports),num(x.revenue),x.workers])))+
@@ -199,7 +204,7 @@ function rhythmsPanel(personal=false){
    return panel('Mi noche','<p>'+night+'</p>'+stats([
      ['Descanso previsto',hm(p.bed)+' – '+hm(p.wake)],['Sueño observado',num(p.slept||0)+' min'],
      ['Actividad prevista',esc(p.action||'Sin salida')],['Horario',plan(p)],['Llegada',hm(p.arrival)],
-     ['Participación',result(p)],['Ingreso',num(p.paid||0)+' UM'],['Compra',purchase(p)],['Encuentro',p.partner?jump(p.partner):'—']
+     ['Influencia del sector',num(p.collective)],['Participación',result(p)],['Ingreso',num(p.paid||0)+' UM'],['Compra',purchase(p)],['Encuentro',p.partner?jump(p.partner):'—']
    ]))
  }
  const people=b.rows

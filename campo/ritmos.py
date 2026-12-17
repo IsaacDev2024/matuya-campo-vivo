@@ -139,6 +139,17 @@ def build(w, people, day, previous):
         if w["lab"]["flags"].get("habitos")
         else {}
     )
+    norms = (
+        w["lab"]["socialBook"].get("pueblo", {}).get("traditions", {})
+        if w["lab"]["flags"].get("costumbres")
+        else {}
+    )
+
+    def influence(a, k):
+        return min(
+            0.22, 1.5 * norms.get(str(a.get("community")) + "/" + k, {}).get("value", 0)
+        )
+
     weekend = (day - 1) % 7 in (4, 5)
     for k, (name, x, y, start, end, n, limit, _, visit) in SITES.items():
         if not limit:
@@ -150,6 +161,7 @@ def build(w, people, day, previous):
             a = people[u]
             return (
                 draw
+                + influence(a, k)
                 + 0.35 * learned.get(u, {}).get("habits", {}).get(k, 0)
                 + 0.1 * (learned.get(u, {}).get("suggested") == k)
                 - 0.5 * (learned.get(u, {}).get("goal") == "Recuperar sueño")
@@ -172,6 +184,7 @@ def build(w, people, day, previous):
             p.update(
                 site=k,
                 staff=False,
+                collective=influence(people[u], k),
                 start=arrival - 25,
                 end=min(end, arrival + length),
                 action=visit,
@@ -352,13 +365,12 @@ def observe(w):
         for a, p in group:
             if p["staff"]:
                 pay(w, a, p)
-            elif staff and p["minutes"] >= 3:
-                if not p.get("purchase"):
-                    food(w, a, p)
-                    if p.get("purchase") and w["lab"]["flags"].get("locales"):
-                        p["attendants"] = [
-                            person["uid"] for person, plan in group if plan["staff"]
-                        ]
+            elif staff and p["minutes"] >= 3 and not p.get("purchase"):
+                food(w, a, p)
+                if p.get("purchase") and w["lab"]["flags"].get("locales"):
+                    p["attendants"] = [
+                        person["uid"] for person, plan in group if plan["staff"]
+                    ]
         if group or start <= t < end:
             places.append(
                 {

@@ -96,6 +96,18 @@ export function sow(kind,pts,index){
    }
  }
  const field=new T.InstancedMesh(models[kind],new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),locations.length)
+ // Flexión proporcional a la altura. Las raíces permanecen en el suelo.
+ const breeze={value:0}
+ field.userData.breeze=breeze
+ field.material.onBeforeCompile=shader=>{
+   shader.uniforms.breeze=breeze
+   shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     float wave = dot(instanceMatrix[3].xy,vec2(.73,.37));
+     float sway = (.017*sin(1.73*breeze+wave)+.008*sin(3.5*breeze+1.7*wave));
+     transformed.xy += vec2(1.,.36)*sway*position.z*position.z;
+   `)
+ }
  field.castShadow=field.receiveShadow=true
  const obj=new T.Object3D()
  locations.forEach(([x,y],i)=>{

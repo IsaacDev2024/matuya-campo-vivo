@@ -704,6 +704,7 @@ class World:
             if self.history:
                 self.history.journal.record(w, accounts)
                 self.history.archive.record(w)
+                self.history.replay.record(w)
             w["lab"].pop("meetings", None)
             lab.flush(w, self.history)
         if self.history and w["minute"] % 60 == 0:
