@@ -1,3 +1,4 @@
+import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
 import {sanitation} from './aseo.js'
 import {sample,trace,advance,sightline,ground} from './marchas.js'
@@ -76,6 +77,7 @@ if(cut){
  for(const id of ['timebar','pause','speed'])$(id).style.display='none'
 }
 const grid=territory(scene,boot)
+const trucks=freight(scene,grid.physics)
 const focusDepth=sightline(scene)
 // Enfoque en coordenadas de cámara, con el suelo continuo como referencia.
 const cuts=Array.from({length:4},()=>new T.Plane())
@@ -266,6 +268,7 @@ function show(){
  drawLife(w)
  drawWaste(w.municipal)
  drawWorks(w,grid.physics)
+ trucks.update(w)
  drawRural(w)
  families.display(w)
  sample(w)
@@ -420,7 +423,7 @@ const edit=c=>request(c)
 const lab=laboratory(boot,edit,show,look,canvas)
 const drawDeed=titles(edit,show)
 initSociety(edit,show)
-const drawShop=marketPanel(boot,edit)
+const drawShop=marketPanel(boot,edit,look)
 const drawLife=lifePanel(boot,edit)
 const drawRural=vereda(boot,edit)
 const families=households(boot,look,edit)
@@ -620,6 +623,7 @@ let last=0,shadow=0
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(100,now-last);last=now
  if(!$('foot').hidden)grid.physics.people(humanRoots())
+ trucks.frame(dt)
  view.frame(now,dt)
  families.frame(camera,view)
  const size=view.pixels(),detail=size>=20

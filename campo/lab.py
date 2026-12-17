@@ -1,6 +1,6 @@
 """Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
 
-from . import ebdi, aprendizaje, agenda, inmuebles, vivienda, circuito, empresas
+from . import ebdi, aprendizaje, agenda, inmuebles, vivienda, circuito, empresas, transporte
 from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
@@ -28,6 +28,8 @@ FLAGS = dict(
     avoidance=True,
     commerce=True,
     enterprises=True,
+    vehicles=True,
+    coordination=True,
     credit=False,
     water=True,
     climate=True,
@@ -120,6 +122,7 @@ def before(w):
     l = w["lab"]
     flags = l["flags"]
     risk.advance(w)
+    transporte.advance(w)
     if w["minute"] == 0 and flags["climate"]:
         w["weather"] = climate(w)
     if flags["relations"] and w["minute"] % 60 == 0:

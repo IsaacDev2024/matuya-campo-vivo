@@ -1,0 +1,4 @@
+{"day": 333, "minute": 362, "firms": 6, "minutes": 0, "paid": 0, "sold": 0.0, "sales": 0, "profit": 0, "clients": 0, "seed": 381, "tax": 0}
+{"day": 333, "minute": 840, "firms": 6, "minutes": 141, "paid": 0, "sold": 0.0, "sales": 0, "profit": 0, "clients": 0, "seed": 381, "tax": 0}
+{"day": 333, "minute": 900, "firms": 6, "minutes": 159, "paid": 2.2, "sold": 0.0, "sales": 0, "profit": 0, "clients": 0, "seed": 381, "tax": 0}
+{"day": 333, "minute": 1020, "firms": 6, "minutes": 159, "paid": 2.2, "sold": 21.525, "sales": 40.198005, "profit": 1.361255, "clients": 50, "seed": 381, "tax": 0.18}

@@ -1,7 +1,7 @@
 """Mercado minorista. Cantidades en kg equivalentes y pagos en UM."""
 
 from .incertidumbre import knob, intensity
-from . import empresas
+from . import empresas, transporte
 from .society import BASE, EPS, inventory, move, record
 
 # Participación de la canasta y costo mayorista de los complementos.
@@ -120,7 +120,7 @@ class Exchange:
         for a in w["farmers"]:
             self.members[a["home"]].append(a)
         self.budget = self.s["cash"]
-        self.left = self.s["truck"] * (
+        self.left = transporte.capacity(w) * (
             0.4 if w.get("lab", {}).get("flags", {}).get("closure") else 1
         )
         from .territorio import service
@@ -242,6 +242,9 @@ class Exchange:
                 continue
             self.trade("imports", 0, k, qty, price, True)
             self.s["prices"][k] = round(price * (1 + self.s["markup"]), 4)
+
+        imported = sum(row[3] for row in self.ledger if row[0]=="imports")
+        transporte.unload(self.w, imported + sum(f["bought"] for f in self.stores.all))
 
     def sell(self, h, staples, extras):
         f = h["food"]

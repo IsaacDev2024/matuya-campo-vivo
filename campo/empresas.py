@@ -1,6 +1,7 @@
 """Tiendas de alimentos. Caja e inventario privados independientes de la plaza."""
 
 from collections import Counter
+from . import turnos
 from math import hypot
 from .evidence import event, profile
 
@@ -66,7 +67,7 @@ def prepare(w, people):
     if not enabled(w):
         return
     t = w["minute"]
-    if t != 362 and not 780 <= t < 900:
+    if t != 362 and not (755 if turnos.active(w) else 780) <= t < 900:
         return
     b = state(w)
     if t == 362:
@@ -97,8 +98,13 @@ def prepare(w, people):
     if b.get("round") != w["day"]:
         return
     by = {a["uid"]: a for a in people.values()}
+    turnos.relay(w, b, by, log)
     for f in b["firms"].values():
         a = by.get(f.get("worker"))
+        if turnos.active(w):
+            f["blocked"] = turnos.reason(a)
+            if f["blocked"]:
+                continue
         if (
             not a
             or f["minutes"] >= 60
@@ -182,6 +188,13 @@ def hire(w, b, by):
             minutes=0,
             worker=None,
             travelBand=None,
+            relieved=None,
+            selection=None,
+            delays={},
+            blocked=None,
+            trust=None,
+            reliability=None,
+            outcome=None,
             farmDuty=None,
             wage=0,
             paid=0,
@@ -210,7 +223,14 @@ def hire(w, b, by):
                 home = w["homes"][a["home"] - 1]
                 distance = hypot(site["x"] - home["x"], site["y"] - home["y"])
                 busy = bool(a.get("employer") or a.get("titles") or a.get("rents"))
-                return (int(busy), int(distance // 8), a["cash"], distance, a["id"])
+                return (
+                    int(busy),
+                    int(distance // 8),
+                    -turnos.reputation(w, uid, a["uid"]),
+                    a["cash"],
+                    distance,
+                    a["id"],
+                )
 
             worker = min(
                 (
@@ -223,6 +243,7 @@ def hire(w, b, by):
             )
             if worker:
                 workers.remove(worker)
+                f["selection"] = turnos.reputation(w, uid, worker["uid"])
                 f["travelBand"] = hiring_cost(worker)[1]
                 f["farmDuty"] = bool(hiring_cost(worker)[0])
                 f.update(worker=worker["uid"], wage=bids[worker["uid"]]["ask"])
@@ -230,6 +251,9 @@ def hire(w, b, by):
         if not f["worker"] and uid not in assigned:
             f["worker"] = uid
         assigned.add(f["worker"])
+    b["reserves"] = (
+        {a["uid"]: bids[a["uid"]]["ask"] for a in workers} if turnos.active(w) else {}
+    )
     for u, bid in bids.items():
         if u in owners or u in assigned or bid.get("choice") == "open":
             w["lab"]["socialBook"]["people"][u]["storeDecision"] = dict(
@@ -261,6 +285,19 @@ def observe(w):
             and f["minutes"] < 60
         ):
             f["minutes"] += 1
+        elif t < 900 and f["minutes"] < 60 and turnos.active(w):
+            key = f.get("blocked") or (
+                "Urgencia"
+                if a.get("emergency")
+                else "Trayecto"
+                if a.get("action") == "En camino"
+                else "Otra actividad"
+            )
+            delays = f.setdefault("delays", {})
+            delays[key] = delays.get(key, 0) + 1
+        if t == 900:
+            f.setdefault("delays", {})
+            turnos.finish(w, f, by, log)
         if t == 900 and f["wage"] and f["minutes"] and not f["paid"]:
             amount = round(f["wage"] * f["minutes"] / 60, 2)
             f["cash"] -= amount
@@ -399,6 +436,12 @@ class Shops:
                         "tax",
                         "paid",
                         "minutes",
+                        "delays",
+                        "selection",
+                        "relieved",
+                        "outcome",
+                        "trust",
+                        "reliability",
                         "price",
                     )
                     if k in f
@@ -431,6 +474,7 @@ def report(w, uid, home):
     b = w["lab"]["socialBook"].get("enterprise", {})
     return dict(
         enabled=enabled(w),
+        fleet=w.get("shop", {}).get("fleet", []),
         receipts=next(
             (
                 (h.get("receipt") or {}).get("stores", [])

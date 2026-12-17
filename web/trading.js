@@ -19,7 +19,7 @@ export function receipt(home){
    'Faltó por presupuesto · '+fmt(r.unaffordable)+' kg'
  ].join('\n'):'Primer cierre pendiente'
 }
-export function marketPanel(boot,edit){
+export function marketPanel(boot,edit,look){
  const section=$('shop')
  section.hidden=!boot.shop
  if(!boot.shop)return ()=>{}
@@ -34,6 +34,13 @@ export function marketPanel(boot,edit){
    $('shopCash').textContent=fmt(s.cash)+' UM'
    $('shopDay').textContent=s.day?'Cierre del día '+s.day:'Primer cierre a las 17:00'
    $('shopStock').textContent=fmt(Object.values(s.stock).reduce((a,b)=>a+b,0))+' kg en bodega'
+   const fleet=$('fleet')
+   fleet.replaceChildren(...(s.fleet||[]).map(v=>{
+     const btn=document.createElement('button')
+     btn.textContent='Ver camión '+v.id+' · '+v.status+' · '+(w.minute>=1020?'Entrega '+fmt(v.kg):'Cupo '+fmt(v.capacity))+' kg · Estado '+fmt(v.condition)+' %'
+     btn.onclick=()=>look(v.x,v.y,6)
+     return btn
+   }))
    if(closed===s.day)return
    closed=s.day
    $('shopBalance').hidden=!s.day

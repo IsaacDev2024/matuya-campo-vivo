@@ -37,7 +37,20 @@ def physics_checks(page):
       const builds=f.hit(10,10,0)==='Obra'&&f.hit(14,10,0)==='Vivienda libre'
       f.sites([])
       const occupied=!f.hit(10,10,0)&&!f.hit(14,10,0)
-      return {gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
+      const {freight}=await import('./carga.js')
+      const {Scene}=await import("three")
+      const scene=new Scene(),fleet=freight(scene,f)
+      const v={id:1,x:-6,y:6.5,angle:0,status:'En plaza'}
+      fleet.update({shop:{fleet:[v]},minute:1010})
+      fleet.frame(16)
+      const truck=f.hit(-6,6.5,0)==='Camión 1'&&scene.children[0].children[2].count===8
+      fleet.update({shop:{fleet:[{...v,x:-22}]},minute:1020})
+      fleet.frame(16)
+      const unloaded=!f.hit(-6,6.5,0)&&f.hit(-22,6.5,0)==='Camión 1'&&!scene.children[0].children[2].count
+      fleet.update({})
+      fleet.frame(16)
+      const cleared=!f.hit(-22,6.5,0)&&!scene.children[0].visible
+      return {truck,unloaded,cleared,gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
     }""")
 
 

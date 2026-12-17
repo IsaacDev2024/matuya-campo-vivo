@@ -154,7 +154,7 @@ function enterprise(personal=false){
  const b=state.businesses
  if(!b)return ''
  const uid=state.person.uid
- const mine=f=>!personal||[f.owner,f.worker].includes(uid)
+ const mine=f=>!personal||[f.owner,f.worker,f.relieved,f.previous].includes(uid)
  const firms=b.firms.filter(mine)
  const log=b.log.filter(mine)
  const label=k=>({eggs:'Huevos',milk:'Leche',oil:'Aceite'})[k]||esc(k)
@@ -163,15 +163,17 @@ function enterprise(personal=false){
  const d=days[0],bid=b.decision
  if(personal&&!log.length&&!firms.length&&!bid&&!b.receipts?.length&&!days.length)return ''
  const ledger=rows=>'<div style="max-height:360px;overflow:auto">'+table(['Tienda','Rubro','Titular','Encargado','Minutos','Precio / kg','Compras kg','Merma kg','Ventas kg','Ventas UM','Jornal','Tributo','Resultado'],rows.map(f=>['T'+f.id,label(f.good),jump(f.owner),jump(f.worker),num(f.minutes),num(f.price),num(f.bought),num(f.spoilage),num(f.sold),num(f.sales),num(f.paid),num(f.tax),num(f.profit)]))+'</div>'
+ const transport=!personal&&b.fleet?.length?'<h3>Transporte de mercancías</h3>'+table(['Camión','Fase','Cupo kg','Entregó kg','Estado %','Viajes'],b.fleet.map(v=>[v.id,esc(v.status),num(v.capacity),num(v.kg),num(v.condition),v.trips])):''
+ const coverage=d?'<h3>Coordinación y confianza · día '+d.day+'</h3><div style="overflow:auto">'+table(['Tienda','Relevado','Encargado','Minutos','Impedimentos en minutos','Selección','Vínculo','Confianza','Reputación'],d.rows.map(f=>['T'+f.id,jump(f.relieved),jump(f.worker),f.minutes,esc(Object.entries(f.delays||{}).map(([k,v])=>k+' '+v).join(' · '))||'—',num(f.selection),esc(f.outcome||'—'),num(f.trust),num(f.reliability)]))+'</div>':''
  const receipt=personal&&b.receipts?.length?'<h3>Última compra familiar en tiendas</h3>'+table(['Tienda','Producto','Kg','UM'],b.receipts.map(r=>['T'+r.firm,label(r.good),num(r.qty),num(r.amount)])):''
  const choice=personal&&bid?'<p>Día '+bid.day+' · '+esc(({open:'Postularse para abrir',manage:'Gestionar tienda',work:'Ofrecer trabajo',rest:'Descansar'})[bid.choice])+' · Puntuación '+num(bid.score)+' · '+(bid.choice==='work'?'Jornal solicitado '+num(bid.ask)+' UM':'Margen propuesto '+num(100*bid.margin)+' %')+'</p>':''
  return panel(personal?'Participación comercial':'Tiendas familiares',
   (!b.enabled?'<p>Actividad en pausa. Requiere Compradores y Tiendas familiares en el laboratorio.</p>':'')+
-  choice+receipt+
+  choice+receipt+transport+coverage+
   (d?'<h3>Último cierre · día '+d.day+'</h3>'+stats([['Establecimientos',d.rows.length],['Ventas (UM)',sum(d.rows,'sales')],['Jornales (UM)',sum(d.rows,'paid')],['Impuestos (UM)',sum(d.rows,'tax')],['Resultado neto (UM)',sum(d.rows,'profit')],['Merma (kg)',sum(d.rows,'spoilage')]])+ledger(d.rows):'<p>Las candidaturas se resuelven a las 06:02 y las ventas a las 17:00.</p>')+
   (firms.length?'<h3>Establecimientos activos</h3>'+table(['Tienda','Producto','Sede','Titular','Encargado','Turno','Caja','Inventario kg','Costo en stock','Margen','Resultado acumulado'],firms.map(f=>['T'+f.id,label(f.good),'H'+f.home,jump(f.owner),jump(f.worker),num(f.minutes)+' / 60',num(f.cash),num(f.stock),num(f.basis),num(100*f.markup)+' %',num(f.total)])):'')+
   (days.length>1?'<details><summary>Resultados de cierres anteriores</summary>'+table(['Día','Ventas','Jornales','Tributos','Resultado'],days.slice(1).map(x=>[x.day,sum(x.rows,'sales'),sum(x.rows,'paid'),sum(x.rows,'tax'),sum(x.rows,'profit')]))+'</details>':'')+
-  (log.length?'<details><summary>Aperturas, contratos y liquidaciones</summary><div style="overflow:auto;max-height:260px">'+table(['Día','Tienda','Titular','Operación','Encargado','UM'],log.map(x=>[x.day,'T'+x.firm,jump(x.owner),esc(x.kind),jump(x.worker),num(x.amount)]))+'</div></details>':'')+
+  (log.length?'<details><summary>Aperturas, contratos y liquidaciones</summary><div style="overflow:auto;max-height:260px">'+table(['Día','Tienda','Titular','Operación','Encargado','UM'],log.map(x=>[x.day,'T'+x.firm,jump(x.owner),esc(x.kind)+(x.reason?' · '+esc(x.reason):''),jump(x.worker),num(x.amount)]))+'</div></details>':'')+
   '<p class="sub">Los importes están en UM. Un contrato indica la oferta. El jornal corresponde al tiempo efectivo. El resultado incluye cambios de inventario, gastos e impuestos.</p>',true)
 }
 function repairs(personal=false){
