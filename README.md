@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Motor BESA y rendimiento](campo/MOTOR.md) · [Diseño de aprendizaje individual y colectivo](campo/APRENDIZAJE.md)
+
 [Metas eBDI, cobertura y auditoría por hogar](campo/EBDI.md)
 
 [Incertidumbre, decisiones BESA y recuperación](campo/INCERTIDUMBRE.md)
