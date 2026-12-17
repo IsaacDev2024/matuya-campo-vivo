@@ -1,0 +1,36 @@
+{
+  "initial": {
+    "source": "58222aacda8670ce1bf599541eff2c077828088b092529a9252ef06b0f4d09d4",
+    "start": 321720,
+    "end": 322740,
+    "day": 225,
+    "seed": 381,
+    "status": {
+      "Vencido": 45,
+      "Pagado": 56
+    },
+    "counteroffers": 69,
+    "paidCents": 1758,
+    "punctual": 0,
+    "secondWindow": 41,
+    "vacant": 0,
+    "construction": 0
+  },
+  "final": {
+    "source": "58222aacda8670ce1bf599541eff2c077828088b092529a9252ef06b0f4d09d4",
+    "start": 321720,
+    "end": 322740,
+    "day": 225,
+    "seed": 381,
+    "status": {
+      "Vencido": 40,
+      "Pagado": 61
+    },
+    "counteroffers": 69,
+    "paidCents": 1912,
+    "punctual": 15,
+    "secondWindow": 14,
+    "vacant": 0,
+    "construction": 114.0
+  }
+}

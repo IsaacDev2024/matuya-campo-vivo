@@ -6,6 +6,7 @@ from .metas import GOALS
 from . import aprendizaje as learn, criterios, obras
 from .incertidumbre import knob
 from .evidence import event
+from . import inmuebles
 
 # Las actividades exclusivas permiten confirmar la llegada y separar el viaje.
 TASKS = {
@@ -329,7 +330,7 @@ def confirm(w, a, p):
     elif metric == "condition":
         before = h["condition"]
         if before < option["target"] - 1e-8:
-            h["condition"] = min(100, before + 0.15)
+            inmuebles.improve(h,0.15)
             d["repairs"] = d.get("repairs", 0) + 1
             d["improvement"] = round(
                 d.get("improvement", 0) + h["condition"] - before, 4
@@ -339,7 +340,7 @@ def confirm(w, a, p):
         ):
             return
     elif key == "MaintainHouseGoal":
-        h["condition"] = min(100, h["condition"] + 0.15)
+        inmuebles.improve(h,0.15)
     elif key == "GetTrainingGoal":
         q["skill"] = min(1, q["skill"] + 0.003)
     elif key == "GetPriceListGoal":

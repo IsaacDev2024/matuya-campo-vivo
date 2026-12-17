@@ -54,7 +54,21 @@ def housing(book, day):
         return None
     plans = list(b["plans"].values())
     today = [p for p in plans if p["day"] == day]
+    morning = [
+        c
+        for c in book.get("appointments", {}).get("slots", {}).values()
+        if c["day"] == day
+    ]
     return dict(
+        morning=dict(
+            status=Counter(c["status"] for c in morning),
+            counteroffers=sum(c.get("price", 0) > c["offer"] for c in morning),
+            paidCents=sum(c["price"] for c in morning if c["status"] == "Pagado"),
+            onTime=sum(
+                c["status"] == "Pagado" and c.get("arrival", 9999) <= 555
+                for c in morning
+            ),
+        ),
         households=len(today),
         stages=Counter(p["stage"] for p in today),
         offers=sum(bool(p["invite"]) for p in today),

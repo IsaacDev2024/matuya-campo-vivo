@@ -1,6 +1,6 @@
 """Coordinación de escenarios. Las opciones y las memorias viajan con el mundo."""
 
-from . import ebdi, aprendizaje
+from . import ebdi, aprendizaje, agenda, inmuebles
 from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
@@ -162,6 +162,8 @@ def schedule(w):
     lifecourse.learn(w)
     if w["lab"]["flags"]["lifePlans"]:
         lifecourse.assign(w, people)
+    agenda.invite(w,people)
+    agenda.schedule(w,people)
     ebdi.schedule(w, people)
 
 
@@ -208,6 +210,8 @@ def after(w, accounts):
         totals["running"] = sum(a.get("gait") == "Corriendo" for a in outside)
         totals["waiting"] = sum(a.get("passage") == "espera" for a in outside)
     oficios.account(w)
+    agenda.agree(w)
+    agenda.observe(w)
     municipal.account(w, bonds.JOBS)
     households.account(w)
     commons.account(w)
@@ -240,6 +244,7 @@ def bridge(w, data, engine):
     fences = tuple(i for i, z in enumerate(w["plots"]) if z["fenced"])
     signature = (
         w.get("townRevision", 0),
+        inmuebles.obstacles(w),
         flags["closure"],
         fences,
         tuple(h.get("level", 1) for h in w["homes"]),
@@ -248,6 +253,7 @@ def bridge(w, data, engine):
         return
     engine.network = signature
     walls = [[h["x"], h["y"], 0.86, 0.52] for h in w["homes"]]
+    walls.extend([x,y,1,.85] for x,y in inmuebles.obstacles(w))
     walls.extend(
         [
             [0, 0, 1.4, 1.4],

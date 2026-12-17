@@ -145,8 +145,62 @@ def assign(w, people):
     v["working"] = {}
     if not (390 <= t < 720 or 840 <= t < 1020):
         return
+    # Relevo de obra cuando la jornada avanza sin presencia del titular.
+    build = v["tasks"].get("Construcción")
+    if (
+        t in (540, 840)
+        and build
+        and "Construcción" in v["contracts"]
+        and w["lab"]["flags"]["infrastructure"]
+        and not v["shifts"].get("Construcción")
+    ):
+        slots = w["lab"]["socialBook"].get("appointments", {}).get("slots", {})
+        candidates = [
+            a
+            for a in people.values()
+            if 18 <= a["age"] < 68
+            and not any(
+                a.get(k)
+                for k in (
+                    "absent",
+                    "contract",
+                    "careDuty",
+                    "houseTask",
+                    "outing",
+                    "assignment",
+                    "employer",
+                )
+            )
+            and a["uid"] not in w["lab"]["socialBook"]["staff"].values()
+            and slots.get(a["uid"], {}).get("status") != "Reservado"
+            and profile(w, a)["ill"] <= w["day"]
+            and profile(w, a)["duty"] >= JOBS["Construcción"][3]
+        ]
+        if candidates:
+            helper = min(
+                candidates,
+                key=lambda a: (
+                    hypot(a["x"] - build["x"], a["y"] - build["y"])
+                    - 4 * profile(w, a)["skill"]
+                ),
+            )
+            build.update(relief=helper["uid"], reliefDay=w["day"])
+            event(
+                w, "relevo", "Relevo en " + build["name"], helper["id"], helper["home"]
+            )
+    relief = (
+        build.get("relief")
+        if build
+        and build.get("reliefDay") == w["day"]
+        and w["lab"]["flags"]["infrastructure"]
+        else None
+    )
     for a in people.values():
         job = a.get("contract")
+        if relief and job == "Construcción":
+            continue
+        if a["uid"] == relief and not job:
+            job = "Construcción"
         if (
             not job
             or a["absent"]
@@ -194,11 +248,16 @@ def account(w):
     by = {a["uid"]: a for a in w["farmers"]}
     gov = w["society"]["state"]
     for job, c in v["contracts"].items():
-        a = by.get(c["uid"])
+        task = v["tasks"].get(job, {})
+        substitute = task.get("relief") if task.get("reliefDay") == w["day"] else None
+        a = by.get(substitute or c["uid"])
         if not a or a["action"] != JOBS[job][-1]:
             continue
         v["working"][job] = a["uid"]
-        c["minutes"] += 1
+        if substitute:
+            task["reliefMinutes"] = task.get("reliefMinutes", 0) + 1
+        else:
+            c["minutes"] += 1
         v["shifts"][job] = v["shifts"].get(job, 0) + 1
         p = profile(w, a)
         xp = p.setdefault("career", {})

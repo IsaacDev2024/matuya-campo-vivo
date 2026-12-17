@@ -25,7 +25,12 @@ public class Live {
         boolean alert, dry, urgent;
     }
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
+    static class Quote {
+        int offer, ask;
+        double distance;
+    }
     static class Mind extends StateBESA {
+        Quote quote;
         transient Resident resident;
         transient Care request;
         String uid;
@@ -68,6 +73,7 @@ public class Live {
         String effect = "";
     }
     static class Perception extends DataBESA {
+        Quote quote;
         Ebdi.Agenda agenda;
         BitSet candidates;
         long choiceSeed; double variability, emotionWeight;
@@ -446,6 +452,13 @@ public class Live {
             else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
         }
         void decide(Mind m, Perception p){
+            m.quote=p.quote;
+            if (m.quote!=null && !p.absent && m.energy>=18 && m.stress<85) {
+                int travel=(int)Math.ceil(m.quote.distance/5);
+                int fatigue=m.energy<40?5:0;
+                int discount=(p.cash<8?3:0)+(p.duty>.65?2:0);
+                m.quote.ask=m.quote.offer+Math.max(0,travel+fatigue-discount);
+            }
             m.cash=p.cash;
             m.reports=p.reports;m.passes=p.passes;m.absent=p.absent;m.helpHome=p.helpHome;
             m.assignment=p.assignment;
@@ -737,6 +750,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.quote=m.quote;
             p.agenda=w.agendas==null?null:w.agendas.get(m.uid);
             p.assignment=m.assignment;p.destX=m.destX;p.destY=m.destY;
             // Incorporar encuentros de proximidad registrados tras el paso anterior.

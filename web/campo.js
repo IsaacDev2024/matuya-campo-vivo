@@ -265,7 +265,7 @@ function show(){
  drawShop(w)
  drawLife(w)
  drawWaste(w.municipal)
- drawWorks(w)
+ drawWorks(w,grid.physics)
  drawRural(w)
  families.display(w)
  sample(w)

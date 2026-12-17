@@ -3,6 +3,7 @@
 from .incertidumbre import knob, intensity
 from .evidence import event, stream
 from .dynamics import SITES
+from . import inmuebles
 
 ASSETS = {
     "Acueducto": (2, 8, "Mecánica"),
@@ -80,18 +81,16 @@ def start(w):
     by = {a["id"]: a for a in w["farmers"]}
     for h in households:
         n = len(h["members"]) + len(h["relatives"])
-        h["condition"] = round(
-            max(
-                0,
-                h["condition"]
-                - knob(w, "wear")
-                / 0.3
-                * (0.08 + 0.035 * n + 0.005 * w["weather"]["rain"]),
-            ),
-            2,
-        )
+        wear = knob(w, "wear") / 0.3
+        rain = w["weather"]["rain"]
+        leak = max(0, 70 - h["condition"]) / 70
+        inmuebles.damage(h, wear * (0.08 + 0.035 * n + 0.005 * rain) * (1 + leak))
         h["powerDemand"] = round(0.8 + 0.45 * n + 0.15 * h["level"], 2)
         demand += h["powerDemand"]
+    for unit in inmuebles.stock(v):
+        inmuebles.damage(
+            unit, knob(w, "wear") / 0.3 * (0.08 + 0.005 * w["weather"]["rain"])
+        )
     available = 520 * v["assets"]["Red eléctrica"]["condition"] / 100
     used = 0
     for h in sorted(households, key=lambda h: (h["id"] + day) % len(households)):
@@ -130,25 +129,22 @@ def plan(w):
     for name, a in sorted(v["assets"].items(), key=lambda it: it[1]["condition"]):
         if a["condition"] < 85:
             tasks.setdefault(a["job"], dict(name=name, x=a["x"], y=a["y"], work=0))
-    h = min(w["homes"], key=lambda h: h["condition"])
-    if h["condition"] < 85:
+    h = min(
+        (h for h in w["homes"] if not h.get("unfinished")),
+        key=lambda h: h["condition"],
+        default=None,
+    )
+    if h and h["condition"] < 85:
         tasks.setdefault(
             "Carpintería",
             dict(
                 name="H" + str(h["id"]), home=h["id"], x=h["x"], y=h["y"] - 1.5, work=0
             ),
         )
-    d = w["lab"]["dynamics"]
     # Preparar una vivienda para emancipación, sin inventar residentes.
     crowded = sum(len(h["members"]) + len(h["relatives"]) >= 5 for h in w["homes"])
     v["pressure"] = crowded
-    i = d["weddings"]
-    if crowded and i < len(SITES) and v.get("ready") != i:
-        x, y = SITES[i]
-        tasks.setdefault(
-            "Construcción",
-            dict(name="Vivienda " + str(i + 1), lot=i, x=x, y=y - 1.5, work=0),
-        )
+    inmuebles.plan(w, SITES, crowded)
 
 
 def repair(w, job, task, a):
@@ -174,16 +170,14 @@ def repair(w, job, task, a):
     if task["work"] < (360 if job == "Construcción" else 90):
         return
     if "lot" in task:
-        v["ready"] = task["lot"]
-        v["constructionSite"] = dict(x=task["x"], y=task["y"] + 1.5)
-        v["built"] += 1
+        inmuebles.deliver(w, task)
     else:
         target = (
             w["homes"][task["home"] - 1]
             if "home" in task
             else v["assets"][task["name"]]
         )
-        target["condition"] = 100
+        inmuebles.improve(target, 100)
         v["repairs"] += 1
     event(w, "obra", "Terminada · " + task["name"], a["id"], a["home"])
     del v["tasks"][job]

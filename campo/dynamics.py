@@ -5,7 +5,7 @@ import json
 from itertools import accumulate
 from statistics import median
 from . import community, families, land, perception, rural, trading
-from . import lifecourse
+from . import lifecourse, inmuebles
 from .evidence import event, profile, stream
 
 ECV = json.loads(Path(__file__).with_name("ecv.json").read_text())
@@ -307,13 +307,8 @@ def wedding(w, a, b):
         reserveDays=2,
     )
     v = w.get("village",{})
-    if v.get("ready")==d["weddings"]:
-        h.update(condition=100,level=2)
-        del v["ready"]
-        v.pop("constructionSite",None)
-    elif v.get("tasks",{}).get("Construcción",{}).get("lot")==d["weddings"]:
-        task=v["tasks"].pop("Construcción")
-        h["condition"]=round(65+35*task["work"]/360,2)
+    if v and w["lab"]["flags"].get("infrastructure"):
+        inmuebles.occupy(v,d["weddings"],h)
     w["homes"].append(h)
     for p, q in [(a, b), (b, a)]:
         d["origin"].setdefault(str(p["id"]), p["home"])
@@ -566,8 +561,14 @@ def ledger(w):
                 w["land"]["price"] + int(z["fenced"]) * w["land"]["fencePrice"]
             )
     for h, x in rows:
-        h["capital"] = assets[h["id"]] + 25 * (h["level"] - 1)
-        h["worth"] = h["capital"] + x * max(1, len(h["members"]) + len(h["relatives"]))
+        # Mantener comparable la serie de capital productivo y mejoras.
+        improvements = 25 * (h["level"] - 1)
+        h["capital"] = assets[h["id"]] + improvements
+        housing = w["lab"].get("socialBook", {}).get("housing", {})
+        funds = housing.get("plans", {}).get(str(h["id"]), {}).get("fund", 0)
+        value = inmuebles.value(h) if w["lab"]["flags"].get("infrastructure") else improvements
+        h["worth"] = (assets[h["id"]] + value + funds / 100
+                      + x * max(1, len(h["members"]) + len(h["relatives"])))
     wealth = sorted(h["worth"] for h in w["homes"])
     total = sum(wealth)
     d["share"] = (

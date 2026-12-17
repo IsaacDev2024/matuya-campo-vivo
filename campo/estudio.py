@@ -3,7 +3,7 @@
 import json
 import zlib
 from collections import Counter
-from . import ebdi, aprendizaje, obras
+from . import ebdi, aprendizaje, obras, agenda, inmuebles
 from .oficios import JOBS
 from .evidence import stream
 from .memoria import entropy
@@ -230,6 +230,10 @@ def study(w, uid, history):
         risk=l.get("risk"),
         learning=aprendizaje.report(w,uid),
         housing=obras.report(w,h["id"]),
+        appointments=agenda.report(w,uid,h["id"]),
+        buildings=dict(occupied=len(w["homes"]),critical=sum(x.get("condition",100)<60 for x in w["homes"]),
+            unfinished=sum(bool(x.get("unfinished")) for x in w["homes"]),
+            damage=round(sum(100-x.get("condition",100) for x in w["homes"]),2)),
         cognition=ebdi.report(w, h["id"]) if ebdi.enabled(w) else None,
         roster=roster,
         sample=sample,
@@ -240,6 +244,8 @@ def study(w, uid, history):
             members=members,
             sector=sector(h),
             condition=h.get("condition"),
+            wearTotal=h.get("wearTotal",0),restored=h.get("restored",0),
+            valuation=inmuebles.value(h),unfinished=h.get("unfinished",False),
             power=h.get("powerOK"),
             water=h.get("waterOK"),
             care=h.get("provided"),

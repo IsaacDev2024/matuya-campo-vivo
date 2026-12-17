@@ -20,7 +20,7 @@ function gap(s,x,y){
  return Math.hypot(Math.max(u,0),Math.max(v,0))+Math.min(0,Math.max(u,v))-radius
 }
 export function collisionWorld(half){
- const fixed=new Map(),fences=new Map(),actors=new Map(),installed=new Set()
+ const works=new Map(),fixed=new Map(),fences=new Map(),actors=new Map(),installed=new Set()
  const limit=half?half-6:Infinity
  function piece(name,x,y,a,b,bottom,top,angle=0,round=false){
    if(top<=.205||bottom>2.28)return
@@ -48,9 +48,13 @@ export function collisionWorld(half){
      add(actors,{name:g.userData.uid,x,y,a:.21*g.scale.x,b:0,round:true,bottom:0,top:2.6,mobile:true})
    }
  }
+ function sites(rows){
+   works.clear()
+   for(const {x,y,stage=1} of rows)add(works,{name:stage<1?'Obra':'Vivienda libre',x,y,a:1,b:.85,bottom:0,top:stage<.2?.84:1.95,cos:1,sin:0,mobile:true})
+ }
  function contacts(x,y,visit,includePeople=true){
    const k=key(cell(x),cell(y))
-   for(const layer of [fixed,fences,actors]){
+   for(const layer of [fixed,fences,works,actors]){
      if(layer===actors&&!includePeople)continue
      const items=layer.get(k)
      if(!items)continue
@@ -93,5 +97,5 @@ export function collisionWorld(half){
    }
    return obstacle
  }
- return {piece,fence,people,hit,vertical,move}
+ return {piece,fence,people,sites,hit,vertical,move}
 }

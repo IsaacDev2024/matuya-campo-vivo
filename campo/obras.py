@@ -3,6 +3,7 @@
 from math import ceil, floor
 from . import aprendizaje as learn
 from .evidence import event
+from . import inmuebles
 
 KIT, UNITS, WAGE, DAILY = 120, 3, 30, 150
 STEP = 0.15
@@ -307,7 +308,7 @@ def execute(w, a, d, o):
             amount=WAGE / 100,
         )
     before = h["condition"]
-    h["condition"] = min(100, before + STEP)
+    inmuebles.improve(h,STEP)
     d["repairs"] = d.get("repairs", 0) + 1
     d["improvement"] = round(d.get("improvement", 0) + h["condition"] - before, 4)
     note(

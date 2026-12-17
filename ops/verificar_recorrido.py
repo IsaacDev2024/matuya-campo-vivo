@@ -33,7 +33,11 @@ def physics_checks(page):
       const person=f.move(p,0,3,0)==='R4'&&p.y<3.61
       f.people([])
       const leaves=!f.move(p,0,1,0)
-      return {gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves}
+      f.sites([{x:10,y:10,stage:.4},{x:14,y:10}])
+      const builds=f.hit(10,10,0)==='Obra'&&f.hit(14,10,0)==='Vivienda libre'
+      f.sites([])
+      const occupied=!f.hit(10,10,0)&&!f.hit(14,10,0)
+      return {gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
     }""")
 
 
@@ -80,6 +84,9 @@ def verify():
         page.click("#worldCanvas", position={"x": 460, "y": 370})
         page.keyboard.press("Space")
         page.evaluate("document.exitPointerLock()")
+        # Un vecino frente al edificio tiene prioridad sobre el punto de interés.
+        page.evaluate("document.querySelector('#lens').open=true")
+        page.uncheck("#actors")
         page.select_option("#destinations", "government")
         page.click("#farmTab")
         page.wait_for_function(
@@ -88,6 +95,9 @@ def verify():
         page.keyboard.press("e")
         page.wait_for_selector("#socialTab[aria-pressed=true]")
         assert page.inner_text("#siteTitle") == "Alcaldía"
+        page.evaluate("document.querySelector('#lens').open=true")
+        page.check("#actors")
+        page.evaluate("document.querySelector('#lens').open=false")
         page.click("#characters")
         page.locator(".porStage button").first.click()
         uid = page.locator("#portraits select").input_value()

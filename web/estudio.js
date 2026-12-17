@@ -104,8 +104,9 @@ function life(){
  details('Rasgos y experiencia',p.traits)+(byJob(p.job)?.uid===p.uid?details('Selección del contrato',byJob(p.job)):'')+
  '<h3>Muestras de actividad del día '+esc(s.sampleDay)+'</h3>'+bars(s.samples||{}))+
  panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
+ (h.wearTotal!=null?'<h3>Conservación del inmueble</h3><p>Daño pendiente '+num(h.condition==null?null:100-h.condition)+' · deterioro acumulado '+num(h.wearTotal)+' · restaurado '+num(h.restored)+' puntos · valor estimado '+num(h.valuation)+' UM'+(h.unfinished?' · En construcción':'')+'</p>':'')+
  '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
- familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
+ schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
  panel('Plan personal',plan+(project?.selection?details('Sorteo semanal',project.selection):'')+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
  panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
  panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
@@ -123,6 +124,28 @@ function familyWork(p){
   '<div style="overflow:auto">'+table(['Día y hora','Etapa','Persona','Motivo','Importe'],rows)+'</div>'+
   '<p class="sub">Últimos 12 registros. Una oferta solo genera un pago cuando se ejecuta el bloque. Los acumulados corresponden al hogar.</p>',true)
 }
+function schedulePanel(personal=false){
+ const d=state.appointments
+ if(!d)return ''
+ const rows=personal?d.entries:d.slots
+ const rep=d.reputation
+ if(personal&&!rows.length&&!rep)return ''
+ const profile=personal&&rep?'<p>Fiabilidad '+num(rep.score*100)+' % · '+rep.paid+' pagados · '+rep.onTime+' puntuales · '+rep.missed+' vencidos</p>':''
+ return panel(personal?'Agenda personal y familiar':'Agenda de jornales',
+  profile+(personal?'':stats(Object.entries(d.counts).map(([k,n])=>[k,n])))+
+  '<p>Se negocia a las 18:01 para la mañana siguiente. Cada encargo requiere diez minutos efectivos en destino.</p>'+
+  (rows.length?'<div style="overflow:auto;max-height:360px">'+table(['Día','Horario','Hogar','Trabajador','Oferta','Solicitado','Min','Estado','Motivo'],rows.map(s=>[s.day,time(s.start)+'–'+time(s.end),'H'+s.home,jump(s.uid),money(s.offer),s.price?money(s.price):'—',s.minutes,esc(s.status),esc(s.reason)]))+'</div>':'Sin encargos en este corte.'),true)
+}
+function realEstate(v){
+ const b=state.buildings,t=v.tasks?.['Construcción']
+ if(!b)return ''
+ const units=v.vacant??(v.constructionSite?[{...v.constructionSite,lot:v.ready}]:[])
+ const phase=t?(t.work<72?'Cimientos':t.work<234?'Muros':t.work<324?'Cubierta':'Acabados'):''
+ return panel('Vivienda y crecimiento del pueblo',stats([['Hogares',b.occupied],['Viviendas libres',units.length+' / '+(v.reserveTarget??'—')],['En terminación',b.unfinished],['Estado inferior a 60',b.critical]])+
+ '<p>Daño pendiente de las viviendas familiares · '+num(b.damage)+' puntos. Hogares de cinco o más personas · '+num(v.pressure)+' · hogares con potencial de emancipación '+num(v.potentialHomes)+'.</p>'+
+ (t?'<p>Solar '+(t.lot+1)+' · '+phase+' · '+num(t.work)+' / 360 unidades de trabajo</p><progress max="360" value="'+Number(t.work)+'"></progress>':'<p>Sin construcción municipal en curso.</p>')+
+ (units.length?table(['Solar libre','Ubicación','Estado','Entrega'],units.map(u=>[u.lot+1,num(u.x)+', '+num(u.y),num(u.condition),u.day??'Anterior'])):''),true)
+}
 function worksOverview(){
  const rows=state.housing?.rows||[]
  if(!rows.length)return panel('Obras familiares','Sin planes registrados en este corte.',true)
@@ -135,7 +158,7 @@ function work(){
  const {territory:v,municipal:m,openings}=state
  const contracts=Object.entries(v.contracts||{})
  return stats([['Contratos',contracts.length],['Vacantes',openings.length],['Pagado hoy',num(v.paid)+' UM'],['Por pagar',num(Object.values(v.due||{}).reduce((a,b)=>a+b,0)/100)+' UM'],['Pensiones',num(v.pension)+' UM'],['Recaudo',num(v.taxes)+' UM']])+
- '<div class="grid">'+worksOverview()+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
+ '<div class="grid">'+realEstate(v)+schedulePanel()+worksOverview()+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
  '<p class="sub">Vacantes · '+(openings.map(esc).join(', ')||'Ninguna')+'</p>',true)+
  panel('Puestos municipales',table(['Servicio','Turno','Presente'],Object.entries(m.staff||{}).map(([j,u])=>[esc(j),jump(u),m.working[j]?'Sí':'—'])))+
  panel('Actividad laboral y etapas',bars(state.roles))+

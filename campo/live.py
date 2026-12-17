@@ -489,7 +489,10 @@ class World:
                     memo[id(f[k])] = f[k]
         # Estas entradas se reemplazan completas, nunca se editan en sitio.
         book = self.state.get("lab", {}).get("socialBook", {})
-        if "housing" in book and not 958 <= self.state["minute"] < 1080:
+        minute=self.state["minute"]
+        if "appointments" in book and not (539<=minute<660 or minute==1080):
+            memo[id(book["appointments"])]=book["appointments"]
+        if "housing" in book and not (958<=minute<1081 or 539<=minute<660):
             memo[id(book["housing"])] = book["housing"]
         if "learning" in book:
             memo[id(book["learning"])] = book["learning"]
