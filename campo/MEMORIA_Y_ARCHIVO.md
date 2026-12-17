@@ -10,7 +10,7 @@ Para una auditoría, compara el corte de las 16:00 con el de las 18:00 y la deci
 
 ## 13. Archivo científico de dos niveles
 
-[archivo.py](archivo.py) trabaja sobre jornadas cerradas. Con CAMPO_PARQUET=1 el proceso normal deja de purgar escenas, diálogos y bloques de actividad detallada por edad. El proceso independiente selecciona días hasta el último día con escena menos CAMPO_HOT_DAYS. La configuración de producción mantiene 30 días recientes. El [temporizador](../ops/matuya-archivo.timer) inicia lotes de hasta tres días cada diez minutos tras finalizar el anterior. Mientras el proceso está detenido el detalle se acumula en tablas normales.
+[archivo.py](archivo.py) trabaja sobre jornadas cerradas. Con CAMPO_PARQUET=1 el proceso normal deja de purgar escenas, diálogos y bloques de actividad detallada por edad. El proceso independiente selecciona días hasta el último día con escena menos CAMPO_HOT_DAYS. La configuración de producción mantiene 30 días recientes. El [temporizador](../ops/matuya-archivo.timer) intenta archivar una jornada diez minutos después de terminar el intento anterior. El servicio comparte el bloqueo de archivo /run/lock/matuya-copia.lock con el respaldo y el corte. Si está ocupado omite esa ejecución y reintenta en el próximo ciclo. Mientras el proceso está detenido el detalle se acumula en tablas normales.
 
 Los datos antiguos se convierten en bloques Parquet con Zstandard de nivel 5, uno por día y tipo en la tabla frio. Para favorecer la compresión se recupera el JSON de los bloques gzip y zlib. Los archivos Parquet se almacenan como BLOB dentro de la misma base SQLite, lo que conserva una sola unidad de respaldo y permite transacciones atómicas. Los índices cortes e interlocutores localizan las escenas por paso y las conversaciones por participante. Cada escena usa su propio grupo de filas. Para una consulta personal se filtran los bloques del día por agente y minuto. La cronología individual descarta acciones posteriores al paso solicitado. Los hitos y agregados siguen en sus tablas.
 
@@ -66,3 +66,7 @@ El 17 de diciembre de 2026 se archivaron los días 263 a 268 en dos lotes, con 4
 | 266 | 382200 | 9e4edbffce6237aeddc8c42cda8a5ad799f187e9cee50e7f1ddc7e9152fa387f |
 
 La comprobación usa la persona predeterminada de cada escena y `json.dumps` de Python con `sort_keys=True` sobre los campos timeline, dialogues, milestones, roster, family, tick, day y minute. Una actualización de presentación o de esquema puede cambiar la huella. El archivo de producción continúa por lotes hasta alcanzar la ventana reciente.
+
+## Incidencia del día simulado 354
+
+Durante la coincidencia del respaldo y el archivado con carga de pruebas, SQLite informó un bloqueo en el paso 508800. Faltan la escena y el agregado horario de las 16:00. Se conservaron 395 registros de traza de ese paso. El agregado de las 17:00 y la escena de las 18:00 volvieron a guardarse. En los análisis trata ese intervalo como dato faltante y evita imputar actividad cero. A partir de la entrega 16 el historial espera hasta 30 segundos por un bloqueo. La exclusión entre tareas y la reducción del lote buscan acortar la contención. El avance del mundo y la persistencia histórica se deben comprobar por separado.

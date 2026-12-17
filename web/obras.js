@@ -20,15 +20,28 @@ export function publicWorks(scene){
    if(!v){mesh.count=0;key='';physics?.sites([]);return}
    const jobs=(w.lab.shifts??[]).filter(s=>s.site&&s.day===w.day&&s.minutes<90&&w.minute<720)
    const houses=w.homes.filter(h=>h.buildPlan)
+   const stores=w.homes.filter(h=>h.store)
    const stages=houses.map(h=>[h.id,Math.floor(5*h.buildPlan.minutes/h.buildPlan.target)])
-   const current=JSON.stringify([v.tasks,v.constructionSite,v.vacant,stages,jobs.map(s=>[s.site,Math.floor(s.minutes/30)])])
+   const current=JSON.stringify([v.tasks,v.constructionSite,v.vacant,stages,stores.map(h=>[h.id,h.store.id]),jobs.map(s=>[s.site,Math.floor(s.minutes/30)])])
    if(current===key)return
    key=current;mesh.count=0
-   const capacity=320+12*(houses.length+jobs.length)
+   const capacity=320+12*(houses.length+jobs.length)+26*stores.length
    if(mesh.instanceMatrix.count<capacity){
      scene.remove(mesh);mesh.dispose()
      mesh=new T.InstancedMesh(mesh.geometry,mesh.material,capacity)
      mesh.count=0;scene.add(mesh)
+   }
+   for(const {x,y,store} of stores){
+     const color={milk:0x3879a7,oil:0x558035,eggs:0xd07829}[store.good]
+     for(const side of [-1,1])part(x+side*.76,y-1.02,.69,.045,.045,1.38,0x744628)
+     for(let i=-4;i<=4;i++){
+       const c=i%2?0xfff5db:color
+       part(x+i*.18,y-.93,1.37,.18,.64,.05,c,.25)
+       part(x+i*.18,y-1.235,1.25,.18,.045,.1,c)
+     }
+     part(x,y-.96,.25,1.35,.32,.5,0x915939)
+     part(x,y-.96,.51,1.41,.36,.05,0xf8cc88)
+     for(let i=-1;i<=1;i++)part(x+i*.36,y-.96,.62,.28,.25,.16,color)
    }
    for(const [id,stage] of stages){
      const {x,y}=w.homes[id-1]

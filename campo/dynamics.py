@@ -5,7 +5,7 @@ import json
 from itertools import accumulate
 from statistics import median
 from . import community, families, land, perception, rural, trading
-from . import lifecourse, inmuebles, vivienda
+from . import lifecourse, inmuebles, vivienda, empresas
 from .evidence import event, profile, stream
 
 ECV = json.loads(Path(__file__).with_name("ecv.json").read_text())
@@ -243,6 +243,7 @@ def death(w, a):
     if a["uid"] in due:
         due[heir["uid"]] = due.get(heir["uid"],0)+due.pop(a["uid"])
     vivienda.inherit(w,a["uid"],heir["uid"])
+    empresas.inherit(w,a["uid"],heir["uid"])
     w["farmers"].remove(a)
     w["life"]["people"].pop(str(u), None)
     d["deaths"] += 1
@@ -565,6 +566,7 @@ def ledger(w):
             assets[people[z["owner"]]["home"]] += (
                 w["land"]["price"] + int(z["fenced"]) * w["land"]["fencePrice"]
             )
+    business = empresas.equity(w)
     residential = vivienda.equity(w,{a["uid"]:a for a in people.values()}) if (w["lab"].get("titlesInitialized") or vivienda.enabled(w)) else None
     for h, x in rows:
         # Mantener comparable la serie de capital productivo y mejoras.
@@ -575,7 +577,7 @@ def ledger(w):
         value = inmuebles.value(h) if w["lab"]["flags"].get("infrastructure") else improvements
         if residential is not None:
             value=residential[h["id"]]/100
-        h["worth"] = (assets[h["id"]] + value + funds / 100
+        h["worth"] = (assets[h["id"]] + sum(business[people[i]["uid"]] for i in h["members"]) + value + funds / 100
                       + x * max(1, len(h["members"]) + len(h["relatives"])))
     wealth = sorted(h["worth"] for h in w["homes"])
     total = sum(wealth)

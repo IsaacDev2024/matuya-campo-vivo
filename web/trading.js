@@ -14,6 +14,7 @@ export function receipt(home){
    'Ventas · '+fmt(r.sold)+' kg por '+fmt(r.earned)+' UM',
    'Compras · '+fmt(r.purchased)+' kg por '+fmt(r.spent)+' UM',
    ...(r.purchased?[list(r.items)]:[]),
+   ...(r.stores||[]).map(x=>'Tienda T'+x.firm+' · '+products[x.good]+' · '+fmt(x.qty)+' kg por '+fmt(x.amount)+' UM'),
    'Faltó por escasez · '+fmt(r.unavailable)+' kg',
    'Faltó por presupuesto · '+fmt(r.unaffordable)+' kg'
  ].join('\n'):'Primer cierre pendiente'

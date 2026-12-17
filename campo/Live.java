@@ -25,6 +25,20 @@ public class Live {
         boolean alert, dry, urgent;
     }
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
+    static class StoreBid {
+        boolean owner, eligible;
+        double ambition,risk,skill,score,ask,margin,offer,previous,remaining,sold;
+        String choice;
+        void choose(double cash, double stress){
+            score=.55*ambition+.45*risk-.002*stress;
+            ask=Math.round(100*(.6+.35*skill+.22*ambition))/100.;
+            margin=owner?Math.max(.05,Math.min(.25,previous+(sold>0 && remaining<.01?.012:-.025))):.06+.07*risk;
+            offer=Math.round((.80+.35*risk)*100)/100.;
+            if(owner) choice="manage";
+            else if(eligible && cash>=32 && score>=.62 && stress<80) choice="open";
+            else choice=stress<85?"work":"rest";
+        }
+    }
     static class RepairBid {
         double damage, trust, score, stress;
         int aid, wait;
@@ -60,6 +74,7 @@ public class Live {
         double distance;
     }
     static class Mind extends StateBESA {
+        StoreBid storeBid;
         RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
@@ -105,6 +120,7 @@ public class Live {
         String effect = "";
     }
     static class Perception extends DataBESA {
+        StoreBid storeBid;
         RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
@@ -486,6 +502,8 @@ public class Live {
             else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
         }
         void decide(Mind m, Perception p){
+            m.storeBid=p.storeBid;
+            if(m.storeBid!=null && !p.absent)m.storeBid.choose(p.cash,m.stress);
             m.repairBid=p.repairBid;
             if(m.repairBid!=null)m.repairBid.choose(p.cash,m.stress);
             m.realtyBid=p.realtyBid;
@@ -788,6 +806,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.storeBid=m.storeBid;
             p.repairBid=m.repairBid;
             p.realtyBid=m.realtyBid;
             p.quote=m.quote;

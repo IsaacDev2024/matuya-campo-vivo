@@ -179,7 +179,7 @@ class History:
         self.error = None
         self.path = path
         self.run = uuid.uuid4().hex
-        self.db = sqlite3.connect(path, check_same_thread=False, timeout=3)
+        self.db = sqlite3.connect(path, check_same_thread=False, timeout=30)
         self.db.execute("pragma journal_mode=WAL")
         self.db.execute("pragma synchronous=NORMAL")
         for table, fields in TABLES.items():

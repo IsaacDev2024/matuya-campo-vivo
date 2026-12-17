@@ -1,6 +1,7 @@
 """Mercado minorista. Cantidades en kg equivalentes y pagos en UM."""
 
 from .incertidumbre import knob, intensity
+from . import empresas
 from .society import BASE, EPS, inventory, move, record
 
 # Participación de la canasta y costo mayorista de los complementos.
@@ -220,8 +221,9 @@ class Exchange:
         wet = self.w["weather"]["rain"] > 10
         if wet:
             self.left *= 0.6
+        self.stores=empresas.Shops(self.w,DECAY)
         cargo = {
-            k: max(0, total * share - self.stock[k]) for k, (share, _) in EXTRAS.items()
+            k: max(0, total * share - self.stock[k] - self.stores.stock(k)) for k, (share, _) in EXTRAS.items()
         }
         cargo["corn"] = max(0, self.gap - sum(self.stock[k] for k in BASE))
         freight = 1.2 if wet else 1.05
@@ -229,13 +231,15 @@ class Exchange:
         ratio = min(
             1,
             self.left / max(EPS, sum(cargo.values())),
-            self.s["cash"] / max(EPS, cost),
+            1 if self.stores.all else self.s["cash"] / max(EPS, cost),
         )
         for k, q in cargo.items():
-            qty = q * ratio
+            price = self.cost[k] * freight
+            qty = self.stores.supply(k,q*ratio,price)
+            if self.stores.all:
+                qty=min(qty,self.s["cash"]/price)
             if qty <= EPS:
                 continue
-            price = self.cost[k] * freight
             self.trade("imports", 0, k, qty, price, True)
             self.s["prices"][k] = round(price * (1 + self.s["markup"]), 4)
 
@@ -251,7 +255,7 @@ class Exchange:
                 return 0.0
             paid = self.trade("retail", h["id"], k, qty, price, False)
             pay(family, paid)
-            receipt["items"][k] = qty
+            receipt["items"][k] = receipt["items"].get(k,0)+qty
             receipt["spent"] += paid
             receipt["purchased"] += qty
             return qty
@@ -265,7 +269,7 @@ class Exchange:
         for k, (share, _) in EXTRAS.items():
             target = f["need"] * share
             receipt["unavailable"] += target * (1 - extras[k])
-            buy(k, target * extras[k])
+            self.stores.retail(k,h,target*extras[k],self.s["prices"][k],buy,lambda amount:pay(family,amount),lambda:wallet(family))
         f["community"] = f["received"]
         f["received"] += f["own"] + receipt["purchased"]
         f["missing"] = max(0, f["need"] - f["garden"] - f["received"])
@@ -284,11 +288,12 @@ class Exchange:
         self.ship(total)
         staples = min(1, sum(self.stock[k] for k in BASE) / max(EPS, self.gap))
         extras = {
-            k: min(1, self.stock[k] / max(EPS, total * share))
+            k: min(1, (self.stock[k]+self.stores.stock(k)) / max(EPS, total * share))
             for k, (share, _) in EXTRAS.items()
         }
         for h in homes:
             self.sell(h, staples, extras)
+        self.stores.close(self)
         for i, g in enumerate(w["society"]["groups"]):
             missing = sum(h["food"]["missing"] for h in homes if h["side"] == i)
             g["shortfall"] += missing - g["missing"]

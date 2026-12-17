@@ -40,9 +40,13 @@ def verify():
          w.lab.shifts=[{site:3,day:1,minutes:30}]
          const repair=count()
          w.lab.shifts[0].minutes=90
-         return [start,progress,repair,count()]
+         const empty=count()
+         for(const [i,good] of ['eggs','milk','oil'].entries())w.homes[i].store={id:i+1,good}
+         const shops=count()
+         delete w.homes[1].store
+         return [start,progress,repair,empty,shops,count()]
         }""")
-        assert result == [846, 850, 6, 0], result
+        assert result == [846, 850, 6, 0, 75, 50], result
         print(result)
         browser.close()
 
