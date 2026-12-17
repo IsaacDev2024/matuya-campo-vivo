@@ -23,7 +23,7 @@ export function territory(scene,world){
  const rng=random(329)
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
  pole.rotateX(Math.PI/2)
- const lamps=[]
+ const lamps=[],panes=[]
  const batches=new Map(),nearby=new Map()
  const physics=collisionWorld(town?.half)
  let solid='Construcción'
@@ -197,6 +197,7 @@ export function territory(scene,world){
    const paint=[0x19514a,0x236693,0x9c3824,0xd28b23][(id*7)%4]
    const b=(color,u,v,z,w,d,t,rx=0,ry=0)=>block(color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
    const pane=(u,z,w=.31,hh=.38,front=-.644)=>{
+     panes.push({id,x:x+s*u,y:y+s*(front-.031),z:s*z,width:w*s,height:hh*s})
      b(blue,u,front,z,w,.044,hh)
      windowFrame(x+u*s,y+(front-.035)*s,z*s,w*s,hh*s)
      for(const k of [-1,1])b(paint,u+k*(w/2+.055),front-.028,z,.093,.051,hh+.027)
@@ -212,6 +213,7 @@ export function territory(scene,world){
    }
    if(style===0){
      house(x,y,c,s,wall)
+     for(const k of [-1,1])panes.push({id,x:x+k*.59*s,y:y-.64*s-.042,z:.56*s,width:.34*s,height:.35*s})
      b(paint,0,-.65,.129,1.91,.044,.211)
      b(wood,.62,.18,1.255,.247,.237,.53)
      b(c,.62,.18,1.54,.31,.31,.071)
@@ -543,5 +545,6 @@ export function territory(scene,world){
    grid.closeups.push(o);scene.add(o)
  }
  grid.lamps=lamps
+ grid.panes=panes
  return grid
 }

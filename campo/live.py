@@ -313,7 +313,7 @@ class World:
             w["speed"] = c["value"]
             # No arrastrar un retraso grande al volver a la velocidad de observación.
             self.clock.pending = min(self.clock.pending, max(1, w["speed"] * 0.05))
-        elif op == "until" and c.get("value") in (300, 360, 720, 840, 1020, 1080, 1260):
+        elif op == "until" and c.get("value") in (90, 240, 300, 360, 720, 840, 1020, 1080, 1260, 1380):
             steps = (int(c["value"]) - w["minute"]) % 1440 or 1440
             if "regions" in w:
                 w["jumpTo"] = int(c["value"])

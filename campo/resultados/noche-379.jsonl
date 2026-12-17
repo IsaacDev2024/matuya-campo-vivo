@@ -1,0 +1,15 @@
+{"day": 379, "minute": 1080, "sleep": 4, "outside": 277, "sites": {"plaza": [1, 0]}, "paid": 0.108, "pairs": 0, "buyers": 0}
+{"day": 379, "minute": 1140, "sleep": 12, "outside": 91, "sites": {"plaza": [2, 3]}, "paid": 1.248, "pairs": 2, "buyers": 3}
+{"day": 379, "minute": 1200, "sleep": 46, "outside": 39, "sites": {"plaza": [4, 5], "cafe": [3, 0], "ronda": [1, 0]}, "paid": 5.151, "pairs": 7, "buyers": 10}
+{"day": 379, "minute": 1260, "sleep": 133, "outside": 34, "sites": {"plaza": [4, 7], "cafe": [4, 2], "ronda": [0, 0]}, "paid": 12.171, "pairs": 14, "buyers": 23}
+{"day": 379, "minute": 1320, "sleep": 222, "outside": 35, "sites": {"plaza": [4, 2], "cafe": [4, 2], "ronda": [0, 0]}, "paid": 19.176, "pairs": 17, "buyers": 30}
+{"day": 379, "minute": 1380, "sleep": 263, "outside": 25, "sites": {"cafe": [4, 6], "ronda": [3, 0]}, "paid": 24.918, "pairs": 20, "buyers": 37}
+{"day": 380, "minute": 0, "sleep": 272, "outside": 23, "sites": {"cafe": [4, 4], "ronda": [3, 0], "relevo": [0, 0]}, "paid": 28.818, "pairs": 22, "buyers": 42}
+{"day": 380, "minute": 60, "sleep": 279, "outside": 18, "sites": {"cafe": [4, 2], "horno": [4, 0], "relevo": [1, 0]}, "paid": 33.849, "pairs": 26, "buyers": 45}
+{"day": 380, "minute": 120, "sleep": 283, "outside": 15, "sites": {"horno": [4, 2], "relevo": [0, 0]}, "paid": 38.553, "pairs": 28, "buyers": 49}
+{"day": 380, "minute": 180, "sleep": 263, "outside": 30, "sites": {"horno": [4, 2], "mercado": [8, 1], "relevo": [0, 0]}, "paid": 43.935, "pairs": 33, "buyers": 53}
+{"day": 380, "minute": 240, "sleep": 227, "outside": 43, "sites": {"horno": [4, 2], "mercado": [8, 2], "relevo": [3, 0]}, "paid": 53.73, "pairs": 37, "buyers": 63}
+{"day": 380, "minute": 300, "sleep": 130, "outside": 45, "sites": {"horno": [4, 2], "mercado": [8, 6], "relevo": [3, 0]}, "paid": 63.51, "pairs": 42, "buyers": 76}
+{"day": 380, "minute": 360, "sleep": 14, "outside": 105, "sites": {"mercado": [2, 0]}, "paid": 72.042, "pairs": 44, "buyers": 84}
+{"day": 380, "minute": 420, "sleep": 6, "outside": 97, "sites": {}, "paid": 72.162, "pairs": 44, "buyers": 84}
+{"day": 380, "minute": 480, "sleep": 8, "outside": 240, "sites": {}, "paid": 72.162, "pairs": 44, "buyers": 84}

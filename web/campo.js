@@ -1,3 +1,4 @@
+import {nightScene} from './noche.js'
 import {mount} from './movilidad.js'
 import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
@@ -78,6 +79,7 @@ if(cut){
  for(const id of ['timebar','pause','speed'])$(id).style.display='none'
 }
 const grid=territory(scene,boot)
+const drawNight=nightScene(scene,grid.panes,$('destinations'),look)
 const trucks=freight(scene,grid.physics)
 const focusDepth=sightline(scene)
 // Enfoque en coordenadas de cámara, con el suelo continuo como referencia.
@@ -264,6 +266,7 @@ function registry(w){
 function show(){
  const w=state
  if(!w)return
+ drawNight(w)
  lab.update(w,selected)
  drawShop(w)
  drawLife(w)
@@ -297,7 +300,7 @@ function show(){
  $('weather').textContent='Lluvia '+w.weather.rain+' mm · ET '+w.weather.et+' mm · '+Math.round(w.yieldKg).toLocaleString('es-CO')+' kg cosechados'
  const home=w.farmers.filter(f=>f.indoors)
  $('home').hidden=!!w.homes||overviewMode||!home.length
- $('home').textContent=home.filter(f=>f.action==='Durmiendo').length===home.length?'☾ '+home.length+' durmiendo hasta las 05:00':'⌂ '+home.length+' en casa'
+ $('home').textContent=home.filter(f=>f.action==='Durmiendo').length===home.length?'☾ '+home.length+' durmiendo':'⌂ '+home.length+' en casa'
  if(lastTick!==(overviewMode?-2:w.tick)){
    lastTick=overviewMode?-2:w.tick
    lighting(overviewMode?11:w.minute/60)

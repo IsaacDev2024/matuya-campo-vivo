@@ -148,7 +148,8 @@ def prepare(w):
         school(w, planning=True)
     if weekday < 5 and 420 <= t < 720 and (life["attendance"] or {}).get("day") != day:
         school(w)
-    if t == 300:
+    from . import ritmos
+    if t == (720 if ritmos.enabled(w) else 300):
         for p in people.values():
             p["rest"] = p["sleep"]
             p["sleep"] = 0

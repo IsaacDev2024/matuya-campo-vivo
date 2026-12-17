@@ -26,6 +26,11 @@ public class Live {
     }
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
     // Oferta efímera enviada al agente. El inventario y la contabilidad viven en Python.
+    static class Rhythm {
+        String activity;
+        boolean staff,accepted,declined,sleeping,snack,company;
+        double x,y;
+    }
     static class Travel {
         String vehicle,choice,mode,ride,line;
         boolean parked,rescue,returning;
@@ -95,6 +100,7 @@ public class Live {
     static class Mind extends StateBESA {
         StoreBid storeBid;
         Travel travel;
+        Rhythm rhythm;
         RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
@@ -142,6 +148,7 @@ public class Live {
     static class Perception extends DataBESA {
         StoreBid storeBid;
         Travel travel;
+        Rhythm rhythm;
         RepairBid repairBid;
         RealtyBid realtyBid;
         Quote quote;
@@ -362,6 +369,30 @@ public class Live {
                 m.energy=Math.max(0,m.energy-.065);
                 return;
             }
+            if(!emergency && p.rhythm!=null && !p.careDuty){
+                Rhythm r=p.rhythm;
+                if(r.sleeping && p.assignment.isEmpty() && p.outing.isEmpty()){
+                    m.rule="Horario individual";
+                    routine(m,"Durmiendo","Descanso programado",true);return;
+                }
+                if(r.activity!=null && p.assignment.isEmpty() && p.outing.isEmpty()){
+                    if(!r.accepted){
+                        r.accepted=r.staff ? m.energy>=22 && m.stress<90 :
+                            m.energy>=30 && m.stress<80 &&
+                            (m.connection<65 || p.curiosity>.42 || m.hunger>=32);
+                    }
+                    if(!r.accepted || m.energy<16)r.declined=true;
+                    else{
+                        m.focus=m.goal=-1;m.progress=0;
+                        m.rule=r.staff?"Turno nocturno":"Salida voluntaria";
+                        m.reason=r.staff?"Ingreso por turno":m.hunger>=32?"Hambre":m.connection<65?"Compañía":"Curiosidad";
+                        m.task=r.activity;
+                        m.action=walk(m,r.x,r.y)?"En camino":r.activity;
+                        m.energy=Math.max(0,m.energy-(r.staff?.085:.055));
+                        return;
+                    }
+                }
+            }
             if(!emergency && !p.assignment.isEmpty() && m.energy>=18){
                 m.rule="Compromiso programado";
                 m.focus=m.goal=-1;m.progress=0;
@@ -381,7 +412,7 @@ public class Live {
                 return;
             }
             if(!emergency){
-                if(t<300 || t>=1260){ routine(m,"Durmiendo","Descanso nocturno",true); return; }
+                if(p.rhythm==null && (t<300 || t>=1260)){ routine(m,"Durmiendo","Descanso nocturno",true); return; }
                 if(t<330){ routine(m,"Despertando","Inicio del día",true); return; }
                 if(t<360){ routine(m,"Desayunando","Desayuno y planificación",true); return; }
                 if(t>=1080){
@@ -550,7 +581,7 @@ public class Live {
 
         // Tres escalas persistentes y un recuerdo positivo que se atenúa cada minuto.
         void feel(Mind m){
-            boolean company=m.action.startsWith("En encuentro") || m.action.equals("En familia") ||
+            boolean company=(m.rhythm!=null && m.action.equals(m.rhythm.activity) && m.rhythm.company) || m.action.startsWith("En encuentro") || m.action.equals("En familia") ||
                             m.action.equals("En la cancha") || m.action.equals("Cuidando");
             boolean asleep=m.action.equals("Durmiendo");
             boolean alarm=m.reason.equals("Alerta urgente");
@@ -570,6 +601,8 @@ public class Live {
             else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
         }
         void decide(Mind m, Perception p){
+            m.rhythm=p.rhythm;
+            if(m.rhythm!=null && m.rhythm.snack)m.hunger=Math.max(0,m.hunger-15);
             m.travel=p.travel;
             if(m.travel!=null)m.travel.choose(m,p);
             m.storeBid=p.storeBid;
@@ -604,7 +637,7 @@ public class Live {
         long tick;
         double companyBias;
         double pressure,hunger=15,energy=80,connection=55;
-        boolean busOffer,board,bus;
+        boolean busOffer,board,bus,customSleep,asleep;
         boolean school,spontaneous,commuting,leavingSchool;
         double homeX,homeY;
         int patio;
@@ -655,7 +688,7 @@ public class Live {
             Resident r=(Resident)event.getData();
             m.resident=r;
             int t=r.minute;
-            boolean sleep=t<360||t>=(r.age<12?1200:1260);
+            boolean sleep=r.customSleep?r.asleep:t<360||t>=(r.age<12?1200:1260);
             boolean school=r.school&&r.age>=5&&r.age<18&&t>=420&&t<720;
             boolean meal=t>=360&&t<390||t>=780&&t<810||t>=1140&&t<1170;
             r.answer=null;
@@ -879,6 +912,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.rhythm=m.rhythm;
             p.travel=m.travel;
             p.storeBid=m.storeBid;
             p.repairBid=m.repairBid;
