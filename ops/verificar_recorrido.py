@@ -70,17 +70,27 @@ def verify():
         print(checks)
         assert all(checks.values()), checks
         assert page.is_checked("#invertTravel") and page.is_checked("#invertLook")
-        page.keyboard.down("s")
+        page.keyboard.down("w")
         page.wait_for_function("!document.querySelector('#contact').hidden")
         pos = page.locator("#worldCanvas").get_attribute("data-walk")
         print("Obstáculo", page.inner_text("#contact"), pos)
         assert float(pos.split(",")[1]) < -1.87
-        page.keyboard.up("s")
-        page.keyboard.down("w")
+        page.keyboard.up("w")
+        page.keyboard.down("s")
         page.wait_for_function(
             "Number(document.querySelector('#worldCanvas').dataset.walk.split(',')[1])< -2.15"
         )
-        page.keyboard.up("w")
+        page.keyboard.up("s")
+        for key, sign in (("a", -1), ("d", 1)):
+            x = float(
+                page.locator("#worldCanvas").get_attribute("data-walk").split(",")[0]
+            )
+            page.keyboard.down(key)
+            page.wait_for_function(
+                "([x,sign])=>sign*(Number(document.querySelector('#worldCanvas').dataset.walk.split(',')[0])-x)>.09",
+                arg=[x, sign],
+            )
+            page.keyboard.up(key)
         page.click("#worldCanvas", position={"x": 460, "y": 370})
         page.keyboard.press("Space")
         page.evaluate("document.exitPointerLock()")

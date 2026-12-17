@@ -25,11 +25,31 @@ public class Live {
         boolean alert, dry, urgent;
     }
     record Choice(int first,int second,double temperature,double pSecond,double draw,boolean switched){}
+    static class RealtyBid {
+        String kind, choice;
+        int cost, lot;
+        double risk, ambition, score;
+        void choose(double cash,double stress) {
+            double free=Math.floor(cash*100+1e-7)-500;
+            score=.55*ambition+.45*risk-.002*stress;
+            if (stress>=85 || cost<=0) return;
+            switch(kind) {
+                case "invest" -> { if (free>=cost*2 && score>=.55) choice="invest"; }
+                case "build" -> { if (free>=cost && score>=.35) choice="build"; }
+                case "residence" -> {
+                    if (free>=cost*1.25) choice="buy";
+                    else if (free>=Math.ceil(cost*.25) && risk>=.38) choice="mortgage";
+                    else if (free>=cost) choice="buy";
+                }
+            }
+        }
+    }
     static class Quote {
         int offer, ask;
         double distance;
     }
     static class Mind extends StateBESA {
+        RealtyBid realtyBid;
         Quote quote;
         transient Resident resident;
         transient Care request;
@@ -73,6 +93,7 @@ public class Live {
         String effect = "";
     }
     static class Perception extends DataBESA {
+        RealtyBid realtyBid;
         Quote quote;
         Ebdi.Agenda agenda;
         BitSet candidates;
@@ -452,6 +473,8 @@ public class Live {
             else {m.emotion="Calma";m.trigger=asleep?"Descanso nocturno":"Rutina cotidiana";}
         }
         void decide(Mind m, Perception p){
+            m.realtyBid=p.realtyBid;
+            if(m.realtyBid!=null && !p.absent)m.realtyBid.choose(p.cash,m.stress);
             m.quote=p.quote;
             if (m.quote!=null && !p.absent && m.energy>=18 && m.stress<85) {
                 int travel=(int)Math.ceil(m.quote.distance/5);
@@ -750,6 +773,7 @@ public class Live {
             p.limited=w.limited;p.personal=w.personal;
             p.friction=m.friction;p.curiosity=m.curiosity;p.duty=m.duty;p.resilience=m.resilience;
             p.helpHome=m.helpHome;p.helpX=m.helpX;p.helpY=m.helpY;
+            p.realtyBid=m.realtyBid;
             p.quote=m.quote;
             p.agenda=w.agendas==null?null:w.agendas.get(m.uid);
             p.assignment=m.assignment;p.destX=m.destX;p.destY=m.destY;

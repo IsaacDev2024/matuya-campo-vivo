@@ -106,7 +106,7 @@ function life(){
  panel('Hogar H'+h.id+' · '+esc(h.sector),'<p>Vivienda '+(h.condition==null?'—':meter(h.condition))+' · Agua '+(h.water==null?'—':h.water?'sí':'no')+' · Electricidad '+(h.power==null?'—':h.power?'sí':'no')+'</p><p>'+num(h.cash)+' UM · Cuidado '+num(h.care)+' / '+num(h.target)+' min</p>'+table(['Persona','Edad','Actividad'],h.members.map(r=>[jump(r.uid),r.age,esc(r.action)]))+
  (h.wearTotal!=null?'<h3>Conservación del inmueble</h3><p>Daño pendiente '+num(h.condition==null?null:100-h.condition)+' · deterioro acumulado '+num(h.wearTotal)+' · restaurado '+num(h.restored)+' puntos · valor estimado '+num(h.valuation)+' UM'+(h.unfinished?' · En construcción':'')+'</p>':'')+
  '<h3>Relaciones</h3>'+table(['Contacto','Días','Intensidad'],peers.map(([u,x])=>[jump(u),x.days,num(x.strength)])))+
- schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
+ propertyPanel(true)+schedulePanel(true)+familyWork(state.housing?.family)+personalGoals(s,state.cognition)+learningPanel(true)+
  panel('Plan personal',plan+(project?.selection?details('Sorteo semanal',project.selection):'')+'<p class="sub">El plan orienta la semana. Emergencias, cuidados y obligaciones pueden desplazarlo.</p>')+
  panel('Memoria de vida',(s.episodes||[]).slice(0,8).map(r=>'<p>Día '+r.day+' · '+esc(r.text)+'</p>').join('')+details('Hitos registrados ('+milestones.length+')',milestones))+
  panel('Decisiones del día · '+timeline.length,'<p class="sub">De más reciente a más antigua. Abre cada registro para ver la evidencia disponible. Los familiares tienen registros de cambios de actividad.</p>'+(diary||'Sin cambios registrados hasta este momento.'),true)+
@@ -136,6 +136,26 @@ function schedulePanel(personal=false){
   '<p>Se negocia a las 18:01 para la mañana siguiente. Cada encargo requiere diez minutos efectivos en destino.</p>'+
   (rows.length?'<div style="overflow:auto;max-height:360px">'+table(['Día','Horario','Hogar','Trabajador','Oferta','Solicitado','Min','Estado','Motivo'],rows.map(s=>[s.day,time(s.start)+'–'+time(s.end),'H'+s.home,jump(s.uid),money(s.offer),s.price?money(s.price):'—',s.minutes,esc(s.status),esc(s.reason)]))+'</div>':'Sin encargos en este corte.'),true)
 }
+function propertyPanel(personal=false){
+ const m=state.propertyMarket
+ if(!m?.rows.length)return ''
+ const home=state.family.id,uid=state.person.uid
+ const rows=personal?m.rows.filter(r=>r.home===home||r.owner===uid):m.rows
+ const events=personal?m.events.filter(e=>e.home===home||e.uid===uid||e.other===uid):m.events
+ const n=key=>rows.filter(r=>r.tenure===key).length
+ const label=r=>r.home?'H'+r.home:'Solar '+(r.lot+1)
+ const list=table(['Inmueble','Ocupación','Titular','Avalúo','Canon diario','Arriendo pendiente','Capital hipotecario','Cuota vencida e interés','Autoconstrucción'],
+  rows.map(r=>[label(r),esc(r.tenure),jump(r.owner),money(r.price),r.rent?money(r.rent):'—',r.arrears?money(r.arrears):'—',r.loan.principal?money(r.loan.principal):'—',r.loan.principal?money(r.loan.due+r.loan.interest):'—',r.build?r.build.minutes+' / '+r.build.target+' min':'—']))
+ const d=personal&&m.decision
+ const actions={buy:'Comprar de contado',mortgage:'Solicitar hipoteca',build:'Autoconstruir',invest:'Ofertar por vivienda libre'}
+ const decision=d?'<h3>Última decisión de vivienda · día '+d.day+'</h3><p>'+esc(actions[d.choice]||'Aplazar')+' · importe '+money(d.cost)+' · efectivo '+num(d.cash)+' UM · tolerancia al riesgo '+num(d.risk)+' · aspiración '+num(d.ambition)+'</p><p class="sub">La elección muestra la intención. Consulta los movimientos para confirmar el resultado.</p>':''
+ return panel(personal?'Vivienda y patrimonio':'Mercado inmobiliario',
+  (m.enabled?'':'<p>Mercado en pausa.</p>')+
+  (personal?'':stats([['Propias',n('Propia')],['En arriendo',n('Arriendo')],['Libres',n('Libre')],['Hipotecas activas',rows.filter(r=>r.loan.principal).length],['En autoconstrucción',rows.filter(r=>r.build).length]]))+
+  decision+'<div style="overflow:auto;max-height:360px">'+list+'</div>'+
+  (events.length?'<details '+(personal?'open':'')+'><summary>Movimientos recientes · '+events.length+'</summary><div style="max-height:320px;overflow:auto">'+table(['Día','Inmueble','Operación','Persona','Contraparte','Importe'],events.map(e=>[e.day,label(e),esc(e.kind),jump(e.uid),e.other?jump(e.other):'—',money(e.amount)]))+'</div></details>':'')+
+  '<p class="sub">El avalúo depende de la ubicación, el estado y los servicios. Las operaciones usan unidades monetarias simuladas. La hipoteca indica el precio de venta y la cuota indica el pago efectivo.</p>',true)
+}
 function realEstate(v){
  const b=state.buildings,t=v.tasks?.['Construcción']
  if(!b)return ''
@@ -158,7 +178,7 @@ function work(){
  const {territory:v,municipal:m,openings}=state
  const contracts=Object.entries(v.contracts||{})
  return stats([['Contratos',contracts.length],['Vacantes',openings.length],['Pagado hoy',num(v.paid)+' UM'],['Por pagar',num(Object.values(v.due||{}).reduce((a,b)=>a+b,0)/100)+' UM'],['Pensiones',num(v.pension)+' UM'],['Recaudo',num(v.taxes)+' UM']])+
- '<div class="grid">'+realEstate(v)+schedulePanel()+worksOverview()+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
+ '<div class="grid">'+realEstate(v)+propertyPanel()+schedulePanel()+worksOverview()+panel('Contratos de servicio',table(['Oficio','Titular','Hasta día','UM / hora','Min hoy','En servicio','Postulantes'],contracts.map(([job,c])=>[esc(job),jump(c.uid),c.until,num(.6*c.rate),v.shifts[job]||0,v.working[job]?'Sí':'—',c.applicants]))+
  '<p class="sub">Vacantes · '+(openings.map(esc).join(', ')||'Ninguna')+'</p>',true)+
  panel('Puestos municipales',table(['Servicio','Turno','Presente'],Object.entries(m.staff||{}).map(([j,u])=>[esc(j),jump(u),m.working[j]?'Sí':'—'])))+
  panel('Actividad laboral y etapas',bars(state.roles))+

@@ -39,6 +39,10 @@ def build(w, c):
         raise ValueError("Hogar inválido")
     h = w["homes"][n - 1]
     members = [a for a in w["farmers"] if a["home"] == n]
+    if h.get("buildPlan") or h.get("unfinished"):
+        raise ValueError("Hay una obra en curso")
+    if "deed" in h and not any(a["uid"]==h["deed"]["owner"] for a in members):
+        raise ValueError("Se requiere un titular residente")
     if h["level"] >= 2 or wallet(members) < 25:
         raise ValueError("Se requiere una vivienda básica y 25 UM")
     pay(members, 25)

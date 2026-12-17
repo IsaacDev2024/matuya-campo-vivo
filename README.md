@@ -7,6 +7,8 @@
 [Planes de vivienda · presupuesto, materiales y contratación](campo/OBRAS_FAMILIARES.md)
 
 [Agenda de jornales · construcción, desgaste y patrimonio](campo/AGENDA_Y_VIVIENDA.md)
+[Mercado de vivienda · escrituras, arriendo, hipotecas y autoconstrucción](campo/MERCADO_VIVIENDA.md)
+
 
 [Motor BESA y rendimiento](campo/MOTOR.md) · [Diseño de aprendizaje individual y colectivo](campo/APRENDIZAJE.md)
 

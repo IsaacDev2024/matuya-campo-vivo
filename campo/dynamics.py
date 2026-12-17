@@ -5,7 +5,7 @@ import json
 from itertools import accumulate
 from statistics import median
 from . import community, families, land, perception, rural, trading
-from . import lifecourse, inmuebles
+from . import lifecourse, inmuebles, vivienda
 from .evidence import event, profile, stream
 
 ECV = json.loads(Path(__file__).with_name("ecv.json").read_text())
@@ -242,6 +242,7 @@ def death(w, a):
     due=w.get("village",{}).get("due",{})
     if a["uid"] in due:
         due[heir["uid"]] = due.get(heir["uid"],0)+due.pop(a["uid"])
+    vivienda.inherit(w,a["uid"],heir["uid"])
     w["farmers"].remove(a)
     w["life"]["people"].pop(str(u), None)
     d["deaths"] += 1
@@ -309,6 +310,8 @@ def wedding(w, a, b):
     v = w.get("village",{})
     if v and w["lab"]["flags"].get("infrastructure"):
         inmuebles.occupy(v,d["weddings"],h)
+        if h.get("unfinished") and not h.get("newUnit") and vivienda.enabled(w):
+            h["privateUntil"]=w["day"]+3
     w["homes"].append(h)
     for p, q in [(a, b), (b, a)]:
         d["origin"].setdefault(str(p["id"]), p["home"])
@@ -325,6 +328,8 @@ def wedding(w, a, b):
         home=n,
     )
     refresh(w)
+    if w["lab"].get("titlesInitialized"):
+        vivienda.register(w)
     return True
 
 
@@ -560,6 +565,7 @@ def ledger(w):
             assets[people[z["owner"]]["home"]] += (
                 w["land"]["price"] + int(z["fenced"]) * w["land"]["fencePrice"]
             )
+    residential = vivienda.equity(w,{a["uid"]:a for a in people.values()}) if (w["lab"].get("titlesInitialized") or vivienda.enabled(w)) else None
     for h, x in rows:
         # Mantener comparable la serie de capital productivo y mejoras.
         improvements = 25 * (h["level"] - 1)
@@ -567,6 +573,8 @@ def ledger(w):
         housing = w["lab"].get("socialBook", {}).get("housing", {})
         funds = housing.get("plans", {}).get(str(h["id"]), {}).get("fund", 0)
         value = inmuebles.value(h) if w["lab"]["flags"].get("infrastructure") else improvements
+        if residential is not None:
+            value=residential[h["id"]]/100
         h["worth"] = (assets[h["id"]] + value + funds / 100
                       + x * max(1, len(h["members"]) + len(h["relatives"])))
     wealth = sorted(h["worth"] for h in w["homes"])

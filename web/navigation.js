@@ -175,7 +175,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
    const tilt=clamp(Math.acos(off.z/r)+b,controls.minPolarAngle,controls.maxPolarAngle)
    cam.position.set(Math.cos(angle)*Math.sin(tilt),Math.sin(angle)*Math.sin(tilt),Math.cos(tilt)).multiplyScalar(r).add(t)
  }
- function move(dx,dy,seconds,sign=travel){
+ function move(dx,dy,seconds,sign=mode==='walk'?1:travel){
    const cam=controls.object
    const f=cam.getWorldDirection(v());f.z=0;f.normalize()
    const velocity=mode==='walk'?(running?5.6:2.85):mode==='orbit'?Math.max(4,cam.position.distanceTo(t)*.6):18/plan.zoom

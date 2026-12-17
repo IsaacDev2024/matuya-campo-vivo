@@ -1,0 +1,4 @@
+{"tick": 477601, "day": 333, "minute": 1, "seed": 381, "counts": {}, "titles": 143, "occupancy": {"Propia": 141, "Libre": 2}, "work": 0, "bids": {}}
+{"tick": 477930, "day": 333, "minute": 330, "seed": 381, "counts": {"Materiales de autoconstrucci\u00f3n": 29, "Compraventa": 2}, "titles": 143, "occupancy": {"Propia": 141, "Libre": 2}, "work": 0, "bids": {"invest": 9, "skip": 22, "build": 29}}
+{"tick": 478500, "day": 333, "minute": 900, "seed": 381, "counts": {"Materiales de autoconstrucci\u00f3n": 29, "Compraventa": 2}, "titles": 143, "occupancy": {"Propia": 141, "Libre": 2}, "work": 0, "bids": {"invest": 9, "skip": 22, "build": 29}}
+{"tick": 478560, "day": 333, "minute": 960, "seed": 381, "counts": {"Materiales de autoconstrucci\u00f3n": 29, "Compraventa": 2}, "titles": 143, "occupancy": {"Propia": 141, "Libre": 2}, "work": 572, "bids": {"invest": 9, "skip": 22, "build": 29}}

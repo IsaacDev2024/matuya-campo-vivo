@@ -89,9 +89,12 @@ class Dynamics(TestCase):
         w = self.w
         choices = [a for a in w["farmers"] if a["role"] == "Hija adulta"]
         a, b = choices[:2]
+        dy.vivienda.register(w)
+        w["lab"]["titlesInitialized"] = True
         self.assertTrue(dy.wedding(w, a, b))
         self.assertFalse(dy.wedding(w, a, b))
         h = w["homes"][-1]
+        self.assertIn(h["deed"]["owner"], (a["uid"], b["uid"], dy.vivienda.PUBLIC))
         dy.birth(w, h)
         self.assertEqual(h["target"], 300)
         self.assertEqual(len(h["members"]), 2)

@@ -42,6 +42,9 @@ def occupy(v, lot, h):
     task = v.get("tasks", {}).get("Construcción", {})
     if unit:
         v["vacant"].remove(unit)
+        h["newUnit"] = True
+        if "deed" in unit:
+            h["deed"] = unit["deed"]
         h.update(
             condition=unit["condition"],
             level=2,
@@ -51,6 +54,7 @@ def occupy(v, lot, h):
         sync(v)
     elif task.get("lot") == lot:
         task["occupant"] = h["id"]
+        h["newUnit"] = True
         h.update(
             condition=round(65 + 35 * task["work"] / 360, 2), lot=lot, unfinished=True
         )
@@ -78,7 +82,16 @@ def plan(w, sites, crowded):
     )
     if "Construcción" in v["tasks"]:
         return
-    shell = next((h for h in w["homes"] if h.get("unfinished")), None)
+    shell = next(
+        (
+            h
+            for h in w["homes"]
+            if h.get("unfinished")
+            and not h.get("buildPlan")
+            and (not h.get("privateUntil") or h["privateUntil"] <= w["day"])
+        ),
+        None,
+    )
     if shell:
         i = shell["lot"]
     elif len(vacant) < v["reserveTarget"]:
@@ -114,6 +127,9 @@ def deliver(w, task):
             )
         )
         sync(v)
+        if w.get("lab", {}).get("titlesInitialized"):
+            from . import vivienda
+            vivienda.register(w)
     v["built"] += 1
 
 
