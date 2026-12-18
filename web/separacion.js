@@ -50,6 +50,12 @@ export function separation(world){
      placed=free(x+ox*decay,y+oy*decay)
      if(placed){p.x+=ox*decay;p.y+=oy*decay}
    }
+   // Evitar repetir la misma búsqueda sin salida en cada cuadro.
+   const stop=m.blockedReturn
+   if(!placed&&stop&&stop.x===x&&stop.y===y&&stop.px===px&&stop.py===py&&
+      stop.revision===world.revision&&clear(px,py)){
+     placed=true;p.x=px;p.y=py
+   }
    if(!placed){
      const dx=x-px,dy=y-py,distance=Math.hypot(dx,dy)
      // trace borra drawX si se interrumpe la trayectoria. Un cuadro lento
@@ -90,6 +96,50 @@ export function separation(world){
        }
      }
      if(!placed&&alternative){p.x=alternative[0];p.y=alternative[1]}
+     else if(!placed&&valid&&(!clear(x,y)||world.crossing(px,py,x,y))){
+       // Al ceder el paso se pudo perder el giro. Buscarlo de nuevo desde
+       // el lado visible, sin desplazar a nadie a través de la pared.
+       let sx=dx,sy=dy
+       if(world.crossing(px,py,x,y)){
+         const path=[[0,px,py]]
+         if(m.packet?.space?.append(path,[1,x,y])){
+           sx=path[1][1]-px;sy=path[1][2]-py
+         }else if(clear(px,py)){
+           if(m.packet?.space)m.blockedReturn={x,y,px,py,revision:world.revision}
+           sx=sy=0
+         }
+       }
+       const span=Math.hypot(sx,sy)||1
+       sx/=span;sy/=span
+       fallback:for(const jump of [Math.min(span,.48),.27,.12,0]){
+         for(const [c,s] of offsets){
+           const u=px+(sx*c-sy*s)*jump,v=py+(sy*c+sx*s)*jump
+           if(!clear(u,v)||world.crossing(px,py,u,v))continue
+           p.x=u;p.y=v
+           break fallback
+         }
+       }
+     }
+   }
+   // Recuperar la ruta en varios cuadros tras ceder el paso. El límite
+   // se aplica a la corrección lateral, respetando el avance de la ruta.
+   if(dt>0&&m.drawX!=null&&previous>.003){
+     const dx=p.x-px,dy=p.y-py
+     const reach=Math.max(.12,dt*.011,Math.hypot(vx,vy)+dt*.005)
+     if(dx*dx+dy*dy>reach*reach){
+       const span=Math.hypot(dx,dy),limit=Math.min(1.85,previous+.1)**2
+       const ux=dx/span,uy=dy/span
+       shorten:for(let k=0;k<4;k++){
+         const d=reach+(span-reach)*k/4
+         for(let i=0;i<=6;i++){
+           const [c,s]=offsets[i]
+           const u=px+(ux*c-uy*s)*d,v=py+(uy*c+ux*s)*d
+           if((u-x)**2+(v-y)**2>limit||!clear(u,v)||world.crossing(px,py,u,v))continue
+           p.x=u;p.y=v
+           break shorten
+         }
+       }
+     }
    }
    m.vx=p.x-px;m.vy=p.y-py
    m.shiftX=p.x-x;m.shiftY=p.y-y

@@ -34,7 +34,13 @@ def physics_checks(page):
       const clearSight=!f.hit(3,4,0,null,subject)&&f.hit(3,4,0,null,{})==='R4'
       const eye=new Vector3(3,2.45,1.03),dir=new Vector3(0,1.55,-.7).normalize()
       const neighbor={position:new Vector3(3.4,3.5,0),scale:{x:1,z:1},visible:true}
-      const aim=pointedPerson(eye,dir,[neighbor,subject])===subject
+      const aim=pointedPerson(eye,dir,[neighbor,subject])===subject&&
+        pointedPerson(eye,dir,[neighbor,subject],f)===subject
+      const partition=collisionWorld(62)
+      partition.piece('Mostrador',3,3.2,1,.04,0,.72)
+      const visibleHead=pointedPerson(eye,dir,[subject],partition)===subject
+      partition.piece('Fachada',3,3.2,1,.04,0,2)
+      const hidden=pointedPerson(eye,dir,[subject],partition)===null
       p.x=3;p.y=3
       const person=f.move(p,0,3,0)==='R4'&&p.y<3.61
       f.people([])
@@ -72,7 +78,7 @@ def physics_checks(page):
       const stopped=f.hit(8,6.5,0)==="Mototaxi"&&!f.hit(6,6.5,0)
       fleet.update({});fleet.frame(16)
       const gone=!f.hit(8,6.5,0)&&!f.hit(7,4,0)&&!f.hit(11,6.5,0)
-      return {aim,clearSight,stopped,busTurn,taxi,publicBus,parked,gone,schoolBus,busGone,truck,unloaded,cleared,gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
+      return {aim,visibleHead,hidden,clearSight,stopped,busTurn,taxi,publicBus,parked,gone,schoolBus,busGone,truck,unloaded,cleared,gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
     }""")
 
 

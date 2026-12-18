@@ -214,6 +214,46 @@ test('tras apartarse de otra persona, un cuadro lento conserva el lado accesible
  assert.equal(m.drawY,-.4)
 })
 
+test('una persona que cedió el paso recupera un giro lejano sin atravesar el muro',()=>{
+ const w=collisionWorld(),s=separation(w)
+ w.piece('Pared',0,0,.12,2.3,0,1)
+ const m=actor('C1',1.7,0)
+ m.packet={space:walkingSpace(w)}
+ m.drawX=-1.15;m.drawY=0;m.shiftX=-.2;m.shiftY=0
+ for(let i=0;i<100;i++){
+   const from=[m.drawX,m.drawY]
+   m.root.position.set(1.7,0)
+   s.begin();s.place(m,16)
+   assert.equal(w.crossing(...from,m.drawX,m.drawY),'')
+   assert.ok(Math.hypot(m.drawX-from[0],m.drawY-from[1])<=.481)
+ }
+ assert.equal(m.drawX,1.7)
+ assert.equal(m.drawY,0)
+})
+
+test('ante una barrera sin salida, espera y reintenta solo al cambiar el entorno',()=>{
+ const w=collisionWorld(),s=separation(w),space=walkingSpace(w)
+ const wall={name:'Muro',x:0,y:0,a:.12,b:30,top:1}
+ w.displays([wall])
+ const m=actor('C1',1.7,0)
+ let searches=0
+ m.packet={space:{append(...args){searches++;return space.append(...args)}}}
+ m.drawX=-1.15;m.drawY=0;m.shiftX=-.2;m.shiftY=0
+ function step(){
+   m.root.position.set(1.7,0)
+   s.begin();s.place(m,16)
+ }
+ for(let i=0;i<10;i++)step()
+ assert.equal(searches,1)
+ assert.equal(m.drawX,-1.15)
+ assert.equal(m.drawY,0)
+ w.displays([{...wall,b:2.3}])
+ for(let i=0;i<100;i++)step()
+ assert.ok(searches>1)
+ assert.equal(m.drawX,1.7)
+ assert.equal(m.drawY,0)
+})
+
 test('un vehículo se aparta y el peatón vuelve a su posición sin invadir la pared',()=>{
  const w=collisionWorld(),s=separation(w)
  w.piece('Fachada',0,1.3,3,.3,0,2)

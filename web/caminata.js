@@ -20,7 +20,7 @@ export function pointedPerson(eye,dir,roots,physics){
    // Si el cuerpo queda detrás de un objeto bajo, intentar con la cabeza.
    // Una persona al otro lado de una fachada no debe capturar la tecla E.
    delta.copy(root.position);delta.z+=.55*root.scale.z
-   if(physics.occluded(eye,delta)){
+   if(physics?.occluded(eye,delta)){
      delta.z+=.31*root.scale.z
      if(physics.occluded(eye,delta))continue
    }
