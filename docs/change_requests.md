@@ -43,19 +43,19 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
   - la capacidad laboral reducida del caso grave se aproxima con un tope de energía de 50.
 - **Filas:** AX5, AX9.
 - **Opciones:** incluirlos en la etapa 2 junto con las señales de lugar (AX6), o recortarlos del alcance.
-- **Decisión:** Reputación, relato (C4) y memoria de lugar (C5) entran en la etapa 2, porque las señales de lugar se construyen con relatos y reportes. Las llamadas de menores y mayores quedan para después. D, 18 de diciembre de 2026.
+- **Decisión:** Reputación (C2: +0,02 por auxilio), relato (C4) y memoria de lugar (C5: el lugar se recuerda 90 días y las rutas evitan un radio de 1,5 unidades, con costo ×4) quedaron implementados en las etapas 2a y 2b. Entraron en la etapa 2, porque las señales de lugar se construyen con relatos y reportes. Las llamadas de menores y mayores quedan para después. D, 18 de diciembre de 2026.
 
 ## CR-6 (abierta en fase 4, dueña: fase 3) · Aprobación de peticiones sin asamblea
 - **Evidencia:** la especificación (8.2) pide que la junta convoque y vote con quórum. En la etapa 2a una petición queda aprobada al reunir 5 hogares firmantes.
 - **Filas:** AX6.
 - **Opciones:** (a) etapa 2b: asamblea con los adultos de los hogares firmantes, que deciden asistir y votar en BESA, con el quórum de 12 de la junta del agua; (b) mantener las firmas como aprobación.
-- **Decisión:** TBD (propuesta: a).
+- **Decisión:** (a) asamblea con todos los adultos del registro laboral. Cada uno decide asistir y votar en la guarda `Deliberate`. Quórum de 12 y aprobación por mayoría. Implementado en la etapa 2b (D, 18 de diciembre de 2026). Reglas: asistir si `0,4·afectado + 0,3·civismo + 0,2·confianza + 0,3·saliencia − 0,2·distancia ± 0,1 > 0,45`; votar sí si está afectado, si su saliencia supera 0,2 o si su civismo supera 0,6.
 
 ## CR-7 (abierta en fase 4, dueña: fase 3) · Capacidades de la partida de salud
 - **Evidencia:** la sección 8.4 lista horas de personal, citas y capacitación en primeros auxilios.
 - **Filas:** AX7.
 - **Implementación:** con más de 20 UM en la partida de salud, se pagan hasta 3 citas adicionales diarias a 1 UM cada una (D). La nómina del personal médico se paga de la partida de salud. La capacitación queda para la etapa 2b.
-- **Decisión:** TBD.
+- **Decisión:** Capacitación implementada en la etapa 2b (D, 18 de diciembre de 2026). En cada reparto, si la partida de salud tiene al menos 10 UM y hay personal médico, se ofrece un curso de 10 cupos. Cada adulto decide inscribirse en BESA (`0,3·saliencia de salud + 0,3·deber + 0,2·sociabilidad − 0,4·ocupado ± 0,1 > 0,35`). Los cupos se sortean entre los interesados. Cada curso suma 0,3 a `firstAid`, con tope de 0,8. Las 10 UM se pagan al personal que lo dicta. Las citas adicionales se mantienen como estaban.
 
 ## CR-8 (abierta en fase 4, dueña: fase 3) · Reglas de decisión cívica
 - **Evidencia:** la especificación fija pesos del voto y de la información del alcalde, pero no el umbral de candidatura, el mapeo del aprendizaje ni la regla del predial.
@@ -82,4 +82,4 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
   - El agotamiento del presupuesto existía antes del cambio. Los impuestos nuevos, con las tarifas D, recaudan cerca de un tercio de lo anterior. Se registra como señal, no se ajusta.
 - **Filas:** AX10.
 - **Opciones:** (a) mantener las tarifas D y observar la respuesta del gobierno; (b) revisar la base de industria y comercio, que hoy solo incluye tiendas y empresas, no venues ni comercio de pueblo.py; (c) añadir transferencias nacionales (decisión 6 de la sección 12, aún abierta).
-- **Decisión:** TBD.
+- **Decisión:** (a) mantener las tarifas. Decidido por el modelador (M), 18 de diciembre de 2026.

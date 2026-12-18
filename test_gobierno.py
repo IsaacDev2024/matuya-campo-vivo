@@ -87,9 +87,32 @@ class Signals(TestCase):
         self.case(w, False, ["C1", "C2", "C3", "C4"])
         self.assertFalse(g.state(w)["petitions"])
         self.case(w, False, ["C5"])
-        topics = {p["topic"] for p in g.state(w)["petitions"]}
+        self.assertFalse(g.state(w)["petitions"])  # firmar no aprueba: convoca asamblea
+        topics = {c["topic"] for c in g.state(w)["assemblies"]}
         self.assertIn("vías:Vía norte", topics)
         self.assertIn("salud:puesto", topics)
+
+    def assembly(self, attend, yes):
+        w = world()
+        g.state(w)["assemblies"] = [dict(topic="vías:Vía norte", item="vías", day=30, homes=["1"])]
+
+        class Bridge:
+            def exchange(self, data):
+                out = []
+                for i, t in enumerate(data["civic"]):
+                    out.append(dict(t, run=i < attend, vote="sí" if i < yes else "no"))
+                return out
+
+        w["farmers"] = [dict(uid=f"C{i}", id=i, home=1, cash=1, age=30, x=0, y=0) for i in range(1, 20)]
+        g.assemblies(w, Bridge())
+        return g.state(w)
+
+    def test_assembly_quorum_and_vote(self):
+        self.assertEqual(self.assembly(11, 11)["decided"][0]["result"], "sin quórum")
+        self.assertEqual(self.assembly(12, 5)["decided"][0]["result"], "rechazada")
+        approved = self.assembly(12, 7)
+        self.assertEqual(approved["decided"][0]["result"], "aprobada")
+        self.assertEqual(approved["petitions"][0]["item"], "vías")
 
     def test_story_travels_by_ties_only(self):
         w = world()

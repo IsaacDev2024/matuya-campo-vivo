@@ -61,7 +61,7 @@ final class Paths {
                 int b=a+dx+N*dy;
                 if(cost[b]==0||cost[a+dx]==0||cost[a+N*dy]==0)continue;
                 if(bypass>=0&&(occupied(b)||occupied(a+dx)||occupied(a+N*dy)))continue;
-                int g=u.g+cost[b]*(dx*dy==0?10:14);
+                int g=u.g+cost[b]*(dx*dy==0?10:14)*(feared(b)?4:1);
                 if(stamp[b]==id&&best[b]<=g)continue;
                 best[b]=g;prev[b]=a;stamp[b]=id;
                 int ax=Math.abs(b%N-end%N),ay=Math.abs(b/N-end/N);
@@ -168,6 +168,15 @@ final class Paths {
         }
         return null;
     }
+    // C5: lugares de accidentes recordados por quien planifica (x, y, radio). Se evitan si hay alternativa.
+    double[] danger;
+    boolean feared(int cell){
+        if(danger==null)return false;
+        double cx=x(cell),cy=y(cell);
+        for(int i=0;i+2<danger.length;i+=3)
+            if(Math.hypot(cx-danger[i],cy-danger[i+1])<=danger[i+2])return true;
+        return false;
+    }
     static class Route { Paths graph; int end,step; int[] nodes; }
     Route plan(int start,int end){
         Route r=new Route();r.graph=this;r.end=end;r.nodes=path(start,end);
@@ -182,7 +191,10 @@ final class Paths {
             place(m,start);m.route=null;
         }
         Route r=m.route;
-        if(r==null||r.graph!=this||r.end!=end)m.route=r=plan(start,end);
+        if(r==null||r.graph!=this||r.end!=end){
+            danger=m.avoid;
+            try{m.route=r=plan(start,end);}finally{danger=null;}
+        }
         if(r.nodes==null){m.stranded=true;return true;}
         if(r.step==r.nodes.length){
             m.x=x(end);m.y=y(end);

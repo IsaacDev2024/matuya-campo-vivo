@@ -21,6 +21,11 @@ ARREARS = 0.01  # interés de mora mensual (D)
 SLOT_COST = 1.0  # UM por cita adicional diaria pagada con la partida de salud (D)
 STORY_TIE = 0.3  # vínculo mínimo para contar lo ocurrido (C4, D)
 ARCHIVE_CYCLES = 6  # w_archive decae a cero en seis ciclos (D)
+QUORUM = 12  # quórum vigente de la junta (commons.py)
+COURSE_COST = 10.0  # UM por curso, pagados al personal médico que lo dicta (D)
+COURSE_SEATS = 10  # cupos por curso (D)
+TRAINING = 0.3  # aumento de firstAid por curso (sección 11.3, D)
+TRAINING_CAP = 0.8  # tope para no profesionales (sección 11.3, D)
 ROADS = {"Vía norte": 14.5, "Vía sur": -14.5}
 CONTRACT_ITEM = {
     "Medicina": "salud",
@@ -280,13 +285,16 @@ def petitions(w):
         for t, d in topics.items():
             if day - d <= WINDOW:
                 counts.setdefault(t, set()).add(home)
-    open_topics = {p["topic"] for p in g["petitions"] if p["day"] >= (g["termStart"] or 0)}
+    term = g["termStart"] or 0
+    open_topics = {p["topic"] for p in g["petitions"] if p["day"] >= term}
+    open_topics |= {p["topic"] for p in g.setdefault("assemblies", [])}
     for t, homes in sorted(counts.items()):
         if len(homes) >= N_PETITION and t not in open_topics:
-            g["petitions"].append(
-                dict(topic=t, item=t.split(":")[0], day=day, signatures=len(homes))
+            # CR-6: la junta convoca una asamblea para el día siguiente; allí se vota.
+            g["assemblies"].append(
+                dict(topic=t, item=t.split(":")[0], day=day + 1, homes=sorted(homes))
             )
-            event(w, "petición", f"{t} · {len(homes)} hogares firmantes")
+            event(w, "petición", f"{t} · {len(homes)} hogares firmantes · asamblea convocada")
 
 
 # ---- Información de cada persona (sin gran hermano) ----
@@ -297,8 +305,9 @@ def person(w, uid):
 
 
 def trust(w, uid):
-    t = w.get("tejido", {}).get("people", {}).get(uid, {})
-    return t.get("trust", 0.5)
+    """Confianza que el motor BESA ya usa: la reputación en el libro del pueblo."""
+    t = w["lab"].get("socialBook", {}).get("pueblo", {}).get("people", {}).get(uid, {})
+    return t.get("reputation", 0.5)
 
 
 def works(w, a):
@@ -604,6 +613,100 @@ def elect(w, bridge):
     )
 
 
+def assembly_tasks(w, a_case):
+    item = ITEMS.index(a_case["item"])
+    where = homes_of(w)
+    tasks = []
+    for a in w["farmers"]:
+        if a.get("absent") or a.get("age", 0) < MIN_AGE:
+            continue
+        sig = a.get("signals") or {}
+        tasks.append(
+            dict(
+                key=f"J-{a['uid']}-{a_case['topic']}",
+                uid=a["uid"],
+                kind="assembly",
+                affected=str(where.get(a["uid"])) in a_case["homes"],
+                salience=salience(w, a),
+                item=item,
+                civic=sig.get("civic", 0.5),
+                trust=trust(w, a["uid"]),
+                due=round(hypot(a["x"], a["y"]) / 30, 3),
+            )
+        )
+    return tasks
+
+
+def assemblies(w, bridge):
+    """Asambleas de la junta (sección 8.2): asistir y votar se decide en BESA; quórum 12."""
+    g = state(w)
+    for case in [c for c in g.get("assemblies", []) if c["day"] <= w["day"]]:
+        g["assemblies"].remove(case)
+        results = exchange(bridge, assembly_tasks(w, case), w)
+        present = [r for r in results if r.get("run")]
+        yes = sum(r.get("vote") == "sí" for r in present)
+        no = len(present) - yes
+        state_ = "sin quórum" if len(present) < QUORUM else "aprobada" if yes > no else "rechazada"
+        g.setdefault("decided", []).append(dict(case, present=len(present), yes=yes, no=no, result=state_))
+        if state_ == "aprobada":
+            g["petitions"].append(
+                dict(topic=case["topic"], item=case["item"], day=w["day"], signatures=len(case["homes"]))
+            )
+        event(w, "votación", f"Asamblea {case['topic']} · {len(present)} asistentes · {yes} sí · {no} no · {state_}")
+
+
+def course_tasks(w):
+    from .auxilio import medics
+
+    staff = medics(w)
+    tasks = []
+    for a in w["farmers"]:
+        if a.get("absent") or a.get("age", 0) < MIN_AGE or a["uid"] in staff:
+            continue
+        from .evidence import profile
+
+        p = profile(w, a)
+        tasks.append(
+            dict(
+                key=f"F-{a['uid']}-{w['day']}",
+                uid=a["uid"],
+                kind="course",
+                salience=salience(w, a),
+                item=ITEMS.index("salud"),
+                social=p.get("social", 0.5),
+                duty=p.get("duty", 0.5),
+                due=1.0 if a.get("careDuty") or a.get("assignment") else 0.0,
+            )
+        )
+    return tasks
+
+
+def course(w, bridge):
+    """Capacitación en primeros auxilios pagada con la partida de salud (CR-7)."""
+    from .auxilio import book as aid_book, medics
+
+    g = state(w)
+    staff = sorted(u for u in medics(w) if any(a["uid"] == u and not a.get("absent") for a in w["farmers"]))
+    if g["items"]["salud"] < COURSE_COST or not staff:
+        return
+    results = exchange(bridge, course_tasks(w), w)
+    willing = [r for r in results if r.get("run")]
+    if not willing:
+        return
+    rank = sorted(willing, key=lambda r: stream(w, "cupo", r["uid"], w["day"]).random())[:COURSE_SEATS]
+    trained = aid_book(w).setdefault("trained", {})
+    for r in rank:
+        trained[r["uid"]] = round(min(TRAINING_CAP, trained.get(r["uid"], 0) + TRAINING), 3)
+    charge(w, "salud", COURSE_COST)
+    w["society"]["state"]["budget"] -= COURSE_COST
+    fee = COURSE_COST / len(staff)
+    for a in w["farmers"]:
+        if a["uid"] in staff:
+            a["cash"] += fee
+            a["earnings"] = a.get("earnings", 0) + fee
+    event(w, "capacitación", f"Primeros auxilios · {len(rank)} de {len(willing)} interesados · {COURSE_COST:.0f} UM")
+
+
 def cycle(w, bridge):
     """Calendario institucional. Se llama una vez por paso después del paso BESA."""
     if not enabled(w) or not hasattr(bridge, "exchange") or w["minute"] != 840:
@@ -611,6 +714,7 @@ def cycle(w, bridge):
     g = state(w)
     if not w["society"]["state"].get("enabled"):
         return
+    assemblies(w, bridge)
     day = w["day"]
     if g["nextCycle"] is None:
         g["nextCycle"] = day
@@ -629,5 +733,6 @@ def cycle(w, bridge):
     if g["mayor"] and day >= g["nextCycle"]:
         result = exchange(bridge, [allocate_task(w)], w)[0]
         apply_allocation(w, result["shares"])
+        course(w, bridge)
         g["cycles"] += 1
         g["nextCycle"] = day + CYCLE

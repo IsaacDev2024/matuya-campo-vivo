@@ -192,6 +192,25 @@ class Levels(Base):
         self.assertFalse(self.s["alerts"])
         self.assertEqual(self.w["lab"]["people"]["1"]["ill"], self.w["day"] + 7)
 
+    def test_training_raises_first_aid_with_cap(self):
+        self.assertEqual(x.first_aid(30, "Z", False, set(), 0.3), 0.5)
+        self.assertEqual(x.first_aid(30, "Z", True, set(), 0.6), 0.8)
+        self.assertEqual(x.first_aid(30, "Z", False, {"Z"}, 0), 1)
+
+    def test_reputation_and_place_memory(self):
+        town = {u: dict(reputation=0.5) for u in self.by}
+        self.w["lab"]["socialBook"]["pueblo"] = dict(people=town)
+        r = self.crash("leve")
+        self.help(r, 6)
+        self.assertAlmostEqual(town["C2"]["reputation"], 0.52)
+        self.assertEqual(town["C3"]["reputation"], 0.5)
+        x.prepare(self.w, self.by, self.s)
+        self.assertEqual(self.by["C2"]["avoid"][:2], [r["x"], r["y"]])
+        self.assertNotIn("avoid", self.by["C3"])
+        self.w["day"] += x.MEMORY_DAYS + 1
+        x.prepare(self.w, self.by, self.s)
+        self.assertNotIn("avoid", self.by["C2"])
+
     def test_gratitude_only_for_helpers(self):
         r = self.crash("leve")
         self.help(r, 6)

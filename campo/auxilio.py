@@ -34,6 +34,9 @@ FIRST_AID_MINUTES = 5
 ATTENDED_ILL = {"moderado": 1, "grave": 7}  # días de enfermedad tras la atención (CR-2, D)
 STABILIZE_SKILL = 0.3
 P_UNCONSCIOUS = 0.3
+REPUTATION = 0.02  # C2 (D)
+MEMORY_DAYS = 90  # C5: días que se recuerda un lugar de accidente (D)
+AVOID_RADIUS = 1.5  # C5: unidades alrededor del lugar que se prefieren evitar (D)
 
 # AX9 · Comunicación (sección 11.1, D; "no todos tienen teléfono por ahora", M)
 PHONE_ADULT = 0.6
@@ -100,14 +103,17 @@ def phone(w, uid, age, cash_rank=0.5):
     return phones[uid]
 
 
-def first_aid(age, uid, health_home, staff):
+def first_aid(age, uid, health_home, staff, trained=0.0):
     if uid in staff:
         return 1
     if age >= 18:
-        return 0.6 if health_home else 0.2
-    if age >= 8:
-        return 0.3 if health_home else 0.05
-    return 0
+        base = 0.6 if health_home else 0.2
+    elif age >= 8:
+        base = 0.3 if health_home else 0.05
+    else:
+        return 0
+    # Capacitación pública (sección 11.3): suma hasta el tope de 0,8.
+    return round(max(base, min(0.8, base + trained)), 3)
 
 
 def severity(w, uid, kind):
@@ -297,6 +303,15 @@ def consequences(w, r):
         bonds.touch(hp, r["uid"], w["day"])
         remember(w, victim, "Recibió auxilio", h, 1)
         remember(w, hp, "Auxilió", r["uid"], 1)
+    town = w["lab"].get("socialBook", {}).get("pueblo", {}).get("people", {})
+    for h in r["helpers"]:
+        if h in town and h != r["uid"]:
+            # C2: quien auxilia gana reputación (D).
+            town[h]["reputation"] = round(min(1, town[h].get("reputation", 0.5) + REPUTATION), 4)
+    places = book(w).setdefault("places", {})
+    for u in r["known"]:
+        # C5: quien sufrió o vio el accidente recuerda el lugar (D).
+        places[u] = [*places.get(u, [])[-4:], [round(r["x"], 2), round(r["y"], 2), w["day"]]]
     for u in r["identified"]:
         if u in r["passed"] and u not in r["helpers"] and u in victim["links"]:
             link = victim["links"][u]
@@ -327,8 +342,17 @@ def prepare(w, by, s):
     """Antes del paso BESA: cierra casos y arma la percepción de cada persona."""
     b = book(w)
     people = w["lab"]["people"]
+    places = b.get("places", {})
     for a in by.values():
         a.pop("aid", None)
+        memory = [
+            v for x0, y0, d in places.get(a["uid"], []) if w["day"] - d <= MEMORY_DAYS
+            for v in (x0, y0, AVOID_RADIUS)
+        ]
+        if memory:
+            a["avoid"] = memory
+        else:
+            a.pop("avoid", None)
         p = people.get(str(a.get("id")))
         if p and p.get("injury", {}).get("until", 0) >= w["day"]:
             a["energy"] = min(a["energy"], 100 * p["injury"]["capacity"])
@@ -429,7 +453,7 @@ def prepare(w, by, s):
             helpersHere=here,
             medicComing=r["medic"] is not None,
             called=bool(r["notified"]),
-            firstAid=first_aid(x["age"], uid, x["home"] in health_homes, staff),
+            firstAid=first_aid(x["age"], uid, x["home"] in health_homes, staff, b.get("trained", {}).get(uid, 0)),
             phone=has_phone,
             signal=bool(signal),
             contacts=contacts,

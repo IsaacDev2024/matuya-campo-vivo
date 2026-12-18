@@ -139,7 +139,7 @@ matrix:
   data_source: D-VISION
   behaviour_or_protocol: Perception component rules P1-P4
   parameters: {SCALE_M_PER_U: "111 (modeller 2026-12-18; walking-speed source TBD)", R_NOTICE_M: "100 m (D, 50-200)", R_IDENTIFY_M: "20 m (D, 15-25)", LIGHT_FACTOR: "day 1, dusk 0.6, night 0.25 (D)", MISJUDGE_P: "0.2 (D)"}
-  implementation_units: [campo/auxilio.py: bystanders, prepare, light, judged; campo/humans.py: perceptions aid row]
+  implementation_units: "[campo/auxilio.py: bystanders, prepare, light, judged; campo/humans.py: perceptions aid row]"
   test: [test_auxilio.Perception]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-3]
@@ -150,10 +150,10 @@ matrix:
   data_source: D-PHONE
   behaviour_or_protocol: Communication channels (3.3) and B-Victim own means (5.4); no omniscient dispatch
   parameters: {R_SHOUT_M: "60 m outdoors, x0.5 indoors (D)", PHONE_OWNERSHIP: "adults 60%, 12-17 30%, under 12 0% (D; not everyone, M)", COVERAGE: "town 0.95, dispersed 0.6 (D)", ANSWER_P: "0.8/0.3/0.1 (D)", P_UNCONSCIOUS: "0.3 (D)", messenger_min_age: "8 (M)"}
-  implementation_units: [campo/auxilio.py: phone, COVERAGE, medics, bridge; campo/Live.java: React.aid victim branch, Ring]
+  implementation_units: "[campo/auxilio.py: phone, COVERAGE, medics, bridge; campo/Live.java: React.aid victim branch, Ring]"
   test: [test_auxilio.NoBigBrother.test_phones, test_auxilio.NoBigBrother.test_unanswered_call_changes_nothing]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
-  open_change_requests: [CR-5]
+  open_change_requests: []
   validation_evidence: TBD
 - row: AX2
   objective: [O-AUX]
@@ -161,7 +161,7 @@ matrix:
   data_source: D-SEVERITY
   behaviour_or_protocol: Severity draw and per-level effects (section 4)
   parameters: {P_SEVERITY: "0.75/0.20/0.05 (D); moto x1.5, rain x1.2 on moderate+severe", effects_per_level: "section 11.2 (D)", death: "excluded in this version"}
-  implementation_units: [campo/auxilio.py: severity, accident, outcome, close; campo/transito.py: incident]
+  implementation_units: "[campo/auxilio.py: severity, accident, outcome, close; campo/transito.py: incident]"
   test: [test_auxilio.Severity, test_auxilio.Levels]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-1, CR-2]
@@ -172,7 +172,7 @@ matrix:
   data_source: D-BYSTANDER
   behaviour_or_protocol: B-Witness disposition to help (section 5.2)
   parameters: {weights: TBD, theta_help: TBD, min_age: "8 simple help (M); 12 first aid minor; 18 stabilize moderate (D)", firstAid_initial: "section 11.3, higher if family is health-related (M+D)"}
-  implementation_units: [campo/Live.java: React.aid (B-Witness), Domestic aid block]
+  implementation_units: "[campo/Live.java: React.aid (B-Witness), Domestic aid block]"
   test: [test_auxilio.Agents.test_witness_and_protocol]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-4]
@@ -183,7 +183,7 @@ matrix:
   data_source: modeller decision 2026-12-18
   behaviour_or_protocol: Protocol P-Aid (section 6) with central backup
   parameters: {R_CONTACT: TBD, max_calls: TBD, central_backup: "none (no Big Brother, modeller 2026-12-18)"}
-  implementation_units: [campo/Live.java: Call, Ring, calls; campo/auxilio.py: settle, bridge]
+  implementation_units: "[campo/Live.java: Call, Ring, calls; campo/auxilio.py: settle, bridge]"
   test: [test_auxilio.NoBigBrother, test_auxilio.Levels, test_auxilio.Agents]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-1, CR-2]
@@ -194,10 +194,10 @@ matrix:
   data_source: TBD
   behaviour_or_protocol: Consequences C1-C5 (gratitude, reputation, story, place memory)
   parameters: {gratitude: TBD, reputation: TBD, story_expiry: TBD}
-  implementation_units: [campo/auxilio.py: consequences]
-  test: [test_auxilio.Levels.test_gratitude_only_for_helpers]
+  implementation_units: "[campo/auxilio.py: consequences, prepare avoid; campo/gobierno.py: accident_closed stories; campo/Paths.java: feared, danger; campo/Live.java: Mind.avoid]"
+  test: [test_auxilio.Levels.test_gratitude_only_for_helpers, test_auxilio.Levels.test_reputation_and_place_memory, test_gobierno.Signals.test_story_travels_by_ties_only]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
-  open_change_requests: [CR-5]
+  open_change_requests: []
   validation_evidence: TBD
 - row: AX6
   objective: [O-AUX]
@@ -205,10 +205,10 @@ matrix:
   data_source: modeller decision 2026-12-18
   behaviour_or_protocol: Place signals S1-S2 and generalized petition (8.1, 8.2)
   parameters: {window_days: "365, one term (D)", N_PETITION: "5 households (D, 3-10)"}
-  implementation_units: [campo/gobierno.py: accident_closed, segment, petitions; campo/auxilio.py: close]
-  test: [test_gobierno.Signals]
+  implementation_units: "[campo/gobierno.py: accident_closed, segment, petitions, assembly_tasks, assemblies; campo/auxilio.py: close; campo/Live.java: Deliberate assembly]"
+  test: [test_gobierno.Signals, test_gobierno.Signals.test_assembly_quorum_and_vote]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
-  open_change_requests: [CR-5, CR-6]
+  open_change_requests: []
   validation_evidence: TBD
 - row: AX7
   objective: [O-AUX]
@@ -216,10 +216,10 @@ matrix:
   data_source: TBD
   behaviour_or_protocol: Budget by item, capacities and institutional learning (8.3-8.5)
   parameters: {item_weights: "w_own 0.4, w_told 0.3, w_report 0.3 (D)", alpha: "0.2 (D)", governor: "elected BESA mayor (modeller 2026-12-18)"}
-  implementation_units: [campo/gobierno.py: can, available, charge, apply_allocation, roads_capacity, slots, learn, indicators; hooks in oficios, society, commons, families, municipal, territorio, circuito, vivienda, community]
-  test: [test_gobierno.Items, test_gobierno.Learning, test_gobierno.Signals.test_road_priority_from_reports]
+  implementation_units: "[campo/gobierno.py: can, available, charge, apply_allocation, roads_capacity, slots, learn, indicators; hooks in oficios, society, commons, families, municipal, territorio, circuito, vivienda, community; course, course_tasks; campo/auxilio.py: first_aid trained]"
+  test: [test_gobierno.Items, test_gobierno.Learning, test_gobierno.Signals.test_road_priority_from_reports, test_auxilio.Levels.test_training_raises_first_aid_with_cap]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
-  open_change_requests: [CR-7, CR-8]
+  open_change_requests: [CR-8]
   validation_evidence: TBD
 - row: AX8
   objective: [O-AUX]
@@ -227,7 +227,7 @@ matrix:
   data_source: modeller decision 2026-12-18 (elected BESA mayor); existing leader election (initiatives.py:85)
   behaviour_or_protocol: B-Candidate, B-Vote, B-Mayor (section 8.6)
   parameters: {TERM_DAYS: "365 (M)", reelection: "no consecutive (D)", min_candidate_age: "18 (D)", vote_weights: "agenda 0.4, tie 0.25, community 0.15, retrospective 0.2 (D)", w_archive: "0.5 decaying to 0 in 6 cycles (D)", successor_inherits: "no direct transfer; archive, conversation, experience (M)"}
-  implementation_units: [campo/gobierno.py: candidacy_tasks, vote_tasks, allocate_task, elect, handover, cycle; campo/Live.java: Civic, Deliberate, civicBatch]
+  implementation_units: "[campo/gobierno.py: candidacy_tasks, vote_tasks, allocate_task, elect, handover, cycle; campo/Live.java: Civic, Deliberate, civicBatch]"
   test: [test_gobierno.Agents, test_gobierno.Learning]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-8]
@@ -238,7 +238,7 @@ matrix:
   data_source: modeller decision 2026-12-18 (taxes on entities; yearly on peasants; not all can pay)
   behaviour_or_protocol: Industry-and-commerce tax every 28 days; yearly property tax; B-PayTax with arrears
   parameters: {ica: "5 per mil of gross income (D; ref 2-10 per mil, to verify)", predial: "8 per mil of title value, yearly (D; ref 5-16 per mil, to verify)", arrears_interest: "1% monthly (D)", replaces: "daily wealth tax (oficios.py) and 5% sales tax (society.py)"}
-  implementation_units: [campo/gobierno.py: gross, collect_ica, appraisal, predial_tasks, apply_tax, arrears; campo/Live.java: Deliberate tax]
+  implementation_units: "[campo/gobierno.py: gross, collect_ica, appraisal, predial_tasks, apply_tax, arrears; campo/Live.java: Deliberate tax]"
   test: [test_gobierno.Taxes, test_gobierno.Agents]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-8, CR-9]

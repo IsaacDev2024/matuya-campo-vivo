@@ -137,6 +137,7 @@ public class Live {
         transient Resident resident;
         transient Care request;
         Aid aid;
+        double[] avoid;
         String uid;
         boolean invest; double budget, cash; int proposal=-1;
         int district, id, goal = -1, visits, progress, focus = -1, revision;
@@ -958,6 +959,7 @@ public class Live {
         String key,uid,kind,vote;
         long seed;
         double social,duty,civic,trust,cash,reserve,due,works,pay;
+        boolean affected; int item;
         double[] salience,own,told,report,petitions,estimate,floor,shares;
         int[] agenda;
         Option[] options;
@@ -1011,6 +1013,15 @@ public class Live {
                     double capacity=Math.max(0,c.cash-c.reserve);
                     double will=.5*c.civic+.3*c.trust+.2*c.works;
                     c.pay=capacity>=c.due && will>=.4 ? c.due : will>=.25 ? Math.min(capacity,c.due*will) : 0;
+                }
+                case "assembly" -> {
+                    // Asistir: afectación, civismo, confianza y saliencia, menos la distancia a la plaza.
+                    double s=c.salience[c.item];
+                    c.run=.4*(c.affected?1:0)+.3*c.civic+.2*c.trust+.3*s-.2*c.due+jitter(c,.1)>.45;
+                    c.vote=c.affected||s>.2||c.civic>.6?"sí":"no";
+                }
+                case "course" -> {
+                    c.run=.3*c.salience[c.item]+.3*c.duty+.2*c.social-.4*c.due+jitter(c,.1)>.35;
                 }
                 default -> throw new IllegalArgumentException("Decisión cívica desconocida "+c.kind);
             }
@@ -1225,6 +1236,7 @@ public class Live {
             p.hasNeighbors=mixed;
             p.candidates=index.forAgent(current,p);
             p.aid=m.aid;
+            current.avoid=m.avoid;
             agents.get(m.uid).sendEvent(new EventBESA(React.class.getName(),p));
             Mind r=replies.poll(3,TimeUnit.SECONDS);
             if(r==null || r.id!=m.id) throw new IllegalStateException("Sin respuesta BESA");
