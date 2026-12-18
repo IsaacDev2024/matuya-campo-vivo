@@ -14,6 +14,16 @@ gzip -dc "$temp" | python3 -c 'import sys,json; w=json.load(sys.stdin); print(w[
 mv "$temp" "$dir/world-$(date -u +%F-%H).json.gz"
 find "$dir" -type f -name 'world-????-??-??-??.json.gz' -mmin +10080 -delete
 
+# La copia del historial se escribe completa antes de reemplazar la anterior.
+# Sin espacio para ella y un margen de 2 GiB se conserva la copia previa, para
+# no llenar el disco que comparte la partida en curso.
+need=$(( $(stat -c %s "$source_dir/history.sqlite" 2>/dev/null || echo 0) + 2147483648 ))
+free=$(df -B1 --output=avail "$dir" | tail -1)
+if (( free < need )); then
+    echo "Espacio insuficiente para copiar el historial ($free libres, $need necesarios). Se conserva la copia anterior." >&2
+    exit 75
+fi
+
 # La API de copia de SQLite incluye las transacciones confirmadas del WAL.
 if [[ -s "$source_dir/history.sqlite" ]]; then
     python3 - "$source_dir/history.sqlite" "$temp" <<'PY'
