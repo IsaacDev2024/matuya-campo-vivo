@@ -11,7 +11,7 @@ import {portraits} from './retratos.js'
 import {places} from './territory.js'
 import {householdModels} from './household-models.js'
 import {laboratory} from './laboratory.js'
-import {titles,buildFence} from './estates.js'
+import {titles} from './estates.js'
 import {marketPanel} from './trading.js'
 import {lifePanel} from './vida.js'
 import {vereda} from './vereda.js'
@@ -21,7 +21,8 @@ import {explore} from './explore.js'
 import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
 import {OrbitControls} from './vendor/OrbitControls.js'
-import {sow,random,inside} from './plantas.js'
+import {random} from './plantas.js'
+import {parcels,hitPlot} from './parcelas.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
 const drawWaste=sanitation(scene),drawWorks=publicWorks(scene)
@@ -115,48 +116,9 @@ if(boot.town)zones.length=0
 for(const z of boot.plots.slice(zones.length)){
  zones.push({region:[[ -2,-1.85],[1.85,-1.85],[2,1.85],[-1.9,1.85]].map(([dx,dy])=>new T.Vector2(z.x+dx,z.y+dy))})
 }
-const plots=zones.map(({polygon,region},i)=>{
- const pts=region||polygon.map(([x,y])=>new T.Vector2((x-y)/141.42,(x+y-2160)/141.42))
- const center=new T.Box2().setFromPoints(pts).getCenter(new T.Vector2())
- const ground=mesh(new T.ExtrudeGeometry(new T.Shape(pts),{depth:.52,bevelEnabled:false}),0xb37547,scene,0,0,-.54)
- ground.userData.plot=i
- const soil=mesh(new T.ShapeGeometry(new T.Shape(pts)),0x946137)
- soil.scale.set(.93,.9,1);soil.position.set(center.x*.07,center.y*.1,0)
- soil.userData.plot=i
- const rim=new T.LineLoop(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0xf8d79a}))
- rim.position.z=.024;scene.add(rim)
- const flag=new T.Group();scene.add(flag)
- cyl(flag,0x744c2c,0,0,.88,.024,.024,1.76)
- cube(flag,0xff501f,.29,0,1.59,.58,.055,.38)
- cube(flag,0xfff5cc,.29,-.031,1.63,.048,.01,.17)
- cube(flag,0xfff5cc,.29,-.031,1.49,.048,.01,.04)
- return {pts,ground,soil,rim,flag,center,district:boot.plots[i].district||0}
-})
-// Líneas de siembra y pequeños terrones sobre la tierra.
-const rand=random(43), rows=[],clods=[]
-plots.forEach(({pts})=>{
- const box=new T.Box2().setFromPoints(pts)
- for(let x=box.min.x+.25;x<box.max.x;x+=.52){
-   for(let y=box.min.y;y<box.max.y;y+=.1){
-     if(inside(x,y,pts,.22))rows.push(x,y,.008,x,y+.099,.008)
-   }
- }
- for(let i=0;i<130;i++){
-   const x=box.min.x+rand()*(box.max.x-box.min.x),y=box.min.y+rand()*(box.max.y-box.min.y)
-   if(inside(x,y,pts,.05))clods.push([x,y])
- }
-})
-const furrows=new T.BufferGeometry()
-furrows.setAttribute('position',new T.Float32BufferAttribute(rows,3))
-const beds=new T.LineSegments(furrows,new T.LineBasicMaterial({color:0x70462a,transparent:true,opacity:.57}))
-scene.add(beds)
-const earth=new T.InstancedMesh(new T.DodecahedronGeometry(.042),new T.MeshStandardMaterial(),clods.length)
-clods.forEach(([x,y],i)=>{
- const m=new T.Matrix4().makeScale(1,rand()*1.6,.39)
- earth.setMatrixAt(i,m.setPosition(x,y,.005))
- earth.setColorAt(i,new T.Color(rand()>.45?0xa97948:0x674126))
-})
-scene.add(earth)
+const fields=parcels(scene,zones,boot,grid)
+const {plots}=fields
+const rand=random(43)
 function tree(x,y,s){
  const g=new T.Group();scene.add(g);g.position.set(x,y,0);g.scale.setScalar(s)
  cyl(g,0x744527,0,0,.58,.075,.15,1.3)
@@ -337,23 +299,7 @@ function show(){
    b.classList.toggle('active',op===current.crop)
    b.disabled=op===current.crop||(current.crop==='empty'&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
  })
- plots.forEach((p,i)=>{
-   const z=w.plots[i]
-   if(p.kind!==z.crop){
-     if(p.field){scene.remove(p.field);p.field.dispose();p.field.material.dispose();p.field=null}
-
-     p.kind=z.crop
-     renderer.shadowMap.needsUpdate=true
-   }
-   if(p.field){
-     p.field.scale.z=.1+.9*z.growth/100
-     p.field.material.color.set(z.dry?0xffbc6a:0xffffff)
-   }
-   p.soil.material.color.set(z.dry?0xd9a160:0x90572f)
-   p.ground.material.color.set(socialView?borders[z.community]:i===selected?0xffde60:0xdcb478)
-   p.rim.material.color.set(socialView?borders[z.community]:i===selected?0xfff380:0xc59a69)
-   p.flag.position.set(z.x+.44,z.y,0);p.flag.visible=z.alert
- })
+ fields.update(w,selected,socialView?borders:null)
  const activeIds=new Set(w.farmers.map(f=>f.id))
  for(const [id,a] of agents)if(!activeIds.has(id)){
 
@@ -629,8 +575,8 @@ canvas.addEventListener('pointerup',e=>{
    if(uid){inspect(uid);return}
  }
  if(view.hit(ray.ray))return
- const hit=ray.intersectObjects(plots.filter(p=>p.ground.visible).map(p=>p.ground))[0]
- if(hit){choose(hit.object.userData.plot)}
+ const index=hitPlot(ray.ray,plots)
+ if(index>=0)choose(index)
 })
 canvas.addEventListener('dblclick',e=>{
  if($('cameraMode').value==='walk')return
@@ -659,42 +605,13 @@ renderer.setAnimationLoop(now=>{
  const people=$('actors').checked
  const isolated=$('isolate').checked
  clipScenery(isolated)
- earth.visible=beds.visible=detail&&!isolated
  sun.position.sub(sun.target.position)
  sun.target.position.copy(controls.target)
  sun.position.add(sun.target.position)
  sun.castShadow=detail
  for(const o of grid.closeups)o.visible=view.pixels(o.boundingSphere.center)>27
  const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
- if(state)plots.forEach((p,i)=>{
-   const z=state.plots[i]
-   const q=vec(p.center.x,p.center.y,.4).project(camera)
-   const scale=view.pixels(p.center)
-   if(!p.bounds)p.bounds=new T.Sphere(vec(p.center.x,p.center.y,1),4)
-   const active=frustum.intersectsSphere(p.bounds)&&view.centered(q)
-   p.ground.visible=active
-   p.soil.visible=active
-   p.rim.visible=active&&scale>=7
-   if(z.fenced&&!p.fence){p.fence=buildFence(p.pts);scene.add(p.fence)}
-   if(p.fence&&p.wasFenced!==!!z.fenced){
-     p.wasFenced=!!z.fenced
-     grid.physics.fence(i,p.fence,p.wasFenced)
-     if(p.wasFenced)view.recover()
-   }
-   if(p.fence)p.fence.visible=!!z.fenced&&active&&scale>=7
-   p.flag.visible=active&&scale>=6&&z.alert&&lab.visible(i)
-   const draw=active&&scale>=20&&vegetation&&z.crop!=='empty'
-   if(draw&&!p.field){
-     p.field=sow(z.crop,p.pts,i);scene.add(p.field)
-     p.field.scale.z=.1+.9*z.growth/100
-     p.field.material.color.set(z.dry?0xffbc6a:0xffffff)
-   }
-   if(p.field)p.field.visible=draw
-   if(draw&&!state.paused)p.field.userData.breeze.value=now*.001
-   if(!active) return
-   if(!draw&&z.crop!=='empty')p.soil.material.color.set(z.dry?0xe1ad62:({corn:0xb6b74d,banana:0x578431,rice:0xa9c968,beans:0x719149,yam:0x779f45})[z.crop])
-   else p.soil.material.color.set(z.dry?0xd9a160:0x90572f)
- })
+ fields.frame(view,camera,frustum,lab,now,vegetation)
  const home=(state?.land?vec(0,5.03,1.6):vec(-7.62,5.03,1.6)).project(camera)
  $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
  if(now-shadow>350){renderer.shadowMap.needsUpdate=true;shadow=now}

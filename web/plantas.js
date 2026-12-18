@@ -120,3 +120,40 @@ export function sow(kind,pts,index){
  })
  return field
 }
+
+// El mismo patrón de siembra con hojas simplificadas a media distancia.
+const medium=new Map()
+export function foliage(kind,close){
+ if(close)return models[kind]
+ if(medium.has(kind))return medium.get(kind)
+ const pos=[],colors=[]
+ const [h,w,c1,c2,count]={
+   banana:[1.12,.52,0x308648,0x9ac449,8],rice:[.66,.18,0x87a833,0xffd75c,7],
+   corn:[.96,.3,0x76a12d,0xffcd44,8],beans:[.33,.26,0x45813a,0x96b541,9],
+   yam:[.99,.26,0x44824d,0x95ba4e,10]
+ }[kind]
+ const base=new T.Color(c1),tip=new T.Color(c2)
+ function tri(a,b,c,t){
+   pos.push(...a,...b,...c)
+   const shade=base.clone().lerp(tip,t)
+   for(let i=0;i<3;i++)colors.push(shade.r,shade.g,shade.b)
+ }
+ const top=[0,0,h]
+ for(const [x,y] of [[.026,0],[0,.026]])tri([-x,-y,0],[x,y,0],top,.42)
+ for(let i=0;i<count;i++){
+   const f=i/count,a=i*2.4,x=w*Math.cos(a),y=w*Math.sin(a)
+   const start=[0,0,kind==='rice'?0:h*(kind==='banana'?.61:.08+.7*f)]
+   const side=kind==='rice'||kind==='corn'?.16:.31
+   const end=[x,y,h*(kind==='rice'?.8+.2*f:.49+.44*f)]
+   const mid=(start[2]+end[2])*.5+h*.16
+   const left=[x*.55+y*side,y*.55-x*side,mid],right=[x*.55-y*side,y*.55+x*side,mid]
+   tri(start,left,right,f*.34)
+   tri(right,left,end,f*.8)
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.computeVertexNormals()
+ medium.set(kind,geo)
+ return geo
+}
