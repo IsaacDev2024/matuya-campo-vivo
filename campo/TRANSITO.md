@@ -34,7 +34,9 @@ El bus recorre como máximo 1,2 unidades por minuto y el mototaxi 1,55. Con lluv
 
 [Paths.java](Paths.java) ocupa las celdas de los vehículos públicos, escolares y camiones en circulación antes de resolver los desplazamientos individuales con evasión activa. Las motos y bicicletas particulares siguen la red A*. Al terminar el desplazamiento conservan su última posición. Si hay un espacio libre a una distancia de hasta 1,3 unidades se asigna una de cuatro plazas en cada parada. Fuera de esas doce plazas se puede estacionar en el punto de llegada. El agente puede volver a recoger el vehículo si el desvío es menor del 60 % de la distancia al destino. Si está a más de 1,4 unidades y el desvío no compensa, continúa a pie. La recogida para servicio de mototaxi se abstrae dentro de la zona de la parada.
 
-[El visor 3D](../web/transito.js) agrupa las piezas de los vehículos estacionados en mallas instanciadas y actualiza sus colisiones con el visitante. Los vehículos estacionados fuera de las plazas pueden superponerse con decoraciones. No se resuelven choques entre cuerpos rígidos. El resultado puede variar con la densidad de peatones y la resolución de la malla.
+[El visor 3D](../web/transito.js) agrupa piezas de los vehículos estacionados, las señales y la ambulancia. Recorre los giros de la ruta de carga y del despacho sin cortar por la diagonal entre dos lecturas. Comprueba las dimensiones orientadas del vehículo, los obstáculos y el espacio libre para aparcar. El ajuste en pantalla de una moto o bicicleta estacionada se limita al entorno de 1,3 unidades de su registro y deja la propiedad y la asignación de plaza en el estado del motor.
+
+El dibujo y la evasión por celdas aproximan el espacio que necesita cada cuerpo. Las rutas fijas del transporte público, escolar y de carga no forman un sistema general de prioridades en los cruces. La densidad de peatones, las obras nuevas, los horarios simultáneos o una lectura muy tardía todavía pueden producir discrepancias.
 
 ## Accidentes y atención
 
@@ -47,9 +49,19 @@ En cada minuto con recorrido individual en moto o bicicleta se obtiene un sorteo
 
 La vía norte es una aproximación común al estado vial. Esta versión modela incidentes individuales. No sortea accidentes de pasajeros del bus o del mototaxi. Se guardan probabilidad, sorteo, posición e identidad. Un accidente reduce 12 puntos el estado del vehículo y 10 la energía, y aumenta 12 el estrés dentro de sus límites.
 
-Se solicita al titular disponible más cercano entre Medicina, Enfermería y Auxiliar de cuidado. La emergencia tiene prioridad sobre su agenda ordinaria. El vehículo de auxilio parte de la posición del agente. Usa hasta tres pasos de la red por minuto y el personal debe completar cinco minutos de atención a 1,5 unidades o menos. La persona atendida recupera cinco puntos de energía. Si pasan 90 minutos sin completar la atención, se registra el fallo y se extiende la indisponibilidad por enfermedad al menos hasta el día del incidente más dos. Esta versión no modela hospitalización ni costos adicionales de ambulancia. Los umbrales son hipótesis del simulador, sin calibración epidemiológica ni vial para Colombia.
+### Despacho clásico en el fork
+
+Se solicita al titular disponible más cercano entre Medicina, Enfermería y Auxiliar de cuidado. La emergencia tiene prioridad sobre su agenda ordinaria. El protocolo experimental de [auxilio](auxilio.py) conserva sus propias reglas de aviso, asistencia y traslado.
+
+[Rescue.java](Rescue.java) planifica al despachar. Compara el recorrido íntegro a pie con el acceso a una calzada cercana, el viaje en vehículo y la aproximación final a pie. Solo permite que la ambulancia avance sobre los ejes habilitados de las vías primarias y terciarias, con espacio para el chasis, el giro y las obras. Si se camina todo el trayecto, no aparece un vehículo. La opción de red por medio de transporte del resto de la población no cambia.
+
+En la calzada se permiten hasta tres avances de media unidad por minuto, sin diagonales. Se reserva la posición y se comprueba el espacio delantero con evasión activa. Se mantienen al menos 1,5 unidades entre el centro del vehículo y la marca del incidente. Ante una obstrucción de la vía o al acumular tres esperas, el personal puede dejar el vehículo y seguir a pie. La ruta y su índice se conservan en la alerta. La interfaz muestra al paciente solo si la espera en la vía coincide con el lugar y el identificador de una alerta activa. Las grabaciones sin ruta confirmada no se completan con un recorrido ficticio.
+
+El personal debe completar cinco minutos de atención a 1,5 unidades o menos. La persona atendida recupera cinco puntos de energía. Si pasan 90 minutos sin completar la atención, se registra el fallo y se extiende la indisponibilidad por enfermedad al menos hasta el día del incidente más dos. Cambiar el tiempo de llegada puede modificar ese resultado. No se simula una base permanente de ambulancias, la vuelta a ella, hospitalización ni costos adicionales del despacho clásico. Los umbrales son hipótesis del simulador, sin calibración epidemiológica ni vial para Colombia.
 
 ## Evidencia y reproducción
+
+[test_rescate.py](../test_rescate.py) comprueba la calzada, los tramos a pie, las obstrucciones y la interrupción de una ruta al cambiar el mapa. [El ensayo del navegador](../tests/visor/auxilio.py) verifica que se pueda abrir la ficha de la persona atendida. [El barrido](../tests/visor/trafico.py) contrasta la red de Java con los obstáculos y los cuerpos del visor. La [guía del fork](../MEJORAS_VISOR.md) detalla las condiciones y los límites de los ensayos.
 
 Ejecuta `bash ops/pruebas.sh` en un servidor Docker de pruebas. [test_transito.py](../test_transito.py) verifica tarifas, cierre de vía, semáforo, estacionamiento, descarga de combustible, atención y falta de personal. [verificar_recorrido.py](../ops/verificar_recorrido.py) comprueba en Chrome la presencia y retirada de las colisiones. Para los ensayos usa BESA y una copia privada de la mañana del día 366 anterior a las 05:48.
 

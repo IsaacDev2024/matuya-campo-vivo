@@ -1,12 +1,14 @@
 # Matuya · Revisión del visor 3D
 
-El objetivo es que se pueda recorrer el campo, seguir a los habitantes y examinar los comercios con menos tirones. Este fork parte de [Matuya de Jairo Serrano, revisión ad9ab3e](https://github.com/jairoserrano/matuya-campo-vivo/tree/ad9ab3e). La implementación revisada se puede consultar en el [código del visor](https://github.com/IsaacDev2024/matuya-campo-vivo/tree/682205e/web) y en la [comparación de archivos](https://github.com/IsaacDev2024/matuya-campo-vivo/compare/ad9ab3e...682205e).
+Este fork de [Matuya, de Jairo Serrano](https://github.com/jairoserrano/matuya-campo-vivo) conserva las tres cámaras existentes. La [primera revisión gráfica](https://github.com/IsaacDev2024/matuya-campo-vivo/compare/ad9ab3e...682205e) se hizo sobre `ad9ab3e`. Esta actualización integra las ramas del autor hasta `e3db478` (principal), `f5a0f9a` (auxilio), `dceb004` (cuentas) y `61d2d75` (análisis del historial).
 
-Los cambios de ejecución están en `web/`. Fuera del visor hay pruebas y documentación. Se conservan el motor Java/BESA, la lógica de Python, el reloj, las posiciones registradas, la economía, los contratos, los experimentos, el historial, los datos y las rutas del servidor. La instancia pública sigue siendo la del proyecto original.
+Hay dos cambios en las reglas de movimiento que pueden afectar un experimento. Un paso de evasión de un familiar cuenta para la marcha y la energía. Una ambulancia del despacho clásico usa la calzada y el personal termina a pie. Al comparar resultados se debe registrar la revisión, la semilla, el estado inicial y las opciones activas. La selección del personal, las reglas de salud, la economía y la adjudicación de comercios siguen bajo las reglas del proyecto integrado.
 
 ## Qué se ve en vivo
 
-El reloj del mundo corre en el servidor. En una partida en vivo, `/live` entrega estados sucesivos y, cuando están activos los caminos y la evasión, [hasta ocho posiciones recientes por habitante exterior](https://github.com/jairoserrano/matuya-campo-vivo/blob/ad9ab3e/campo/live.py#L610-L624). El navegador dibuja los instantes intermedios. El dato de un habitante en su ficha y su posición dibujada pueden diferir brevemente por la interpolación y por un rodeo visual. Para medir una trayectoria científica se debe consultar el estado o el historial del modelo.
+El reloj del mundo corre en el servidor. La ficha refleja el último estado confirmado. Para dibujar los instantes intermedios el navegador conserva los giros, suaviza pequeñas demoras y busca un paso libre alrededor de los obstáculos. La posición que se ve puede diferir temporalmente del dato del motor. Para análisis de trayectorias se debe consultar el estado o el historial del modelo.
+
+En [`World.record_steps`](campo/live.py), con caminos y evasión activos, la respuesta general de `/live` conserva los ocho pasos anteriores, incluidos los pasajeros. El campo solicita una respuesta propia con `X-Matuya-Visor: campo-v1`. A velocidad 4 guarda ocho muestras, a 8 guarda once y a 24 guarda 32. La ventana es efímera. Se excluye a quien viaja en el colectivo escolar o en la ambulancia para no dibujar además un peatón. [El servidor](deploy.py) separa las versiones de caché, conserva el código 204 y omite para el visor las matrices de vínculos y los datos de laboratorio que no muestra. La frecuencia de consulta se mantiene.
 
 La repetición y los cortes históricos muestran instantes guardados. Una partida local tiene sus propios habitantes, reloj y archivos. El panel de recursos consulta la máquina que sirve la partida. Sus valores en una instancia remota no permiten diagnosticar la memoria del computador que está mirando el mapa.
 
@@ -20,7 +22,41 @@ La repetición y los cortes históricos muestran instantes guardados. Una partid
 - **Carga.** Se agrupan piezas repetidas para enviarlas a la GPU juntas. El búfer 3D ajusta su resolución tras carga sostenida, sin cambiar el tamaño de los textos. La cámara y los paneles siguen disponibles en pausa. Una pestaña oculta deja de consultar el estado y de dibujar el mundo.
 - **Red.** Se reutiliza la respuesta inicial y su versión. Las lecturas se serializan, admiten el `204` existente y se espacian al fallar. En un ensayo local sin cambios, el contenido comprimido de `/live` en el arranque pasó de 268.798 a 134.399 bytes. Se comprobó la recuperación tras un `503` simulado. El ahorro de ese arranque no se puede aplicar a todo el tráfico de una sesión.
 
-## Qué se midió
+## Comparación con la rama de análisis del autor
+
+Se compararon `b88a012` y `6a7b12c` con Chromium y Metal en una Mac, semilla 381, paso 80, 300 campesinos y 120 hogares. [El ensayo](tests/visor/medir.py) entrega el mismo estado a ambas versiones, verifica el encuadre, la escala y la resolución de 1.800 × 1.332 píxeles y toma la mediana de al menos 40 cuadros por escena.
+
+| Escena | Llamadas del autor | Llamadas del fork | Reducción | Triángulos del autor | Triángulos del fork |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vista global | 603 | 35 | 94,2 % | 161.868 | 125.732 |
+| Pueblo | 1.326 | 35 | 97,4 % | 423.200 | 189.904 |
+| Campo | 620 | 51 | 91,8 % | 1.807.824 | 510.264 |
+| Plaza | 3.231 | 77 | 97,6 % | 2.381.318 | 249.960 |
+| A pie | 1.689 | 50 | 97,0 % | 1.769.246 | 241.100 |
+
+La reducción de llamadas describe envíos a la GPU. Para estimar los cuadros por segundo hay que observar también la carga, la sincronización vertical, la GPU y la pestaña activa.
+
+## Cambios que conviene comunicar al autor
+
+- **Vehículos y fachadas.** Se reproducía la ambulancia orientada hacia su destino incluso al circular en otra dirección. Su carrocería tocaba una fachada y el despacho permitía atajos por la plaza. El camión podía cortar la esquina al recibir varios pasos juntos. [Las rutas](web/ruta-vial.js) retienen los vértices confirmados y el vehículo gira en el cruce. La ambulancia combina dos lotes de piezas y sus dimensiones se comprueban en el navegador.
+- **Asistencia en la vía.** [El motor](campo/Rescue.java) permite caminar hasta una calle, conducir por tramos libres y continuar a pie. Ante una obstrucción se detiene. [La descripción del tránsito](campo/TRANSITO.md) detalla los límites. La alerta mantiene visible a quien espera auxilio, aunque el despacho clásico use `indoors` para retirarlo del tránsito. La tecla E abre la ficha. El modo experimental de auxilio sigue sus propias decisiones.
+- **Estacionamiento y motos.** Se comprueba el área ocupada al girar, incluidas ruedas y manillar. Se intenta dejar libres la calzada, los accesos y un paso junto a la cancha. El ajuste de una moto o bicicleta aparcada se limita a 1,3 unidades respecto al registro. El propietario y la asignación de plaza se conservan. Si falta la bahía en una grabación antigua se ensayan ambas orientaciones en el punto registrado.
+- **Mobiliario.** Los postes de parqueo, los andamios, las vallas y los puestos nocturnos activos ocupan espacio. El mercado aprovecha el mostrador existente. Se corrigió la ubicación visual de árboles, faroles y objetos que bloqueaban las vías.
+- **Lecturas largas.** Un paquete de 32 pasos puede necesitar 33 vértices con su origen. El recorte por número de vértices descartaba también esquinas útiles. El visor mantiene ahora hasta 64 vértices pendientes y un límite de atraso de 40 pasos. Una pausa, una discontinuidad larga o un salto de reloj aún pueden requerir reubicación.
+
+### Alcance de las comprobaciones
+
+Se ensayaron dos pueblos de prueba y una reproducción local más poblada. El [barrido de tráfico](tests/visor/trafico.py) compara las dimensiones y giros del chasis con la escena por medio de una prueba geométrica independiente del cálculo de la ruta. Repite los cruces y los tramos cada 1/8 de unidad al cambiar el mapa o el mobiliario. Comprueba también el transporte que circula y el estacionado. En las tres series de 361 estados se evaluaron 201.288 posiciones y orientaciones de la ambulancia en la red, incluidas las repeticiones por cambios del entorno. No aparecieron contactos en esos barridos. La cifra cuenta poses de prueba, no viajes ni accidentes distintos.
+
+En la reproducción más poblada se revisaron 9.658.907 posiciones exteriores en 42.569 cuadros con cuatro frecuencias controladas y un reloj irregular. No se detectaron cruces de los obstáculos representados ni superposiciones según los volúmenes de prueba. Con el reloj irregular hubo tres desplazamientos de más de una unidad entre cuadros. A 15 Hz se registró una separación visual temporal de hasta 8,61 unidades entre la ruta interpolada y el cuerpo desplazado al ceder el paso. Conviene vigilar los partidos y las calles estrechas al acelerar el reloj. Los modelos de colisión son aproximaciones y la prueba no demuestra que todas las combinaciones posibles estén libres de contactos.
+
+Con el reloj a 24 y 60 intervalos de 16 a 32 pasos, ocho muestras dejaron 60 intervalos incompletos y 1.468 cruces visuales. Con 24 muestras quedaron 24 intervalos incompletos y 18 cruces. Con 32 se cubrieron los 60 intervalos sin registrar cruces. La [comparación](tests/visor/ventanas.py) recorta distintas ventanas sobre la misma serie. Son condiciones de estrés controladas.
+
+En 45 estados, la mediana de la respuesta completa comprimida de ocho pasos fue de 507.715 bytes. La lectura del visor con ocho pasos usó 256.562 bytes. Con 32 usó 281.224 bytes. [El ensayo de costo](tests/visor/costos.py) permite repetir la comparación. La ventana de 32 necesita más memoria temporal. La búsqueda de la ruta médica se hace al despachar, sin añadir solicitudes por cuadro.
+
+## Mediciones anteriores del visor en `682205e`
+
+Las secciones siguientes conservan el punto de comparación anterior a los cambios del motor. Las cifras de esta sección corresponden a otras revisiones.
 
 Las mediciones proceden de partidas locales, sin carga de prueba en la instancia pública. Se usó un Mac con Apple M5 Pro, Chromium con Metal, una partida con 300 campesinos y 120 hogares, semilla 381 y paso 80. El [ensayo de dibujo](https://github.com/IsaacDev2024/matuya-campo-vivo/blob/682205e/tests/visor/medir.py) usa el mismo estado para ambas versiones, fija el encuadre global y comprueba posición, giro, escala y resolución de 1.800 × 1.332 píxeles. Son medianas de al menos 40 cuadros por escena tras estabilizar la cámara.
 
@@ -70,7 +106,7 @@ El [nuevo mostrador](https://github.com/IsaacDev2024/matuya-campo-vivo/blob/6822
 
 **Interacción a través de la pared.** Desde `(-22.479, -3.660)` frente a H2, el visor original ofrecía ver a R146, que estaba detrás de la casa. La acción ahora comprueba la línea de visión al torso y la cabeza. Un objeto bajo puede dejar visible a la persona. Una fachada opaca la bloquea. También se comprueba la visibilidad al seleccionar una persona con el ratón. En las seis tiendas se abrió la ficha del hogar apropiado con el botón o con `E` y se detuvo el avance en la fachada. En otra comprobación se pudo enfocar a los 304 habitantes exteriores presentes en la muestra.
 
-## Dos preguntas para el autor del modelo
+## Evasión de familiares en el motor original
 
 En una partida temporal de 1.440 minutos, el [registro de observaciones](https://github.com/IsaacDev2024/matuya-campo-vivo/blob/682205e/tests/visor/observaciones.py) comparó las coordenadas de los familiares entre minutos consecutivos antes de dibujarlos. Excluye el bus escolar y los instantes sin coordenadas exteriores. Detectó ocho cambios de posición de seis familiares etiquetados como «En pausa» y dos desplazamientos de más de una casilla en al menos un eje. Una casilla mide 0,5 unidades. Un paso diagonal ordinario queda fuera del recuento.
 
@@ -82,16 +118,13 @@ La [reserva de posiciones en Paths.java](https://github.com/jairoserrano/matuya-
 | 591 | R136 | (-9, 3.5) | (-9, 3) | (-9, 3) | En pausa |
 | 593 | R138 | (-9.5, 2.5) | (-9, 1.5) | (-8.5, 1.5) | Paseando |
 
-1. ¿Apartarse de un vehículo debe consumir el paso de ese minuto o se permite caminar inmediatamente después?
-2. ¿La etiqueta «En pausa» y el cálculo de energía describen la decisión de caminar o todo desplazamiento físico, incluida la reubicación?
-
-Son decisiones de modelado pendientes de criterio del autor. El fork conserva ambas reglas. También se observaron coordenadas compartidas de pasajeros durante una ruta escolar. El vehículo explica esa coincidencia.
+En [la corrección del motor](campo/Paths.java) una evasión ocupa el paso del minuto y se registra la marcha. Se cobra el costo ya definido, 0,012 al caminar o 0,035 al correr. Esperar sin moverse mantiene el metabolismo ordinario. Las reservas anticipan la llegada de vehículos. En la repetición con semilla 678 y 105.578 observaciones exteriores, los ocho movimientos etiquetados como pausa y los dos avances de más de media unidad por eje pasaron a cero. Los pasajeros de una misma ruta pueden compartir posición.
 
 ## Cómo reproducir la revisión
 
 Para abrir la aplicación con Docker, desde una copia de este fork se puede usar `docker compose -p matuya-visor up -d --build --wait` y visitar [el visor local](http://127.0.0.1:8770/campo.html). El nombre de proyecto mantiene un volumen propio. Para detener esa instancia se usa `docker compose -p matuya-visor down`.
 
-Las pruebas se realizaron con Python 3.12, JDK 21, Node 24, Playwright, Chromium y WebKit. Para repetirlas en macOS o Linux se necesita el historial de Git que incluye `ad9ab3e`. Los guiones de `tests/visor` usan partidas temporales y sirven los datos al navegador de forma local.
+Las pruebas se realizaron con Python 3.12, JDK 21, Node 24, Playwright, Chromium y WebKit. Para repetirlas en macOS o Linux se necesita el historial de Git que incluye `b88a012`. Los guiones de `tests/visor` usan partidas temporales y sirven los datos al navegador de forma local.
 
 ```bash
 git clone https://github.com/IsaacDev2024/matuya-campo-vivo.git
@@ -99,7 +132,7 @@ cd matuya-campo-vivo
 bash campo/install.sh
 uv venv --python 3.12
 source .venv/bin/activate
-uv pip install -r requirements.txt flask==3.1.3 waitress==3.0.2
+uv pip install -r requirements.txt flask==3.1.3 waitress==3.0.2 duckdb==2.0.1
 python -m playwright install chromium webkit
 
 node --test tests/visor/*.test.mjs
@@ -107,9 +140,16 @@ python -m unittest -v
 python tests/visor/controles.py
 python tests/visor/controles.py --webkit
 python tests/visor/fachadas.py
-python tests/visor/medir.py --base ad9ab3e
+python tests/visor/medir.py --base b88a012
+python tests/visor/auxilio.py
+python tests/visor/auxilio.py --webkit
+python tests/visor/paneles.py
+python tests/visor/paneles.py --webkit
+python tests/visor/trafico.py
+python tests/visor/ventanas.py
+python tests/visor/costos.py --visor --chromium
 python tests/visor/recorrer.py --irregular
 python tests/visor/observaciones.py > pasos-observados.csv
 ```
 
-Pasaron las 203 pruebas de Python del proyecto, las 30 de JavaScript del visor y 32 combinaciones de tamaño, puntero y controles en cada navegador. En una instancia aislada se verificaron además el trackpad, los gestos táctiles, el recorrido, la repetición, las obras, los paneles y el editor. Las pruebas operativas de `ops/` tienen destinos preconfigurados. Para esta revisión se dirigieron expresamente a una instancia temporal en `127.0.0.1`.
+En la actualización pasaron 300 pruebas de Python, 52 de JavaScript, 32 combinaciones de controles por navegador y 360 combinaciones de fachada y producto. Se comprobaron la ficha de la persona atendida, el trackpad, los gestos táctiles, el recorrido, la repetición y las obras en instancias locales. Los comandos anteriores generan sus propias partidas. Las cifras de series privadas no se reproducen sin sus estados originales. No se incluyen partidas, cuentas ni respaldos en Git.
