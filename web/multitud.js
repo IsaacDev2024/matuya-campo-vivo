@@ -20,6 +20,7 @@ export function step(m,now,space,dt,floor,stopped){
  m.root.userData.absent=m.absent
  if(m.absent)return
  space.place(m,stopped?0:dt)
+ m.root.userData.bike=m.bike
  pos.z=floor.height(pos.x,pos.y)
  const strength=m.strength||0
  m.strength=stopped?0:strength+(Number(m.moving)-strength)*(1-Math.exp(-dt/59))
@@ -117,6 +118,12 @@ export function crowd(scene,sun){
      piece(ball,skin,0,.18,.73,.23,.22,.24)
      piece(ball,hair,0,.25,.85,.23,.21,.15)
      return
+   }
+   if(m.person.riding){
+     // Las ruedas y el cuadro comparten los lotes del resto de la multitud.
+     // También se distingue al conductor cuando el mapa usa siluetas.
+     for(const sign of [-1,1])piece(ball,0x252e34,0,sign*.38,.19,.065,.19,.19)
+     piece(low,m.person.riding==='Moto'?0xb53829:0x258799,0,0,.315,.12,.385,.145)
    }
    if(size<9){
      piece(low,shirt,0,0,.42,.269,.21,.51)

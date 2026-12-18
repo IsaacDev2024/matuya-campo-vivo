@@ -1,3 +1,5 @@
+import {parkingPosts} from './ruta-vial.js'
+
 // Ajustes exclusivamente visuales. Nunca escribe en /live ni modifica una
 // posición recibida. La cuadrícula fina existe solo alrededor de un obstáculo.
 const offsets=[]
@@ -15,7 +17,7 @@ const distance=(a,b)=>Math.hypot(b[1]-a[1],b[2]-a[2])
 // de la simulación. Las aristas diagonales también pasan el barrido completo.
 function around(world,a,b,step){
  const goal=(x,y)=>Math.hypot(x-b[1],y-b[2])
- const max=distance(a,b)+7.5
+ const span=distance(a,b),max=span+7.5
  const open=[{i:0,j:0,x:a[1],y:a[2],cost:0,score:0}]
  const costs=new Map([[0,0]])
  for(let visit=0;visit<480&&open.length;visit++){
@@ -38,8 +40,11 @@ function around(world,a,b,step){
      const i=p.i+dx,j=p.j+dy,key=i*512+j
      const cost=p.cost+step*(dx&&dy?Math.SQRT2:1)
      if(cost>=(costs.get(key)??Infinity)-1e-6)continue
-     const x=a[1]+i*step,y=a[2]+j*step,score=cost+goal(x,y)
-     if(score>max||world.crossing(p.x,p.y,x,y))continue
+     const x=a[1]+i*step,y=a[2]+j*step,left=goal(x,y)
+     if(cost+left>max||world.crossing(p.x,p.y,x,y))continue
+     // Tras una demora larga, priorizar el destino para no agotar la
+     // búsqueda en la primera manzana del desvío.
+     const score=cost+left*(span>5?1.35:1)
      costs.set(key,cost)
      open.push({i,j,x,y,cost,score,parent:p})
    }
@@ -119,12 +124,13 @@ export function walkingSpace(world){
  return {point,append,crossing:world.crossing,get revision(){return world.revision}}
 }
 
-// Elementos temporales que ya se dibujan en obras.js y noche.js.
+// Geometría activa de transito.js, obras.js y noche.js.
 export function outdoorFurniture(w){
  const rows=[]
+ if(w.traffic&&w.lab?.flags?.traffic&&w.lab.flags.mobility)rows.push(...parkingPosts)
  if(w.lab?.flags?.infrastructure&&w.village){
    for(const {x,y,buildPlan} of w.homes){
-     if(buildPlan)rows.push({name:'Andamio',x:x+1.14,y,a:.07,b:.56,top:1.12})
+     if(buildPlan)rows.push({name:'Andamio',x:x+1.04,y,a:.07,b:.56,top:1.12})
    }
    for(const s of w.lab.shifts||[]){
      if(!s.site||s.day!==w.day||s.minutes>=90||w.minute>=720)continue
@@ -136,10 +142,9 @@ export function outdoorFurniture(w){
    }
  }
  for(const {x,y,key,staff} of w.night?.places||[]){
-   if(!staff||key==='ronda'||key==='relevo')continue
-   rows.push({name:'Puesto nocturno',x,y:y+1,a:1.04,b:.25,top:.94})
-   const width=key==='mercado'||key==='horno'?1.38:2.23
-   for(const sign of [-1,1])rows.push({name:'Poste',x:x+width*sign,y:y+1,a:.04,b:.04,top:2.24})
+   if(!staff||key!=='cafe'&&key!=='plaza')continue
+   rows.push({name:'Puesto nocturno',x,y:y+1.32,a:1.04,b:.24,top:.94})
+   for(const sign of [-1,1])rows.push({name:'Poste',x:x+sign,y:y+1.32,a:.04,b:.04,top:2.24})
  }
  return rows
 }

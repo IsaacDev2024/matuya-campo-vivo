@@ -27,28 +27,31 @@ export function nightScene(scene,panes,menu,focus){
  const booths=new Map(),options=new Map()
  function booth(key,x,y){
    const group=new T.Group()
-   group.position.set(x,y,0)
+   // El mercado ya tiene tres mostradores. Colgar la guirnalda del
+   // toldo correspondiente en vez de superponer otro puesto de madrugada.
    const market=key==='mercado'||key==='horno'
-   const width=market?1.38:2.23
-   const paint={plaza:0xee8251,cafe:0x279e95,horno:0xe6ac45,mercado:0x649957}[key]
-   const pieces=[]
-   function box(c,x,y,z,w,d,h){pieces.push([c,matrix(x,y,z,w,d,h)])}
-   for(const side of [-1,1]){
-     box(0x774428,side*width,1,1.12,.073,.073,2.24)
-     box(0x432619,side*.76,.99,.35,.08,.39,.7)
+   const width=market?.79:1
+   group.position.set(market?(key==='horno'?-7.8:-4.2):x,market?8.84:y+1.32,0)
+   if(!market){
+     const paint=key==='plaza'?0xee8251:0x279e95
+     const pieces=[]
+     function box(c,x,y,z,w,d,h){pieces.push([c,matrix(x,y,z,w,d,h)])}
+     for(const side of [-1,1]){
+       box(0x774428,side,0,1.12,.073,.073,2.24)
+       box(0x432619,side*.76,0,.35,.08,.39,.7)
+     }
+     box(paint,0,0,.4,1.93,.36,.54)
+     box(0xc48449,0,0,.71,2.08,.48,.09)
+     for(let i=-6;i<=6;i++)box(i%2?paint:0xffeab8,i*.16,-.02,1.77,.161,.68,.09)
+     for(let i=-4;i<=4;i++)box(0xf7ddaf,i*.2,-.08,.84,.12,.12,.17)
+     const stand=new T.InstancedMesh(cube,new T.MeshStandardMaterial(),pieces.length)
+     pieces.forEach(([c,m],i)=>{stand.setMatrixAt(i,m);stand.setColorAt(i,new T.Color(c))})
+     group.add(stand)
    }
-   box(paint,0,.99,.4,1.93,.36,.54)
-   box(0xc48449,0,.99,.71,2.08,.48,.09)
-   for(let i=-6;i<=6;i++)box(i%2?paint:0xffeab8,i*.16,.97,1.77,.161,.68,.09)
-   for(let i=-4;i<=4;i++){
-     box(market?[0xffca53,0x9fcb66,0xeb733d][(i+4)%3]:0xf7ddaf,i*.2,.91,.84,.12,.12,.17)
-   }
-   const stand=new T.InstancedMesh(cube,new T.MeshStandardMaterial(),pieces.length)
-   pieces.forEach(([c,m],i)=>{stand.setMatrixAt(i,m);stand.setColorAt(i,new T.Color(c))})
    const bulbs=new T.InstancedMesh(bulb,new T.MeshBasicMaterial(),13)
    for(let i=0;i<13;i++){
      const t=i/6-1
-     bulbs.setMatrixAt(i,matrix(t*width,.94,1.95+.3*t*t,.065,.065,.082))
+     bulbs.setMatrixAt(i,matrix(t*width,-.06,market?1.26+.12*t*t:1.95+.3*t*t,.065,.065,.082))
      bulbs.setColorAt(i,new T.Color([0xffdf85,0xff9775,0xfff9dd,0x79ded6][i%4]))
    }
    const pool=new T.Mesh(new T.PlaneGeometry(width*3,3.5),new T.ShaderMaterial({
@@ -56,8 +59,8 @@ export function nightScene(scene,panes,menu,focus){
      vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
      fragmentShader:'varying vec2 v;void main(){float a=1.-smoothstep(.0,.5,length(v-.5));gl_FragColor=vec4(.98,.58,.18,a*.35);}'
    }))
-   pool.position.z=.09
-   group.add(stand,bulbs,pool)
+   pool.position.set(0,-.9,.09)
+   group.add(bulbs,pool)
    scene.add(group)
    return group
  }

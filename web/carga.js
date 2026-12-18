@@ -1,3 +1,4 @@
+import {roadMotion,freightTurns} from './ruta-vial.js'
 import {transit} from './transito.js'
 import {colectivo} from './movilidad.js'
 import * as T from 'three'
@@ -58,7 +59,7 @@ export function freight(scene,physics){
  let fleet=[]
  function update(w){
    bus.update(w);roads.update(w)
-   fleet=w.shop?.fleet||[]
+   fleet=(w.shop?.fleet||[]).filter(v=>v.status!=='En bodega')
    for(const entry of pool){
      if(!entry.body.visible)entry.body.userData.vehicle=null
      entry.body.visible=false
@@ -66,23 +67,22 @@ export function freight(scene,physics){
    fleet.forEach((v,i)=>{
      if(!pool[i]){
        pool[i]=truck(v.id)
+       pool[i].motion=roadMotion()
+       pool[i].body.scale.setScalar(.65)
        scene.add(pool[i].body)
      }
-     const {body,cargo}=pool[i]
-     if(body.userData.vehicle!==v.id||Math.hypot(v.x-body.position.x,v.y-body.position.y)>4||w.paused){
-       body.position.set(v.x,v.y,0);body.userData.vehicle=v.id
-     }
-     body.visible=true
-     body.rotation.z=v.angle
+     const {body,cargo,motion}=pool[i]
+     motion.set(w,freightTurns(motion.last,v.x,v.y),v.angle,body.userData.vehicle!==v.id)
+     body.userData.vehicle=v.id;body.visible=true
      cargo.count=v.status==='Hacia la plaza'||(v.status==='En plaza'&&w.minute<1020)?8:0
    })
  }
  function frame(dt){
-   const positions=[],fraction=1-Math.exp(-dt/135)
+   const positions=[]
    fleet.forEach((v,i)=>{
-     const {body}=pool[i],p=body.position
-     p.x+=(v.x-p.x)*fraction;p.y+=(v.y-p.y)*fraction
-     positions.push({x:p.x,y:p.y,angle:v.angle,name:body.name})
+     const {body,motion}=pool[i],p=motion.frame(dt)
+     body.position.set(p.x,p.y,0);body.rotation.z=p.angle
+     positions.push({...p,name:body.name,a:.69,b:.36,top:.74})
    })
    bus.frame(dt,positions);roads.frame(dt,positions)
    physics.vehicles(positions)

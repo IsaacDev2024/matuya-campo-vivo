@@ -1,3 +1,4 @@
+import {roadMotion} from './ruta-vial.js'
 import * as T from 'three'
 
 const wheel=new T.CylinderGeometry(1,1,1,24),cube=new T.BoxGeometry(),ring=new T.TorusGeometry(1,.10,8,20),materials=new Map()
@@ -62,28 +63,30 @@ export function colectivo(scene,name='Colectivo escolar',yellow=0xf4b22b){
    box(cream,0,s*.52,.765,2.6,.025,.065)
    box(yellow,.82,s*.53,.51,.032,.014,.55)
    box(dark,.74,s*.54,.71,.092,.016,.028)
-   box(dark,1.15,s*.578,1.04,.085,.15,.16)
+   box(dark,1.15,s*.505,1.04,.085,.11,.16)
    for(let i=0;i<6;i++)box(yellow,i*.498-1.245,s*.503,1.04,.052,.04,.57)
    for(const x of [-.85,.89]){
      box(dark,x,s*.487,.21,.218,.146,.218,wheel)
      box(steel,x,s*.49,.21,.11,.16,.11,wheel)
    }
  }
+ // En una calzada de 0,75 la carrocería y la caja de colisión deben caber.
+ g.scale.set(.88,.66,.82)
+ const motion=roadMotion()
  g.name=name;g.visible=false;scene.add(g)
  let trip
  return {
    update(w){
+     const old=trip
      trip=w.bus
-     if(trip&&(!g.visible||w.paused||Math.hypot(trip.x-g.position.x,trip.y-g.position.y)>5))g.position.set(trip.x,trip.y,0)
+     if(trip)motion.set(w,[[trip.x,trip.y]],trip.back?Math.PI:0,!old||old.back!==trip.back||old.start!==trip.start)
      g.visible=!!trip
    },
    frame(dt,positions){
      if(!trip)return
-     const fraction=1-Math.exp(-dt/135)
-     g.position.x+=(trip.x-g.position.x)*fraction
-     g.position.y+=(trip.y-g.position.y)*fraction
-     g.rotation.z=trip.back?Math.PI:0
-     positions.push({x:g.position.x,y:g.position.y,angle:g.rotation.z,name:g.name,a:1.48,b:.56,top:1.41})
+     const p=motion.frame(dt)
+     g.position.set(p.x,p.y,0);g.rotation.z=p.angle
+     positions.push({...p,name:g.name,a:1.31,b:.37,top:1.16})
    }
  }
 }

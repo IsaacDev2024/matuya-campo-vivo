@@ -329,16 +329,20 @@ export function territory(scene,world,floor=null){
      const color=roofs[Math.floor(rng()*3)]
      dwelling(h,rural?1.12:.87+rng()*.16,color,wall)
      if(h.level>=2){
-       block(wall,x+.82,y,.31,.65,.9,.66)
-       block(0x386d60,x+.82,y,.69,.79,1.08,.12)
-       block(wood,x+.88,y-.46,.24,.25,.05,.5)
+       block(wall,x+.72,y,.31,.65,.9,.66)
+       block(0x386d60,x+.72,y,.69,.79,1.08,.12)
+       block(wood,x+.78,y-.46,.24,.25,.05,.5)
      }
      front=null
      if(rural){
        tree(x+1.55,y+1.25,1.34);tree(x-1.58,y+.59,.98)
        for(const dx of [-1,1])block(wood,x+dx*1.43,y-1.84,.19,1.52,.08,.21)
        for(let i=-2;i<=2;i++)block(0x607f33,x+i*.32,y+1.62,.09,.19,.67,.22)
-     }else if(h.id%3===0)tree(x+1.28,y+.42,.56)
+     }else if(h.id%3===0){
+       // El patio deja libre el eje del callejón entre casas separadas 3 u.
+       const lane=Math.abs(Math.abs(x+1.1)-9.5)<.5||Math.abs(Math.abs(x+1.1)-22)<.5
+       tree(x+(lane?-1.1:1.1),y+.86,.56)
+     }
    }
    solid='Mobiliario'
    for(let i=0;i<410;i++){
@@ -353,7 +357,10 @@ export function territory(scene,world,floor=null){
      }
    }
    for(const z of world.plots){
-     if(rng()<.32)tree(z.x+2.35,z.y+2.35,.45+rng()*.48)
+     if(rng()<.32){
+       const x=z.x+2.35
+       tree(Math.abs(Math.abs(x)-22)<.6?x-.8:x,z.y+2.35,.45+rng()*.48)
+     }
    }
    for(const sign of [-1,1]){
      for(let i=0;i<15;i++){
@@ -387,7 +394,8 @@ export function territory(scene,world,floor=null){
        tree(x+dx,y,1.34+rng()*.27)
        for(let i=0;i<6;i++)lump(i%2?0xe66445:0xffd566,x+dx+(rng()-.5)*1.13,y+Math.sign(y)*.95,.29,.14,.14,.13)
      }
-     const by=y-Math.sign(y)*1.99
+     // Dejar los bancos dentro del jardín y libre la mesa del café nocturno.
+     const by=y>0?2.34:-1.13
      for(const dx of [-.68,.68])block(blue,x+dx,by,.23,.105,.36,.32)
      block(wood,x,by,.42,1.84,.46,.1)
      block(wood,x,by+Math.sign(y)*.22,.61,1.84,.075,.38)
@@ -493,7 +501,7 @@ export function territory(scene,world,floor=null){
    post(0xe6d5ae,x+1.65,y,1.06,.65,2.08)
    for(let j=0;j<4;j++)post(c,x+1.65,y,.38+.47*j,.68,.1)
    lump(c,x+1.65,y,2.09,.76,.76,.5)
-   for(let i=0;i<5;i++)block(0xaf6a32,x-1.96+(i%3)*.34,y-1.66,.28+.32*Math.floor(i/3),.32,.36,.31)
+   for(let i=0;i<5;i++)block(0xaf6a32,x-2.22,y-.57+(i%3)*.44,.28+.32*Math.floor(i/3),.32,.36,.31)
  }
  // Equipamientos de las dos veredas.
  for(const x of [-16,17]){
@@ -550,7 +558,7 @@ export function territory(scene,world,floor=null){
  solid='Farol'
  const glow=new T.MeshBasicMaterial({color:0xffe6ad})
  for(const p of places){
-   const x=p.x-2.25,y=p.y-2.17
+   const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)
    post(0x543827,x,y,.7,.046,1.56)
    const bulb=new T.Mesh(new T.IcosahedronGeometry(.15,1),glow)
    bulb.position.set(x,y,1.58)

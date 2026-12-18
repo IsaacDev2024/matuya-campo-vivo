@@ -18,7 +18,7 @@ export function sample(w,now=performance.now(),space=null){
  const frames=duration?(w.steps||[]).filter(([t])=>t>prev.tick&&t<=tick):[]
  const parked=new Set()
  if(duration)for(const p of w.traffic?.parked||[])if(p.kind==='Moto')parked.add(p.uid)
- batch={tick,space,revision,previous:prev?.tick,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames,parked}
+ batch={tick,space,revision,previous:prev?.tick,frameMs:reset?0:prev.frameMs,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames,parked}
 }
 
 // Un reloj de presentación por respuesta, compartido por todos los peatones.
@@ -28,6 +28,9 @@ export function playback(packet,now){
  if(!packet?.duration)return now
  if(packet.frame===now)return packet.drawTime
  const dt=Math.max(0,now-(packet.frame??packet.time))
+ // Medir una sola vez por cuadro. Una demora aislada no representa
+ // la cadencia del equipo al dibujar los siguientes.
+ if(dt&&dt<110)packet.frameMs=packet.frameMs?packet.frameMs*.82+dt*.18:dt
  const extra=dt>70?dt-40:-dt*.4
  packet.lag=dt>=500?0:limit((packet.lag||0)+extra,0,200)
  packet.frame=now
@@ -116,11 +119,18 @@ function trajectory(m,person,raw,garden,adjust){
    if(!changed||p.length===1)points.push(p)
    else if(!append(p))return null
  }
- if(tick-points[0][0]>40||points.length>32)return null
+ // Una lectura de 32 pasos ya ocupa 33 vértices con el origen.
+ // Un rodeo puede añadir esquinas sin aumentar el retraso del reloj.
+ if(tick-points[0][0]>40||points.length>64)return null
  const riding=person.riding||m.person.riding,parked=batch.parked.has(person.uid)
  let last=m.raw,entered=false
  function join(next,edge){
-   const possible=!last||(edge?Math.hypot(last[1]-next[1],last[2]-next[2])<=(riding?3.5:2.55):plausible(last,next,riding,parked))
+   // El patio se dibuja desplazado del centro. La salida opuesta
+   // puede quedar a más de 2,55 incluso en la misma vivienda.
+   // Una caída termina el viaje antes del siguiente paquete. La marca de
+   // la alerta permite conservar los pasos en moto anteriores al incidente.
+   const beforeCrash=person.waitingSince!=null&&next[0]<=person.waitingSince
+   const possible=!last||(edge?Math.hypot(last[1]-next[1],last[2]-next[2])<=3.5:plausible(last,next,riding,parked||beforeCrash))
    // Las grabaciones previas permiten que un familiar sea desplazado
    // al llegar un vehículo. Solo enlazar muestras exteriores contiguas
    // y cercanas si el barrido de obstáculos admite un camino real.
@@ -134,6 +144,9 @@ function trajectory(m,person,raw,garden,adjust){
  for(const [t,positions] of frames){
    const p=positions[person.uid]
    if(!p){
+     // El despacho clásico suspende las coordenadas exteriores mientras
+     // se espera en el lugar de la alerta. Allí no hay entrada a una casa.
+     if(person.waitingSince!=null&&t>=person.waitingSince)continue
      if(m.garden&&last===m.raw)continue
      if(garden){entered=true;continue}
      // Un paso sin coordenadas exteriores separa dos recorridos. Conservar
@@ -143,9 +156,11 @@ function trajectory(m,person,raw,garden,adjust){
      last=null
      continue
    }
-   if(entered)return null
+   // Puede salir al umbral y volver al mismo patio entre dos lecturas.
+   // Exigir proximidad y un trayecto exterior libre para cada tramo.
    if(t===tick)continue
-   if(!join([t,p[0],p[1]],m.garden&&last===m.raw))return null
+   if(!join([t,p[0],p[1]],entered||m.garden&&last===m.raw))return null
+   entered=false
  }
  if(!join(raw,garden||m.garden&&last===m.raw))return null
  if(detour&&!points.some(p=>p.length===1))spread(points)

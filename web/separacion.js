@@ -1,3 +1,5 @@
+import {onBody} from './colisiones.js'
+
 // Separación de muy corto alcance en pantalla. Las reservas del modelo siguen
 // siendo la única fuente de verdad. Ni el desvío ni la cámara entran al reloj.
 const angles=18
@@ -15,15 +17,25 @@ export function separation(world){
    cells.clear()
    count=0
  }
- function close(x,y,r){
-   for(let i=Math.floor(x-.5);i<=Math.floor(x+.5);i++){
-     for(let j=Math.floor(y-.5);j<=Math.floor(y+.5);j++){
+ const person={round:true}
+ function close(x,y,r,bike){
+   const reach=bike?1:.5
+   for(let i=Math.floor(x-reach);i<=Math.floor(x+reach);i++){
+     for(let j=Math.floor(y-reach);j<=Math.floor(y+reach);j++){
        const bucket=cells.get(key(i,j))
        if(!bucket)continue
        for(const other of bucket){
          const p=other.root.position
          const dx=x-p.x,dy=y-p.y,limit=(r+spacing(other))**2
          if(dx*dx+dy*dy<limit)return other
+         if(bike){
+           person.x=p.x;person.y=p.y;person.a=spacing(other)
+           if(onBody(x,y,bike.cos,bike.sin,bike.a,bike.b,other.bike||person))return other
+         }else if(other.bike){
+           person.x=x;person.y=y;person.a=r
+           const q=other.bike
+           if(onBody(p.x,p.y,q.cos,q.sin,q.a,q.b,person))return other
+         }
        }
      }
    }
@@ -39,17 +51,74 @@ export function separation(world){
    const moved=px!==x||py!==y
    const vx=x-(m.lastX??x),vy=y-(m.lastY??y)
    m.lastX=x;m.lastY=y
-   function clear(u,v){return !close(u,v,r)&&!world.vehicleAt(u,v)}
+   const riding=m.person.riding
+   let angle=root.rotation.z,cos=riding&&Math.cos(angle),sin=riding&&Math.sin(angle)
+   function fits(u,v){return !riding||world.ridingSpace(u,v,cos,sin,root.scale.x,root.scale.y)}
+   // Al recorrer un paso estrecho, alinear el manillar con el avance antes
+   // de buscar otro sitio. Girar transversalmente puede encajar las ruedas
+   // en las fachadas aunque la ruta central tenga espacio de sobra.
+   if(riding&&!fits(x,y)){
+     const forward=Math.atan2(vx,-vy)
+     for(const next of [m.bearing,forward,Math.round(forward/(Math.PI/2))*(Math.PI/2)]){
+       if(!Number.isFinite(next))continue
+       const c=Math.cos(next),s=Math.sin(next)
+       if(!world.ridingSpace(x,y,c,s,root.scale.x,root.scale.y))continue
+       angle=next;cos=c;sin=s
+       break
+     }
+   }
+   const bike=m.bike=riding?(m.bike||{}):null
+   if(bike){
+     bike.a=.22*root.scale.x;bike.b=.58*(root.scale.y||root.scale.x)
+     bike.cos=cos;bike.sin=sin
+   }
+   function clear(u,v){return !close(u,v,r,bike)&&!world.vehicleAt(u,v,r)&&fits(u,v)}
    function free(u,v){
      return clear(u,v)&&!world.crossing(x,y,u,v)&&(!moved||!world.crossing(px,py,u,v))
    }
-   const auto=world.vehicle(x,y),other=close(x,y,r)
-   let placed=!auto&&!other
+   const auto=world.vehicle(x,y,r),other=close(x,y,r,bike)
+   let placed=!auto&&!other&&fits(x,y)
    if(previous&&previous<=.003&&moved&&placed)placed=!world.crossing(px,py,x,y)
    if(previous>.003){
      const decay=placed?Math.max(Math.exp(-dt/107),1-dt*.0045/previous):1
      placed=free(x+ox*decay,y+oy*decay)
      if(placed){p.x+=ox*decay;p.y+=oy*decay}
+   }
+   // El centro puede haber completado un giro antes que las ruedas. En
+   // ese caso recuperar el vértice accesible desde el último cuadro, y
+   // probar la dirección de entrada y la de salida antes de retroceder.
+   if(!placed&&bike&&moved&&m.drawX!=null&&!world.blocked(px,py)){
+     let cx=x,cy=y,out
+     if(world.crossing(px,py,x,y)){
+       const route=[[0,px,py]]
+       if(m.packet?.space?.append(route,[1,x,y])&&route.length>2){
+         cx=route[1][1];cy=route[1][2]
+         out=Math.atan2(route[2][1]-cx,cy-route[2][2])
+       }
+     }
+     const dir=Math.atan2(cx-px,py-cy)
+     const span=Math.hypot(cx-px,cy-py)
+     const original=angle
+     let best
+     for(const z of [original,dir,Math.round(dir/(Math.PI/2))*(Math.PI/2),out]){
+       if(!Number.isFinite(z))continue
+       bike.cos=cos=Math.cos(z)
+       bike.sin=sin=Math.sin(z)
+       const turn=1-Math.cos(z-original)
+       const radius=Math.min(span,.96)
+       if(!radius)continue
+       for(const [c,s] of offsets){
+         if(c<.15)break
+         const u=px+((cx-px)*c-(cy-py)*s)*radius/span
+         const v=py+((cy-py)*c+(cx-px)*s)*radius/span
+         const score=(u-cx)**2+(v-cy)**2+.055*turn
+         if(best&&score>=best.score)continue
+         if(clear(u,v)&&!world.crossing(px,py,u,v))best={u,v,z,score}
+       }
+     }
+     if(best){p.x=best.u;p.y=best.v;angle=best.z;placed=true}
+     bike.cos=cos=Math.cos(angle)
+     bike.sin=sin=Math.sin(angle)
    }
    // Evitar repetir la misma búsqueda sin salida en cada cuadro.
    const stop=m.blockedReturn
@@ -146,18 +215,23 @@ export function separation(world){
      if(dx*dx+dy*dy>reach*reach){
        const span=Math.hypot(dx,dy),limit=Math.max(1.92,previous+Math.min(.58,speed+.16))**2
        const ux=dx/span,uy=dy/span
-       // Preservar el avance de una moto en cuadros lentos y dar alcance
-       // a la ruta sin recorrer toda la separación de golpe.
-       const catchUp=previous>2.4||m.person.riding&&dt>55
-       const cap=catchUp?Math.min(span,1.55,Math.max(.98,speed+dt*.005)):Math.min(.98,span)
+       // Una moto puede avanzar más de una unidad por cuadro cuando el
+       // equipo mantiene pocos cuadros por segundo. No extrapolar por una
+       // sola demora y nunca saltar un obstáculo para ganar distancia.
+       const slow=riding&&m.packet?.frameMs>45&&dt>45&&!m.packet.lag
+       const cap=slow?Math.min(1.55,span,Math.max(.98,speed+dt*.005)):Math.min(.98,span)
        let fallback
-       shorten:for(const d of [reach,(reach+cap)/2,cap,reach*.6,0]){
+       // En una puerta concurrida, recuperar primero terreno en la
+       // dirección de salida. Un paso en sentido contrario puede encerrar
+       // al agente entre el grupo y la fachada en cada nuevo cuadro.
+       const steps=previous>1.4?[cap,(reach+cap)/2,reach,reach*.6,0]:[reach,(reach+cap)/2,cap,reach*.6,0]
+       shorten:for(const d of steps){
          for(let i=0;i<offsets.length;i++){
            const [c,s]=offsets[i]
            const u=px+(ux*c-uy*s)*d,v=py+(uy*c+ux*s)*d
            if(!clear(u,v)||world.crossing(px,py,u,v))continue
            const off=(u-x)**2+(v-y)**2
-           if(off>limit){
+           if(off>limit||previous>1.4&&i>3){
              if(!fallback||off<fallback.off)fallback={u,v,off}
              continue
            }
@@ -167,19 +241,43 @@ export function separation(world){
          }
        }
        if(fallback){p.x=fallback.u;p.y=fallback.v}
+       if((p.x-px)**2+(p.y-py)**2>Math.max(1,cap*cap+.00001)){
+         // A veces solo queda un hueco entre dos personas. Buscarlo
+         // antes de saltar directamente al lugar libre más distante.
+         search:for(let ring=10;ring>=1;ring--){
+           const d=ring*.099
+           for(let j=0;j<64;j++){
+             const c=Math.cos(j*Math.PI/32),s=Math.sin(j*Math.PI/32)
+             const u=px+(ux*c-uy*s)*d,v=py+(uy*c+ux*s)*d
+             if(!clear(u,v)||world.crossing(px,py,u,v))continue
+             p.x=u;p.y=v
+             break search
+           }
+         }
+       }
      }
    }
+   if(riding)root.rotation.z=m.bearing=angle
+   else m.bearing=undefined
    m.vx=p.x-px;m.vy=p.y-py
    m.shiftX=p.x-x;m.shiftY=p.y-y
    m.drawX=p.x;m.drawY=p.y
-   const k=key(Math.floor(p.x),Math.floor(p.y))
-   if(!cells.has(k)){
-     const bucket=bins[count]??=[]
-     count++
-     bucket.length=0
-     cells.set(k,bucket)
+   // Una rueda puede estar en la celda vecina. Solo se amplía el
+   // índice de los ciclistas, sin incrementar las búsquedas a pie.
+   const pad=bike?.5:0
+   if(bike){bike.x=p.x;bike.y=p.y}
+   for(let i=Math.floor(p.x-pad);i<=Math.floor(p.x+pad);i++){
+     for(let j=Math.floor(p.y-pad);j<=Math.floor(p.y+pad);j++){
+       const k=key(i,j)
+       if(!cells.has(k)){
+         const bucket=bins[count]??=[]
+         count++
+         bucket.length=0
+         cells.set(k,bucket)
+       }
+       cells.get(k).push(m)
+     }
    }
-   cells.get(k).push(m)
  }
  return {begin,place}
 }

@@ -1,10 +1,12 @@
+import {bays,inLane} from './ruta-vial.js'
+
 // El observador ocupa un cilindro vertical. Los volúmenes se construyen al crear
 // las piezas del mapa, sin depender del zoom, del encuadre o de la cámara.
 const radius=.215,body=1.15
 const key=(x,y)=>x*4096+y
 const cell=x=>Math.floor(x/2)
 function add(index,s){
- const reach=Math.hypot(s.a,s.b)+radius
+ const reach=Math.hypot(s.a,s.b)+.235
  for(let i=cell(s.x-reach);i<=cell(s.x+reach);i++)
    for(let j=cell(s.y-reach);j<=cell(s.y+reach);j++){
      const k=key(i,j)
@@ -72,6 +74,18 @@ function intercepts(s,eye,dx,dy,dz){
  return box(x*s.cos+y*s.sin,y*s.cos-x*s.sin,u*s.cos+v*s.sin,v*s.cos-u*s.sin,s.a,s.b)
 }
 
+// Los dos ejes del vehículo y los dos del otro cuerpo. La prueba es
+// simétrica también para dos vehículos con rumbos diferentes.
+export function onBody(x,y,c,s,a,b,t){
+ const dx=t.x-x,dy=t.y-y
+ const u=Math.abs(dx*c+dy*s)-a,v=Math.abs(dy*c-dx*s)-b
+ if(t.round)return Math.max(0,u)**2+Math.max(0,v)**2<t.a*t.a
+ const p=Math.abs(c*t.cos+s*t.sin),q=Math.abs(c*t.sin-s*t.cos)
+ return u<p*t.a+q*t.b&&v<q*t.a+p*t.b&&
+   Math.abs(dx*t.cos+dy*t.sin)<t.a+p*a+q*b&&
+   Math.abs(dy*t.cos-dx*t.sin)<t.b+q*a+p*b
+}
+
 export function collisionWorld(half){
  const trucks=new Map(),parked=new Map(),stalls=new Map()
  let revision=0,history='',presentation=''
@@ -111,7 +125,8 @@ export function collisionWorld(half){
    for(const g of roots){
      if(g.userData.indoors||g.userData.absent)continue
      const {x,y}=g.position
-     add(actors,{actor:g,name:g.userData.uid,x,y,a:.21*g.scale.x,b:0,round:true,bottom:0,top:2.6,mobile:true})
+     const body=g.userData.bike||{a:.21*g.scale.x,b:0,round:true}
+     add(actors,{actor:g,name:g.userData.uid,x,y,...body,bottom:0,top:2.6,mobile:true})
    }
  }
  function sites(rows){
@@ -125,53 +140,90 @@ export function collisionWorld(half){
    trucks.clear()
    for(const {x,y,angle,name,a=1.04,b=.49,top=1.12} of rows)add(trucks,{x,y,name,a,b,bottom:0,top,cos:Math.cos(angle),sin:Math.sin(angle),mobile:true})
  }
- // Mantener libre la celda de descenso al aparcar. Buscar el borde más
- // próximo sin invadir fachadas ni cambiar las bahías asignadas por el motor.
+ // Prueba de ejes separadores en las celdas vecinas. Además del centro
+ // cuentan el largo, el ancho y el giro. No depende de la cámara ni del zoom.
+ function fits(x,y,c,s,a,b,layers){
+   const w=a*Math.abs(c)+b*Math.abs(s),h=b*Math.abs(c)+a*Math.abs(s)
+   for(let i=cell(x-w);i<=cell(x+w);i++)for(let j=cell(y-h);j<=cell(y+h);j++){
+     const k=key(i,j)
+     for(const layer of layers){
+       const list=layer.get(k)
+       if(!list)continue
+       for(const t of list){
+         if(t.bottom>=.8||layer===fences&&!installed.has(t.index))continue
+         if(onBody(x,y,c,s,a,b,t))return false
+       }
+     }
+   }
+   return true
+ }
+ function ridingSpace(x,y,c,s,scaleX,scaleY=scaleX){
+   return fits(x,y,c,s,.22*scaleX,.58*scaleY,screens)
+ }
+ // También se comprueba el acceso desde donde se baja el conductor.
+ // El ajuste visual queda dentro del radio de la parada, sin cambiar el
+ // dueño, el índice de bahía o el próximo destino en la simulación.
+ const choices=[[0,.43],[0,.59],[0,.78],[.43,.63],[.43,.84],[.78,.76],[1.02,.79],[.79,1.02],[0,1.2]]
  function parking(rows){
    parked.clear();parkingRevision++
-   return rows.map(({x,y,kind,bay})=>{
-     function fits(cx,cy,turn){
-       const dx=turn ? .34 : 0,dy=turn?0:.34
-       if(crossing(cx-dx,cy-dy,cx+dx,cy+dy))return false
-       const a=turn ? .53 : .18,b=turn ? .18 : .53
-       for(let i=cell(cx-a);i<=cell(cx+a);i++)for(let j=cell(cy-b);j<=cell(cy+b);j++){
-         const nearby=parked.get(key(i,j))
-         if(nearby?.some(s=>Math.abs(s.x-cx)<s.a+a&&Math.abs(s.y-cy)<s.b+b))return false
+   const result=[]
+   function assign({kind,x,y,bay},i){
+     const alleyY=bay===null&&blocked(x-.5,y)&&blocked(x+.5,y)
+     const alleyX=bay===null&&blocked(x,y-.5)&&blocked(x,y+.5)
+     function park(u,v,turn,relax=0){
+       const a=turn?.39:.15,b=turn?.15:.39
+       // Intentar los bordes antes de ocupar la cancha durante un partido.
+       if(half&&inLane(u,v,a,b,relax===2))return false
+       if(!relax&&half&&Math.abs(u+13)<3.11+a&&Math.abs(v+16)<1.935+b)return false
+       if(!fits(u,v,1,0,a,b,all))return false
+       if(bay===null&&!relax){
+         if(alleyY&&Math.abs(x-u)<a+radius||alleyX&&Math.abs(y-v)<b+radius)return false
+         const dx=turn?.20:0,dy=turn?0:.20
+         if(crossing(u-dx,v-dy,u+dx,v+dy))return false
        }
+       if(bay===null&&crossing(x,y,u,v)&&!blocked(x,y)&&
+          (crossing(x,y,x,v)||crossing(x,v,u,v))&&
+          (crossing(x,y,u,y)||crossing(u,y,u,v)))return false
+       add(parked,{name:kind+' estacionada',x:u,y:v,a,b,bottom:0,top:.48,cos:1,sin:0,mobile:true})
+       result[i]={x:u,y:v,kind,turn}
        return true
      }
-     let turn=false
-     // null identifica el estacionamiento libre. Las grabaciones antiguas
-     // sin campo bay y las plazas numeradas ya tienen una posición fija.
-     if(bay===null){
-       const side=crossing(x,y-.75,x,y+.75)&&!crossing(x-.75,y,x+.75,y)
-       // Si la calle es tan estrecha que la moto tapa todo el ancho,
-       // buscar una esquina libre dentro del radio de 1,3 de la parada.
-       search:for(const [along,lateral] of [[0,.43],[.78,.76],[1.02,.79],[.79,1.02]]){
-         for(const across of side?[true,false]:[false,true]){
-           for(const d of [lateral,-lateral])for(const h of along?[along,-along]:[0]){
-             const u=x+(across?h:d),v=y+(across?d:h)
-             if(!fits(u,v,across))continue
-             if(along&&crossing(x,y,u,v)&&
-                (crossing(x,y,x,v)||crossing(x,v,u,v))&&
-                (crossing(x,y,u,y)||crossing(u,y,u,v)))continue
-             x=u;y=v;turn=across
-             break search
-           }
+     if(bay!==null){
+       const slot=half&&Number.isInteger(bay)&&bays[bay]
+       if(slot&&Math.hypot(x-slot.x,y-slot.y)<=1.3&&park(slot.x,slot.y,slot.turn))return
+       if(park(x,y,false))return
+     }
+     const side=crossing(x,y-.75,x,y+.75)&&!crossing(x-.75,y,x+.75,y)
+     for(const [along,lateral] of choices){
+       for(const across of side?[true,false]:[false,true]){
+         for(const d of [lateral,-lateral])for(const h of along?[along,-along]:[0]){
+           if(park(x+(across?h:d),y+(across?d:h),across))return
          }
        }
      }
-     add(parked,{name:kind+' estacionada',x,y,a:turn ? .53 : .18,b:turn ? .18 : .53,bottom:0,top:.7,cos:1,sin:0,mobile:true})
-     return {x,y,kind,turn}
-   })
+     // Patios estrechos o grupos de motos en una misma dirección.
+     for(const relax of [0,1,2])for(const d of [.5,.7,.9,1.1,1.295]){
+       for(let j=0;j<24;j++){
+         const u=x+d*Math.cos(j*Math.PI/12),v=y+d*Math.sin(j*Math.PI/12)
+         if(park(u,v,false,relax)||park(u,v,true,relax))return
+       }
+     }
+     park(x,y,false,2)
+   }
+   // Una plaza asignada tiene prioridad frente a los vehículos sin plaza.
+   rows.forEach((p,i)=>{if(p.bay!==null)assign(p,i)})
+   rows.forEach((p,i)=>{if(p.bay===null)assign(p,i)})
+   return result.filter(Boolean)
  }
- function vehicle(x,y){
+ // El observador tiene un radio fijo. Un cuerpo escalado en la escena
+ // puede sobresalir hasta .235, margen que también incluye el índice.
+ function vehicle(x,y,r=radius){
    const k=key(cell(x),cell(y))
-   const moving=trucks.get(k),still=parked.get(k)
-   if(moving)for(const s of moving)if(gap(s,x,y)<0)return s
-   if(still)for(const s of still)if(gap(s,x,y)<0)return s
+   const moving=trucks.get(k),still=parked.get(k),extra=Math.max(0,r-radius)
+   if(moving)for(const s of moving)if(gap(s,x,y)<extra)return s
+   if(still)for(const s of still)if(gap(s,x,y)<extra)return s
  }
- function vehicleAt(x,y){return vehicle(x,y)?.name||''}
+ function vehicleAt(x,y,r){return vehicle(x,y,r)?.name||''}
  function contacts(x,y,visit,includePeople=true){
    const k=key(cell(x),cell(y))
    for(const layer of [fixed,fences,works,stalls,actors,trucks,parked]){
@@ -282,5 +334,5 @@ export function collisionWorld(half){
  const routes={blocked:(x,y)=>blocked(x,y,all),crossing:(x,y,u,v)=>crossing(x,y,u,v,all),
    get revision(){return revision+parkingRevision}}
  return {routes,piece,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
-   blocked,crossing,occluded,get revision(){return revision}}
+   blocked,crossing,occluded,ridingSpace,get revision(){return revision}}
 }

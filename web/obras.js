@@ -53,11 +53,11 @@ export function publicWorks(scene){
    for(const [id,stage] of stages){
      const {x,y}=w.homes[id-1]
      for(const side of [-1,1]){
-       part(x+1.14,y+.48*side,.56,.055,.055,1.12,0x98653d)
-       part(x+.82,y+.48*side,.89,.68,.06,.07,0xc3915e)
+       part(x+1.04,y+.48*side,.56,.055,.055,1.12,0x98653d)
+       part(x+.72,y+.48*side,.89,.68,.06,.07,0xc3915e)
      }
-     part(x+1.14,y,.91,.1,1.06,.06,0xd4ae77)
-     for(let i=0;i<=stage;i++)part(x+1.1,y,.1+i*.14,.11,.88,.125,i%2?0xbd653e:0xdf8346)
+     part(x+1.04,y,.91,.1,1.06,.06,0xd4ae77)
+     for(let i=0;i<=stage;i++)part(x+1,y,.1+i*.14,.11,.88,.125,i%2?0xbd653e:0xdf8346)
    }
    for(const s of jobs){
      const {x,y}=w.homes[s.site-1]

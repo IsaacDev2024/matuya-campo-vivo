@@ -1,3 +1,4 @@
+import {roadsideAlert} from './ruta-vial.js'
 import {visit} from './visita.js?v=32b'
 import {nightScene} from './noche.js'
 import {anchor,crowd,step,hitPerson} from './multitud.js'
@@ -174,6 +175,9 @@ const tint=id=>palette[(id-1)%palette.length]
 const figures=crowd(scene,sun)
 const residents=householdModels(scene,figures)
 const agents=new Map()
+// Reservar primero el cuerpo de quienes circulan sobre ruedas. El orden
+// de las fichas, la selección y las decisiones del motor no cambia.
+const riders=[],walkers=[]
 const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value}
 function farmer(f){
  const id=f.id,color=tint(id)
@@ -294,7 +298,7 @@ function show(){
  setText($('rain'),'Lluvia '+w.weather.rain+' mm')
  setText($('evaporation'),'ET '+w.weather.et+' mm')
  setText($('harvest'),Math.round(w.yieldKg).toLocaleString('es-CO')+' kg cosechados')
- const home=w.farmers.filter(f=>f.indoors)
+ const home=w.farmers.filter(f=>f.indoors&&!roadsideAlert(f,w.traffic))
  $('home').hidden=!!w.homes||overviewMode||!home.length
  $('home').textContent=home.filter(f=>f.action==='Durmiendo').length===home.length?'☾ '+home.length+' durmiendo':'⌂ '+home.length+' en casa'
  if(lastTick!==(overviewMode?-2:w.tick)){
@@ -333,12 +337,19 @@ function show(){
 
    scene.remove(a.root);a.card.remove();a.tag.remove();agents.delete(id)
  }
- w.farmers.forEach(f=>{
+ riders.length=walkers.length=0
+ w.farmers.forEach(person=>{
+   const waiting=roadsideAlert(person,w.traffic)
+   const f=waiting?{...person,indoors:false,waitingSince:waiting.since??w.tick}:person
    let a=agents.get(f.id)
    if(a&&f.uid&&a.signature!==signature(f)){
      scene.remove(a.root);a.card.remove();a.tag.remove();agents.delete(f.id);a=null
    }
    if(!a)a=farmer(f)
+   if(f.riding)riders.push(a)
+   // Mantener el sitio de quien ya espera cuando llega la persona que atiende.
+   else if(waiting)walkers.unshift(a)
+   else walkers.push(a)
    const garden=f.action==='En la huerta'?w.homes?.[f.home-1]:null
    trace(a,f,garden?garden.x+.54:f.x,garden?garden.y-1.16:f.y,!!garden)
    const next=vec(f.x,f.y,.05)
@@ -348,12 +359,14 @@ function show(){
    a.indoor=f.indoors&&!garden
    a.root.userData.indoors=a.indoor||a.unplaced||f.action==='Ambulancia en camino'
    a.inside=overviewMode||f.indoors
-   a.resting=f.reason==='Pausa de mediodía'
+   a.resting=!!waiting||f.reason==='Pausa de mediodía'
    a.gathering=boot.town&&f.action==='En encuentro vecinal'
    a.eating=f.action==='Almorzando'
-   const label=a.resting?f.action+' · hasta las 14:00':f.action==='En espera'?'En espera':f.action==='Recuperándose'?'Recuperando energía':''
+   const label=waiting?f.action:a.resting?f.action+' · hasta las 14:00':f.action==='En espera'?'En espera':f.action==='Recuperándose'?'Recuperando energía':''
    setText(a.tag,'C'+f.id+(label?' · '+label:f.reason==='Alerta urgente'?' !':''))
-   a.working=f.progress>0
+   const caseFile=f.action==='Atendiendo accidente'&&w.traffic?.alerts?.find(r=>r.medic===f.uid)
+   a.helping=caseFile?w.farmers.find(p=>p.uid===caseFile.uid)?.id:null
+   a.working=f.progress>0||a.helping!=null
    const jobTitle=overviewMode?(f.visits||0)+' visitas':(f.action||'Iniciando')+(f.focus>=0?' P'+(f.focus+1):'')
    const info=overviewMode?(f.knowledge||0)+' parcelas conocidas':
      (f.reason||'Pendiente')+' · '+(f.visits||0)+' visitas · Energía '+Math.round(f.energy??90)+'% · Hambre '+Math.round(f.hunger??12)+'%'
@@ -670,7 +683,8 @@ renderer.setAnimationLoop(now=>{
    actorsDirty=false
    trucks.frame(dt)
    passers.begin()
-   for(const a of agents.values())step(a,now,passers,dt,floor,stopped)
+   for(const a of riders)step(a,now,passers,dt,floor,stopped)
+   for(const a of walkers)step(a,now,passers,dt,floor,stopped)
    for(const m of residents.models())step(m,now,passers,dt,floor,stopped)
  }
  if(!$('foot').hidden&&(!stopped||invalidate))grid.physics.people($('actors').checked?humanRoots():[])
@@ -716,6 +730,13 @@ renderer.setAnimationLoop(now=>{
    root.visible=people&&!a.unplaced&&!a.absent&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
    if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
    if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
+   if(a.helping!=null&&!a.moving){
+     const patient=agents.get(a.helping)
+     if(patient?.ready&&!patient.absent){
+       const p=patient.root.position
+       root.rotation.z=Math.atan2(p.x-root.position.x,root.position.y-p.y)
+     }
+   }
    figures.collect(a,size,tracked)
    if(size<(agents.size<=13?14:25)||a.inside){if(!a.tag.hidden)a.tag.hidden=true;continue}
    const pos=position.copy(root.position)
