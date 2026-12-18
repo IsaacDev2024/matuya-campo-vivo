@@ -616,7 +616,7 @@ canvas.addEventListener('pointerup',e=>{
  ray.setFromCamera({x:(e.clientX-box.left)*2/box.width-1,y:1-(e.clientY-box.top)*2/box.height},camera)
  if($('cameraMode').value==='walk')return
  if(boot.lab){
-   const uid=hitPerson(ray.ray,humanRoots(),view)
+   const uid=hitPerson(ray.ray,humanRoots(),view,grid.physics,tracked)
    if(uid){inspect(uid);return}
  }
  if(view.hit(ray.ray))return
@@ -632,7 +632,7 @@ canvas.addEventListener('dblclick',e=>{
 })
 let roots=[]
 const humanRoots=()=>roots
-const contextual=interaction(canvas,view,inspect,choose)
+const contextual=interaction(grid.physics,view,inspect,choose)
 const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
 state=boot
 show()

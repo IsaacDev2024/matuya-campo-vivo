@@ -217,7 +217,7 @@ export function crowd(scene,sun){
 }
 
 // Prueba de selección contra el cuerpo, independiente del nivel de detalle.
-export function hitPerson(ray,roots,view){
+export function hitPerson(ray,roots,view,physics,tracked){
  const a=new T.Vector3(),b=new T.Vector3(),point=new T.Vector3()
  let best=Infinity,uid
  for(const root of roots){
@@ -227,7 +227,8 @@ export function hitPerson(ray,roots,view){
    a.z+=.17*root.scale.z;b.z+=.94*root.scale.z
    if(ray.distanceSqToSegment(a,b,point)>radius*radius)continue
    const distance=point.distanceToSquared(ray.origin)
-   if(distance<best){best=distance;uid=root.userData.uid}
+   if(distance>=best||root!==tracked?.root&&physics.occluded(ray.origin,point))continue
+   best=distance;uid=root.userData.uid
  }
  return uid
 }

@@ -230,3 +230,35 @@ test('un vehículo se aparta y el peatón vuelve a su posición sin invadir la p
  assert.equal(m.drawX,0)
  assert.equal(m.drawY,0)
 })
+
+test('una persona detrás de la tienda H2 no debe capturar la mirada',()=>{
+ const w=collisionWorld()
+ w.piece('Vivienda H2',-23,-2,.89,.60,0,1.73)
+ const eye={x:-22.479,y:-3.66,z:1.03}
+ const target={x:-22.5,y:0,z:.63}
+ assert.equal(w.occluded(eye,target),true)
+ assert.equal(w.occluded(target,eye),true)
+ assert.equal(w.occluded(eye,{x:-23,y:-2,z:.65},'Vivienda H2'),false)
+ assert.equal(w.occluded(eye,{x:-22.5,y:-3,z:.63}),false)
+ assert.equal(w.occluded({x:-22,y:-3,z:1},{x:-22,y:0,z:1}),false)
+})
+
+test('la mirada pasa sobre un banco y bajo el alero, y comprueba la altura al saltar',()=>{
+ const w=collisionWorld()
+ w.piece('Banco',0,0,1,.2,0,.64,Math.PI/4)
+ w.piece('Techo',0,0,1,.6,1.25,1.45)
+ w.piece('Poste',.86,.33,.06,.06,0,2,0,true)
+ const view=(x,z)=>w.occluded({x,y:-3,z},{x,y:3,z})
+ assert.equal(view(0,.52),true)
+ assert.equal(view(0,1.03),false)
+ assert.equal(view(0,1.35),true)
+ assert.equal(view(.86,1),true)
+ assert.equal(view(.94,1),false)
+ assert.equal(w.occluded({x:0,y:0,z:100},{x:0,y:0,z:.91}),true)
+ assert.equal(w.occluded({x:0,y:-1.5,z:1.76},{x:0,y:1,z:.80}),true)
+ assert.equal(w.occluded({x:0,y:-1.5,z:5},{x:0,y:2,z:.80}),false)
+ w.vehicles([{name:'Camión',x:0,y:1.2,angle:.18}])
+ assert.equal(view(0,1.03),true)
+ w.vehicles([])
+ assert.equal(view(0,1.03),false)
+})

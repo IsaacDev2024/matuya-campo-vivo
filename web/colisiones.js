@@ -55,6 +55,23 @@ function crosses(s,x,y,u,v){
    touches(px+a,py-b,vx,vy,radius)||touches(px+a,py+b,vx,vy,radius)
 }
 
+// El rayo de la mirada no tiene el grosor del cuerpo. Recortar primero
+// a la altura del objeto permite ver por encima de un banco o bajo un techo.
+function intercepts(s,eye,dx,dy,dz){
+ let lo=0,hi=1
+ if(dz===0){
+   if(eye.z<=s.bottom||eye.z>=s.top)return false
+ }else{
+   const a=(s.bottom-eye.z)/dz,b=(s.top-eye.z)/dz
+   lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))
+   if(hi<=lo)return false
+ }
+ const x=eye.x+dx*lo-s.x,y=eye.y+dy*lo-s.y
+ const u=dx*(hi-lo),v=dy*(hi-lo)
+ if(s.round)return touches(x,y,u,v,s.a)
+ return box(x*s.cos+y*s.sin,y*s.cos-x*s.sin,u*s.cos+v*s.sin,v*s.cos-u*s.sin,s.a,s.b)
+}
+
 export function collisionWorld(half){
  const trucks=new Map(),stalls=new Map()
  let revision=0,history='',presentation=''
@@ -162,6 +179,33 @@ export function collisionWorld(half){
  // Solo elementos inmóviles durante la muestra. Un vehículo o el propio
  // peatón no deben cortar el trayecto de los ocho pasos anteriores.
  const scenery=[fixed,fences,works,stalls]
+ const screens=[...scenery,trucks]
+ function occluded(eye,target,ignore){
+   const dx=target.x-eye.x,dy=target.y-eye.y,dz=target.z-eye.z
+   if(!Number.isFinite(dx+dy+dz))return true
+   let i=cell(eye.x),j=cell(eye.y)
+   const endX=cell(target.x),endY=cell(target.y)
+   // Solo las celdas recorridas por el rayo, incluso al hacer clic en el
+   // mapa general con una cámara muy alejada.
+   const sx=Math.sign(dx),sy=Math.sign(dy)
+   const tx=dx?2/Math.abs(dx):Infinity,ty=dy?2/Math.abs(dy):Infinity
+   let nextX=dx?((i+(sx>0?1:0))*2-eye.x)/dx:Infinity
+   let nextY=dy?((j+(sy>0?1:0))*2-eye.y)/dy:Infinity
+   for(;;){
+     const k=key(i,j)
+     for(const layer of screens){
+       const list=layer.get(k)
+       if(!list)continue
+       for(const s of list){
+         if(s.name===ignore||layer===fences&&!installed.has(s.index))continue
+         if(intercepts(s,eye,dx,dy,dz))return true
+       }
+     }
+     if(i===endX&&j===endY)return false
+     if(i!==endX&&(j===endY||nextX<nextY)){i+=sx;nextX+=tx}
+     else{j+=sy;nextY+=ty}
+   }
+ }
  function blocked(x,y){
    const k=key(cell(x),cell(y))
    for(const layer of scenery){
@@ -192,5 +236,5 @@ export function collisionWorld(half){
    return ''
  }
  return {piece,fence,people,sites,displays,vehicles,vehicle,vehicleAt,hit,vertical,move,
-   blocked,crossing,get revision(){return revision}}
+   blocked,crossing,occluded,get revision(){return revision}}
 }
