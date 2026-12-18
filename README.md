@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+[Entrega 32 · visita guiada en 3D y despensas vecinales](campo/VISITA.md)
+
 [Entrega 31 · cámara lenta, animaciones y evolución de costumbres](campo/REPETICION.md)
 
 [Entregas 21 a 30 · bienestar, comunidad, instituciones y validación](campo/SOCIEDAD_21_30.md)

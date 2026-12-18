@@ -134,6 +134,8 @@ function community(){
  const a=r.history.at(-1),z=r.history.at(-2)
  return [esc(r.name),esc(placeNames[r.site]),a.day,a.visits+' / '+a.population,num(100*r.value)+' %',z?num(100*(r.value-z.value))+' pp':'—']
  }))+details('Historial de las últimas 14 noches',b.traditions||{}),true)+
+ panel('Despensas vecinales',table(['Día','Hogares con necesidad','Atendidos','Kg compartidos'],(b.pantryDays||[]).slice().reverse().map(r=>[r.day,r.requests,r.deliveries,num(r.kg)]))+
+ details('Intercambios de la última ronda',b.pantryDays?.at(-1)?.rows||[]))+
  panel('Juntas de sector',table(['Sector','Representante','Integrantes'],(b.boards||[]).map(r=>[esc(r.name),jump(r.chair),r.seats])))+
  panel('Participación de adultos',last?.adults&&state.flags.cooperativas?stats([['Cooperativa',num(100*last.members/last.adults)+' %'],['Juntas',num(100*last.delegates/last.adults)+' %']])+'<p class="sub">Referencia nacional de 2023 · 1,4 % en cooperativas de trabajo y 5,1 % en juntas de acción comunal. Los grupos del modelo tienen funciones distintas. <a href="https://www.dane.gov.co/files/operaciones/ECP/bol-ECP-2023.pdf#page=16" rel="noreferrer">DANE · ECP, tabla 10</a></p>':'Sin medición de participación.')+
  panel('Relaciones regionales',table(['Destino','Noches','Kg vendidos','UM','Jornadas fuera'],Object.entries(b.trade).map(([k,x])=>[esc(k),x.nights,num(x.exports),num(x.revenue),x.workers])))+

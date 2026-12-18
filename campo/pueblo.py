@@ -349,6 +349,8 @@ def after(w):
             h = w["homes"][p["home"] - 1]
             bienestar.update(w, a, h, p["health"])
             p["load"] = p["health"]["alerta"]
+    from .vecinos import exchange
+    exchange(w,b)
     commerce(w, b, by)
     if t == 1080:
         tejido.assembly(w, b, by)

@@ -1,3 +1,4 @@
+import {visit} from './visita.js?v=32b'
 import {nightScene} from './noche.js'
 import {mount} from './movilidad.js'
 import {freight} from './carga.js'
@@ -624,11 +625,13 @@ canvas.addEventListener('dblclick',e=>{
 })
 const humanRoots=()=>[...Array.from(agents.values(),a=>a.root),...residents.roots()]
 const contextual=interaction(canvas,view,inspect,choose)
+const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
 let last=0,shadow=0
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(100,now-last);last=now
  if(!$('foot').hidden)grid.physics.people(humanRoots())
  trucks.frame(dt)
+ tourFrame(dt)
  view.frame(now,dt)
  families.frame(camera,view)
  const size=view.pixels(),detail=size>=20
