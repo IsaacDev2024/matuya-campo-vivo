@@ -82,6 +82,7 @@ window.checkTraffic=async ({ticks,networks,sequence,frames})=>{
        if(overlap(part,p)){note(part,p);break}
      }
    }
+   const groups=[riders,walkers,Array.from(residents.models())]
    for(let j=0;j<frames;j++){
      const dt=450/frames
      trucks.frame(dt)
@@ -91,8 +92,8 @@ window.checkTraffic=async ({ticks,networks,sequence,frames})=>{
      }
      passers.begin()
      const people=[],cycles=[]
-     for(const list of [riders,walkers,residents.models()])for(const m of list){
-       step(m,now,passers,dt,floor,false)
+     for(const list of groups)for(const m of list)step(m,now,passers,dt,floor,false)
+     for(const list of groups)for(const m of list){
        if(!m.ready||m.indoor||m.absent||m.unplaced)continue
        const {x,y}=m.root.position,angle=m.root.rotation.z,scale=m.root.scale
        if(!m.person.riding){

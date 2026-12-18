@@ -177,7 +177,9 @@ const residents=householdModels(scene,figures)
 const agents=new Map()
 // Reservar primero el cuerpo de quienes circulan sobre ruedas. El orden
 // de las fichas, la selección y las decisiones del motor no cambia.
-const riders=[],walkers=[]
+// Dar prioridad a quien ya está quieto al recibir el estado. Separar las
+// listas una vez por lectura evita ordenar a toda la población por cuadro.
+const riders=[],walkers=[],movingWalkers=[]
 const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value}
 function farmer(f){
  const id=f.id,color=tint(id)
@@ -339,7 +341,7 @@ function show(){
 
    scene.remove(a.root);a.card.remove();a.tag.remove();agents.delete(id)
  }
- riders.length=walkers.length=0
+ riders.length=walkers.length=movingWalkers.length=0
  w.farmers.forEach(person=>{
    const waiting=roadsideAlert(person,w.traffic)
    const f=waiting?{...person,indoors:false,waitingSince:waiting.since??w.tick}:person
@@ -351,6 +353,7 @@ function show(){
    if(f.riding)riders.push(a)
    // Mantener el sitio de quien ya espera cuando llega la persona que atiende.
    else if(waiting)walkers.unshift(a)
+   else if((a.vx||0)**2+(a.vy||0)**2>.04**2)movingWalkers.push(a)
    else walkers.push(a)
    const garden=f.action==='En la huerta'?w.homes?.[f.home-1]:null
    trace(a,f,garden?garden.x+.54:f.x,garden?garden.y-1.16:f.y,!!garden)
@@ -379,6 +382,7 @@ function show(){
    const title='Fatiga '+Math.round(f.fatigue??10)+'% · Motivación '+Math.round(f.motivation??85)+'% · Riesgo '+(f.risk??0)+'% · Parcelas conocidas '+(f.knowledge??0)
    if(a.card.firstChild.title!==title)a.card.firstChild.title=title
  })
+ walkers.push(...movingWalkers)
  roots=[...Array.from(agents.values(),a=>a.root),...residents.roots()]
  if(overviewMode){
    const summary=Object.entries(w.yieldByCrop).map(([kind,kg])=>names[kind]+' '+Math.round(kg).toLocaleString('es-CO')+' kg').join(' · ')

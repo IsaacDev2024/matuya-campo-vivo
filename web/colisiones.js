@@ -179,6 +179,11 @@ export function collisionWorld(half){
        if(!fits(u,v,1,0,a,b,all))return false
        if(bay===null&&!relax){
          if(alleyY&&Math.abs(x-u)<a+radius||alleyX&&Math.abs(y-v)<b+radius)return false
+         // En la boca de un callejón el centro de la parada puede quedar
+         // fuera de las paredes. Buscar un lado transitable en cada eje.
+         const margin=.235+.002,w=a+margin,h=b+margin
+         if(crossing(u-w,v-h,u-w,v+h)&&crossing(u+w,v-h,u+w,v+h))return false
+         if(crossing(u-w,v-h,u+w,v-h)&&crossing(u-w,v+h,u+w,v+h))return false
          const dx=turn?.20:0,dy=turn?0:.20
          if(crossing(u-dx,v-dy,u+dx,v+dy))return false
        }

@@ -19,7 +19,7 @@ export function step(m,now,space,dt,floor,stopped){
  m.moving=!stopped&&advance(m,playback(m.packet,now))
  m.root.userData.absent=m.absent
  if(m.absent)return
- space.place(m,stopped?0:dt)
+ space.place(m,stopped?0:dt,floor)
  m.root.userData.bike=m.bike
  pos.z=floor.height(pos.x,pos.y)
  const strength=m.strength||0

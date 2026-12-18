@@ -451,3 +451,67 @@ test('la llegada a un accidente conserva la esquina anterior y la espera en la c
  finishLate(w,m,1800)
  assert.equal(m.root.position.y,2)
 })
+
+test('una parada descentrada a la entrada del callejón deja paso por un lateral',()=>{
+ const w=collisionWorld()
+ w.piece('Fachada oeste',-1.165,2,1,2,0,1.5)
+ w.piece('Fachada este',2,2,1,2,0,1.5)
+ const row={x:0,y:-.15,kind:'Bicicleta',bay:null}
+ assert.equal(w.blocked(row.x,row.y),'')
+ const [bike]=w.parking([row])
+ assert.ok(Math.hypot(bike.x-row.x,bike.y-row.y)<=1.3)
+ assert.equal(w.vehicleAt(bike.x,bike.y),'Bicicleta estacionada')
+ assert.equal(w.routes.crossing(.67,-1,.67,2),'')
+})
+
+test('el manillar puede girar en un paso estrecho sin que la bicicleta salte a la salida',()=>{
+ const w=collisionWorld(),s=separation(w)
+ for(const sign of [-1,1])w.piece('Pared',0,sign*1.57,1.03,1,0,2)
+ const m=actor('C1',1.4,0)
+ m.person.riding='Bicicleta'
+ m.root.scale.y=1
+ m.lastX=m.drawX=m.lastY=m.drawY=0
+ m.bearing=Math.PI/4
+ assert.ok(w.ridingSpace(0,0,Math.SQRT1_2,Math.SQRT1_2,1))
+ assert.ok(!w.ridingSpace(.98,0,1,0,1))
+ s.begin()
+ s.place(m,16)
+ assert.ok(m.drawX>0&&Math.hypot(m.drawX,m.drawY)<1)
+ assert.equal(m.bearing,m.root.rotation.z)
+ assert.equal(m.bike.cos,Math.cos(m.bearing))
+ assert.equal(m.bike.sin,Math.sin(m.bearing))
+ assert.ok(w.ridingSpace(m.drawX,m.drawY,m.bike.cos,m.bike.sin,1))
+ assert.equal(w.crossing(0,0,m.drawX,m.drawY),'')
+})
+
+test('al llenarse un paso dos peatones se acomodan sin saltar ni mover a quien espera auxilio',()=>{
+ for(const waiting of [false,true]){
+   const w=collisionWorld(),s=separation(w),floor={height:(x,y)=>x*.02+y*.01}
+   for(const sign of [-1,1])w.piece('Grada',1,sign*.72,2,.5,0,1)
+   w.piece('Fondo',-.07,0,.5,1,0,1)
+   const first=actor('C1',.9,0),second=actor('C2',1.57,0),last=actor('R3',2.1,0)
+   if(waiting)first.person.waitingSince=0
+   first.drawX=first.lastX=1.08
+   first.drawY=first.lastY=0
+   last.drawX=last.lastX=.65
+   last.drawY=last.lastY=0
+   const data=structuredClone([first.person,second.person,last.person])
+   s.begin()
+   for(const m of [first,second,last])s.place(m,16,floor)
+   if(waiting)assert.equal(first.drawX,.9)
+   else{
+     assert.ok(Math.hypot(last.drawX-.65,last.drawY)<1)
+     assert.ok(first.drawX>1&&first.drawX-.9<=.24)
+     assert.equal(first.shiftX,first.drawX-.9)
+     assert.equal(first.root.position.z,floor.height(first.drawX,first.drawY))
+     assert.equal(first.root.position.x,first.drawX)
+     assert.equal(w.crossing(1.08,0,first.drawX,first.drawY),'')
+   }
+   for(const [i,m] of [first,second,last].entries()){
+     assert.equal(w.blocked(m.drawX,m.drawY),'')
+     assert.deepEqual(m.person,data[i])
+     for(const n of [first,second,last])if(n!==m)
+       assert.ok(Math.hypot(m.drawX-n.drawX,m.drawY-n.drawY)>=.42)
+   }
+ }
+})

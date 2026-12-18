@@ -14,7 +14,7 @@ renderer.setAnimationLoop(null)
 window.recorrer=async ({hz,ticks,intervals})=>{
   const world=grid.physics,prev=new WeakMap(),cells=new Map()
   const result={hz:hz||'irregular',cuadros:0,posiciones:0,sinLugar:0,obstaculos:0,cruces:0,
-    objetosNuevos:0,vehiculos:0,superposiciones:0,ejemplos:[]}
+    objetosNuevos:0,vehiculos:0,superposiciones:0,saltosPeatonales:0,desfaseMaximo:0,ejemplos:[]}
   // Repetir una demora como la de R88 en La Vega y variar el intervalo
   // entre respuestas. Con un ritmo fijo se conserva el ensayo original.
   const delays=[16.7,16.7,33.3,16.7,16.7,16.7,33.3,16.7,32,16.7,45,16.7,22,
@@ -39,11 +39,15 @@ window.recorrer=async ({hz,ticks,intervals})=>{
     if(m.unplaced){issue('sinLugar');return}
     result.posiciones++
     const old=prev.get(m)
+    result.desfaseMaximo=Math.max(result.desfaseMaximo,Math.hypot(m.shiftX||0,m.shiftY||0))
     const solid=world.blocked(x,y),car=world.vehicleAt(x,y)
     if(solid)issue('obstaculos',solid)
     if(car)issue('vehiculos',car)
     if(old&&(x!==old.x||y!==old.y)){
-      if(!hz&&Math.hypot(x-old.x,y-old.y)>1)result.saltosMayoresDeUnaUnidad++
+      if(Math.hypot(x-old.x,y-old.y)>1){
+        if(!hz)result.saltosMayoresDeUnaUnidad++
+        if(!old.riding&&!m.person.riding)result.saltosPeatonales++
+      }
       const hit=world.crossing(old.x,old.y,x,y)
       if(hit)issue(world.blocked(old.x,old.y)?'objetosNuevos':'cruces',hit)
     }
@@ -57,7 +61,7 @@ window.recorrer=async ({hz,ticks,intervals})=>{
       }
     }
     const key=Math.floor(x)*4096+Math.floor(y)
-    const point={x,y,r,uid}
+    const point={x,y,r,uid,riding:!!m.person.riding}
     if(!cells.has(key))cells.set(key,[])
     cells.get(key).push(point)
     prev.set(m,point)
@@ -70,16 +74,16 @@ window.recorrer=async ({hz,ticks,intervals})=>{
     if(state.tick!==tick||state.error)throw Error('Estado inválido en '+tick)
     show()
     const interval=intervals?.[index]??(450+Math.sin(tick*.73)*110+Math.cos(tick*.13)*50)
+    const groups=[riders,walkers,Array.from(residents.models())]
     for(let j=0,elapsed=0;hz?j<frames:elapsed<interval;j++){
       const delay=hz?1000/hz:delays[result.cuadros%delays.length]
       const dt=Math.min(100,delay)
       trucks.frame(dt)
       passers.begin()
       cells.clear()
-      for(const list of [riders,walkers,residents.models()])for(const m of list){
-        step(m,now,passers,dt,floor,false)
-        check(m)
-      }
+      for(const list of groups)for(const m of list)step(m,now,passers,dt,floor,false)
+      // El último en llegar puede acordar un ajuste con un vecino ya ubicado.
+      for(const list of groups)for(const m of list)check(m)
       result.cuadros++
       elapsed+=delay
       now+=delay

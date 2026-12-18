@@ -2,6 +2,8 @@ import {onBody} from './colisiones.js'
 
 // Separación de muy corto alcance en pantalla. Las reservas del modelo siguen
 // siendo la única fuente de verdad. Ni el desvío ni la cámara entran al reloj.
+const arc=Array.from({length:48},(_,i)=>[Math.cos(i*Math.PI/24),Math.sin(i*Math.PI/24)])
+const steering=[0,Math.PI/8,-Math.PI/8,Math.PI/4,-Math.PI/4],straight=[0]
 const angles=18
 const offsets=Array.from({length:angles},(_,i)=>{
  const a=(i%2?-1:1)*Math.ceil(i/2)*Math.PI*2/angles
@@ -13,18 +15,28 @@ export function separation(world){
  const cells=new Map()
  const bins=[]
  let count=0
+ function insert(k,m){
+   if(!cells.has(k)){
+     const bucket=bins[count]??=[]
+     count++
+     bucket.length=0
+     cells.set(k,bucket)
+   }
+   cells.get(k).push(m)
+ }
  function begin(){
    cells.clear()
    count=0
  }
  const person={round:true}
- function close(x,y,r,bike){
+ function close(x,y,r,bike,skip){
    const reach=bike?1:.5
    for(let i=Math.floor(x-reach);i<=Math.floor(x+reach);i++){
      for(let j=Math.floor(y-reach);j<=Math.floor(y+reach);j++){
        const bucket=cells.get(key(i,j))
        if(!bucket)continue
        for(const other of bucket){
+         if(other===skip)continue
          const p=other.root.position
          const dx=x-p.x,dy=y-p.y,limit=(r+spacing(other))**2
          if(dx*dx+dy*dy<limit)return other
@@ -41,8 +53,43 @@ export function separation(world){
    }
    return false
  }
- function place(m,dt){
+ // Cuando ya no queda un paso corto, dos peatones pueden abrirse espacio.
+ // Mover como máximo a un vecino, una sola vez, sin encadenar empujones.
+ // Ambos segmentos deben quedar transitables hasta su nueva posición.
+ function share(p,px,py,ux,uy,r,floor){
+   for(let ring=0;ring<=22;ring++)for(const [c,s] of arc){
+     if(!ring&&c!==1)break
+     const x=px+(ux*c-uy*s)*ring*.045,y=py+(uy*c+ux*s)*ring*.045
+     const other=close(x,y,r,null)
+     if(!other||other.bike||other.yielded||other.resting||other.helping!=null||other.person.waitingSince!=null)continue
+     const q=other.root.position,ox=q.x-other.vx,oy=q.y-other.vy
+     const dx=q.x-x,dy=q.y-y,d=Math.hypot(dx,dy)
+     const size=spacing(other),gap=r+size+.001
+     if(!d||gap-d>.24||world.vehicleAt(x,y,r)||world.crossing(px,py,x,y)||close(x,y,r,null,other))continue
+     for(const [cos,sin] of offsets){
+       if(cos<.65)break
+       const u=x+(dx*cos-dy*sin)*gap/d,v=y+(dy*cos+dx*sin)*gap/d
+       if((u-q.x)**2+(v-q.y)**2>.24**2||(u-ox)**2+(v-oy)**2>.96**2)continue
+       if(close(u,v,size,null,other)||world.vehicleAt(u,v,size)||world.crossing(ox,oy,u,v)||world.crossing(q.x,q.y,u,v))continue
+       const from=key(Math.floor(q.x),Math.floor(q.y)),to=key(Math.floor(u),Math.floor(v))
+       if(to!==from){
+         const group=cells.get(from)
+         group.splice(group.indexOf(other),1)
+         insert(to,other)
+       }
+       other.yielded=true
+       other.vx=u-ox;other.vy=v-oy
+       other.shiftX+=u-q.x;other.shiftY+=v-q.y
+       other.drawX=q.x=u;other.drawY=q.y=v
+       if(floor)q.z=floor.height(u,v)
+       p.x=x;p.y=y
+       return
+     }
+   }
+ }
+ function place(m,dt,floor){
    if(m.indoor||m.unplaced||m.person.action==='Ambulancia en camino')return
+   m.yielded=false
    const root=m.root,p=root.position
    const x=p.x,y=p.y,r=spacing(m)
    const ox=m.shiftX||0,oy=m.shiftY||0
@@ -197,8 +244,8 @@ export function separation(world){
        const a=valid?px:x,b=valid?py:y
        outer:for(let ring=1;ring<=24;ring++){
          const d=.1*ring
-         for(let j=0;j<48;j++){
-           const angle=j*Math.PI/24,u=a+d*Math.cos(angle),v=b+d*Math.sin(angle)
+         for(const [c,s] of arc){
+           const u=a+d*c,v=b+d*s
            if(!clear(u,v)||(valid?world.crossing(a,b,u,v):world.blocked(u,v)))continue
            p.x=u;p.y=v
            break outer
@@ -242,18 +289,23 @@ export function separation(world){
        }
        if(fallback){p.x=fallback.u;p.y=fallback.v}
        if((p.x-px)**2+(p.y-py)**2>Math.max(1,cap*cap+.00001)){
-         // A veces solo queda un hueco entre dos personas. Buscarlo
-         // antes de saltar directamente al lugar libre más distante.
-         search:for(let ring=10;ring>=1;ring--){
-           const d=ring*.099
-           for(let j=0;j<64;j++){
-             const c=Math.cos(j*Math.PI/32),s=Math.sin(j*Math.PI/32)
-             const u=px+(ux*c-uy*s)*d,v=py+(uy*c+ux*s)*d
-             if(!clear(u,v)||world.crossing(px,py,u,v))continue
-             p.x=u;p.y=v
-             break search
+         // Antes de dar un salto, probar huecos más estrechos y, sobre
+         // ruedas, un giro corto. Comprobar siempre el manillar y las ruedas.
+         search:for(const turn of bike?steering:straight){
+           if(bike){bike.cos=cos=Math.cos(angle+turn);bike.sin=sin=Math.sin(angle+turn)}
+           for(let ring=16;ring>=1;ring--){
+             const d=ring*.062
+             for(const [c,s] of arc){
+               const u=px+(ux*c-uy*s)*d,v=py+(uy*c+ux*s)*d
+               if(!clear(u,v)||world.crossing(px,py,u,v))continue
+               p.x=u;p.y=v
+               angle+=turn
+               break search
+             }
            }
          }
+         if(bike){bike.cos=Math.cos(angle);bike.sin=Math.sin(angle)}
+         else if((p.x-px)**2+(p.y-py)**2>1)share(p,px,py,ux,uy,r,floor)
        }
      }
    }
@@ -268,14 +320,7 @@ export function separation(world){
    if(bike){bike.x=p.x;bike.y=p.y}
    for(let i=Math.floor(p.x-pad);i<=Math.floor(p.x+pad);i++){
      for(let j=Math.floor(p.y-pad);j<=Math.floor(p.y+pad);j++){
-       const k=key(i,j)
-       if(!cells.has(k)){
-         const bucket=bins[count]??=[]
-         count++
-         bucket.length=0
-         cells.set(k,bucket)
-       }
-       cells.get(k).push(m)
+       insert(key(i,j),m)
      }
    }
  }
