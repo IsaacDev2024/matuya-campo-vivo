@@ -70,13 +70,14 @@ def snapshots(seed, steps, interval):
             w.close()
 
 
-def prepare(browser, data, probe, revision=None):
+def prepare(browser, data, probe, revision=None, *, touch=False):
     state = gzip.decompress(next(iter(data.values())))
     errors = []
     page = browser.new_page(
         viewport={"width": 1440, "height": 900},
         reduced_motion="reduce",
         device_scale_factor=2,
+        has_touch=touch,
         service_workers="block",
     )
     page.on("pageerror", lambda e: errors.append(str(e)))

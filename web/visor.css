@@ -42,18 +42,21 @@ header #resourceButton.warning{background:#ffead2;color:#a43316}
 main>section{isolation:isolate;container-type:size}
 #worldCanvas:focus{outline:none}
 #worldCanvas:focus-visible{outline:3px solid #e2eeb7;outline-offset:-3px}
-nav,#tools,#navigation,#scale,#lens,#timebar,#mini{box-shadow:var(--float)}
-nav,#tools,#navigation,#scale,#lens{background:#fffef7f7;border-radius:12px}
+nav,#scale,#lens,#timebar,#mini{box-shadow:var(--float)}
+nav,#scale,#lens{background:#fffef7f7;border-radius:12px}
 nav{left:16px;top:16px;gap:12px;min-height:39px;padding:8px 14px;pointer-events:none}
 #clock{font-size:13px;font-weight:700;white-space:nowrap}
 #summary{color:var(--muted);border-left:1px solid var(--line);padding-left:12px}
-#navigation,#tools{padding:3px;gap:1px}
+#navigation,#tools{gap:10px}
 #tools{top:16px;right:16px}
 #navigation{top:63px;left:16px}
-#navigation select,#tools select,#tools button{font:600 12px/1.4 system-ui;padding:7px 10px;border:0;box-shadow:none;min-height:33px}
-#navigation #cameraMode,#tools #map{background-color:var(--pine);color:white;border-radius:9px}
+#navigation select,#tools select,#tools button{
+ font:600 12px/1.4 system-ui;padding:7px 12px;min-height:39px;
+ background-color:var(--paper);border:1px solid #123a302e;
+ border-radius:10px;box-shadow:var(--float)
+}
+#navigation #cameraMode,#tools #map{background-color:var(--pine);color:white;border-color:#ffffff96}
 #cameraMode option{background:var(--pine);color:white}
-#follow{background:transparent}
 #tools #map{gap:7px}
 #tools #map svg,#timebar svg{width:16px;height:16px}
 #lens{top:63px;right:16px;max-height:calc(100% - 75px);overflow:auto;max-width:calc(100% - 24px)}
@@ -188,12 +191,12 @@ main>aside small{color:var(--muted);line-height:1.55}
  main{grid-template-rows:minmax(0,64%) minmax(0,1fr)}
  main>aside{padding-inline:14px;border-left:0;border-top:1px solid var(--line)}
  #tabs{padding:8px 0;margin-bottom:8px}
- #tools,#navigation,#scale,#lens,nav{border-radius:10px}
- #tools{right:8px;top:8px;gap:2px}
+ #scale,#lens,nav{border-radius:10px}
+ #tools{right:8px;top:8px;gap:8px}
  nav{top:8px;left:8px;min-height:35px;padding:6px 9px}
  #clock{font-size:11px;white-space:normal}
- #tools select,#tools #map,#navigation select{font-size:11.5px;padding:5px 7px;min-height:29px}
- #navigation{left:8px;top:49px;flex-direction:row;gap:1px}
+ #tools select,#tools #map,#navigation select{font-size:11.5px;padding:5px 7px;min-height:35px}
+ #navigation{left:8px;top:49px;flex-direction:row;gap:8px}
  #navigation #follow{max-width:115px}
  #lens{right:8px;top:49px;max-height:calc(100% - 62px);font-size:11px}
  #lens summary{padding:9px}
@@ -260,9 +263,9 @@ main>aside small{color:var(--muted);line-height:1.55}
  #tools #map:before{content:"Mapa";font-size:11px}
  #clock{max-width:none;font-size:9px;white-space:nowrap}
  #navigation select{font-size:11px;padding-left:6px}
- #navigation #follow{max-width:92px}
- #navigation #cameraMode{max-width:98px}
- #lens summary{font-size:10px;padding:10px 5px}
+ #navigation #follow{max-width:90px}
+ #navigation #cameraMode{max-width:97px}
+ #lens summary{font-size:10px;padding:10px 4px}
 }
 @container (max-width:640px){
  .walking #footActions{min-width:0;max-width:calc(100% - 160px)}
