@@ -6,7 +6,7 @@ for(let ring=1;ring<=52;ring++){
  const count=ring<=6?16:32
  for(let i=0;i<count;i++){
    const angle=i*2*Math.PI/count
-   offsets.push([r*Math.sin(angle),-r*Math.cos(angle)])
+   offsets.push([r*Math.sin(angle),-r*Math.cos(angle),r,i*32/count])
  }
 }
 const distance=(a,b)=>Math.hypot(b[1]-a[1],b[2]-a[2])
@@ -15,7 +15,7 @@ const distance=(a,b)=>Math.hypot(b[1]-a[1],b[2]-a[2])
 // de la simulación. Las aristas diagonales también pasan el barrido completo.
 function around(world,a,b,step){
  const goal=(x,y)=>Math.hypot(x-b[1],y-b[2])
- const max=distance(a,b)+5.5
+ const max=distance(a,b)+7.5
  const open=[{i:0,j:0,x:a[1],y:a[2],cost:0,score:0}]
  const costs=new Map([[0,0]])
  for(let visit=0;visit<480&&open.length;visit++){
@@ -50,23 +50,41 @@ function around(world,a,b,step){
 export function walkingSpace(world){
  const cache=new Map()
  let revision=-1
- function point(t,x,y){
+ // En medio de un puesto puede haber dos salidas igual de cercanas.
+ // Favorecer el lado por el que llegaba la persona, sin mover nunca una
+ // muestra válida. Recordar una alternativa por dirección solo si se necesita.
+ function point(t,x,y,from){
    if(revision!==world.revision){cache.clear();revision=world.revision}
-   // La mayoría de las muestras ya son transitables.
    if(!world.blocked(x,y))return [t,x,y]
    const key=x+','+y
    if(!cache.has(key)){
      let found=null
-     for(const [dx,dy] of offsets){
+     for(const [dx,dy,r] of offsets){
        if(world.blocked(x+dx,y+dy))continue
-       found=[x+dx,y+dy]
+       found={x:x+dx,y:y+dy,r}
        break
      }
      if(cache.size>=2048)cache.clear()
      cache.set(key,found)
    }
    const p=cache.get(key)
-   return p?[t,p[0],p[1]]:null
+   if(!p)return null
+   if(!from||!world.crossing(from[1],from[2],p.x,p.y))return [t,p.x,p.y]
+   if(!p.options){
+     p.options=new Map()
+     for(const [dx,dy,r,angle] of offsets){
+       if(r>p.r+.36)break
+       if(r<p.r||p.options.has(angle)||world.blocked(x+dx,y+dy))continue
+       p.options.set(angle,{x:x+dx,y:y+dy,r})
+     }
+   }
+   let out=p,best=Infinity
+   for(const q of p.options.values()){
+     const score=q.r+.65*Math.hypot(q.x-from[1],q.y-from[2])
+     if(score>=best||world.crossing(from[1],from[2],q.x,q.y))continue
+     best=score;out=q
+   }
+   return [t,out.x,out.y]
  }
  function append(path,b){
    const a=path[path.length-1]

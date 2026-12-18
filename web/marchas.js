@@ -29,14 +29,28 @@ function plausible(a,b,ride){
 // tramo. Cuando falta el comienzo de un lote, únicamente unir los extremos
 // cercanos durante el tiempo que falta. Un hueco explícito significa que la
 // persona no estaba en el exterior. No dibujar un trayecto a través de la casa.
-function trajectory(m,person,raw,goal){
+function trajectory(m,person,raw){
  const {tick,previous,duration,frames,space,revision}=batch
- if(!duration||m.tick!==previous||m.packet?.revision!==revision||!m.ready||person.indoors||
+ if(!duration||m.tick!==previous||!m.ready||person.indoors||
     person.uid!==m.person.uid||person.action==='En la huerta'||
     m.person.action==='En la huerta')return null
  const pos=m.root.position
- const points=[[m.cursor??previous,m.baseX??pos.x,m.baseY??pos.y]]
- if(m.path)for(const p of m.path)if(p[0]>points[0][0])points.push(p)
+ const here=[m.cursor??previous,m.baseX??pos.x,m.baseY??pos.y]
+ // Una obra o un puesto que acaba de abrir obliga a comprobar de nuevo
+ // los tramos pendientes. Los demás peatones pueden seguir caminando.
+ const changed=space&&m.packet?.revision!==revision
+ const origin=changed?space.point(...here):here
+ if(!origin)return null
+ const points=[origin]
+ function append(p){
+   if(!space){points.push(p);return true}
+   const end=space.point(...p,points[points.length-1])
+   return end&&space.append(points,end)
+ }
+ if(m.path)for(const p of m.path)if(p[0]>here[0]){
+   if(!changed)points.push(p)
+   else if(!append(p))return null
+ }
  if(tick-points[0][0]>40||points.length>32)return null
  const riding=person.riding||m.person.riding
  let last=m.raw
@@ -46,17 +60,10 @@ function trajectory(m,person,raw,goal){
    if(t===tick)continue
    const next=[t,p[0],p[1]]
    if(!plausible(last,next,riding))return null
-   if(space){
-     const valid=space.point(...next)
-     if(!valid||!space.append(points,valid))return null
-   }else points.push(next)
+   if(!append(next))return null
    last=next
  }
- if(!plausible(last,raw,riding))return null
- if(space){
-   if(!space.append(points,goal))return null
- }else points.push(goal)
- return points.some(p=>p[1]!==goal[1]||p[2]!==goal[2])?points:null
+ return plausible(last,raw,riding)&&append(raw)?points:null
 }
 
 export function trace(model,person,x,y){
@@ -66,8 +73,13 @@ export function trace(model,person,x,y){
    return
  }
  const raw=[batch.tick,x,y]
- const target=batch.space&&(!person.indoors||person.action==='En la huerta')?batch.space.point(...raw):raw
- const path=target?trajectory(model,person,raw,target):null
+ const points=trajectory(model,person,raw)
+ let target=points?points[points.length-1]:raw
+ if(!points&&batch.space&&(!person.indoors||person.action==='En la huerta')){
+   const same=model.ready&&model.person.uid===person.uid&&model.raw[1]===x&&model.raw[2]===y
+   target=batch.space.point(...raw,same?[model.tick,model.endX,model.endY]:null)
+ }
+ const path=points?.some(p=>p[1]!==target[1]||p[2]!==target[2])?points:null
  model.raw=raw
  model.unplaced=!target
  model.packet=batch
