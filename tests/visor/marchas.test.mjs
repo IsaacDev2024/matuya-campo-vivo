@@ -16,6 +16,23 @@ function start(){
 }
 beforeEach(start)
 
+test('al aparcar una moto mantiene el tramo motorizado y el final a pie',()=>{
+ const steps=[[1,{C1:[1.5,1.5]}],[2,{C1:[3,2.5]}],[3,{C1:[3.5,2.5]}]]
+ const flags={traffic:{parked:[{kind:'Moto',uid:'C1'}]}}
+ packet(3,500,3.5,2.5,steps,flags)
+ assert.ok(m.path)
+ advance(m,500+550/3)
+ assert.ok(Math.hypot(m.root.position.x-1.5,m.root.position.y-1.5)<1e-7)
+ advance(m,1050)
+ assert.deepEqual(position(),[3.5,2.5])
+ start()
+ packet(3,500,3.5,2.5,steps,{traffic:{parked:[{kind:'Moto',uid:'C2'}]}})
+ assert.equal(m.path,null)
+ start()
+ packet(1,500,2,0,[],flags)
+ assert.equal(m.path,null)
+})
+
 test('un cuadro lento reparte la demora de todo el grupo sin adelantar el reloj',()=>{
  const batch={time:0,duration:500}
  assert.equal(playback(batch,16),16)

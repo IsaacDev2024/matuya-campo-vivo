@@ -54,17 +54,16 @@ function bays(){
  }
  return g
 }
-export function transit(scene){
- let bus,parking,targets=[],parked=[],last=''
+export function transit(scene,physics){
+ let bus,parking,targets=[],last=''
  // Una malla instanciada por geometría, sin replicar las piezas de cada bicicleta.
  const batches=new Map(),sources=new Map(),matrix=new T.Matrix4()
  function park(rows){
-   const key=JSON.stringify(rows)
+   const key=physics.revision+JSON.stringify(rows)
    if(key===last)return
    last=key
-   parked=rows.map(p=>({name:p.kind+' estacionada',x:p.x,y:p.y,angle:0,a:.18,b:.53,top:.7}))
    const groups=new Map()
-   for(const p of rows){
+   for(const p of physics.parking(rows)){
      if(!sources.has(p.kind)){
        const model=vehiculo(p.kind)
        model.updateMatrixWorld()
@@ -85,7 +84,7 @@ export function transit(scene){
      }
      mesh.visible=true;mesh.count=items.length
      items.forEach(([p,part],i)=>{
-       mesh.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,0).multiply(part.matrixWorld))
+       mesh.setMatrixAt(i,matrix.makeRotationZ(p.turn?Math.PI/2:0).setPosition(p.x,p.y,0).multiply(part.matrixWorld))
        mesh.setColorAt(i,part.material.color)
      })
      mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
@@ -139,7 +138,6 @@ export function transit(scene){
  }
  function frame(dt,positions){
    bus?.frame(dt,positions)
-   positions.push(...parked)
    for(const {g,x,y,collider} of targets){
      const p=g.position,k=1-Math.exp(-dt/110)
      p.x+=(x-p.x)*k;p.y+=(y-p.y)*k

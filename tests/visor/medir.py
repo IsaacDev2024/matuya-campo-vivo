@@ -96,7 +96,8 @@ def prepare(browser, data, probe, revision=None, *, touch=False):
             return route.fulfill(body=state, headers=headers, content_type="application/json")
         if path.startswith("paso/"):
             return route.fulfill(body=data[int(path[5:])], content_type="application/gzip")
-        if path == "metrics":
+        # El servidor privado de las pruebas no habilita cuentas ni monitor.
+        if path in ("metrics", "sesion"):
             return route.fulfill(status=404)
         if revision:
             body = subprocess.check_output(["git", "show", f"{revision}:web/{path}"], cwd=ROOT)

@@ -73,7 +73,7 @@ function intercepts(s,eye,dx,dy,dz){
 }
 
 export function collisionWorld(half){
- const trucks=new Map(),stalls=new Map()
+ const trucks=new Map(),parked=new Map(),stalls=new Map()
  let revision=0,history='',presentation=''
  function displays(rows){
    const key=JSON.stringify(rows)
@@ -125,14 +125,56 @@ export function collisionWorld(half){
    trucks.clear()
    for(const {x,y,angle,name,a=1.04,b=.49,top=1.12} of rows)add(trucks,{x,y,name,a,b,bottom:0,top,cos:Math.cos(angle),sin:Math.sin(angle),mobile:true})
  }
+ // Mantener libre la celda de descenso al aparcar. Buscar el borde más
+ // próximo sin invadir fachadas ni cambiar las bahías asignadas por el motor.
+ function parking(rows){
+   parked.clear();parkingRevision++
+   return rows.map(({x,y,kind,bay})=>{
+     function fits(cx,cy,turn){
+       const dx=turn ? .34 : 0,dy=turn?0:.34
+       if(crossing(cx-dx,cy-dy,cx+dx,cy+dy))return false
+       const a=turn ? .53 : .18,b=turn ? .18 : .53
+       for(let i=cell(cx-a);i<=cell(cx+a);i++)for(let j=cell(cy-b);j<=cell(cy+b);j++){
+         const nearby=parked.get(key(i,j))
+         if(nearby?.some(s=>Math.abs(s.x-cx)<s.a+a&&Math.abs(s.y-cy)<s.b+b))return false
+       }
+       return true
+     }
+     let turn=false
+     // null identifica el estacionamiento libre. Las grabaciones antiguas
+     // sin campo bay y las plazas numeradas ya tienen una posición fija.
+     if(bay===null){
+       const side=crossing(x,y-.75,x,y+.75)&&!crossing(x-.75,y,x+.75,y)
+       // Si la calle es tan estrecha que la moto tapa todo el ancho,
+       // buscar una esquina libre dentro del radio de 1,3 de la parada.
+       search:for(const [along,lateral] of [[0,.43],[.78,.76],[1.02,.79],[.79,1.02]]){
+         for(const across of side?[true,false]:[false,true]){
+           for(const d of [lateral,-lateral])for(const h of along?[along,-along]:[0]){
+             const u=x+(across?h:d),v=y+(across?d:h)
+             if(!fits(u,v,across))continue
+             if(along&&crossing(x,y,u,v)&&
+                (crossing(x,y,x,v)||crossing(x,v,u,v))&&
+                (crossing(x,y,u,y)||crossing(u,y,u,v)))continue
+             x=u;y=v;turn=across
+             break search
+           }
+         }
+       }
+     }
+     add(parked,{name:kind+' estacionada',x,y,a:turn ? .53 : .18,b:turn ? .18 : .53,bottom:0,top:.7,cos:1,sin:0,mobile:true})
+     return {x,y,kind,turn}
+   })
+ }
  function vehicle(x,y){
-   const bucket=trucks.get(key(cell(x),cell(y)))
-   if(bucket)for(const s of bucket)if(gap(s,x,y)<0)return s
+   const k=key(cell(x),cell(y))
+   const moving=trucks.get(k),still=parked.get(k)
+   if(moving)for(const s of moving)if(gap(s,x,y)<0)return s
+   if(still)for(const s of still)if(gap(s,x,y)<0)return s
  }
  function vehicleAt(x,y){return vehicle(x,y)?.name||''}
  function contacts(x,y,visit,includePeople=true){
    const k=key(cell(x),cell(y))
-   for(const layer of [fixed,fences,works,stalls,actors,trucks]){
+   for(const layer of [fixed,fences,works,stalls,actors,trucks,parked]){
      if(layer===actors&&!includePeople)continue
      const items=layer.get(k)
      if(!items)continue
@@ -179,7 +221,9 @@ export function collisionWorld(half){
  // Solo elementos inmóviles durante la muestra. Un vehículo o el propio
  // peatón no deben cortar el trayecto de los ocho pasos anteriores.
  const scenery=[fixed,fences,works,stalls]
- const screens=[...scenery,trucks]
+ const screens=[...scenery,parked,trucks]
+ const all=[...scenery,parked]
+ let parkingRevision=0
  function occluded(eye,target,ignore){
    const dx=target.x-eye.x,dy=target.y-eye.y,dz=target.z-eye.z
    if(!Number.isFinite(dx+dy+dz))return true
@@ -206,9 +250,9 @@ export function collisionWorld(half){
      else{j+=sy;nextY+=ty}
    }
  }
- function blocked(x,y){
+ function blocked(x,y,layers=scenery){
    const k=key(cell(x),cell(y))
-   for(const layer of scenery){
+   for(const layer of layers){
      const group=layer.get(k)
      if(!group)continue
      for(const s of group){
@@ -218,13 +262,13 @@ export function collisionWorld(half){
    }
    return ''
  }
- function crossing(x,y,u,v){
-   if(x===u&&y===v)return blocked(x,y)
+ function crossing(x,y,u,v,layers=scenery){
+   if(x===u&&y===v)return blocked(x,y,layers)
    const left=cell(Math.min(x,u)),right=cell(Math.max(x,u))
    const low=cell(Math.min(y,v)),high=cell(Math.max(y,v))
    for(let i=left;i<=right;i++)for(let j=low;j<=high;j++){
      const k=key(i,j)
-     for(const layer of scenery){
+     for(const layer of layers){
        const group=layer.get(k)
        if(!group)continue
        for(const s of group){
@@ -235,6 +279,8 @@ export function collisionWorld(half){
    }
    return ''
  }
- return {piece,fence,people,sites,displays,vehicles,vehicle,vehicleAt,hit,vertical,move,
+ const routes={blocked:(x,y)=>blocked(x,y,all),crossing:(x,y,u,v)=>crossing(x,y,u,v,all),
+   get revision(){return revision+parkingRevision}}
+ return {routes,piece,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
    blocked,crossing,occluded,get revision(){return revision}}
 }

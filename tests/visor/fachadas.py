@@ -1,10 +1,11 @@
-"""Abrir, sustituir y retirar mostradores sin modificar las casas de la partida."""
+"""Comprobar fachadas, solares y mostradores sin modificar la partida."""
 
 from playwright.sync_api import sync_playwright
 from medir import chromium, prepare, snapshots
+from campo.dynamics import SITES
 
 PROBE = """
-window.probarTiendas=()=>{
+window.probarTiendas=sites=>{
  const base={...boot,homes:boot.homes.map(({store,...h})=>h)}
  const check=(ok,label)=>{if(!ok)throw Error(label)}
  const {counters,physics,fronts,panes}=grid
@@ -12,9 +13,26 @@ window.probarTiendas=()=>{
    check(physics.blocked(x,y)===name,'Identificación de la construcción en '+name)
  }
  drawShops(base)
+ const model=JSON.stringify(boot)
+ // Comprobar también lotes que todavía no tienen una casa en esta semilla.
+ for(const {x,y,s} of grid.land.trees)for(const [u,v] of sites){
+   check(Math.abs(x-u)>=1+.1*s||Math.abs(y-v)>=.77+.1*s,'Tronco en el lote '+[u,v])
+ }
+ const [x,y]=sites[0]
+ const construction=tasks=>drawWorks({...base,
+   lab:{...base.lab,shifts:[],flags:{...base.lab.flags,infrastructure:true}},
+   village:{...base.village,tasks,vacant:[]}},physics,panes)
+ construction({})
+ check(!physics.blocked(x,y),'Lote ocupado antes de reservar')
+ for(const work of [0,1,100]){
+   construction({'Construcción':{x,y:y-1.5,work}})
+   check(physics.blocked(x,y)==='Obra','No se reservó el lote al asignar el trabajo')
+ }
+ construction({})
+ check(!physics.blocked(x,y),'Quedó una obra tras cancelar la reserva')
+ drawWorks(boot,physics,panes)
  const revision=physics.revision
  const saved=new Map([...grid.structures,...grid.closeups].map(m=>[m,m.instanceMatrix.array.slice()]))
- const model=JSON.stringify(boot)
  let cases=0
  for(const good of ['eggs','oil','milk']){
    for(let i=0;i<base.homes.length;i+=6){
@@ -61,7 +79,7 @@ if __name__ == "__main__":
         browser = chromium(pw, None)
         page, errors = prepare(browser, data, PROBE)
         page.wait_for_function("!!window.probarTiendas")
-        examples = page.evaluate("probarTiendas()")
+        examples = page.evaluate("sites=>probarTiendas(sites)", SITES)
         assert examples > 0 and not errors, errors
         browser.close()
     print(f"{examples} combinaciones de fachada y producto verificadas")

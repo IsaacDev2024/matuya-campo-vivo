@@ -53,7 +53,7 @@ function truck(id){
 }
 
 export function freight(scene,physics){
- const bus=colectivo(scene),roads=transit(scene)
+ const bus=colectivo(scene),roads=transit(scene,physics)
  const pool=[]
  let fleet=[]
  function update(w){

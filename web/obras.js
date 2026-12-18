@@ -61,10 +61,10 @@ export function publicWorks(scene){
    }
    for(const s of jobs){
      const {x,y}=w.homes[s.site-1]
-     for(const dx of [-.67,.67])part(x+dx,y-.91,.55,.05,.05,1.1,0x385764)
-     part(x,y-.91,.75,1.51,.15,.075,0xbf8749)
-     part(x,y-.91,1.05,1.4,.04,.065,0xebaa31)
-     for(let i=0;i<=Math.floor(s.minutes/30);i++)part(x-.4+i*.28,y-.91,.87,.23,.11,.16,0xad5230)
+     for(const dx of [-.67,.67])part(x+dx,y-.765,.55,.05,.05,1.1,0x385764)
+     part(x,y-.765,.75,1.51,.15,.075,0xbf8749)
+     part(x,y-.765,1.05,1.4,.04,.065,0xebaa31)
+     for(let i=0;i<=Math.floor(s.minutes/30);i++)part(x-.4+i*.28,y-.765,.87,.23,.11,.16,0xad5230)
    }
    for(const [job,task] of Object.entries(v.tasks)){
      const {x,y}=task
@@ -76,9 +76,20 @@ export function publicWorks(scene){
    }
    const build=v.tasks['Construcción']
    const sites=[...(v.vacant??(v.constructionSite?[v.constructionSite]:[]))]
-   if(build?.work&&!build.occupant)sites.push({x:build.x,y:build.y+1.5,stage:Math.min(1,build.work/360)})
+   // La valla aparece al asignar el solar, antes del primer minuto de obra.
+   // Desviar desde entonces a los peatones evita que el cimiento nazca bajo
+   // sus pies. En una mejora de vivienda ya existe la colisión de la casa.
+   if(build&&!build.occupant)sites.push({x:build.x,y:build.y+1.5,stage:Math.min(1,(build.work||0)/360)})
    physics?.sites(sites)
    for(const {x,y,stage=1,condition=100} of sites){
+     if(stage===0){
+       for(const dx of [-1,1])for(const dy of [-.85,.85])part(x+dx,y+dy,.24,.055,.055,.48,0x77543a)
+       for(const side of [-1,1]){
+         part(x+side,y,.38,.034,1.7,.05,0xeab34c)
+         part(x,y+.85*side,.38,2,.034,.05,0xeab34c)
+       }
+       continue
+     }
      part(x,y,.1,2.1,1.8,.18,0x988f7c)
      if(stage<.2){
        for(const dx of [-.87,.87])for(const dy of [-.7,.7])part(x+dx,y+dy,.48,.07,.07,.75,0x715745)

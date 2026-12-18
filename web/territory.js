@@ -345,16 +345,23 @@ export function territory(scene,world,floor=null){
      const x=(rng()-.5)*(2*edge+5), y=(rng()-.5)*(2*edge+5)
      if(Math.abs(y-channel(x))<1.62)continue
      if(Math.max(Math.abs(x),Math.abs(y))>edge)tree(x,y,.85+rng()*1.25)
-     else if(Math.max(Math.abs(x),Math.abs(y))<c-1&&Math.abs(x)>23&&Math.abs(y)>8)tree(x,y,.62+rng()*1.1)
+     else if(Math.max(Math.abs(x),Math.abs(y))<c-1&&Math.abs(x)>23&&Math.abs(y)>8){
+       // En la ampliación lateral hay lotes a x = ±25. Conservar la arboleda
+       // en el borde exterior, lejos de las fachadas actuales y futuras.
+       const flank=Math.abs(y)>13?Math.sign(x)*(c-1.5+.08*(Math.abs(x)-23)):x
+       tree(flank,y,.62+rng()*1.1)
+     }
    }
    for(const z of world.plots){
      if(rng()<.32)tree(z.x+2.35,z.y+2.35,.45+rng()*.48)
    }
    for(const sign of [-1,1]){
      for(let i=0;i<15;i++){
-       const x=sign*(2.3+1.65*i)
-       tree(x,23+rng()*2,.7+rng()*.88)
-       tree(x,-25+rng(),.64+rng()*.78)
+       // Dejar libres las dos hileras de viviendas de la periferia (y = ±25),
+       // sus patios y la calzada de acceso. Solo cambia la vegetación del visor.
+       const x=sign*(2.3+1.35*i)
+       tree(x,21.75+rng()*.78,.7+rng()*.88)
+       tree(x,-c+1.04+rng()*.28,.64+rng()*.78)
      }
      for(const y of [-11.8,-9.6,8,10.4,12.4])tree(sign*20.54,y,.74+rng()*.74)
      for(const x of [13,15.2,17.4,19.6])tree(sign*x,-10.7,.74+rng()*.78)

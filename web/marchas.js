@@ -1,4 +1,4 @@
-// Reloj exclusivo del visor. La red trae muestras irregulares y hasta ocho
+// Reloj exclusivo del visor. La red trae muestras irregulares y entre 8 y 24
 // posiciones recientes. El inicio y el fin siguen los pasos del servidor.
 let batch
 const limit=(n,min,max)=>Math.max(min,Math.min(n,max))
@@ -16,7 +16,9 @@ export function sample(w,now=performance.now(),space=null){
  const cadence=reset?0:prev.cadence?prev.cadence*.68+interval*.32:interval
  const duration=reset?0:limit(cadence*1.1,100,1800)
  const frames=duration?(w.steps||[]).filter(([t])=>t>prev.tick&&t<=tick):[]
- batch={tick,space,revision,previous:prev?.tick,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames}
+ const parked=new Set()
+ if(duration)for(const p of w.traffic?.parked||[])if(p.kind==='Moto')parked.add(p.uid)
+ batch={tick,space,revision,previous:prev?.tick,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames,parked}
 }
 
 // Un reloj de presentación por respuesta, compartido por todos los peatones.
@@ -33,8 +35,12 @@ export function playback(packet,now){
  return packet.drawTime
 }
 
-function plausible(a,b,ride){
+function plausible(a,b,ride,parked){
  const dt=b[0]-a[0]
+ // En una misma respuesta se puede aparcar y terminar a pie. Live.walk
+ // permite a la moto tres pasos de media casilla por eje en un minuto.
+ // Admitirlos solo entre muestras contiguas y con la moto identificada.
+ if(parked&&dt===1&&Math.max(Math.abs(b[1]-a[1]),Math.abs(b[2]-a[2]))<=1.5)return true
  const length=Math.hypot(b[1]-a[1],b[2]-a[2])
  return dt>0&&length<=Math.min(ride?12:6,dt*(ride?3.5:1.6))
 }
@@ -69,23 +75,24 @@ function spread(points){
 // tramo. Cuando falta el comienzo de un lote, únicamente unir los extremos
 // cercanos durante el tiempo que falta. Un hueco explícito significa que la
 // persona no estaba en el exterior. No dibujar un trayecto a través de la casa.
-function trajectory(m,person,raw,garden){
+function trajectory(m,person,raw,garden,adjust){
  const {tick,previous,duration,frames,space,revision}=batch
  if(!duration||m.tick!==previous||!m.ready||person.indoors&&!garden||person.uid!==m.person.uid)return null
  // El motor incluye la huerta en el hogar. El mapa ya la representa en el
  // patio exterior. Solo enlazar ese patio con su salida o entrada cercana.
  const patio=!!(garden||m.garden)
- if(patio&&(garden===m.garden||!person.home||person.home!==m.person.home))return null
+ if(patio&&(!person.home||person.home!==m.person.home))return null
  if(!patio&&(person.action==='En la huerta'||m.person.action==='En la huerta'))return null
  const pos=m.root.position
- const here=m.absent?[m.cursor]:[m.cursor??previous,m.baseX??pos.x,m.baseY??pos.y]
+ const here=m.absent?[m.cursor]:adjust?[m.cursor??previous,m.drawX,m.drawY]:
+   [m.cursor??previous,m.baseX??pos.x,m.baseY??pos.y]
  // Una obra o un puesto que acaba de abrir obliga a comprobar de nuevo
  // los tramos pendientes. Los demás peatones pueden seguir caminando.
- const changed=space&&m.packet?.revision!==revision
+ const changed=space&&(adjust||m.packet?.revision!==revision)
  const origin=changed&&!m.absent?space.point(...here):here
  if(!origin)return null
  const points=[origin]
- let detour=false
+ let detour=adjust
  function append(p){
    if(!space){points.push(p);return true}
    const a=points[points.length-1]
@@ -97,21 +104,30 @@ function trajectory(m,person,raw,garden){
    }
    const end=space.point(...p,a)
    const count=points.length
-   if(!end||!space.append(points,end))return false
-   if(points.length>count+1||end[1]!==p[1]||end[2]!==p[2])detour=true
+   if(!end||!space.append(points,end,p))return false
+   const to=points[points.length-1]
+   if(points.length>count+1||to[1]!==p[1]||to[2]!==p[2])detour=true
    return true
  }
- const pending=m.path||m.interrupted
+ // Los giros de un rodeo pertenecen al punto de partida anterior.
+ // Volver a calcular el acceso a la última muestra si hubo que apartarse.
+ const pending=adjust&&m.path?[m.raw]:m.path||m.interrupted
  if(pending)for(const p of pending)if(p[0]>here[0]){
    if(!changed||p.length===1)points.push(p)
    else if(!append(p))return null
  }
  if(tick-points[0][0]>40||points.length>32)return null
- const riding=person.riding||m.person.riding
+ const riding=person.riding||m.person.riding,parked=batch.parked.has(person.uid)
  let last=m.raw,entered=false
  function join(next,edge){
-   const possible=!last||(edge?Math.hypot(last[1]-next[1],last[2]-next[2])<=2.55:plausible(last,next,riding))
-   if(!possible||!append(next))return false
+   const possible=!last||(edge?Math.hypot(last[1]-next[1],last[2]-next[2])<=(riding?3.5:2.55):plausible(last,next,riding,parked))
+   // Las grabaciones previas permiten que un familiar sea desplazado
+   // al llegar un vehículo. Solo enlazar muestras exteriores contiguas
+   // y cercanas si el barrido de obstáculos admite un camino real.
+   const legacy=!possible&&space&&!edge&&person.uid?.startsWith('R')&&next[0]===last[0]+1&&
+     Math.hypot(last[1]-next[1],last[2]-next[2])<=2.8
+   if(!(possible||legacy)||!append(next))return false
+   if(legacy)detour=true
    last=next
    return true
  }
@@ -144,7 +160,16 @@ export function trace(model,person,x,y,garden=false){
    return
  }
  const raw=[batch.tick,x,y]
- const points=trajectory(model,person,raw,garden)
+ // Tras ceder el paso junto a una esquina, iniciar el siguiente tramo
+ // en la posición visible. Volver a comprobar los giros antes de usarla.
+ const adjust=batch.space&&!model.absent&&model.drawX!=null&&Math.hypot(model.shiftX,model.shiftY)>.6
+ let points=trajectory(model,person,raw,garden,adjust)
+ if(adjust){
+   if(points){
+     model.shiftX=model.shiftY=0
+     model.lastX=model.drawX;model.lastY=model.drawY
+   }else points=trajectory(model,person,raw,garden,false)
+ }
  let target=points?points[points.length-1]:raw
  if(!points&&batch.space&&outside){
    const same=model.ready&&model.person.uid===person.uid&&model.raw[1]===x&&model.raw[2]===y

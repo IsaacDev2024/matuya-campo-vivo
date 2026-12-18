@@ -52,6 +52,68 @@ test('bordea un árbol sin mover las muestras válidas ni el reloj',()=>{
  assert.deepEqual(path.at(-1),[13,.5,0])
  check(w,path)
 })
+test('las bahías reservadas conservan sus centros y los vehículos en marcha no las borran',()=>{
+ const w=collisionWorld(),space=walkingSpace(w),revision=w.revision
+ const rows=[{kind:'Moto',x:0,y:0,bay:0},{kind:'Bicicleta',x:3,y:1,bay:null},
+   {kind:'Moto',x:7,y:4}]
+ const original=structuredClone(rows)
+ const [fixed,free]=w.parking(rows)
+ assert.deepEqual(rows,original)
+ assert.deepEqual([fixed.x,fixed.y],[0,0])
+ assert.equal(w.vehicleAt(3,1),'')
+ assert.ok(Math.hypot(free.x-3,free.y-1)<=.431)
+ assert.equal(w.vehicleAt(free.x,free.y),'Bicicleta estacionada')
+ w.vehicles([{x:5,y:5,angle:0,name:'Bus'}])
+ assert.equal(w.vehicleAt(5,5),'Bus')
+ w.vehicles([])
+ assert.equal(w.vehicleAt(5,5),'')
+ assert.equal(w.vehicleAt(0,0),'Moto estacionada')
+ assert.equal(w.vehicleAt(7,4),'Moto estacionada')
+ assert.equal(w.revision,revision)
+ const path=[[1,-1,0]]
+ assert.ok(space.append(path,[2,1,0]))
+ assert.ok(path.length>2)
+ check(w.routes,path)
+ w.parking([])
+ assert.equal(w.vehicleAt(0,0),'')
+ const direct=[[2,1,0]]
+ assert.ok(space.append(direct,[3,-1,0]))
+ assert.deepEqual(direct,[[2,1,0],[3,-1,0]])
+})
+test('un vehículo sin plaza no cierra el único paso entre dos fachadas',()=>{
+ const w=collisionWorld()
+ for(const sign of [-1,1])w.piece('Pared',sign*1.35,0,.95,.69,0,2)
+ const [bike]=w.parking([{kind:'Moto',x:0,y:0,bay:null}])
+ assert.ok(Math.hypot(bike.x,bike.y)<=1.3)
+ assert.equal(w.vehicleAt(bike.x,bike.y),'Moto estacionada')
+ assert.equal(w.routes.crossing(0,-1.5,0,1.5),'')
+})
+test('una posición antigua desplazada por el bus conserva la esquina de la casa',()=>{
+ const w=collisionWorld(),space=walkingSpace(w),m=actor('R1',-1,0)
+ w.piece('Casa',0,0,.22,.42,0,2)
+ sample({tick:0},0,space)
+ trace(m,m.person,-1,0)
+ const steps=Array.from({length:20},(_,i)=>[i+1,{R1:[1,0]}])
+ sample({tick:20,steps},840,space)
+ trace(m,m.person,1,0)
+ assert.ok(m.path)
+ check(w,m.path)
+ finishLate(w,m,1800)
+ assert.deepEqual([m.root.position.x,m.root.position.y],[1,0])
+})
+test('una persona que cede el paso continúa desde el punto visible',()=>{
+ const w=collisionWorld(),nav=walkingSpace(w),m=actor('R1',0,0)
+ sample({tick:100},0,nav)
+ trace(m,m.person,0,0)
+ m.drawX=m.shiftX=-.7
+ m.drawY=m.shiftY=.4
+ sample({tick:101,steps:[[101,{R1:[.5,0]}]]},300,nav)
+ trace(m,m.person,.5,0)
+ assert.deepEqual(m.path[0],[100,-.7,.4])
+ assert.deepEqual([m.shiftX,m.shiftY],[0,0])
+ advance(m,630)
+ assert.deepEqual([m.root.position.x,m.root.position.y],[.5,0])
+})
 test('cercas, obras y puestos actualizan el espacio libre incluso al ocultarse',()=>{
  const w=collisionWorld(),nav=walkingSpace(w)
  const fence={count:1,userData:{},instanceMatrix:{array:[2,0,0,0,0,.06,0,0,0,0,.8,0,0,0,.4,1]}}
