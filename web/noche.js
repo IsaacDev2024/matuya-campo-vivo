@@ -7,7 +7,23 @@ export function nightScene(scene,panes,menu,focus){
  const windows=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xffc676}),Math.max(1,panes.length))
  windows.frustumCulled=false
  windows.count=0
- scene.add(windows)
+ // La luz del umbral usa las mismas ventanas y horarios que el modelo.
+ const porches=new T.InstancedMesh(new T.PlaneGeometry(),new T.ShaderMaterial({
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`varying vec2 uvDoor;
+     void main(){
+       uvDoor=uv;
+       gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+     }`,
+   fragmentShader:`varying vec2 uvDoor;
+     void main(){
+       float falloff=1.-smoothstep(.02,.50,length(uvDoor-.5));
+       gl_FragColor=vec4(1.,.53,.16,.34*falloff);
+     }`
+ }),Math.max(1,panes.length))
+ porches.frustumCulled=false
+ porches.count=0
+ scene.add(windows,porches)
  const booths=new Map(),options=new Map()
  function booth(key,x,y){
    const group=new T.Group()
@@ -50,13 +66,15 @@ export function nightScene(scene,panes,menu,focus){
    if(p)focus(p.x,p.y,8)
  })
  return w=>{
-   windows.count=0
+   windows.count=porches.count=0
    if(w.night&&(w.minute>=1080||w.minute<360)){
      const awake=new Set(w.farmers.filter(a=>a.indoors&&a.action!=='Durmiendo').map(a=>a.home))
      for(const {id,x,y,z,width,height} of panes){
-       if(awake.has(id))windows.setMatrixAt(windows.count++,matrix(x,y,z,width,.009,height))
+       if(!awake.has(id))continue
+       windows.setMatrixAt(windows.count++,matrix(x,y,z,width,.009,height))
+       if(z<.9)porches.setMatrixAt(porches.count++,matrix(x,y-.09,.075,1.26+width,1.65,1))
      }
-     windows.instanceMatrix.needsUpdate=true
+     windows.instanceMatrix.needsUpdate=porches.instanceMatrix.needsUpdate=true
    }
    for(const g of booths.values())g.visible=false
    const active=new Set()

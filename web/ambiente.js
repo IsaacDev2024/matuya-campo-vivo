@@ -107,7 +107,47 @@ const water=`
  diffuseColor.rgb*=vec3(.79,1.04,1.08)*(.965+.05*ripple);
  diffuseColor.rgb+=.13*smoothstep(.89,.99,ripple)*smoothstep(.3,.84,texture2D(terrainNoise,localPlace.xy*.18).g);
 `
-function finish(material,key,noise,clock,fragment){
+// Los faroles no cambian de lugar. Acumular una vez su dirección y caída
+// sobre el plano, y proyectarlas sobre la normal de cada fachada o camino.
+// El mismo mapa de 256 KiB sirve tanto al acercarse como al recorrer la plaza.
+function lanterns(lamps){
+ const n=256,span=64,step=span/n
+ const sum=new Float32Array(n*n*3),data=new Uint8Array(n*n*4)
+ for(const {position:p,distance:r} of lamps){
+   const lo=v=>Math.max(0,Math.floor((v-r)/step+n/2))
+   const hi=v=>Math.min(n,Math.ceil((v+r)/step+n/2))
+   for(let j=lo(p.y);j<hi(p.y);j++)for(let i=lo(p.x);i<hi(p.x);i++){
+     const x=p.x-(i+.5-n/2)*step,y=p.y-(j+.5-n/2)*step
+     const d2=x*x+y*y+p.z*p.z
+     if(d2>=r*r)continue
+     const weight=7/Math.PI*(1-(d2/(r*r))**2)**2/(d2*Math.sqrt(d2))
+     const k=(j*n+i)*3
+     sum[k]+=x*weight;sum[k+1]+=y*weight;sum[k+2]+=p.z*weight
+   }
+ }
+ for(let i=0;i<n*n;i++){
+   const k=i*3,value=Math.hypot(sum[k],sum[k+1],sum[k+2])
+   if(!value)continue
+   for(let j=0;j<3;j++)data[4*i+j]=Math.round(127.5*(1+sum[k+j]/value))
+   data[4*i+3]=Math.round(255*Math.min(1,value))
+ }
+ const map=new T.DataTexture(data,n,n)
+ map.minFilter=map.magFilter=T.LinearFilter
+ map.needsUpdate=true
+ return {streetMap:{value:map},nightLevel:{value:0}}
+}
+const evening=`
+ if(nightLevel>.001){
+   vec4 lamp=texture2D(streetMap,localPlace.xy/64.+.5);
+   vec3 direction=mat3(viewMatrix)*(lamp.xyz*2.-1.);
+   float height=smoothstep(.03,1.15,localPlace.z);
+   float shade=1.-smoothstep(1.44,2.98,localPlace.z);
+   float light=.13+max(0.,dot(normal,direction))*(1.08+1.42*height);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.50,.155)*lamp.w*light*shade*nightLevel;
+ }
+`
+
+function finish(material,key,noise,clock,lights,fragment){
  const before=material.onBeforeCompile
  const stamp=material.customProgramCacheKey()
  material.customProgramCacheKey=()=>stamp+key
@@ -115,6 +155,7 @@ function finish(material,key,noise,clock,fragment){
    before.call(material,shader,renderer)
    shader.uniforms.terrainNoise={value:noise}
    shader.uniforms.waterTime=clock
+   Object.assign(shader.uniforms,lights)
    shader.vertexShader='varying vec3 localPlace;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      #ifdef USE_INSTANCING
@@ -123,14 +164,15 @@ function finish(material,key,noise,clock,fragment){
        localPlace=(modelMatrix*vec4(transformed,1.)).xyz;
      #endif
    `)
-   shader.fragmentShader='uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
+   shader.fragmentShader='uniform sampler2D streetMap;uniform float nightLevel;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
      shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+fragment)
+     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+evening)
  }
 }
 
 function streetlights(scene,lamps){
  // Mantener dos luces locales evita evaluar todos los faroles en cada píxel.
- // Los demás conservan su halo y el reflejo en el piso, en dos lotes.
+ // Vidrios y halos comparten geometría, también a distancia.
  scene.remove(...lamps)
  const nearby=[new T.PointLight(0xffbc62,0,6),new T.PointLight(0xffbc62,0,6)]
  scene.add(...nearby)
@@ -140,23 +182,25 @@ function streetlights(scene,lamps){
    g.addColorStop(.58,'#ffffff38');g.addColorStop(1,'#ffffff00')
    ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  })
- const glow=new T.MeshBasicMaterial({color:0xffad4b,map:halo,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
+ const glow=new T.MeshBasicMaterial({color:0xff9835,map:halo,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
  const circle=new T.PlaneGeometry(1,1)
  const bulbs=new T.InstancedMesh(circle,glow,lamps.length)
- const floors=new T.InstancedMesh(circle,glow.clone(),lamps.length)
+ const high=lamps.filter(l=>l.position.z>2)
+ const glass=new T.InstancedMesh(new T.CylinderGeometry(.192,.192,.361,8).rotateX(Math.PI/2),
+   new T.MeshBasicMaterial({color:0xffdb86,transparent:true,depthWrite:false}),high.length)
  const matrix=new T.Matrix4()
- lamps.forEach(({position:p},i)=>{
-   floors.setMatrixAt(i,matrix.makeScale(6,6,1).setPosition(p.x,p.y,.072))
+ high.forEach(({position:p},i)=>{
+   glass.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z+.06))
  })
  bulbs.frustumCulled=false
- scene.add(bulbs,floors)
+ scene.add(bulbs,glass)
  const one=new T.Vector3(),scale=new T.Vector3()
  return (camera,target,darkness)=>{
-   bulbs.visible=floors.visible=darkness>.02
+   bulbs.visible=glass.visible=darkness>.02
    for(const l of nearby)l.intensity=0
    if(!bulbs.visible)return
-   glow.opacity=.78*darkness
-   floors.material.opacity=.6*darkness
+   glow.opacity=.69*darkness
+   glass.material.opacity=darkness
    const eye=camera.isPerspectiveCamera?camera.position:target
    let d1=Infinity,d2=Infinity,d3=Infinity,best,next
    lamps.forEach(({position:p},i)=>{
@@ -165,13 +209,13 @@ function streetlights(scene,lamps){
      else if(d<d2){d3=d2;d2=d;next=p}
      else if(d<d3)d3=d
      const size=p.z>2?2.84:2.15
-     one.set(p.x-(p.z>2?0:.34),p.y,p.z+.04)
+     one.set(p.x-(p.z>2?0:.34),p.y,p.z+.05)
      bulbs.setMatrixAt(i,matrix.makeRotationFromQuaternion(camera.quaternion).scale(scale.set(size,size,1)).setPosition(one))
    })
    bulbs.instanceMatrix.needsUpdate=true
    for(const [i,p] of [best,next].entries())if(p){
      nearby[i].position.copy(p)
-     nearby[i].intensity=darkness*5.4*smooth(d3-(i?d2:d1),0,7)
+     nearby[i].intensity=darkness*2.1*smooth(d3-(i?d2:d1),0,7)
    }
  }
 }
@@ -181,12 +225,12 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const {width,height}=ground.geometry.parameters
  const backdrop=horizon(scene,grid.land)
  const lamps=streetlights(scene,grid.lamps)
- const noise=surfaceNoise(),clock={value:0}
+ const noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
  ground.material.map=meadow(grid.land,world)
- finish(ground.material,'grass',noise,clock,grass)
- paths.forEach(({material},i)=>finish(material,i<4?'water':'dirt',noise,clock,i<4?water:road))
+ finish(ground.material,'grass',noise,clock,lights,grass)
+ paths.forEach(({material},i)=>finish(material,i<4?'water':'dirt',noise,clock,lights,i<4?water:road))
  for(const mat of new Set(scene.children.filter(o=>o.userData.detail).map(o=>o.material))){
-   finish(mat,'architecture',noise,clock,world.town?architecture+fountain:architecture)
+   finish(mat,'architecture',noise,clock,lights,world.town?architecture+fountain:architecture)
  }
  const fog=scene.fog=new T.Fog(0xc8e7e5,30,130)
  const direction=new T.Vector3()
@@ -195,13 +239,14 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  function light(hour){
    const day=smooth(hour,5,7)*(1-smooth(hour,17,19))
    darkness=1-day
+   lights.nightLevel.value=darkness
    const dusk=4*day*darkness
    const angle=(hour-6)*Math.PI/12
    direction.set(-18*Math.cos(angle),-8,Math.max(4,16*Math.sin(angle))).setLength(185)
-   sun.color.copy(C(0x91bbff)).lerp(C(0xfff3d8),day).lerp(C(0xff9e5a),dusk)
+   sun.color.copy(C(0x99bcf9)).lerp(C(0xfff3d8),day).lerp(C(0xff9e5a),dusk)
    sun.intensity=.45+2.08*day+1.22*dusk
-   hemi.color.copy(C(0x82a6ff)).lerp(C(0xe2f4ff),day).lerp(C(0xffdcc6),dusk*.5)
-   hemi.groundColor.copy(C(0x536bb5)).lerp(C(0xe9d8b8),day)
+   hemi.color.copy(C(0x9aadeb)).lerp(C(0xe2f4ff),day).lerp(C(0xffdcc6),dusk*.5)
+   hemi.groundColor.copy(C(0x797998)).lerp(C(0xe9d8b8),day)
    hemi.intensity=1.39+.27*day
    const horizon=C(0x233a6a).lerp(C(0xc3e6f1),day).lerp(C(0xffbe84),dusk)
    const zenith=C(0x051123).lerp(C(0x63b8ed),day).lerp(C(0x785e97),dusk)
