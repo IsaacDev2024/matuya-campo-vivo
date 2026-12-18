@@ -64,6 +64,7 @@ export function households(boot,focus,edit){
    for(const {pin,position} of pins){
      const p=position.clone().project(camera)
      pin.hidden=!view.textVisible(p)||view.pixels(position)<42||Math.abs(p.x)>.96||Math.abs(p.y)>.95||Math.abs(p.z)>1
+     if(!pin.hidden)pin.hidden=!view.space.reserve((1+p.x)*view.width/2,(1-p.y)*view.height/2,22+pin.textContent.length*6.7,25)
      if(!pin.hidden){pin.style.left=(1+p.x)*50+'%';pin.style.top=(1-p.y)*50+'%'}
    }
  }

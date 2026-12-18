@@ -16,12 +16,15 @@ with sync_playwright() as pw:
   p.wait_for_timeout(150)
  def pos():
   return [float(v) for v in p.get_attribute('#worldCanvas','data-walk').split(',')]
- print(p.locator('#worldCanvas').bounding_box(),p.evaluate('matchMedia("(any-pointer:coarse)").matches'))
+ canvas=p.locator('#worldCanvas').bounding_box()
+ print(canvas,p.evaluate('matchMedia("(any-pointer:coarse)").matches'))
  def pin():
   return [[float(x) for x in pair.split(',')] for pair in p.get_attribute('#viewport','points').split()]
  def ground(points,x,y):
   a,b,_,d=points
-  return [a[i]+(b[i]-a[i])*x/1024+(d[i]-a[i])*(y-113)/655 for i in range(2)]
+  u=(x-canvas["x"])/canvas["width"]
+  v=(y-canvas["y"])/canvas["height"]
+  return [a[i]+(b[i]-a[i])*u+(d[i]-a[i])*v for i in range(2)]
  from math import dist
  base=pin()
  print('start',pin())

@@ -1,13 +1,15 @@
 import {navigation} from './navigation.js'
 import * as T from 'three'
 import {places} from './territory.js'
+import {labels as labelSpace} from './rotulos.js'
+import {crops,tints} from './superficies.js'
 
 const $=id=>document.getElementById(id)
 const vec=(...xyz)=>new T.Vector3(...xyz)
 const clamp=T.MathUtils.clamp
 export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
- const plan=camera
- const nav=navigation(plan,controls,canvas,c=>{camera=c;onCamera(c)},()=>{flight=null},boot,grid.physics)
+ const plan=camera,space=labelSpace(canvas)
+ const nav=navigation(plan,controls,canvas,c=>{camera=c;onCamera(c)},()=>{flight=null;onMap=false},boot,grid.physics)
  const wide=!!boot.town,half=boot.town?.half
  const allPlaces=places
  const sector=$('sector'),parcel=$('parcel')
@@ -46,9 +48,8 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  }
  canvas.addEventListener('pointerdown',()=>{$('lens').open=false})
  const labels=$('landmarks'),map=$('mini'),sites=[],keys=new Set()
- let flight,selected=null,first=true
+ let flight,selected=null,first=true,onMap=false
  const region=plots.length>13
- const small=()=>width<640
  function resize(){
    width=Math.max(1,canvas.clientWidth)
    height=Math.max(1,canvas.clientHeight)
@@ -59,11 +60,13 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    controls.minZoom=wide?Math.min(.16,aspect*12/half):Math.min(.49,aspect*(region?.32:.52))
    controls.maxZoom=14
    camera.updateProjectionMatrix()
-   if(first){first=false;overview(false)}
+   space.invalidate()
+   if(first||onMap){first=false;overview(false)}
  }
- function fly(x,y,span,close=false,smooth=true){
+ function fly(x,y,span,close=false,smooth=true,map=false){
+   onMap=map
    if(nav.locate(x,y,span))return
-   const target=vec(x,y,0),offset=vec(close?.24:wide?0:.085,close?-1.32:wide?-.52:-.68,1).setLength(wide?300:60)
+   const target=vec(x,y,0),offset=vec(close?.24:wide?0:.085,close?-1.32:wide?(map&&width>=700?-.71:-.52):-.68,1).setLength(wide?300:60)
    const zoom=clamp(32/span,controls.minZoom,controls.maxZoom)
    const dest=target.clone().add(offset)
    if(!smooth||matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -77,10 +80,12 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    selected=null
    if(wide){
      sector.value=''
-     fly(0,0,half*2.45*Math.max(1,height/width),false,smooth)
+     const tall=width>=700,tilt=tall?.816:.89
+     const pixels=Math.min((width-68)/(2*half),Math.max(height*.57,height-(tall?188:174))/(2*half*tilt))
+     fly(0,0,height/Math.max(.1,pixels),false,smooth,true)
      return
    }
-   fly(0,-.45,Math.max(29,(region?94:40)*height/width),false,smooth)
+   fly(0,-.45,Math.max(29,(region?94:40)*height/width),false,smooth,true)
  }
  function focus(x,y,span){selected=null;fly(x,y,span,true)}
  const byId=id=>allPlaces.find(p=>p.id===id)
@@ -134,7 +139,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  $('map').onclick=()=>{clear();overview()}
  $('hex').onclick=()=>{grid.visible=!grid.visible;$('hex').setAttribute('aria-pressed',grid.visible)}
  function zoomBy(factor){
-   flight=null
+   flight=null;onMap=false
    nav.zoom(factor)
  }
  $('zoomIn').onclick=()=>zoomBy(1.35)
@@ -158,31 +163,41 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    return !!found
  }
  const minimapPaths=plots.map(({pts})=>'<polygon fill="#b39950" stroke="#f9e7ac" stroke-width=".14" points="'+pts.map(p=>[p.x,-p.y].join(',')).join(' ')+'"/>').join('')
+ map.classList.toggle('square',wide)
  if(wide)map.setAttribute('viewBox',[-half,-half,2*half,2*half].join(' '))
  else if(region)map.setAttribute('viewBox','-46 -19 92 38')
  map.innerHTML=(wide?`<rect x="${-half}" y="${-half}" width="${2*half}" height="${2*half}" fill="#638357"/><rect x="-28" y="-28" width="56" height="56" fill="#b6a375"/>`+boot.homes.map(h=>`<rect x="${h.x-1}" y="${-h.y-1}" width="2" height="2" fill="#ffe2a3"/>`).join(''):'<rect x="-46" y="-19" width="92" height="38" fill="#638357"/><path d="M-46 10 L-28 12 Q-19 8 -10 11 T9 10 T28 9 T46 10" stroke="#76ccd3" stroke-width="2.4" fill="none"/>')+minimapPaths+
  allPlaces.map(p=>'<circle cx="'+p.x+'" cy="'+(-p.y)+'" r="1.5" fill="'+p.color+'" stroke="#203831" stroke-width=".4"/>').join('')+
  '<polygon id="viewport" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-width=".58"/><circle r=".7" id="centerDot" fill="#fff"/>'
+ const miniPlots=map.querySelectorAll('polygon:not(#viewport)')
+ function mini(w,chosen){
+   for(let i=0;i<miniPlots.length;i++){
+     const {crop,dry}=w.plots[i]
+     const fill=i===chosen?'#fff699':dry?'#d7a45f':tints[crops.indexOf(crop)]||tints[0]
+     const node=miniPlots[i]
+     if(node.getAttribute('fill')!==fill)node.setAttribute('fill',fill)
+   }
+ }
  map.addEventListener('pointerdown',e=>{
    const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse())
    const site=allPlaces.find(p=>Math.hypot(q.x-p.x,q.y+p.y)<2)
    if(site){open(site);return}
    if(wide&&Math.abs(q.x)<8&&Math.abs(q.y)<6){visit(0);return}
-   flight=null
+   flight=null;onMap=false
    if(nav.locate(q.x,-q.y,13))return
    const delta=vec(q.x,-q.y,0).sub(controls.target)
    camera.position.add(delta);controls.target.add(delta)
    camera.zoom=Math.max(1.7,camera.zoom)
    camera.updateProjectionMatrix();controls.update()
  })
- controls.addEventListener('start',()=>{flight=null})
+ controls.addEventListener('start',()=>{flight=null;onMap=false})
  window.addEventListener('keydown',e=>{
    if(document.querySelector('dialog[open]'))return
    if(e.key==='Escape'&&$('foot').hidden&&document.body.classList.contains('expanded'))$('expand').click()
    if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,textarea'))return
    const key=e.key.toLowerCase()
    if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(key)){
-     e.preventDefault();flight=null;keys.add(key)
+     e.preventDefault();flight=null;onMap=false;keys.add(key)
    }
  })
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
@@ -237,7 +252,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  }
  let tracking=null
  function track(g){
-   flight=null;nav.set('orbit');tracking=g
+   flight=null;onMap=false;nav.set('orbit');tracking=g
    const p=g.position
    controls.target.set(p.x,p.y,.48)
    camera.position.set(p.x+.81,p.y-2.72,1.78)
@@ -270,7 +285,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    nav.frame(dt);camera.updateMatrixWorld()
    // Etiquetas, rutas y minimapa solo dependen de la proyección, selección
    // y capas. No recalcular el DOM si se mueven únicamente los habitantes.
-   if(!redraw&&worldMatrix.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix)&&
+   if(!redraw&&!space.dirty&&worldMatrix.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix)&&
       wasSelected===selected&&wasIsolated===isolate.checked&&labelsVisible===names.checked&&hadPaths===paths)return false
    redraw=false
    worldMatrix.copy(camera.matrixWorld);projection.copy(camera.projectionMatrix)
@@ -292,16 +307,16 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
      }
    }
    const distant=wide&&pixels()<7
-   const tiles=[]
+   space.begin()
    for(const {label,p} of sites){
      const q=vec(p.x,p.y,p.z+.25).project(camera)
      const x=(q.x+1)*width/2,y=(1-q.y)*height/2
-     const w=small()?36:52
-     label.hidden=distant||pixels(p)<7||!textVisible(q)||q.z>1||q.z< -1||x<w||x>width-w||y<38||y>height-12||
-       tiles.some(([a,b])=>Math.abs(a-x)<w*2&&Math.abs(b-y)<27)
+     const w=Math.max(65,31+p.name.length*7)
+     label.hidden=distant||pixels(p)<7||!textVisible(q)||Math.abs(q.z)>1||x<0||x>width||y<0||y>height
      if(!label.hidden){
-       tiles.push([x,y])
-       label.style.left=x+'px';label.style.top=y+'px'
+       const offset=[0,25,47,-25].find(d=>space.reserve(x,y+d,w,27))
+       if(offset==null){label.hidden=true;continue}
+       label.style.left=x+'px';label.style.top=y+offset+'px'
        label.classList.toggle('chosen',p.id===selected)
      }
    }
@@ -315,5 +330,5 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    $('centerDot').setAttribute('cx',t.x);$('centerDot').setAttribute('cy',-t.y)
    return true
  }
- return {get width(){return width},get height(){return height},track,untrack,open,recover:nav.recover,face:nav.face,resize,focus,hit,frame,update,centered,textVisible,pixels}
+ return {get width(){return width},get height(){return height},space,mini,track,untrack,open,recover:nav.recover,face:nav.face,resize,focus,hit,frame,update,centered,textVisible,pixels}
 }

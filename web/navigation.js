@@ -135,7 +135,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
      plan.updateProjectionMatrix();controls.update()
    }
  }
- function face(x,y,z){
+ function face(x,y,z,subject){
    if(mode!=='walk')return false
    cancel();land()
    canvas.focus({preventScroll:true})
@@ -145,7 +145,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
      let clear=true
      for(let d=distance;d>.18;d-=.09){
        const px=x-s*d,py=y-c*d
-       if(blocked(px,py,0)||world.town&&Math.max(Math.abs(px),Math.abs(py))>world.town.half-6){clear=false;break}
+       if(blocked(px,py,0,null,subject)||world.town&&Math.max(Math.abs(px),Math.abs(py))>world.town.half-6){clear=false;break}
      }
      if(clear){
        yaw=angle;pitch=Math.atan2(z-1.03,distance)

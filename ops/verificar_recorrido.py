@@ -8,7 +8,8 @@ def physics_checks(page):
     return page.evaluate("""async()=>{
       const {collisionWorld}=await import('./colisiones.js')
       const {buildFence}=await import('./estates.js')
-      const {Vector2}=await import('three')
+      const {Vector2,Vector3}=await import('three')
+      const {pointedPerson}=await import('./caminata.js')
       const f=collisionWorld(62),p={x:0,y:-4}
       const corners=[[-2,-2],[2,-2],[2,2],[-2,2]].map(x=>new Vector2(...x))
       const mesh=buildFence(corners)
@@ -28,7 +29,12 @@ def physics_checks(page):
       const landing=f.vertical(3,1,.73,.55)===.62
       f.piece('techo',4,5,1,1,1.55,1.7)
       const roof=Math.abs(f.vertical(4,5,.32,.6)-.4)<1e-6
-      f.people([{position:{x:3,y:4},userData:{uid:'R4'},scale:{x:.9}}])
+      const subject={position:new Vector3(3,4,0),userData:{uid:'R4'},scale:{x:.9,z:.6},visible:true}
+      f.people([subject])
+      const clearSight=!f.hit(3,4,0,null,subject)&&f.hit(3,4,0,null,{})==='R4'
+      const eye=new Vector3(3,2.45,1.03),dir=new Vector3(0,1.55,-.7).normalize()
+      const neighbor={position:new Vector3(3.4,3.5,0),scale:{x:1,z:1},visible:true}
+      const aim=pointedPerson(eye,dir,[neighbor,subject])===subject
       p.x=3;p.y=3
       const person=f.move(p,0,3,0)==='R4'&&p.y<3.61
       f.people([])
@@ -60,7 +66,7 @@ def physics_checks(page):
       const taxi=f.hit(6,6.5,0)==="Mototaxi",publicBus=f.hit(11,6.5,0)==="Bus público",parked=f.hit(7,4,0)==="Moto estacionada"
       fleet.update({});fleet.frame(16)
       const gone=!f.hit(6,6.5,0)&&!f.hit(7,4,0)&&!f.hit(11,6.5,0)
-      return {taxi,publicBus,parked,gone,schoolBus,busGone,truck,unloaded,cleared,gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
+      return {aim,clearSight,taxi,publicBus,parked,gone,schoolBus,busGone,truck,unloaded,cleared,gate,rail,post,jump,removed,slide,high,landing,roof,person,leaves,builds,occupied}
     }""")
 
 

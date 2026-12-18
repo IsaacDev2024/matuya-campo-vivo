@@ -25,6 +25,7 @@ export function householdModels(scene,figures){
      const x=r.mapX??(school?14.6+(n%10)*.53:h.x-.58+(i%3)*.58)
      const y=r.mapY??(school?9.25-Math.floor(n/10)*.53:h.y-1.19-Math.floor(i/3)*.65)
      trace(m,r,x,y)
+     m.root.userData.indoors=m.unplaced
    }
    for(const [uid,m] of resident)if(!active.has(uid)){scene.remove(m.root);resident.delete(uid)}
  }

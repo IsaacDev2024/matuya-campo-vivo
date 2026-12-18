@@ -94,7 +94,7 @@ export function collisionWorld(half){
    for(const g of roots){
      if(g.userData.indoors)continue
      const {x,y}=g.position
-     add(actors,{name:g.userData.uid,x,y,a:.21*g.scale.x,b:0,round:true,bottom:0,top:2.6,mobile:true})
+     add(actors,{actor:g,name:g.userData.uid,x,y,a:.21*g.scale.x,b:0,round:true,bottom:0,top:2.6,mobile:true})
    }
  }
  function sites(rows){
@@ -126,10 +126,11 @@ export function collisionWorld(half){
      }
    }
  }
- function hit(x,y,z,from){
+ function hit(x,y,z,from,subject){
    if(Math.abs(x)>limit||Math.abs(y)>limit)return 'Límite del mapa'
    let name=''
    contacts(x,y,(s,d)=>{
+     if(subject&&s.actor===subject)return
      if(z+1e-5>=s.top||z+body<=s.bottom)return
      // Un transeúnte puede aproximarse al observador. Permitir que se separen.
      if(from&&s.mobile&&gap(s,from.x,from.y)<=d)return

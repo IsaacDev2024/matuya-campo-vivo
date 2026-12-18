@@ -62,6 +62,7 @@ export function laboratory(boot,edit,show,look,canvas){
  let w,i,f,byId,keys='',individual=false
  const send=(key,value,extra={})=>edit({op:'lab',key,value,...extra})
  btn.onclick=$('labExit').onclick=()=>{
+   if(box.hidden&&document.body.classList.contains('expanded'))$('expand').click()
    box.hidden=!box.hidden;sheet.hidden=box.hidden
    btn.setAttribute('aria-expanded',String(!box.hidden))
    document.querySelector('main').classList.toggle('studying',!box.hidden)

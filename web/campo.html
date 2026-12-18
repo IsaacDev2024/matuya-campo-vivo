@@ -168,8 +168,22 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
 #visit{background:#d9edaf;color:#164433;font-weight:bold}#tour{position:absolute;z-index:14;bottom:100px;left:15px;background:#103c31f5;color:white;padding:15px;border-radius:14px;width:min(355px,calc(100% - 30px));box-shadow:0 5px 18px #10261e48}#tour b{display:block;font: bold 21px Georgia;margin:4px 0}#tour small{color:#d7ebae}#tourData{margin:6px 0 12px;line-height:1.45}#tour button{padding:6px 12px;background:#d9edaf;color:#103c31;border:1px solid #d9edaf;font-weight:600}#tour button:hover{background:#eef7d8}#tour button:focus-visible{outline:2px solid #fff;outline-offset:2px}#tour #tourEnd{background:transparent;color:#fff;border-color:#ffffffb3}#tour #tourEnd:hover{background:#ffffff1f}
 @media(max-width:810px){#tour{bottom:12px;font-size:12px;padding:10px}#tour b{font-size:17px}section:has(#tour:not([hidden])) #timebar{display:none}}
 </style>
+<link rel="stylesheet" href="visor.css?v=visor1">
 </head>
-<header><strong>Matuya</strong><small>Campo vivo</small><span id="status">Conectando…</span><button id="visit">Visita guiada</button><a id="replayLink" href="campo.html?replay=last">◷ Repetición</a><a id="paseo" href="paseo.html">Paseo 3D</a><button id="characters" hidden>Habitantes 3D</button><a id="observerLink" href="analisis.html">Observatorio</a><button id="resourceButton" popovertarget="resources" aria-label="Ver recursos del servidor"><svg width="18" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 9h4l3-7 4 12 3-7h4" stroke="currentColor" fill="none" stroke-width="2"/></svg> <span id="resourceBrief">Servidor</span></button><button id="pause">Pausar</button><select id="speed" aria-label="Velocidad"><option value="0.4">60 min por día</option><option value="0.8">30 min por día</option><option value="1" selected>24 min por día</option><option value="2">12 min por día</option><option value="4">6 min por día</option><option value="8">3 min por día</option><option value="24">1 min por día</option><option value="48">30 s por día</option><option value="144">10 s por día</option><option value="288">5 s por día</option><option value="1440">1 s por día</option><option value="custom" disabled>Personalizado</option></select></header><div id="resources" popover aria-label="Recursos del servidor">
+<header>
+<div class="brand">
+ <svg aria-hidden="true" viewBox="0 0 40 40" width="38" height="38">
+  <rect width="40" height="40" rx="12" fill="#dcefa9"/>
+  <circle fill="#e2992f" cx="24" cy="13" r="6"/>
+  <path d="M3 23Q12 10 25 24M14 29Q25 17 37 20M20 34Q27 26 36 26M6 29L12 24" fill="none" stroke="#145641" stroke-width="3.4" stroke-linecap="round"/>
+ </svg>
+ <div><strong>Matuya</strong><small>Campo vivo</small></div>
+</div>
+<span id="status">Conectando…</span>
+<div class="links">
+<button id="visit">Visita guiada</button><a id="replayLink" href="campo.html?replay=last">Repetición</a><a id="paseo" href="paseo.html">Paseo 3D</a><button id="characters" hidden>Habitantes 3D</button><a id="observerLink" href="analisis.html">Observatorio</a><button id="resourceButton" popovertarget="resources" aria-label="Ver recursos del servidor"><svg width="18" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 9h4l3-7 4 12 3-7h4" stroke="currentColor" fill="none" stroke-width="2"/></svg> <span id="resourceBrief">Servidor</span></button>
+</div>
+<button id="pause">Pausar</button><select id="speed" aria-label="Velocidad"><option value="0.4">60 min por día</option><option value="0.8">30 min por día</option><option value="1" selected>24 min por día</option><option value="2">12 min por día</option><option value="4">6 min por día</option><option value="8">3 min por día</option><option value="24">1 min por día</option><option value="48">30 s por día</option><option value="144">10 s por día</option><option value="288">5 s por día</option><option value="1440">1 s por día</option><option value="custom" disabled>Personalizado</option></select></header><div id="resources" popover aria-label="Recursos del servidor">
 <div class="resHead"><strong>Recursos del servidor</strong><button popovertarget="resources" popovertargetaction="hide" aria-label="Cerrar recursos">×</button></div>
 <div id="resourceData" hidden>
 <div class="resRate">Reloj simulado <b id="simRate"></b></div>
@@ -189,7 +203,7 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
 </div>
 <script type="module">if(!new URLSearchParams(location.search).has('replay'))await import('./metrics.js')</script>
 
-<dialog id="portraitDialog"><button id="closePortrait" aria-label="Cerrar">✕</button><div id="portraits"></div></dialog><main><section><div id="sky"></div><canvas id="worldCanvas" tabindex="0"></canvas><svg id="paths" aria-hidden="true"></svg><div id="home" hidden></div><div id="labels"></div><div id="landmarks"></div>
+<dialog id="portraitDialog"><button id="closePortrait" aria-label="Cerrar">✕</button><div id="portraits"></div></dialog><main><section><div id="sky"></div><canvas id="worldCanvas" tabindex="0" aria-label="Mapa de Matuya" aria-describedby="tip"></canvas><svg id="paths" aria-hidden="true"></svg><div id="home" hidden></div><div id="labels"></div><div id="landmarks"></div>
 <svg id="mini" viewBox="-27 -19 54 38" aria-label="Minimapa interactivo" role="img"></svg>
 <details id="lens" hidden>
 <summary>Enfoque y capas</summary>
@@ -228,16 +242,16 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
 </div>
 <div id="routeLegend" hidden><b>Rutas</b> · kg acumulados desde el inicio</div>
 <div id="scale">
-<button id="routes" title="Rutas de intercambio" aria-label="Rutas de intercambio" aria-pressed="false">⇄</button>
-<button id="expand" title="Ampliar mapa" aria-label="Ampliar o restaurar mapa" aria-pressed="false">⛶</button>
-<button id="hex" title="Cuadrícula hexagonal" aria-label="Cuadrícula hexagonal" aria-pressed="false">⬡</button>
-<button id="zoomIn" aria-label="Acercar mapa">+</button><button id="zoomOut" aria-label="Alejar mapa">−</button>
+<button id="routes" title="Rutas de intercambio" aria-label="Rutas de intercambio" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8H20 M16 4L20 8 16 12 M20 16H4 M8 12L4 16 8 20"/></svg></button>
+<button id="expand" title="Ampliar mapa" aria-label="Ampliar o restaurar mapa" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/></svg></button>
+<button id="hex" title="Cuadrícula hexagonal" aria-label="Cuadrícula hexagonal" aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L21 7V17L12 22L3 17V7Z"/></svg></button>
+<button id="zoomIn" aria-label="Acercar mapa"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12H19 M12 5V19"/></svg></button><button id="zoomOut" aria-label="Alejar mapa"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12H19"/></svg></button>
 </div>
 <div id="tour" hidden><small id="tourTime"></small><b id="tourTitle"></b><div id="tourData"></div><div><button id="tourPrev" aria-label="Anterior">←</button> <button id="tourPause">Pausar</button> <button id="tourNext" aria-label="Siguiente">→</button> <button id="tourEnd">Salir</button></div></div>
 <nav><b id="clock"></b><span id="summary"></span></nav>
 <div id="help">Arrastra el mapa · Pellizca para acercar</div>
-<div id="message" hidden></div><div id="tools"><select id="destinations" aria-label="Ir a un lugar"><option value="" disabled selected>Explorar…</option><option value="field">Cultivos</option></select><button id="map">Vista general</button></div><div id="timebar">
-<div class="line"><label for="duration">Duración del día</label><output id="rate">24 min reales</output>
+<div id="message" hidden></div><div id="tools"><select id="destinations" aria-label="Ir a un lugar"><option value="" disabled selected>Explorar…</option><option value="field">Cultivos</option></select><button id="map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5L9 3 15 6 21 4V19L15 21 9 18 3 20Z M9 3V18 M15 6V21"/></svg>Vista general</button></div><div id="timebar">
+<div class="line"><label for="duration"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2A10 10 0 1 0 12 22A10 10 0 0 0 12 2 M12 6V12L16 14"/></svg>Duración del día</label><output id="rate">24 min reales</output>
 <select id="until" aria-label="Avanzar hasta"><option value="">Avanzar hasta…</option><option value="90">01:30 · Panadería</option><option value="240">04:00 · Mercado de madrugada</option><option value="300">05:00 · Amanecer</option><option value="360">06:00 · Trabajo</option><option value="720">12:00 · Almuerzo</option><option value="840">14:00 · Retomar trabajo</option><option value="1020">17:00 · Mercado</option><option value="1080">18:00 · Regreso</option><option value="1260">21:00 · Vida nocturna</option><option value="1380">23:00 · Café y música</option></select></div>
 <input id="duration" list="marks" type="range" min="0" max="10" step="1" value="2" aria-label="Velocidad del tiempo">
 <datalist id="marks"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option><option value="7"></option><option value="8"></option><option value="9"></option><option value="10"></option></datalist><div class="line"><small>60 min · Lento</small><small id="equiv"></small><small>1 s · Rápido</small></div>
@@ -317,9 +331,19 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
 </div><h3>Movimientos</h3><small id="history"></small>
 <small>UM = unidades monetarias simuladas. Los totales se acumulan desde la activación del modelo social.</small>
 </div>
-<div id="farmPanel"><details id="tip"><summary>Cómo explorar el mapa</summary>En Estratégica arrastra para moverte y gira con dos dedos o el botón derecho. En 3D libre arrastra para girar y desplaza con dos dedos. En A pie arrastra para mirar y usa las flechas o WASD. Pellizca para acercar. Vista general vuelve a Estratégica. Con trackpad desliza dos dedos para mover el mapa y pellizca para acercar. En Enfoque y capas puedes invertir el deslizamiento o elegir Ratón para usar la rueda como zoom. Pulsa un edificio o su nombre para abrirlo. ⇄ muestra intercambios, ⬡ activa hexágonos y ⛶ amplía el mapa.</details><small id="weather"></small>
-<div class="line"><h2 id="title">Parcela</h2><button id="zoom">Acercar</button></div>
-<small id="details"></small>
+<div id="farmPanel"><details id="tip"><summary>Cómo explorar el mapa</summary>En Estratégica arrastra para moverte y gira con dos dedos o el botón derecho. Mantén ⌘ en Mac o Ctrl y gira la rueda para acercar o alejar la zona bajo el puntero. También puedes mantener la tecla y arrastrar hacia arriba o abajo. En 3D libre arrastra para girar y desplaza con dos dedos. En A pie arrastra para mirar y usa las flechas o WASD. Pellizca para acercar. Vista general vuelve a Estratégica. Con trackpad desliza dos dedos para mover el mapa y pellizca para acercar. En Enfoque y capas puedes invertir el deslizamiento o elegir Ratón para usar la rueda como zoom. Pulsa un edificio o su nombre para abrirlo. ⇄ muestra intercambios, ⬡ activa hexágonos y ⛶ amplía el mapa.</details><small id="weather"><span id="rain"></span> <span id="evaporation"></span> <span id="harvest"></span></small>
+<div class="line"><h2 id="title">Parcela</h2><button id="zoom"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4 M16 16L21 21 M8 11H14 M11 8V14"/></svg>Acercar</button></div>
+<div id="details">
+ <div class="cropLine"><strong id="cropTitle"></strong> <span id="community"></span></div>
+ <div id="growing">
+  <small id="stage"></small>
+  <div class="readings">
+   <span id="waterLabel"></span><span id="fertilityLabel"></span>
+  </div>
+  <small id="biomass"></small>
+ </div>
+ <small id="fieldNote" hidden></small>
+</div>
 <div id="deed" hidden>
 <b id="property"></b>
 <label class="line">Campesino<select id="owner"></select></label>
@@ -343,4 +367,37 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
 <h3>Actividad reciente</h3><div id="log"></div>
 <small>Escenario agrícola sintético</small>
 </div></aside></main>
-<script type="importmap">{"imports":{"./movilidad.js":"./movilidad.js?v=trafico19","./carga.js":"./carga.js?v=trafico19","./trading.js":"./trading.js?v=trafico19","./gestos.js":"./gestos.js?v=31c","./plantas.js":"./plantas.js?v=escenas31c","three":"./vendor/three.js","./vida.js":"./vida.js?v=metas8","./explore.js":"./explore.js?v=metas8","./laboratory.js":"./laboratory.js?v=redes33","./tactil.js":"./tactil.js?v=metas8","./navigation.js":"./navigation.js?v=fps2","./territory.js":"./territory.js?v=noches20","./caminata.js":"./caminata.js?v=metas8","./personajes.js":"./personajes.js?v=escenas31c","./household-models.js":"./household-models.js?v=escenas31c","./retratos.js":"./retratos.js?v=metas8","./obras.js":"./obras.js?v=trafico19","./colisiones.js":"./colisiones.js?v=trafico19"}}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=escenas31c');else await import('./campo.js?v=redes33')</script></html>
+<script type="importmap">{
+  "imports": {
+    "./movilidad.js": "./movilidad.js?v=trafico19",
+    "./carga.js": "./carga.js?v=trafico19",
+    "./trading.js": "./trading.js?v=trafico19",
+    "./gestos.js": "./gestos.js?v=31c",
+    "./plantas.js": "./plantas.js?v=visor1",
+    "three": "./vendor/three.js",
+    "./vida.js": "./vida.js?v=metas8",
+    "./explore.js": "./explore.js?v=visor1",
+    "./laboratory.js": "./laboratory.js?v=visor1",
+    "./tactil.js": "./tactil.js?v=visor1",
+    "./navigation.js": "./navigation.js?v=visor1",
+    "./territory.js": "./territory.js?v=visor1",
+    "./caminata.js": "./caminata.js?v=visor1",
+    "./personajes.js": "./personajes.js?v=visor1",
+    "./household-models.js": "./household-models.js?v=visor1",
+    "./retratos.js": "./retratos.js?v=metas8",
+    "./obras.js": "./obras.js?v=trafico19",
+    "./colisiones.js": "./colisiones.js?v=visor1",
+    "./ambiente.js": "./ambiente.js?v=visor1",
+    "./escala.js": "./escala.js?v=visor1",
+    "./families.js": "./families.js?v=visor1",
+    "./horizonte.js": "./horizonte.js?v=visor1",
+    "./marchas.js": "./marchas.js?v=visor1",
+    "./multitud.js": "./multitud.js?v=visor1",
+    "./parcelas.js": "./parcelas.js?v=visor1",
+    "./paso-libre.js": "./paso-libre.js?v=visor1",
+    "./resolucion.js": "./resolucion.js?v=visor1",
+    "./rotulos.js": "./rotulos.js?v=visor1",
+    "./separacion.js": "./separacion.js?v=visor1",
+    "./superficies.js": "./superficies.js?v=visor1"
+  }
+}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=escenas31c');else await import('./campo.js?v=visor1')</script></html>

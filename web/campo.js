@@ -266,6 +266,7 @@ function show(){
  registry(w)
  renderSociety(w.society,names)
  view.update(w.society)
+ view.mini(w,selected)
  const socialView=!$('socialPanel').hidden&&w.society
  const overviewMode=w.speed>=144&&!w.paused
  const breaks=w.farmers.filter(f=>f.reason==='Pausa de mediodía')
@@ -283,7 +284,9 @@ function show(){
  $('pause').textContent=w.jumpTo?'Detener salto':w.paused?'Continuar':'Pausar'
  if(!sliding)displayRate(w.speed)
  const current=w.plots[selected]
- $('weather').textContent='Lluvia '+w.weather.rain+' mm · ET '+w.weather.et+' mm · '+Math.round(w.yieldKg).toLocaleString('es-CO')+' kg cosechados'
+ setText($('rain'),'Lluvia '+w.weather.rain+' mm')
+ setText($('evaporation'),'ET '+w.weather.et+' mm')
+ setText($('harvest'),Math.round(w.yieldKg).toLocaleString('es-CO')+' kg cosechados')
  const home=w.farmers.filter(f=>f.indoors)
  $('home').hidden=!!w.homes||overviewMode||!home.length
  $('home').textContent=home.filter(f=>f.action==='Durmiendo').length===home.length?'☾ '+home.length+' durmiendo':'⌂ '+home.length+' en casa'
@@ -293,9 +296,19 @@ function show(){
  }
  $('title').textContent='Parcela '+(selected+1)
  const parish=w.society?.groups[current.community]?.name
- $('details').textContent=names[current.crop]+(current.crop==='empty'?'':' · '+current.stage+' · Día '+current.age+'/'+current.cycle+' · Agua '+Math.round(current.water)+'% · Fertilidad '+Math.round(current.fertility)+'% · Biomasa '+current.biomass.toFixed(1)+' kg'+(current.urgent?' · Alerta urgente':current.alert&&lab.visible(selected)?' · Alerta':''))
- if(current.blocked)$('details').textContent+=' · Espera turno de riego'
- if(parish)$('details').textContent=parish+' · '+$('details').textContent
+ setText($('cropTitle'),names[current.crop])
+ setText($('community'),parish||'')
+ const empty=current.crop==='empty'
+ $('growing').hidden=empty
+ setText($('stage'),empty?'':current.stage+' · Día '+current.age+'/'+current.cycle)
+ for(const [id,name,v] of [['waterLabel','Agua',current.water],['fertilityLabel','Fertilidad',current.fertility]]){
+   setText($(id),empty?'':name+' '+Math.round(v)+'%')
+   $(id).style.setProperty('--level',Math.max(0,Math.min(100,v||0))+'%')
+ }
+ setText($('biomass'),empty?'':'Biomasa '+current.biomass.toFixed(1)+' kg')
+ const warning=empty?'':current.urgent?'Alerta urgente':current.alert&&lab.visible(selected)?'Alerta':''
+ const note=[warning,current.blocked?'Espera turno de riego':''].filter(Boolean).join(' · ')
+ setText($('fieldNote'),note);$('fieldNote').hidden=!note
  $('alert').textContent=current.alert?'Quitar alerta':'Crear alerta'
  $('alert').dataset.op=current.alert?'clear':'alert'
  document.querySelectorAll('[data-op]').forEach(b=>{
@@ -324,7 +337,8 @@ function show(){
    a.walking=!!a.target&&a.target.distanceTo(next)>.025
    if(a.walking&&!a.path)a.root.rotation.z=Math.atan2(next.x-a.target.x,a.target.y-next.y)
    a.target=next
-   a.root.userData.indoors=a.indoor=f.indoors&&!garden
+   a.indoor=f.indoors&&!garden
+   a.root.userData.indoors=a.indoor||a.unplaced||f.action==='Ambulancia en camino'
    a.inside=overviewMode||f.indoors
    a.resting=f.reason==='Pausa de mediodía'
    a.gathering=boot.town&&f.action==='En encuentro vecinal'
@@ -435,14 +449,13 @@ if(boot.lab){
 function locate(p){
  if(dialog.open)dialog.close()
  $('actors').checked=true
- const worker=state.farmers.find(f=>f.uid===p.uid)
- const member=residents.roots().find(g=>g.userData.uid===p.uid)
  const inClass=p.action==='En la escuela'&&state.life?.schoolPolicy
- const pos=inClass?{x:17,y:11}:member?.position||(worker&&!worker.indoors?worker:state.homes.find(h=>h.id===p.home))
- const figure=member||(worker&&!worker.indoors?agents.get(worker.id)?.root:null)
- if(pos&&(!figure||!view.face(pos.x,pos.y,.05+figure.scale.x*.55)))look(pos.x,pos.y,4.8)
- if(!member&&(!worker||worker.indoors)){
-   $('message').textContent=p.uid+(inClass?' está en el colegio · ':' está en casa · ')+(p.action||'En interior')
+ const figure=roots.find(g=>g.userData.uid===p.uid&&!g.userData.indoors)
+ if(figure&&!$('foot').hidden)grid.physics.people(roots)
+ const pos=inClass?{x:17,y:11}:figure?.position||state.homes.find(h=>h.id===p.home)
+ if(pos&&(!figure||!view.face(pos.x,pos.y,pos.z+figure.scale.z*.55,figure)))look(pos.x,pos.y,4.8)
+ if(!figure){
+   $('message').textContent=p.uid+(inClass?' está en el colegio · ':p.action==='Ambulancia en camino'||p.action==='En ruta escolar'?' · ':' está en casa · ')+(p.action||'En interior')
    $('message').hidden=false;clearTimeout(notice);notice=setTimeout(()=>$('message').hidden=true,3500)
  }
 }
@@ -662,7 +675,7 @@ renderer.setAnimationLoop(now=>{
  }
  fields.frame(view,camera,frustum,lab,now,vegetation)
  residents.frame(view,camera,visible,people,tracked)
- const labels=[]
+ view.space.people(changed)
  for(const a of agents.values()){
    const {root}=a
    const size=view.pixels(root.position)
@@ -676,10 +689,9 @@ renderer.setAnimationLoop(now=>{
    pos.z+=a.seated?1.2:1.5
    pos.project(camera)
    let hidden=!view.textVisible(pos)||Math.abs(pos.z)>1
-   if(!hidden && agents.size>13){
-     const x=pos.x*view.width/2,y=pos.y*view.height/2
-     hidden=labels.some(([u,v])=>Math.abs(x-u)<52&&Math.abs(y-v)<24)
-     if(!hidden)labels.push([x,y])
+   if(!hidden){
+     const x=(1+pos.x)*view.width/2,y=(1-pos.y)*view.height/2
+     hidden=!view.space.reserve(x,y,18+a.tag.textContent.length*6.1)
    }
    if(a.tag.hidden!==hidden)a.tag.hidden=hidden
    if(hidden||!changed&&pos.x===a.screenX&&pos.y===a.screenY)continue
