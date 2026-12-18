@@ -2,8 +2,8 @@ FROM eclipse-temurin:21-jdk-jammy AS java
 WORKDIR /app
 COPY campo/install.sh campo/jdk.sh campo/
 RUN bash campo/install.sh
-COPY campo/Live.java campo/Paths.java campo/Ebdi.java campo/
-RUN mkdir campo/build && javac --release 21 -encoding UTF-8 -cp '.deps/bin/besa.jar:.deps/lib/*' -d campo/build campo/Live.java campo/Paths.java campo/Ebdi.java && \
+COPY campo/Live.java campo/Paths.java campo/Rescue.java campo/Ebdi.java campo/
+RUN mkdir campo/build && javac --release 21 -encoding UTF-8 -cp '.deps/bin/besa.jar:.deps/lib/*' -d campo/build campo/Live.java campo/Paths.java campo/Rescue.java campo/Ebdi.java && \
     jlink --add-modules java.se,jdk.unsupported,jdk.crypto.ec --strip-debug --no-header-files --no-man-pages --output /opt/jre
 
 FROM python:3.12-slim-bookworm

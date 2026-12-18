@@ -54,6 +54,8 @@ public class Live {
     static class Travel {
         String vehicle,choice,mode,ride,line;
         boolean parked,rescue,returning;
+        Rescue.Trip ambulance;
+        double[][] barriers;
         double px,py,origin,stop;
         boolean shop,driver,volunteer,passenger,ticket;
         double need,skill,reserve,fuel,condition,x,y,distance;
@@ -470,13 +472,8 @@ public class Live {
             if(m.travel!=null && m.travel.rescue){
                 Travel v=m.travel;
                 m.focus=m.goal=-1;m.progress=0;m.rule="Emergencia vial";m.task=m.reason="Auxilio vial";
-                boolean moving=true;
-                for(int i=0;i<3 && moving;i++){
-                    double x=m.x,y=m.y;
-                    moving=roads==null?walk(m,v.x,v.y):roads.move(m,v.x,v.y);
-                    if(x==m.x && y==m.y)break;
-                }
-                m.action=moving?"Ambulancia en camino":"Atendiendo accidente";
+                if(roads!=null)roads.respond(m,v);
+                else m.action=walk(m,v.x,v.y)?"En camino a un herido":"Atendiendo accidente";
                 m.energy=Math.max(0,m.energy-.07);return;
             }
             if(m.travel!=null && m.travel.ride!=null){

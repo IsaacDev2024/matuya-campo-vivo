@@ -16,9 +16,16 @@ final class Paths {
     final byte[] kind=new byte[N*N];
     final boolean modal;
     String mode;
+    final double[][] obstacles;
+    Rescue rescue;
+    void respond(Live.Mind m,Live.Travel v){
+        if(rescue==null||!Arrays.deepEquals(rescue.barriers,v.barriers))
+            rescue=new Rescue(this,v.barriers);
+        rescue.advance(m,v);
+    }
     Paths(double[][] walls){this(walls,0,false);}
     Paths(double[][] walls,double half,boolean modal){
-        this.modal=modal;
+        this.modal=modal;this.obstacles=walls;
         for(int i=0;i<cost.length;i++){
             double a=Math.abs(x(i)),b=Math.abs(y(i));
             boolean road=Math.max(a,b)>28 ? Math.min(Math.abs(Math.IEEEremainder(a,5.6)),Math.abs(Math.IEEEremainder(b,5.6)))<.45 :
@@ -145,6 +152,15 @@ final class Paths {
             if(input.absent||m.indoors)continue;
             int a=at(m.x,m.y);
             if(cost[a]>0 && owner[a]==null)place(m,a);
+        }
+        for(Live.Mind m:w.farmers){
+            if(m.travel==null||!m.travel.rescue)continue;
+            Rescue.Trip trip=m.travel.ambulance;
+            if(trip==null||trip.route==null)continue;
+            if("driving".equals(trip.phase))Rescue.reserve(this,trip,m.uid);
+            // En la salida se deja un paso al personal que baja del vehículo.
+            else if("parked".equals(trip.phase)&&at(m.x,m.y)!=Rescue.point(trip,trip.index))
+                Rescue.reserve(this,trip,"Vehículo");
         }
         if(w.residents==null)return;
         Arrays.fill(incoming,(byte)0);

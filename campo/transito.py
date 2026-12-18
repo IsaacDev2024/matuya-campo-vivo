@@ -89,6 +89,17 @@ def obstacles(w, *, upcoming=False):
                 continue
             x += planned_step(c, s, w["tick"] + 1, w["weather"]["rain"] > 10) or 0
         rows.append([x, LANE, 1.38 if c["kind"] == "Bus" else 0.52, 0.42])
+    if upcoming:
+        # El conductor ocupa su propia celda en Paths. Avisar de la barrida
+        # que falta, hasta el último punto confirmado de la ruta prevista.
+        for r in s.get("alerts", []):
+            trip = r.get("ambulance") or {}
+            if trip.get("phase") != "driving":
+                continue
+            i = trip["index"]
+            path = trip["route"][i : i + 4]
+            for (x, y), (u, v) in zip(path, path[1:]):
+                rows.append([u, v, 0.6 if y == v else 0.32, 0.32 if y == v else 0.6])
     return rows
 
 
@@ -344,6 +355,20 @@ def incident(w, a, v, d, draw):
     )
 
 
+def rescue_barriers(w):
+    """Las señales de obras y el solar vallado solo cierran la calzada del despacho."""
+    if not w.get("lab", {}).get("flags", {}).get("infrastructure"):
+        return []
+    tasks = w.get("village", {}).get("tasks", {})
+    rows = [[t["x"], t["y"], .64, .1] for t in tasks.values()]
+    build = tasks.get("Construcción")
+    if build and not build.get("occupant") and not build.get("work"):
+        # El cerco aparece al asignar el solar. El muro ya entra en Paths
+        # al empezar la obra (inmuebles.obstacles).
+        rows.append([build["x"], build["y"] + 1.5, 1, .85])
+    return rows
+
+
 def rescue(w, by, s):
     contracts = w.get("village", {}).get("contracts", {})
     for r in s["alerts"][:]:
@@ -369,6 +394,7 @@ def rescue(w, by, s):
         claim(by[uid], ride="Esperando auxilio", x=r["x"], y=r["y"])
         med = by.get(r["medic"])
         if not med or med.get("absent"):
+            r.pop("ambulance", None)
             reserved = crew(s)
             pool = [
                 by[c["uid"]]
@@ -386,7 +412,10 @@ def rescue(w, by, s):
             med = min(pool, key=lambda a: hypot(a["x"] - r["x"], a["y"] - r["y"]))
             r["medic"] = med["uid"]
             record(w, "Despacho sanitario", uid, peer=med["uid"])
-        claim(med, rescue=True, x=r["x"], y=r["y"])
+        claim(
+            med, rescue=True, x=r["x"], y=r["y"],
+            ambulance=r.get("ambulance"), barriers=rescue_barriers(w),
+        )
 
 
 def prepare(w, people):
@@ -422,6 +451,9 @@ def settle(w, by, offers):
         auxilio.settle(w, by, s)
     for r in [] if auxilio.enabled(w) else s["alerts"]:
         a = by.get(r["medic"])
+        trip = offers.get(r["medic"], {}).get("ambulance")
+        if trip is not None:
+            r["ambulance"] = trip
         if (
             a
             and a.get("action") == "Atendiendo accidente"

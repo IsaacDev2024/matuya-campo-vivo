@@ -299,6 +299,11 @@ def bridge(w, data, engine):
     if getattr(engine, "network", None) == signature:
         return
     engine.network = signature
+    data["walls"] = road_walls(w, fences)
+
+
+def road_walls(w, fences):
+    """Geometría compartida por BESA y las pruebas del plano del visor."""
     walls = [[h["x"], h["y"], 0.86, 0.52] for h in w["homes"]]
     walls.extend([x,y,1,.85] for x,y in inmuebles.obstacles(w))
     walls.extend(
@@ -317,6 +322,6 @@ def bridge(w, data, engine):
     for i in fences:
         z = w["plots"][i]
         walls.append([z["x"], z["y"], 1.91, 1.85, 1])
-    if flags["closure"]:
+    if w["lab"]["flags"]["closure"]:
         walls.append([0, 28, 5, 0.25])
-    data["walls"] = walls
+    return walls
