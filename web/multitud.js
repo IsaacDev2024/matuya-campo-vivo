@@ -18,7 +18,10 @@ export function anchor(person){
 export function step(m,now,space,dt,floor,stopped){
  const pos=m.root.position
  pos.x=m.baseX;pos.y=m.baseY
- m.moving=!stopped&&advance(m,playback(m.packet,now))
+ if(m.transfer?.projected){
+   m.moving=m.transfer.moving
+   m.transfer.projected=false
+ }else m.moving=!stopped&&advance(m,playback(m.packet,now))
  m.root.userData.absent=m.absent
  if(m.absent)return
  space.place(m,stopped?0:dt,floor)

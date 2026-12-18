@@ -25,14 +25,23 @@ def compare(browser, data, gaps, speed=24):
     assert len(packets) > 1 and all(w["speed"] == 24 for w in packets)
     # A 48 se duplican las entregas por segundo en el visor de prueba.
     # No cambia el motor ni el orden de ninguna posición en la grabación.
-    for length in ((32,) if speed==48 else (8, 24, 32)):
+    for length in ((32,) if speed == 48 else (8, 24, 32)):
         messages = {}
         skipped = 0
         for i, w in enumerate(packets):
             frames = w["steps"][-length:]
             if i and (not frames or frames[0][0] > ticks[i - 1] + 1):
                 skipped += 1
-            body = json.dumps(dict(w, steps=frames, speed=speed), separators=(",", ":")).encode()
+            message = dict(w, steps=frames, speed=speed)
+            if frames and message.get("mounts"):
+                start = frames[0][0]
+                events = [e for e in message["mounts"] if e[0] >= start]
+                if not events or events[0][0] != start:
+                    prior = [e for e in message["mounts"] if e[0] < start]
+                    if prior:
+                        events.insert(0, [start, prior[-1][1], []])
+                message["mounts"] = events
+            body = json.dumps(message, separators=(",", ":")).encode()
             messages[w["tick"]] = gzip.compress(body, compresslevel=1)
         result = run(browser, messages, 0, intervals)
         result.update(velocidad=speed, ventana=length, pasos=gaps, intervalos=len(ticks) - 1, incompletos=skipped)

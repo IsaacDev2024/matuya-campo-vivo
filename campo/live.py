@@ -478,12 +478,15 @@ class World:
         if not (flags["avoidance"] and flags["roads"]):
             self.steps = []
             self.walks = []
+            self.mounts = []
             return
-        outside, aboard = {}, {}
+        outside, aboard, riding = {}, {}, {}
         for a in w["farmers"]:
             if not a["indoors"]:
                 frame = aboard if a.get("action") == "Ambulancia en camino" else outside
                 frame[a["uid"]] = (a["x"], a["y"])
+                if frame is outside and a.get("riding"):
+                    riding[a["uid"]] = a["riding"]
         for h in w["homes"]:
             for r in h["relatives"]:
                 if r.get("mapX") is not None:
@@ -498,6 +501,23 @@ class World:
         # de 32 minutos. Guardar más no le permitiría interpolar esos lotes.
         size = min(32, max(8, round(w["speed"] * 4 / 3)))
         self.walks = [*getattr(self, "walks", [])[1 - size :], (tick, outside)]
+        # El modo del último minuto puede ser distinto del que se usó
+        # en ruta. Conservar solo los cambios, fuera del estado persistente.
+        rides = getattr(self, "mounts", [])
+        if not rides or rides[-1][1] != riding:
+            # Puede haber varias bajadas en un mismo envío. Guardar la
+            # plaza que se asignó en ese minuto, incluso si vuelve a salir.
+            previous = rides[-1][1] if rides else {}
+            off = previous.keys() - riding.keys()
+            stops = [dict(row) for row in w.get("traffic", {}).get("parked", ())
+                     if row["uid"] in off] if off else []
+            rides.append((tick, riding, stops))
+        first = self.walks[0][0]
+        while len(rides) > 1 and rides[1][0] <= first:
+            rides.pop(0)
+        if rides[0][0] < first:
+            rides[0] = (first, rides[0][1], [])
+        self.mounts = rides
 
     def advance(self, checkpoint=True):
         started = perf_counter()

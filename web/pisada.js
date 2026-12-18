@@ -10,7 +10,7 @@ export function pace(m,dt,paused){
  if(paused){m.strength??=0;return}
  const riding=m.person.riding
  const d=Math.hypot(m.vx||0,m.vy||0)
- const moving=dt>0&&d>.00004&&d<1.56
+ const moving=dt>0&&d>.00004&&d<(riding&&m.packet?.fast?2.122:1.56)
  const length=walkCycle*m.root.scale.y*(m.person.gait==='Corriendo'?1.27:m.look?.elder?.76:1)
  const amount=moving?Math.min(1,1450*d/(dt*length)):0
  const weight=m.strength||0

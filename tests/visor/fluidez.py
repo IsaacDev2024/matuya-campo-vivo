@@ -116,7 +116,7 @@ def main():
         data = {t: p.read_bytes() for t, p in paths[:1 + args.paquetes]}
     else:
         end = args.inicio + 4 * args.paquetes
-        data = {t: raw for t, raw in medir.snapshots(678, end, 4).items() if t >= args.inicio}
+        data = {t: raw for t, raw in medir.snapshots(678, end, 4, viewer=True).items() if t >= args.inicio}
     if len(data) != 1 + args.paquetes:
         parser.error('Faltan muestras para el intervalo')
     versions = [None]

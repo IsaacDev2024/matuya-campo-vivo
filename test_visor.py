@@ -47,9 +47,20 @@ class Viewer(unittest.TestCase):
             for k in list(person):
                 if k not in ("travel", "hours", "contacts", "ill"):
                     del person[k]
+        self.assertNotIn("mounts", full)
+        brief.pop("mounts", None)
         self.assertEqual(brief, full)
         self.assertNotIn("socialBook", full["lab"])
         self.assertNotIn("steps", before)
+
+    def test_only_the_field_receives_changes_of_transport(self):
+        self.world.mounts = [(3, {"C1": "Moto"}, []), (8, {}, [])]
+        self.assertNotIn("mounts", self.client.get("/live").json)
+        slim = self.client.get("/live", headers=VIEW)
+        self.assertEqual(slim.json["mounts"], [[3, {"C1": "Moto"}, []], [8, {}, []]])
+        cached = self.client.get("/live", headers={**VIEW, VERSION: slim.headers[VERSION]})
+        self.assertEqual(cached.status_code, 204)
+        self.assertNotIn("mounts", self.world.state)
 
     def test_stopped_clock_invalidates_unchanged_tick(self):
         release = Event()

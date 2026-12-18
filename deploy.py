@@ -519,6 +519,10 @@ def application(world, clock, monitor=None, cuentas=None):
                             steps=steps,
                             lab=live_lab(state["lab"], viewer),
                         )
+                        if viewer and steps:
+                            rides = getattr(world, "mounts", [])
+                            if len(rides) > 1 or (rides and any(rides[0][1:])):
+                                state["mounts"] = rides
                     data = jsonify(
                         dict(
                             state,

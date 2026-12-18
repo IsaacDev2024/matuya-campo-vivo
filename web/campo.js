@@ -701,7 +701,7 @@ renderer.setAnimationLoop(now=>{
  else resolutionControl.reset()
  if(!stopped||actorsDirty){
    actorsDirty=false
-   trucks.frame(dt)
+   trucks.frame(dt,now)
    passers.begin()
    for(const a of riders)step(a,now,passers,dt,floor,stopped)
    for(const a of walkers)step(a,now,passers,dt,floor,stopped)

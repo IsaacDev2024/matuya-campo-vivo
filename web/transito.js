@@ -1,3 +1,4 @@
+import {parkingAt} from './marchas.js'
 import {rigid,axles,finish} from './rodaje.js'
 import {cycleScale,cycleBody} from './medidas.js'
 import {ambulanceRoute,bays,parkingPosts,roadMotion} from './ruta-vial.js'
@@ -296,7 +297,9 @@ export function transit(scene,physics,floor){
      else g.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
    }
  }
- function frame(dt,positions){
+ function frame(dt,positions,now){
+   const pads=parkingAt(now)
+   if(pads)park(pads)
    bus?.frame(dt,positions)
    for(const {g,collider,motion,cones,offset=0} of targets){
      const p=g.position

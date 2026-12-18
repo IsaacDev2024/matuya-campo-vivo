@@ -3,6 +3,30 @@
 let batch
 const limit=(n,min,max)=>Math.max(min,Math.min(n,max))
 
+// La marca t describe el paso que llega a t. El cambio de vehículo
+// se dibuja al inicio de ese paso, junto al punto de recogida. Una
+// bajada intermedia conserva la plaza de ese minuto, no la del final.
+function planRides(mounts,start){
+ const rides=new Map()
+ if(!mounts)return rides
+ const first=mounts.findLast(([t])=>t<=start+1)
+ let active=first?.[1]||{}
+ for(const uid in active)rides.set(uid,[[start,active[uid]]])
+ if(first?.[0]===start+1)for(const p of first[2]||[])rides.set(p.uid,[[start,null,p]])
+ for(const [t,row,stops] of mounts){
+   if(t<=start+1)continue
+   for(const uid in active)if(!row[uid]){
+     rides.get(uid).push([t-1,null,stops?.find(p=>p.uid===uid)])
+   }
+   for(const uid in row)if(row[uid]!==active[uid]){
+     if(!rides.has(uid))rides.set(uid,[[start,null]])
+     rides.get(uid).push([t-1,row[uid]])
+   }
+   active=row
+ }
+ return rides
+}
+
 export function sample(w,now=performance.now(),space=null){
  const revision=space?.revision
  const prev=batch
@@ -17,8 +41,13 @@ export function sample(w,now=performance.now(),space=null){
  const duration=reset?0:limit(cadence*1.1,100,1800)
  const frames=duration?(w.steps||[]).filter(([t])=>t>prev.tick&&t<=tick):[]
  const parked=new Set()
+ // Cada cambio contiene la lista de quienes están montados en ese minuto.
+ // Las grabaciones antiguas conservan su contrato de dos coordenadas.
+ const mounts=duration&&w.mounts?.length?w.mounts:null
+ const rides=planRides(mounts,prev?.tick)
  if(duration)for(const p of w.traffic?.parked||[])if(p.kind==='Moto')parked.add(p.uid)
- batch={tick,space,revision,previous:prev?.tick,frameMs:reset?0:prev.frameMs,
+ batch={tick,space,revision,mounts,rides,switches:[],rows:w.traffic?.parked||[],
+   before:duration?prev.rows:[],pace:w.speed,previous:prev?.tick,frameMs:reset?0:prev.frameMs,
    fast:w.speed>8&&w.speed<144,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames,parked}
 }
 
@@ -52,7 +81,7 @@ function plausible(a,b,ride,parked){
 // Rodear una pared puede añadir varios metros a un solo paso de dibujo.
 // Distribuir ese exceso entre los tramos contiguos que ya estaban en marcha.
 // Los extremos y las esperas permanecen intactos. Solo cambia el dibujo.
-function spread(points,limitPerStep){
+function spread(points,limitPerStep,stages){
  const length=i=>Math.hypot(points[i][1]-points[i-1][1],points[i][2]-points[i-1][2])
  for(let start=0;start<points.length-1;){
    let end=start,total=0,fast=false
@@ -62,6 +91,7 @@ function spread(points,limitPerStep){
      total+=d
      if(d>limitPerStep*(points[end+1][0]-points[end][0]))fast=true
      end++
+     if(stages?.length>1&&stages.some(([t])=>t===points[end][0]))break
    }
    if(fast&&end>start+1){
      const time=points[start][0],span=points[end][0]-time
@@ -71,7 +101,7 @@ function spread(points,limitPerStep){
        points[i]=[time+span*covered/total,points[i][1],points[i][2]]
      }
    }
-   start=end+1
+   start=end===start?end+1:end
  }
 }
 
@@ -115,7 +145,12 @@ function trajectory(m,person,raw,garden,adjust){
  }
  // Los giros de un rodeo pertenecen al punto de partida anterior.
  // Volver a calcular el acceso a la última muestra si hubo que apartarse.
- const pending=adjust&&m.path?[m.raw]:m.path||m.interrupted
+ let pending=m.path||m.interrupted
+ if(adjust&&m.path){
+   // Volver a la última muestra sin perder una parada aún sin dibujar.
+   const stops=m.transfer?.stages.filter(({t})=>t>here[0])
+   pending=stops?.length?m.path.filter(p=>p[0]===m.raw[0]||stops.some(({t})=>t===p[0])):[m.raw]
+ }
  if(pending)for(const p of pending)if(p[0]>here[0]){
    if(!changed||p.length===1)points.push(p)
    else if(!append(p))return null
@@ -124,7 +159,7 @@ function trajectory(m,person,raw,garden,adjust){
  // anterior. Las esquinas de un rodeo consumen vértices, no minutos.
  // La duración del dibujo sigue acotada por el reloj de cada entrega.
  if(tick-points[0][0]>64||points.length>96)return null
- const riding=person.riding||m.person.riding,parked=batch.parked.has(person.uid)
+ const riding=person.riding||m.person.riding||batch.rides.has(person.uid),parked=batch.parked.has(person.uid)
  let last=m.raw,entered=false
  function join(next,edge){
    // El patio se dibuja desplazado del centro. La salida opuesta
@@ -168,21 +203,109 @@ function trajectory(m,person,raw,garden,adjust){
  // A velocidad alta la moto puede recorrer una diagonal entera en
  // un solo cuadro. Repartir el recorrido por longitud. Conservar las
  // esquinas, las esperas, las entradas a edificios y ambos extremos.
- if((detour||batch.fast)&&!points.some(p=>p.length===1))spread(points,batch.fast?1:1.6)
+ if((detour||batch.fast)&&!points.some(p=>p.length===1)){
+   const stages=batch.rides.get(person.uid)
+   const stops=m.transfer?m.transfer.stages.map(({t})=>[t]).concat(stages||[]):stages
+   spread(points,batch.fast?1:1.6,stops)
+ }
  return points
+}
+
+// Una persona puede bajarse y seguir andando antes de la próxima lectura.
+// Asociar cada cambio de vehículo al reloj de la trayectoria, incluso si
+// aún queda pendiente el último giro del envío anterior. No editar la ficha.
+function transferRecord(k,record){
+ k.record=record
+ for(const stage of k.stages){
+   stage.person=stage.kind===(record.riding||null)?record:{...record,riding:stage.kind}
+ }
+}
+function transfers(m,record,path){
+ const prior=m.transfer
+ m.transfer=null
+ if(!path||!batch.mounts||!record.uid||!batch.rides.has(record.uid)&&!prior&&!m.person.riding)return
+ const uid=record.uid,from=path[0][0],stages=[]
+ const add=(t,kind,parked)=>{
+   if(kind!=='Moto'&&kind!=='Bicicleta')kind=null
+   if(stages.length&&stages.at(-1).kind===kind)return
+   stages.push({t,kind,parked})
+ }
+ add(from,m.person.riding)
+ if(prior)for(const event of prior.stages){
+   if(event.t<=batch.previous&&(event.t>from||event.t===from&&prior.hold))add(event.t,event.kind,event.parked)
+ }
+ const changes=batch.rides.get(uid)
+ if(changes)for(const [t,kind,parked] of changes)add(t,kind,parked)
+ else add(batch.previous,null)
+ add(batch.tick,record.riding)
+ if(stages.length===1)return
+ const old=prior?prior.parked:batch.before.find(p=>p.uid===uid)
+ const end=batch.rows.find(p=>p.uid===uid)
+ m.transfer={stages,index:-1,old,end,arrival:prior?.hold?prior.arrival:null}
+ transferRecord(m.transfer,record)
+ batch.switches.push(m)
+}
+
+// Adelantar una sola vez a quien cambia de vehículo para sincronizar las
+// ruedas y la plaza de aparcamiento antes de calcular el paso de los demás.
+export function parkingAt(now){
+ if(!batch?.switches.length)return null
+ let changed=false
+ for(const m of batch.switches){
+   const k=m.transfer
+   if(!k)continue
+   const pos=m.root.position
+   pos.x=m.baseX;pos.y=m.baseY
+   k.stop=k.stages[Math.max(0,k.index)+1]?.t
+   k.moving=advance(m,playback(m.packet,now))
+   k.projected=true
+   const stages=k.stages
+   let i=0
+   while(i+1<stages.length&&stages[i+1].t<=m.cursor)i++
+   const park=stages[i].parked
+   const end=m.packet.time+m.packet.duration
+   const wait=m.person.riding&&i>Math.max(0,k.index)&&m.drawX!=null&&m.cursor===k.stop&&!m.absent&&
+      Math.hypot(m.drawX-(park?.x??m.baseX),m.drawY-(park?.y??m.baseY))>1.4
+   if(wait)k.arrival??=now
+   else k.arrival=null
+   // Live.walk permite recoger a 1,4 unidades. Dar al cuerpo hasta diez
+   // cuadros a 60 Hz para alcanzar la parada sin retener el lote siguiente.
+   k.hold=wait&&now-k.arrival<166&&now<end+80
+   if(k.hold)i--
+   if(i===k.index)continue
+   k.index=i
+   m.person=stages[i].person
+   k.parked=stages[i].kind?null:i===0?k.old:i===stages.length-1?k.end:stages[i].parked
+   changed=true
+ }
+ if(!changed)return null
+ let rows=batch.rows
+ for(const m of batch.switches){
+   const k=m.transfer
+   if(!k||k.parked===k.end||!k.parked&&!k.end)continue
+   if(rows===batch.rows)rows=rows.slice()
+   const index=rows.findIndex(p=>p.uid===k.record.uid)
+   if(index!==-1)rows.splice(index,1)
+   if(k.parked)rows.push(k.parked)
+ }
+ return rows
 }
 
 export function trace(model,person,x,y,garden=false){
  const outside=(!person.indoors||garden)&&person.action!=='Ambulancia en camino'
  if(model.packet===batch&&model.person?.uid===person.uid&&model.ready===outside&&model.garden===garden&&
     model.raw[1]===x&&model.raw[2]===y){
-   model.person=person
+   if(model.transfer){
+     const k=model.transfer
+     transferRecord(k,person)
+     model.person=k.stages[k.index]?.person||person
+   }else model.person=person
    return
  }
  const raw=[batch.tick,x,y]
  // Tras ceder el paso junto a una esquina, iniciar el siguiente tramo
  // en la posición visible. Volver a comprobar los giros antes de usarla.
- const adjust=batch.space&&!model.absent&&model.drawX!=null&&Math.hypot(model.shiftX,model.shiftY)>.6
+ const adjust=batch.space&&!model.transfer?.hold&&!model.absent&&model.drawX!=null&&Math.hypot(model.shiftX,model.shiftY)>.6
  let points=outside?trajectory(model,person,raw,garden,adjust):null
  if(adjust&&outside){
    if(points){
@@ -198,6 +321,7 @@ export function trace(model,person,x,y,garden=false){
  const path=points?.some(p=>p[1]!==target[1]||p[2]!==target[2])?points:null
  model.raw=raw
  model.unplaced=!target
+ transfers(model,person,path)
  model.packet=batch
  model.person=person
  model.garden=garden
@@ -227,6 +351,9 @@ export function advance(model,now){
  const g=model.root
  const f=limit((now-time)/duration,0,1)
  let cursor=Math.max(model.cursor,path[0][0]+(tick-path[0][0])*f)
+ // Incluir la parada en el dibujo aunque el último cuadro llegue tarde.
+ const stop=model.transfer?.stop
+ if(model.person.riding&&stop>=path[0][0]&&stop>=model.cursor&&stop<tick)cursor=Math.min(cursor,stop)
  const px=g.position.x,py=g.position.y
  let i=model.segment
  while(i<path.length-1&&path[i][0]<=cursor)i++

@@ -102,7 +102,14 @@ export function separation(world){
    m.lastX=x;m.lastY=y
    const riding=m.person.riding
    let angle=root.rotation.z,cos=riding&&Math.cos(angle),sin=riding&&Math.sin(angle)
-   // La misma bicicleta conserva sus dimensiones al cambiar de conductor.
+   // Al acelerar a 24 o 48 minutos por segundo una moto puede cubrir tres diagonales
+   // de media unidad por minuto y una bicicleta dos (Live.walk). Limitar
+   // el avance al tiempo transcurrido más una fracción del retraso y,
+   // aun tras un cuadro perdido, como máximo a un minuto sobre ruedas.
+   const burst=riding&&m.packet?.pace>=24&&m.packet.fast
+   const minute=(riding==='Moto'?1.5:1)*Math.SQRT2
+   const stride=burst?Math.min(minute,Math.max(.98,dt*m.packet.pace*.001*minute+.42*previous)):.98
+   // La bicicleta conserva sus dimensiones al cambiar de conductor.
    const cycle=riding&&cycleScale(riding)
    function fits(u,v){return !riding||world.ridingSpace(u,v,cos,sin,cycle)}
    // Al recorrer un paso estrecho, alinear el manillar con el avance antes
@@ -163,7 +170,7 @@ export function separation(world){
        bike.cos=cos=Math.cos(z)
        bike.sin=sin=Math.sin(z)
        const turn=1-Math.cos(z-original)
-       const radius=Math.min(span,.96)
+       const radius=Math.min(span,burst?stride:.96)
        if(!radius)continue
        for(const [c,s] of offsets){
          if(c<.15)break
@@ -281,7 +288,7 @@ export function separation(world){
        // equipo mantiene pocos cuadros por segundo. No extrapolar por una
        // sola demora y nunca saltar un obstáculo para ganar distancia.
        const slow=riding&&m.packet?.frameMs>45&&dt>45&&!m.packet.lag
-       const cap=slow?Math.min(1.55,span,Math.max(.98,speed+dt*.005)):Math.min(.98,span)
+       const cap=slow&&!burst?Math.min(1.55,span,Math.max(.98,speed+dt*.005)):Math.min(span,stride)
        let fallback
        // En una puerta concurrida, recuperar primero terreno en la
        // dirección de salida. Un paso en sentido contrario puede encerrar
@@ -289,7 +296,7 @@ export function separation(world){
        // En avance acelerado priorizar el paso largo ya admitido si
        // el retraso supera el ancho de un cuerpo y hay espacio libre.
        const late=m.packet?.fast&&previous>.28&&span>.98
-       const steps=slow||previous>1.4||late?[cap,(reach+cap)/2,reach,reach*.6,0]:[reach,(reach+cap)/2,cap,reach*.6,0]
+       const steps=burst||slow||previous>1.4||late?[cap,(reach+cap)/2,reach,reach*.6,0]:[reach,(reach+cap)/2,cap,reach*.6,0]
        shorten:for(const d of steps){
          for(let i=0;i<offsets.length;i++){
            const [c,s]=offsets[i]

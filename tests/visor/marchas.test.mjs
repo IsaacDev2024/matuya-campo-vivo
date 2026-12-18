@@ -1,6 +1,6 @@
 import {test,beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
-import {sample,trace,advance,playback} from '../../web/marchas.js'
+import {sample,trace,advance,playback,parkingAt} from '../../web/marchas.js'
 
 let m
 const person={uid:'C1'}
@@ -181,4 +181,58 @@ test('con el reloj habitual conserva el tiempo original del giro rápido',()=>{
  packet(2,500,1.5,.5,steps,{speed:8},{uid:'C1',riding:'Moto'})
  advance(m,775)
  assert.deepEqual(position(),[1.5,0])
+})
+
+test('conserva el estacionamiento intermedio hasta recoger la misma moto',()=>{
+ const origin={uid:'C1',kind:'Moto',x:0,y:0,bay:null}
+ const one={...origin,x:2.5}
+ const end={...origin,x:5.5}
+ const source=Object.freeze({uid:'C1',action:'Caminando'})
+ packet(0,0,0,0,[],{traffic:{parked:[origin]},paused:true})
+ packet(0,0,0,0,[],{traffic:{parked:[origin]}})
+ const steps=[.5,1.5,2.5,3,2.5,4,5.5,6].map((x,i)=>[i+1,{C1:[x,0]}])
+ const mounts=[[1,{},[]],[2,{C1:'Moto'},[]],[4,{},[one]],
+   [6,{C1:'Moto'},[]],[8,{},[end]]]
+ const world={speed:8,mounts,traffic:{parked:[end]}}
+ packet(8,1000,6,0,steps,world,source)
+ const visited=[]
+ let last,rows
+ for(let t=1000;t<=2200;t+=10){
+   rows=parkingAt(t)??rows
+   const tag=m.person.riding||rows[0]?.x
+   if(tag!==last)visited.push(tag)
+   last=tag
+   assert.equal(rows.length,m.person.riding?0:1)
+   assert.equal(m.person.uid,source.uid)
+   m.drawX=m.root.position.x;m.drawY=m.root.position.y
+ }
+ assert.deepEqual(visited,[0,'Moto',2.5,'Moto',5.5])
+ assert.strictEqual(m.person,source)
+ assert.equal(source.riding,undefined)
+ assert.deepEqual(world.traffic.parked,[end])
+ assert.deepEqual(position(),[6,0])
+})
+test('una bicicleta en tránsito no queda también dibujada en la bahía',()=>{
+ const bike={uid:'C1',kind:'Bicicleta',x:1.5,y:0,bay:null}
+ const begins={mounts:[[1,{C1:'Bicicleta'},[]],[3,{},[bike]]],traffic:{parked:[bike]}}
+ packet(3,600,2,0,[[1,{C1:[.5,0]}],[2,{C1:[1.5,0]}]],begins)
+ assert.deepEqual(parkingAt(600),[])
+ assert.equal(m.person.riding,'Bicicleta')
+ let last
+ for(let now=616;now<=1390;now+=16)last=parkingAt(now)??last
+ assert.deepEqual(last,[bike])
+ assert.equal(m.person.riding,undefined)
+})
+test('pausar o saltar en el tiempo descarta el vehículo anterior y su turno pendiente',()=>{
+ for(const flags of [{paused:true},{jumpTo:400},{tick:240}]){
+   start()
+   packet(3,100,2,0,[[1,{C1:[1,0]}],[2,{C1:[1.5,0]}]],{mounts:[[1,{C1:'Moto'},[]],[3,{},[]]]})
+   parkingAt(100)
+   assert.equal(m.person.riding,'Moto')
+   const current=Object.freeze({uid:'C1'})
+   packet(4,180,7,8,[],flags,current)
+   assert.equal(parkingAt(220),null)
+   assert.strictEqual(m.person,current)
+   assert.deepEqual(position(),[7,8])
+ }
 })

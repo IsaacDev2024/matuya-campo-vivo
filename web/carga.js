@@ -72,7 +72,7 @@ export function freight(scene,physics,floor){
      cargo.count=v.status==='Hacia la plaza'||(v.status==='En plaza'&&w.minute<1020)?8:0
    })
  }
- function frame(dt){
+ function frame(dt,now=performance.now()){
    const positions=[]
    fleet.forEach((v,i)=>{
      const {body,motion}=pool[i],p=motion.frame(dt)
@@ -80,7 +80,7 @@ export function freight(scene,physics,floor){
      body.position.set(p.x,p.y,floor?.height(p.x,p.y)??0);body.rotation.z=p.angle
      positions.push({...p,name:body.name,a:.69,b:.36,top:.74+body.position.z})
    })
-   bus.frame(dt,positions);roads.frame(dt,positions)
+   bus.frame(dt,positions);roads.frame(dt,positions,now)
    physics.vehicles(positions)
    shade(positions,roads.standing)
  }

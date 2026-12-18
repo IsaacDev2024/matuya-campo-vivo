@@ -31,6 +31,31 @@ class LiveAgents(unittest.TestCase):
         self.assertEqual(world.steps, [])
         self.assertEqual(world.walks, [])
 
+    def test_vehicle_changes_share_the_visual_window_and_do_not_touch_the_world(self):
+        person = dict(uid="C1", x=1, y=2, indoors=False)
+        nested = dict(uid="C2", x=1, y=2, indoors=True, riding="Moto")
+        w = dict(lab={"flags": {"avoidance": True, "roads": True}}, speed=24,
+                 farmers=[person, nested], homes=[])
+        stop = dict(uid="C1", kind="Moto", x=1, y=2, bay=None)
+        w["traffic"] = {"parked": [stop]}
+        for t in range(1, 41):
+            w["tick"] = t
+            person["riding"] = "Moto" if t <= 17 else "Bicicleta" if t >= 22 else None
+            self.w.record_steps(w)
+        self.assertEqual(self.w.mounts, [
+            (9, {"C1": "Moto"}, []), (18, {}, [stop]), (22, {"C1": "Bicicleta"}, [])
+        ])
+        self.assertIsNot(self.w.mounts[1][2][0], stop)
+        self.assertNotIn("mounts", w)
+        self.assertNotIn("mounts", self.w.state)
+        self.assertEqual(self.w.steps[-1], (40, {"C1": (1, 2)}))
+        w.update(speed=4, tick=41)
+        self.w.record_steps(w)
+        self.assertEqual(self.w.mounts, [(34, {"C1": "Bicicleta"}, [])])
+        w["lab"]["flags"]["roads"] = False
+        self.w.record_steps(w)
+        self.assertEqual(self.w.mounts, [])
+
     def test_no_pedestrian_line_during_ambulance_or_school_trip(self):
         w = dict(lab={"flags": {"avoidance": True, "roads": True}}, speed=24, tick=7,
                  farmers=[dict(uid="C1", x=1, y=2, indoors=False, action="Ambulancia en camino"),

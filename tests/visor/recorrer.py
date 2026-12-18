@@ -14,7 +14,8 @@ renderer.setAnimationLoop(null)
 window.recorrer=async ({hz,ticks,intervals})=>{
   const world=grid.physics,prev=new WeakMap(),cells=new Map()
   const result={hz:hz||'irregular',cuadros:0,posiciones:0,sinLugar:0,obstaculos:0,cruces:0,
-    objetosNuevos:0,vehiculos:0,superposiciones:0,saltosPeatonales:0,desfaseMaximo:0,detenidos:0,ejemplos:[]}
+    objetosNuevos:0,vehiculos:0,superposiciones:0,saltosPeatonales:0,desfaseMaximo:0,detenidos:0,
+    dobleVehiculo:0,sobreRuedas:0,pasoMaximo:0,transiciones:0,ejemplos:[]}
   // Repetir una demora como la de R88 en La Vega y variar el intervalo
   // entre respuestas. Con un ritmo fijo se conserva el ensayo original.
   const delays=[16.7,16.7,33.3,16.7,16.7,16.7,33.3,16.7,32,16.7,45,16.7,22,
@@ -40,11 +41,18 @@ window.recorrer=async ({hz,ticks,intervals})=>{
     result.posiciones++
     const old=prev.get(m)
     result.desfaseMaximo=Math.max(result.desfaseMaximo,Math.hypot(m.shiftX||0,m.shiftY||0))
+    if(m.person.riding){
+      result.sobreRuedas++
+      if(window.parkedHere?.has(uid))issue('dobleVehiculo',uid)
+    }
+    if(old&&old.riding!==!!m.person.riding)result.transiciones++
     const solid=world.blocked(x,y),car=world.vehicleAt(x,y)
     if(solid)issue('obstaculos',solid)
     if(car)issue('vehiculos',car)
     if(old&&(x!==old.x||y!==old.y)){
-      if(Math.hypot(x-old.x,y-old.y)>1){
+      const distance=Math.hypot(x-old.x,y-old.y)
+      if(m.person.riding||old.riding)result.pasoMaximo=Math.max(result.pasoMaximo,distance)
+      if(distance>1){
         if(!hz)result.saltosMayoresDeUnaUnidad++
         if(!old.riding&&!m.person.riding)result.saltosPeatonales++
       }
@@ -100,7 +108,15 @@ window.recorrer=async ({hz,ticks,intervals})=>{
 
 
 def run(browser, data, hz, intervals=None):
-    page, errors = prepare(browser, data, PROBE)
+    def vehicles(name, source):
+        if name == "transito.js":
+            # Observar la lista realmente asignada al índice de colisiones.
+            marker = b"standing=physics.parking(rows)"
+            assert marker in source
+            return source.replace(marker, marker + b";window.parkedHere=new Set(rows.map(p=>p.uid))")
+        return source
+
+    page, errors = prepare(browser, data, PROBE, transform=vehicles)
     page.wait_for_function("!!window.recorrer")
     result = page.evaluate("args=>recorrer(args)", {"hz": hz, "ticks": list(data), "intervals": intervals})
     page.close()
@@ -117,7 +133,7 @@ def main():
     args = parser.parse_args()
     if not all(10 <= hz <= 240 for hz in args.hz):
         parser.error("La frecuencia debe estar entre 10 y 240 Hz")
-    data = snapshots(678, 1440, 4)
+    data = snapshots(678, 1440, 4, viewer=True)
     with sync_playwright() as pw:
         browser = chromium(pw, args.canal)
         results = [run(browser, data, hz) for hz in args.hz]
