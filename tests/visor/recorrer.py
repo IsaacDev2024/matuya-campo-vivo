@@ -76,7 +76,7 @@ window.recorrer=async ({hz,ticks,intervals})=>{
       trucks.frame(dt)
       passers.begin()
       cells.clear()
-      for(const list of [agents.values(),residents.models()])for(const m of list){
+      for(const list of [riders,walkers,residents.models()])for(const m of list){
         step(m,now,passers,dt,floor,false)
         check(m)
       }

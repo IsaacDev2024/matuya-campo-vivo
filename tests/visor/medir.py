@@ -73,7 +73,7 @@ def snapshots(seed, steps, interval, *, speed=8, viewer=False):
             w.close()
 
 
-def prepare(browser, data, probe, revision=None, *, touch=False):
+def prepare(browser, data, probe, revision=None, *, touch=False, transform=None):
     state = gzip.decompress(next(iter(data.values())))
     errors = []
     page = browser.new_page(
@@ -106,6 +106,8 @@ def prepare(browser, data, probe, revision=None, *, touch=False):
             body = subprocess.check_output(["git", "show", f"{revision}:web/{path}"], cwd=ROOT)
         else:
             body = (ROOT / "web" / path).read_bytes()
+        if transform:
+            body = transform(path, body)
         if path == "campo.js":
             body += probe.encode()
         types = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json"}

@@ -397,3 +397,57 @@ test('la mirada pasa sobre un banco y bajo el alero, y comprueba la altura al sa
  w.vehicles([])
  assert.equal(view(0,1.03),false)
 })
+
+test('un paquete completo aún en curso conserva el origen, los 32 pasos y el giro',()=>{
+ const w=collisionWorld(),nav=walkingSpace(w)
+ w.piece('Templo',0,0,1,1,0,2)
+ const m=actor('C1',-4,-4)
+ sample({tick:0,paused:true},0,nav)
+ trace(m,m.person,-4,-4)
+ sample({tick:0},1,nav)
+ trace(m,m.person,-4,-4)
+ const steps=Array.from({length:32},(_,i)=>[i+1,{C1:[Math.min(4,(i+1)/2-4),Math.max(-4,(i-15)/2-4)]}])
+ sample({tick:32,steps},1300,nav)
+ trace(m,m.person,4,4)
+ assert.equal(m.path.length,33)
+ // Otra lectura llega antes de que se haya consumido el primer tramo.
+ sample({tick:36,steps:[[33,{C1:[4,4]}],[34,{C1:[4,4]}],[35,{C1:[4,4]}]]},1450,nav)
+ trace(m,m.person,4,4)
+ assert.equal(m.path.length,37)
+ assert.deepEqual(m.path[0],[0,-4,-4])
+ check(w,m.path)
+ finishLate(w,m,4200)
+ assert.equal(m.root.position.x,4)
+ assert.equal(m.root.position.y,4)
+})
+
+test('una salida al otro lado del mismo patio admite el rodeo de la fachada',()=>{
+ const w=collisionWorld(),nav=walkingSpace(w),m=actor('C1',-10.46,14.84)
+ w.piece('Vivienda',-11.5,15,.86,.52,0,2)
+ const person={uid:'C1',home:5}
+ sample({tick:0},0,nav)
+ trace(m,{...person,action:'En la huerta',indoors:true},-10.46,14.84,true)
+ sample({tick:2,steps:[[1,{}],[2,{C1:[-13,14.5]}]]},600,nav)
+ trace(m,person,-13,14.5)
+ assert.ok(m.path)
+ check(w,m.path)
+ finishLate(w,m,2000)
+ assert.equal(m.root.position.x,-13)
+})
+
+test('la llegada a un accidente conserva la esquina anterior y la espera en la calle',()=>{
+ const w=collisionWorld(),space=walkingSpace(w)
+ w.piece('Pared',.73,.63,.16,.16,0,1.7)
+ const m=actor('C2',0,0)
+ sample({tick:5},0,space)
+ trace(m,m.person,0,0)
+ const person={uid:'C2',action:'Esperando auxilio',waitingSince:7}
+ const steps=[[6,{C2:[0,.5]}],[7,{C2:[1.5,2]}],[8,{}],[9,{}]]
+ sample({tick:9,steps},470,space)
+ trace(m,person,1.5,2)
+ assert.ok(m.path)
+ assert.equal(m.absent,false)
+ check(w,m.path)
+ finishLate(w,m,1800)
+ assert.equal(m.root.position.y,2)
+})
