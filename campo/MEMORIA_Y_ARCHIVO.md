@@ -10,7 +10,7 @@ Para una auditoría, compara el corte de las 16:00 con el de las 18:00 y la deci
 
 ## 13. Archivo científico de dos niveles
 
-[archivo.py](archivo.py) trabaja sobre jornadas cerradas. Con CAMPO_PARQUET=1 el proceso normal deja de purgar escenas, diálogos y bloques de actividad detallada por edad. El proceso independiente selecciona días hasta el último día con escena menos CAMPO_HOT_DAYS. La configuración de producción mantiene 30 días recientes. El [temporizador](../ops/matuya-archivo.timer) intenta archivar una jornada diez minutos después de terminar el intento anterior. El servicio comparte el bloqueo de archivo /run/lock/matuya-copia.lock con el respaldo y el corte. Si está ocupado omite esa ejecución y reintenta en el próximo ciclo. Mientras el proceso está detenido el detalle se acumula en tablas normales.
+[archivo.py](archivo.py) trabaja sobre jornadas cerradas. Con CAMPO_PARQUET=1 el proceso normal deja de purgar escenas, diálogos y bloques de actividad detallada por edad. El proceso independiente selecciona días hasta el último día con escena menos CAMPO_HOT_DAYS. La configuración de producción mantiene 30 días recientes. El [temporizador](../ops/matuya-archivo.timer) archiva hasta tres jornadas diez minutos después de terminar el intento anterior; con una sola jornada por pasada el archivo se rezagaba, porque el pueblo avanza unos diez días simulados por hora. Después corre la [copia analítica](ALMACENAMIENTO.md#copia-analítica-con-duckdb), que solo lee el historial. El servicio comparte el bloqueo de archivo /run/lock/matuya-copia.lock con el respaldo y el corte. Si está ocupado omite esa ejecución y reintenta en el próximo ciclo. Mientras el proceso está detenido el detalle se acumula en tablas normales.
 
 Los datos antiguos se convierten en bloques Parquet con Zstandard de nivel 5, uno por día y tipo en la tabla frio. Para favorecer la compresión se recupera el JSON de los bloques gzip y zlib. Los archivos Parquet se almacenan como BLOB dentro de la misma base SQLite, lo que conserva una sola unidad de respaldo y permite transacciones atómicas. Los índices cortes e interlocutores localizan las escenas por paso y las conversaciones por participante. Cada escena usa su propio grupo de filas. Para una consulta personal se filtran los bloques del día por agente y minuto. La cronología individual descarta acciones posteriores al paso solicitado. Los hitos y agregados siguen en sus tablas.
 
@@ -26,7 +26,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now matuya-archivo.timer
 sudo systemctl start matuya-archivo.service
 sudo journalctl -u matuya-archivo.service -n 15
-sudo docker exec matuya-social python -m campo.archivo /data/history.sqlite --days 1
+sudo docker exec matuya-social python -m campo.archivo /data/history.sqlite --days 3
 ```
 
 Para detener la migración, detén el temporizador y espera a que termine el lote actual. Conserva CAMPO_PARQUET=1 para evitar el vencimiento de las filas pendientes. Ante un fallo de integridad conserva la base afectada y recupera una [copia verificada](ALMACENAMIENTO.md) en aislamiento. La consulta de escenas permite observar el pasado. No reconstruye el estado privado completo de la máquina virtual Java. Para exportar un bloque estándar desde una copia SQLite basta escribir el valor binario del campo bloque de una fila de frio a un archivo .parquet. La herramienta `python -m ops.observa_metas` combina ambos niveles.

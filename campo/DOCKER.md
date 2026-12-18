@@ -83,6 +83,8 @@ curl -fsS http://127.0.0.1:8770/healthz
 
 ## Acceso compartido con Apache en Ubuntu
 
+Desde el 18 de diciembre de 2026 la instancia pública usa [cuentas propias](CUENTAS.md) (`CAMPO_AUTH=1`): Apache reenvía todo a la aplicación y ya no pide la clave básica. Lo que sigue describe el modo anterior, que se conserva para volver atrás.
+
 El piloto añade Apache delante de Docker. El puerto 80 redirige a HTTPS excepto para validar el certificado. El sitio TLS en 443 usa /var/www/matuya/.htaccess (plantilla en ops/matuya.htaccess), con AllowOverride AuthConfig FileInfo y Options FollowSymLinks. Apache exige contraseña antes de reenviar las solicitudes al puerto local 8770. Quien tenga acceso puede modificar el mundo. El acceso SSH directo a 8770 sigue siendo una vía administrativa de confianza.
 
 Para cambiar la contraseña en el servidor, ejecuta `sudo htpasswd -B -C 9 /etc/apache2/matuya.htpasswd matuya` y actualiza tu copia privada. No incluyas las credenciales en el repositorio. Para cerrar sesión, cierra todas las ventanas privadas si usaste ese modo de navegación.

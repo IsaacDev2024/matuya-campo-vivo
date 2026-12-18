@@ -1,6 +1,8 @@
 # Matuya · Campo vivo
 
-**Instancia pública:** [wps.jairoserrano.dev](https://wps.jairoserrano.dev/campo.html), con usuario y contraseña · [Dominio, HTTPS y Cloudflare](campo/DOCKER.md#dominio-wpsjairoserranodev)
+**Instancia pública:** [wps.jairoserrano.dev](https://wps.jairoserrano.dev/campo.html), con [cuentas propias de lector y administrador](campo/CUENTAS.md) · [Dominio, HTTPS y Cloudflare](campo/DOCKER.md#dominio-wpsjairoserranodev)
+
+[Qué aporta Matuya frente a BESA y WellProdSim](https://wps.jairoserrano.dev/novedades.html) ([fuente](web/novedades.html)) · [Historial completo para análisis con DuckDB y Parquet](campo/ALMACENAMIENTO.md#copia-analítica-con-duckdb)
 
 [Entrega 33 · redes, mingas, crédito y territorio](campo/EMERGENCIA.md)
 
