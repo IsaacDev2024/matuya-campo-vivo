@@ -1,4 +1,4 @@
-// Reloj exclusivo del visor. La red trae muestras irregulares y entre 8 y 24
+// Reloj exclusivo del visor. La red trae muestras irregulares y entre 8 y 32
 // posiciones recientes. El inicio y el fin siguen los pasos del servidor.
 let batch
 const limit=(n,min,max)=>Math.max(min,Math.min(n,max))
@@ -153,7 +153,7 @@ function trajectory(m,person,raw,garden,adjust){
 }
 
 export function trace(model,person,x,y,garden=false){
- const outside=!person.indoors||garden
+ const outside=(!person.indoors||garden)&&person.action!=='Ambulancia en camino'
  if(model.packet===batch&&model.person?.uid===person.uid&&model.ready===outside&&model.garden===garden&&
     model.raw[1]===x&&model.raw[2]===y){
    model.person=person
@@ -163,8 +163,8 @@ export function trace(model,person,x,y,garden=false){
  // Tras ceder el paso junto a una esquina, iniciar el siguiente tramo
  // en la posición visible. Volver a comprobar los giros antes de usarla.
  const adjust=batch.space&&!model.absent&&model.drawX!=null&&Math.hypot(model.shiftX,model.shiftY)>.6
- let points=trajectory(model,person,raw,garden,adjust)
- if(adjust){
+ let points=outside?trajectory(model,person,raw,garden,adjust):null
+ if(adjust&&outside){
    if(points){
      model.shiftX=model.shiftY=0
      model.lastX=model.drawX;model.lastY=model.drawY

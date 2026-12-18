@@ -140,3 +140,27 @@ test('respeta un intervalo sin posición exterior y recupera la marcha al salir'
  assert.deepEqual(position(),[3.5,0])
  assert.equal(m.interrupted,null)
 })
+
+test('el traslado en ambulancia no se dibuja como un peatón',()=>{
+ packet(1,500,1,1,[],{},{...person,action:'Ambulancia en camino'})
+ assert.equal(m.ready,false)
+ assert.equal(m.path,null)
+ packet(2,1000,6,4,[],{},{...person,action:'Atendiendo accidente'})
+ assert.equal(m.ready,true)
+ assert.equal(m.path,null)
+ assert.deepEqual(position(),[6,4])
+})
+
+test('un viaje completo entre lecturas interrumpe la marcha sin unir los extremos',()=>{
+ packet(6,600,6,3,[[1,{C1:[.5,0]}],[2,{}],[3,{}],[4,{}],[5,{C1:[5.5,3]}],[6,{C1:[6,3]}]])
+ assert.ok(m.interrupted)
+ advance(m,710)
+ assert.deepEqual(position(),[.5,0])
+ advance(m,930)
+ assert.equal(m.absent,true)
+ advance(m,1150)
+ assert.equal(m.absent,false)
+ assert.deepEqual(position(),[5.5,3])
+ advance(m,1260)
+ assert.deepEqual(position(),[6,3])
+})

@@ -472,6 +472,33 @@ class World:
             },
         )
 
+    def record_steps(self, w):
+        """Ventanas efímeras para /live. Ninguna se guarda en la partida."""
+        flags = w["lab"]["flags"]
+        if not (flags["avoidance"] and flags["roads"]):
+            self.steps = []
+            self.walks = []
+            return
+        outside, aboard = {}, {}
+        for a in w["farmers"]:
+            if not a["indoors"]:
+                frame = aboard if a.get("action") == "Ambulancia en camino" else outside
+                frame[a["uid"]] = (a["x"], a["y"])
+        for h in w["homes"]:
+            for r in h["relatives"]:
+                if r.get("mapX") is not None:
+                    frame = aboard if r.get("action") == "En ruta escolar" else outside
+                    frame[r["uid"]] = (r["mapX"], r["mapY"])
+        # Compartir las coordenadas. La respuesta general conserva ocho
+        # minutos con pasajeros. El peatón desaparece al subir al vehículo.
+        tick = w["tick"]
+        full = outside | aboard if aboard else outside
+        self.steps = [*getattr(self, "steps", [])[-7:], (tick, full)]
+        # Aproximadamente 1,33 s al acelerar. El visor descarta lotes de más
+        # de 32 minutos. Guardar más no le permitiría interpolar esos lotes.
+        size = min(32, max(8, round(w["speed"] * 4 / 3)))
+        self.walks = [*getattr(self, "walks", [])[1 - size :], (tick, outside)]
+
     def advance(self, checkpoint=True):
         started = perf_counter()
         cpu = process_time()
@@ -607,22 +634,7 @@ class World:
                     if k in old:
                         f[k] = old[k]
             lab.after(w, accounts)
-            # Ventana efímera para interpolar pasos saltados por la consulta HTTP.
-            if w["lab"]["flags"]["avoidance"] and w["lab"]["flags"]["roads"]:
-                frame = {
-                    a["uid"]: (a["x"], a["y"]) for a in w["farmers"] if not a["indoors"]
-                }
-                frame.update(
-                    {
-                        r["uid"]: (r["mapX"], r["mapY"])
-                        for h in w["homes"]
-                        for r in h["relatives"]
-                        if r.get("mapX") is not None
-                    }
-                )
-                self.steps = [*getattr(self, "steps", [])[-7:], (w["tick"], frame)]
-            else:
-                self.steps = []
+            self.record_steps(w)
         if "care" in w:
             families.count(w)
             rural.account(w)

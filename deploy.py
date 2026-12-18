@@ -24,6 +24,23 @@ OPEN = {"/login.html", "/login", "/favicon.ico"}
 ADMIN_PAGES = {"/admin.html"}
 
 
+def live_lab(lab, viewer=False):
+    """Solo el campo 3D pide la versión breve. No modificar el laboratorio."""
+    data = {k: v for k, v in lab.items() if k != "socialBook"}
+    if viewer:
+        # El análisis de vínculos usa la respuesta completa. El panel del
+        # campo solo consulta el viaje, las horas, los contactos y la salud.
+        data.pop("trust", None)
+        data.pop("favors", None)
+        if "people" in data:
+            fields = ("travel", "hours", "contacts", "ill")
+            data["people"] = {
+                uid: {k: p[k] for k in fields if k in p}
+                for uid, p in data["people"].items()
+            }
+    return data
+
+
 def application(world, clock, monitor=None, cuentas=None):
     app = Flask(__name__, static_folder="web", static_url_path="")
     app.config["MAX_CONTENT_LENGTH"] = 4096
@@ -223,7 +240,9 @@ def application(world, clock, monitor=None, cuentas=None):
         ), 200 if ok else 503
 
     instance = uuid.uuid4().hex
-    cache = {}
+    # Una sola versión por representación, compartida por todos los lectores.
+    # Solo se construye la que se solicita y nunca se indexa por usuario.
+    live_cache = {False: {}, True: {}}
 
     @app.get("/history/<table>.csv")
     def history(table):
@@ -429,6 +448,10 @@ def application(world, clock, monitor=None, cuentas=None):
                 if command is not None:
                     world.request(command, user=g.usuario["usuario"] if cuentas is not None else None)
                 tag = f"{instance}-{world.state['tick']}-{world.revision}-{int(bool(world.error))}"
+                viewer = request.headers.get("X-Matuya-Visor") == "campo-v1"
+                cache = live_cache[viewer]
+                if viewer:
+                    tag += "-campo-v1"
                 if command is None and request.headers.get("X-Matuya-Version") == tag:
                     return Response(
                         status=204, headers={"Cache-Control": "private, no-store"}
@@ -437,14 +460,11 @@ def application(world, clock, monitor=None, cuentas=None):
                     # La memoria individual se consulta bajo demanda en /census.
                     state = world.state
                     if "lab" in state:
+                        steps = getattr(world, "walks" if viewer else "steps", [])
                         state = dict(
                             state,
-                            steps=getattr(world, "steps", []),
-                            lab={
-                                k: v
-                                for k, v in state["lab"].items()
-                                if k != "socialBook"
-                            },
+                            steps=steps,
+                            lab=live_lab(state["lab"], viewer),
                         )
                     data = jsonify(
                         dict(
@@ -469,6 +489,7 @@ def application(world, clock, monitor=None, cuentas=None):
                     cache["gz" if compressed else "raw"], mimetype="application/json"
                 )
             response.headers["X-Matuya-Version"] = tag
+            response.vary.add("X-Matuya-Visor")
             response.headers["Cache-Control"] = "private, no-store"
             response.vary.add("Accept-Encoding")
             if compressed:

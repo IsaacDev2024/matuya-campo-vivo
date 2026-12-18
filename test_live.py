@@ -12,6 +12,43 @@ class LiveAgents(unittest.TestCase):
         self.w = World(self.path)
         self.addCleanup(lambda: self.w.close())
 
+    def test_bounded_visual_history(self):
+        world = World(self.path.with_name("visor.json"), population=50, regional=True,
+                      expand=True, realism=True, seed=678)
+        self.addCleanup(world.close)
+        for speed, count in [(4, 8), (8, 11), (24, 32), (1440, 32), (4, 8)]:
+            world.state["speed"] = speed
+            for _ in range(count):
+                world.advance(checkpoint=False)
+            tick = world.state["tick"]
+            self.assertEqual([t for t, _ in world.walks],
+                             list(range(tick - count + 1, tick + 1)))
+            self.assertEqual(len(world.steps), 8)
+            self.assertNotIn("steps", world.state)
+            self.assertNotIn("walks", world.state)
+        world.state["lab"]["flags"]["avoidance"] = False
+        world.advance(checkpoint=False)
+        self.assertEqual(world.steps, [])
+        self.assertEqual(world.walks, [])
+
+    def test_no_pedestrian_line_during_ambulance_or_school_trip(self):
+        w = dict(lab={"flags": {"avoidance": True, "roads": True}}, speed=24, tick=7,
+                 farmers=[dict(uid="C1", x=1, y=2, indoors=False, action="Ambulancia en camino"),
+                          dict(uid="C2", x=3, y=4, indoors=False),
+                          dict(uid="C3", x=2, y=1, indoors=True)],
+                 homes=[{"relatives": [dict(uid="R1", mapX=5, mapY=6, action="En ruta escolar"),
+                                        dict(uid="R2", mapX=7, mapY=8)]}])
+        self.w.record_steps(w)
+        self.assertEqual(self.w.walks[-1], (7, {"C2": (3, 4), "R2": (7, 8)}))
+        self.assertEqual(self.w.steps[-1], (7, {"C1": (1, 2), "C2": (3, 4),
+                                                "R1": (5, 6), "R2": (7, 8)}))
+        w["farmers"][0]["action"] = "Atendiendo accidente"
+        w["homes"][0]["relatives"][0]["action"] = "Regresando"
+        w["tick"] += 1
+        self.w.record_steps(w)
+        self.assertIs(self.w.walks[-1][1], self.w.steps[-1][1])
+        self.assertNotIn("C1", self.w.walks[-2][1])
+
     def test_interrupt_and_resume(self):
         w = self.w
         w.advance()

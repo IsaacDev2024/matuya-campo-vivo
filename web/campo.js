@@ -69,7 +69,8 @@ function cyl(p,c,x,y,z,a,b,h){
 function ball(p,c,x,y,z,r){return mesh(new T.IcosahedronGeometry(r,1),c,p,x,y,z)}
 const {zones}=await (await fetch('matuya.json')).json()
 const cut=new URLSearchParams(location.search).get('tick')
-const startResponse=await fetch(cut?'frozen?tick='+encodeURIComponent(cut):'live')
+const liveHeaders={'X-Matuya-Visor':'campo-v1'}
+const startResponse=await (cut?fetch('frozen?tick='+encodeURIComponent(cut)):fetch('live',{headers:liveHeaders}))
 if(!startResponse.ok){
  document.body.innerHTML='<p>El corte solicitado no está disponible. <a href="generaciones.html">Volver al archivo</a></p>'
  throw Error('Corte no disponible')
@@ -405,8 +406,8 @@ function request(command){
  }
  queue=queue.then(async()=>{
    const r=await fetch('live',command?
-     {method:'POST',headers:{'X-Campo':'1','Content-Type':'application/json'},body:JSON.stringify(command)}:
-     {headers:version?{'X-Matuya-Version':version}:{},signal:AbortSignal.timeout?.(15000)})
+     {method:'POST',headers:{...liveHeaders,'X-Campo':'1','Content-Type':'application/json'},body:JSON.stringify(command)}:
+     {headers:version?{...liveHeaders,'X-Matuya-Version':version}:liveHeaders,signal:AbortSignal.timeout?.(15000)})
    if(r.status===204){failures=0;return}
    version=r.headers.get('X-Matuya-Version')||""
    const w=await r.json()
