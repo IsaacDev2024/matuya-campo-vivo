@@ -55,7 +55,8 @@ export function households(boot,focus,edit){
    $('familyMembers').textContent=[...adults.map(f=>'C'+f.id+' · '+[f.category,f.role,f.stage].filter(Boolean).join(' · ')+' · '+age(f.age)+'\n'+f.action+' · '+f.careToday+' min de cuidado · '+(f.domesticToday||0)+' min de cocina y huerta'),...h.relatives.map(r=>[r.uid,r.category,r.role,r.stage,age(r.age),r.action|| (r.attended?'Con cupo escolar':'')].filter(Boolean).join(' · '))].join('\n')
    w.homes.forEach((family,i)=>{
      const inside=family.members.filter(id=>people.get(id).indoors).length
-     pins[i].pin.textContent=family.name+' · '+inside+'/'+family.members.length
+     const name=family.name+' · '+inside+'/'+family.members.length
+     if(pins[i].pin.textContent!==name)pins[i].pin.textContent=name
      pins[i].pin.classList.toggle('occupied',inside>0)
    })
  }

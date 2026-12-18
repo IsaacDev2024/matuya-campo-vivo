@@ -21,6 +21,7 @@ import {households} from './families.js'
 import {territory} from './territory.js'
 import {environment} from './ambiente.js'
 import {scaleDetail} from './escala.js'
+import {resolution} from './resolucion.js'
 import {explore} from './explore.js'
 import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
@@ -31,7 +32,7 @@ const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
 const drawWaste=sanitation(scene),drawWorks=publicWorks(scene)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
-renderer.setPixelRatio(Math.min(1.6,devicePixelRatio))
+const resolutionControl=resolution(ratio=>renderer.setPixelRatio(ratio))
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
@@ -167,6 +168,7 @@ const tint=id=>palette[(id-1)%palette.length]
 const figures=crowd(scene)
 const residents=householdModels(scene,figures)
 const agents=new Map()
+const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value}
 function farmer(f){
  const id=f.id,color=tint(id)
  const model=anchor({...f,uid:f.uid||'C'+id})
@@ -181,7 +183,8 @@ function farmer(f){
  card.lastChild.onclick=()=>edit({op:'remove',id})
  if(boot.lab)card.lastChild.insertAdjacentHTML('beforebegin','<a style="font-size:12px;color:#086548" href="vida-red.html?id='+id+(cut?'&day='+boot.day+'&minute='+boot.minute:'')+'">Vida ↗</a>')
  $('people').append(card)
- const a={...model,tag,card}
+ tag.style.whiteSpace='nowrap'
+ const a={...model,tag,card,heading:card.querySelector('b'),note:card.querySelector('small')}
  agents.set(id,a);return a
 }
 let state,selected=4,previous=''
@@ -213,13 +216,19 @@ function registry(w){
  }
  drawDeed(w,selected)
  if($('socialPanel').hidden)return
+ const titles=new Map()
+ w.plots.forEach((z,i)=>{
+   if(!z.owner)return
+   if(!titles.has(z.owner))titles.set(z.owner,[])
+   titles.get(z.owner).push('P'+(i+1))
+ })
  const n=w.farmers.filter(f=>f.titles).length
  const hired=w.farmers.filter(f=>f.employer).length
  $('census').textContent=w.plots.length+' parcelas · '+w.plots.filter(z=>!z.owner).length+' comunales · '+n+' propietarios · '+(w.farmers.length-n)+' sin tierra'
  $('income').textContent=hired+' contratos · '+w.land.wages+' UM en jornales · '+w.land.dividends.toFixed(1)+' UM repartidas por ventas'
  w.farmers.forEach((f,i)=>{
-   const ids=w.plots.flatMap((z,k)=>z.owner===f.id?['P'+(k+1)]:[])
-   $('ledger').children[i].textContent='C'+f.id+' · '+(ids.join(', ')||job(f))+' · '+f.cash.toFixed(1)+' UM'+(f.paidDay===w.day?' · cobró hoy':'')
+   const ids=titles.get(f.id)||[]
+   setText($('ledger').children[i],'C'+f.id+' · '+(ids.join(', ')||job(f))+' · '+f.cash.toFixed(1)+' UM'+(f.paidDay===w.day?' · cobró hoy':''))
  })
 }
 const senderos=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0xb99359,transparent:true,opacity:.52,depthWrite:false}),96)
@@ -239,7 +248,9 @@ function drawTrails(w){
  })
  senderos.instanceMatrix.needsUpdate=true
 }
+let invalidate=true
 function show(){
+ invalidate=true
  const w=state
  if(!w)return
  drawTrails(w)
@@ -313,27 +324,25 @@ function show(){
    a.walking=!!a.target&&a.target.distanceTo(next)>.025
    if(a.walking&&!a.path)a.root.rotation.z=Math.atan2(next.x-a.target.x,a.target.y-next.y)
    a.target=next
-   a.root.visible=!f.indoors&&(w.paused||w.speed<=2)
    a.root.userData.indoors=a.indoor=f.indoors&&!garden
    a.inside=overviewMode||f.indoors
    a.resting=f.reason==='Pausa de mediodía'
    a.gathering=boot.town&&f.action==='En encuentro vecinal'
    a.eating=f.action==='Almorzando'
    const label=a.resting?f.action+' · hasta las 14:00':f.action==='En espera'?'En espera':f.action==='Recuperándose'?'Recuperando energía':''
-   a.tag.textContent='C'+f.id+(label?' · '+label:f.reason==='Alerta urgente'?' !':'')
-   a.tag.style.whiteSpace='nowrap'
-
+   setText(a.tag,'C'+f.id+(label?' · '+label:f.reason==='Alerta urgente'?' !':''))
    a.working=f.progress>0
-   a.card.querySelector('b').textContent='C'+f.id+' · '+(f.action||'Iniciando')+(f.focus>=0?' P'+(f.focus+1):'')
-   a.card.querySelector('small').textContent=(f.reason||'Pendiente')+' · '+(f.visits||0)+' visitas · Energía '+Math.round(f.energy??90)+'% · Hambre '+Math.round(f.hunger??12)+'%'
-   if(overviewMode){
-     a.card.querySelector('b').textContent='C'+f.id+' · '+(f.visits||0)+' visitas'
-     a.card.querySelector('small').textContent=(f.knowledge||0)+' parcelas conocidas'
-   }
-   if(w.land)a.card.querySelector('small').textContent+=' · '+w.homes[f.home-1].name+' · '+[f.category,f.role,f.age+' años'].filter(Boolean).join(' · ')+' · '+job(f)+' · '+f.cash.toFixed(1)+' UM'
-   if(f.emotion)a.card.querySelector('small').textContent+=' · '+f.emotion+' ('+f.trigger+')'
-   a.card.firstChild.title='Fatiga '+Math.round(f.fatigue??10)+'% · Motivación '+Math.round(f.motivation??85)+'% · Riesgo '+(f.risk??0)+'% · Parcelas conocidas '+(f.knowledge??0)
+   const jobTitle=overviewMode?(f.visits||0)+' visitas':(f.action||'Iniciando')+(f.focus>=0?' P'+(f.focus+1):'')
+   const info=overviewMode?(f.knowledge||0)+' parcelas conocidas':
+     (f.reason||'Pendiente')+' · '+(f.visits||0)+' visitas · Energía '+Math.round(f.energy??90)+'% · Hambre '+Math.round(f.hunger??12)+'%'
+   const role=w.land?' · '+w.homes[f.home-1].name+' · '+[f.category,f.role,f.age+' años'].filter(Boolean).join(' · ')+' · '+job(f)+' · '+f.cash.toFixed(1)+' UM':''
+   const mood=f.emotion?' · '+f.emotion+' ('+f.trigger+')':''
+   setText(a.heading,'C'+f.id+' · '+jobTitle)
+   setText(a.note,info+role+mood)
+   const title='Fatiga '+Math.round(f.fatigue??10)+'% · Motivación '+Math.round(f.motivation??85)+'% · Riesgo '+(f.risk??0)+'% · Parcelas conocidas '+(f.knowledge??0)
+   if(a.card.firstChild.title!==title)a.card.firstChild.title=title
  })
+ roots=[...Array.from(agents.values(),a=>a.root),...residents.roots()]
  if(overviewMode){
    const summary=Object.entries(w.yieldByCrop).map(([kind,kg])=>names[kind]+' '+Math.round(kg).toLocaleString('es-CO')+' kg').join(' · ')
    $('log').textContent=summary||'Simulación acelerada. Pausa para ver las últimas acciones.'
@@ -361,7 +370,9 @@ function displayRate(rate){
  $('equiv').textContent=rate===1440?'7 s = 1 semana':rate>=48?'1 s = '+Number((rate/60).toFixed(2))+' h simuladas':'1 s = '+Number(rate.toFixed(2))+' min simulados'
  $('speed').value=rates.includes(rate)?String(rate):'custom'
 }
-let version=""
+// La primera respuesta ya contiene la escena y su versión. Reutilizarla
+// evita descargar el pueblo dos veces al abrir el visor.
+let version=startResponse.headers.get('X-Matuya-Version')||'',failures=0
 function request(command){
  if(cut){
    if(command){
@@ -372,18 +383,20 @@ function request(command){
    return Promise.resolve()
  }
  queue=queue.then(async()=>{
-   const r=await fetch('live',command?{method:'POST',headers:{'X-Campo':'1','Content-Type':'application/json'},body:JSON.stringify(command)}:{headers:version?{'X-Matuya-Version':version}:{}})
-   if(r.status===204)return
+   const r=await fetch('live',command?
+     {method:'POST',headers:{'X-Campo':'1','Content-Type':'application/json'},body:JSON.stringify(command)}:
+     {headers:version?{'X-Matuya-Version':version}:{},signal:AbortSignal.timeout?.(15000)})
+   if(r.status===204){failures=0;return}
    version=r.headers.get('X-Matuya-Version')||""
    const w=await r.json()
    if(!r.ok)throw Error(w.error)
    if((w.townRevision||0)!==(boot.townRevision||0)){location.reload();return}
-   state=w;show();focusLink()
+   failures=0;state=w;show();focusLink()
  }).catch(e=>{
    $('message').hidden=false;$('message').textContent=e.message
    clearTimeout(notice);notice=setTimeout(()=>$('message').hidden=true,3000)
    version=""
-   if(!command)$('status').textContent='Sin conexión'
+   if(!command){failures++;$('status').textContent='Sin conexión'}
  })
  return queue
 }
@@ -396,10 +409,11 @@ const drawLife=lifePanel(boot,edit)
 const drawRural=vereda(boot,edit)
 const families=households(boot,look,edit)
 function choose(i){
- selected=i;$('farmTab').click();show()
+ selected=i;$('farmTab').click()
 }
 const view=explore(camera,controls,canvas,grid,plots,boot,choose,c=>{camera=c})
 function resize(){
+ resolutionControl.resize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio)
  renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
  view.resize()
 }
@@ -529,21 +543,36 @@ if(new URLSearchParams(location.search).get('camera')==='walk'){
  $('cameraMode').value='walk'
  $('cameraMode').dispatchEvent(new Event('change'))
 }
-async function poll(){
- if(cut){await request();return}
- if(!document.hidden)await request()
- setTimeout(poll,document.hidden?2500:state?.paused?1200:state?.farmers.length>13?Math.max(450,Math.min(1100,900/state.speed)):160)
+let timer,reading=false
+function schedule(){
+ if(cut||document.hidden)return
+ const delay=state.paused?1200:state.farmers.length>13?Math.max(450,Math.min(1100,900/state.speed)):160
+ timer=setTimeout(poll,failures?Math.min(15000,1000*2**Math.min(failures-1,4)):delay)
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)request()})
-poll()
+async function poll(){
+ if(reading||document.hidden||cut)return
+ reading=true
+ try{await request()}finally{reading=false;schedule()}
+}
+document.addEventListener('visibilitychange',()=>{
+ clearTimeout(timer)
+ if(!document.hidden)poll()
+})
 
 $('pause').onclick=()=>state&&edit({op:'pause',value:state.jumpTo?true:!state.paused})
 $('speed').onchange=e=>edit({op:'speed',value:+e.target.value})
 $('duration').oninput=e=>{
  const rate=rates[Number(e.target.value)]
- sliding=true;displayRate(rate)
+ dragCount++
+ sliding=rate!==state.speed
+ displayRate(rate)
+}
+$('duration').onpointercancel=()=>{sliding=false;displayRate(state.speed)}
+$('duration').onchange=e=>{
  const token=++dragCount
- edit({op:'speed',value:rate}).then(()=>{if(token===dragCount)sliding=false})
+ edit({op:'speed',value:rates[Number(e.target.value)]}).then(()=>{
+   if(token===dragCount){sliding=false;displayRate(state.speed)}
+ })
 }
 $('until').onchange=async e=>{
  if(!e.target.value)return
@@ -581,21 +610,43 @@ canvas.addEventListener('dblclick',e=>{
  const point=ray.ray.intersectPlane(new T.Plane(vec(0,0,1),0),vec())
  if(point)look(point.x,point.y,Math.max(4,Math.min(28,12/camera.zoom)))
 })
-const humanRoots=()=>[...Array.from(agents.values(),a=>a.root),...residents.roots()]
+let roots=[]
+const humanRoots=()=>roots
 const contextual=interaction(canvas,view,inspect,choose)
 const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
+state=boot
+show()
+focusLink()
+schedule()
+
 const position=vec()
-let last=0
+const projection=new T.Matrix4(),frustum=new T.Frustum()
+let last=0,rest=0
+for(const event of ['input','change','click','visibilitychange','pointerdown','keydown']){
+ document.addEventListener(event,()=>{invalidate=true},true)
+}
+canvas.addEventListener('webglcontextrestored',()=>{
+ renderer.shadowMap.needsUpdate=true
+ invalidate=true
+})
 renderer.setAnimationLoop(now=>{
+ if(document.hidden){resolutionControl.reset();return}
  const dt=Math.min(100,now-last);last=now
+ const stopped=state.paused||!!cut
+ if(!stopped)resolutionControl.frame(now)
+ else resolutionControl.reset()
  trucks.frame(dt)
  passers.begin()
  for(const a of agents.values())step(a,now,passers,dt)
  for(const m of residents.models())step(m,now,passers,dt)
  if(!$('foot').hidden)grid.physics.people($('actors').checked?humanRoots():[])
  tourFrame(dt)
- view.frame(now,dt)
- families.frame(camera,view)
+ const changed=view.frame(now,dt)
+ // Con el reloj parado la cámara, los paneles y la visita siguen respondiendo.
+ // No repetir el mismo dibujo si está en pausa o en un corte del archivo.
+ if(invalidate||changed||!stopped){rest=now;invalidate=false}
+ if(stopped&&now-rest>220)return
+ if(changed)families.frame(camera,view)
  const visible=q=>Math.abs(q.x)<1.1&&Math.abs(q.y)<1.15&&Math.abs(q.z)<1&&view.centered(q)
  const vegetation=$('crops').checked
  const people=$('actors').checked
@@ -603,11 +654,13 @@ renderer.setAnimationLoop(now=>{
  clipScenery(isolated)
  ambience.frame(camera,controls.target,now,state?.paused)
  detail(view,camera)
- for(const o of grid.closeups)o.visible=view.pixels(o.boundingSphere.center)>27
- const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+ if(changed){
+   for(const o of grid.closeups)o.visible=view.pixels(o.boundingSphere.center)>27
+   frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   const home=position.set(state.land?0:-7.62,5.03,1.6).project(camera)
+   $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
+ }
  fields.frame(view,camera,frustum,lab,now,vegetation)
- const home=(state?.land?vec(0,5.03,1.6):vec(-7.62,5.03,1.6)).project(camera)
- $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
  residents.frame(view,camera,visible,people,tracked)
  const labels=[]
  for(const a of agents.values()){
@@ -622,13 +675,15 @@ renderer.setAnimationLoop(now=>{
    const pos=position.copy(root.position)
    pos.z+=a.seated?1.2:1.5
    pos.project(camera)
-   a.tag.hidden=!view.textVisible(pos)||Math.abs(pos.z)>1
-   if(!a.tag.hidden && agents.size>13){
-     const x=pos.x*canvas.clientWidth/2,y=pos.y*canvas.clientHeight/2
-     a.tag.hidden=labels.some(([u,v])=>Math.abs(x-u)<52&&Math.abs(y-v)<24)
-     if(!a.tag.hidden)labels.push([x,y])
+   let hidden=!view.textVisible(pos)||Math.abs(pos.z)>1
+   if(!hidden && agents.size>13){
+     const x=pos.x*view.width/2,y=pos.y*view.height/2
+     hidden=labels.some(([u,v])=>Math.abs(x-u)<52&&Math.abs(y-v)<24)
+     if(!hidden)labels.push([x,y])
    }
-   if(a.tag.hidden)continue
+   if(a.tag.hidden!==hidden)a.tag.hidden=hidden
+   if(hidden||!changed&&pos.x===a.screenX&&pos.y===a.screenY)continue
+   a.screenX=pos.x;a.screenY=pos.y
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
  figures.draw(state?.paused?0:now)

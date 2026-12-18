@@ -12,19 +12,21 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  const allPlaces=places
  const sector=$('sector'),parcel=$('parcel')
  const areas=[['Plaza mayor',0,0,22],['Casco urbano',0,0,62],['Norte',0,42,43],['Oriente',42,0,43],['Sur',0,-42,43],['Occidente',-42,0,43]]
- const centered=q=>!$('isolate').checked||Math.max(Math.abs(q.x),Math.abs(q.y))<.76
- const textVisible=q=>$('names').checked&&centered(q)
+ let width=1,height=1,redraw=true
+ const isolate=$('isolate'),names=$('names')
+ const centered=q=>!isolate.checked||Math.max(Math.abs(q.x),Math.abs(q.y))<.76
+ const textVisible=q=>names.checked&&centered(q)
  const pixels=point=>{
-   if(camera===plan)return plan.zoom*canvas.clientHeight/32
+   if(camera===plan)return plan.zoom*height/32
    const dist=point?Math.hypot(point.x-camera.position.x,point.y-camera.position.y,camera.position.z):camera.position.distanceTo(controls.target)
-   return canvas.clientHeight/(2*Math.tan(camera.fov*Math.PI/360)*Math.max(1,dist))
+   return height/(2*Math.tan(camera.fov*Math.PI/360)*Math.max(1,dist))
  }
  $('lens').hidden=!wide
  function visit(index){
    clear()
    if(index===''){overview();return}
    const [,x,y,span]=areas[index]
-   fly(x,y,span*Math.max(1,canvas.clientHeight/canvas.clientWidth),Number(index)===0)
+   fly(x,y,span*Math.max(1,height/width),Number(index)===0)
    sector.value=''
  }
  if(wide){
@@ -46,9 +48,12 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  const labels=$('landmarks'),map=$('mini'),sites=[],keys=new Set()
  let flight,selected=null,first=true
  const region=plots.length>13
- const small=()=>canvas.clientWidth<640
+ const small=()=>width<640
  function resize(){
-   const aspect=canvas.clientWidth/canvas.clientHeight
+   width=Math.max(1,canvas.clientWidth)
+   height=Math.max(1,canvas.clientHeight)
+   redraw=true
+   const aspect=width/height
    nav.resize();plan.left=-16*aspect;plan.right=16*aspect
    plan.top=16;plan.bottom=-16;plan.updateProjectionMatrix()
    controls.minZoom=wide?Math.min(.16,aspect*12/half):Math.min(.49,aspect*(region?.32:.52))
@@ -72,10 +77,10 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    selected=null
    if(wide){
      sector.value=''
-     fly(0,0,half*2.45*Math.max(1,canvas.clientHeight/canvas.clientWidth),false,smooth)
+     fly(0,0,half*2.45*Math.max(1,height/width),false,smooth)
      return
    }
-   fly(0,-.45,Math.max(29,(region?94:40)*canvas.clientHeight/canvas.clientWidth),false,smooth)
+   fly(0,-.45,Math.max(29,(region?94:40)*height/width),false,smooth)
  }
  function focus(x,y,span){selected=null;fly(x,y,span,true)}
  const byId=id=>allPlaces.find(p=>p.id===id)
@@ -98,7 +103,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    if(section==='network')$('residents').parentElement.open=true
    $('destinations').value=p.id
    document.querySelector('aside').scrollTop=0
-   if(travel)fly(p.x,p.y-.85,Math.max(8.5,8*canvas.clientHeight/canvas.clientWidth),true)
+   if(travel)fly(p.x,p.y-.85,Math.max(8.5,8*height/width),true)
  }
  function clear(){
    $('socialPanel').removeAttribute('data-focus')
@@ -123,7 +128,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    else if(e.target.value==='town')visit(1)
    else if(e.target.value==='field'){
      $('farmTab').click()
-     fly(0,wide?42:-.7,Math.max(15,24*canvas.clientHeight/canvas.clientWidth))
+     fly(0,wide?42:-.7,Math.max(15,24*height/width))
    }else open(byId(e.target.value))
  }
  $('map').onclick=()=>{clear();overview()}
@@ -205,6 +210,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    const key=JSON.stringify(flows)
    if(key===lastRoutes)return
    lastRoutes=key
+   redraw=true
    pathsLayer.replaceChildren()
    routes.length=0
    for(const [a,b,qty,color] of flows){
@@ -238,6 +244,8 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    controls.update()
  }
  function untrack(){tracking=null}
+ const worldMatrix=new T.Matrix4(),projection=new T.Matrix4()
+ let wasSelected,wasIsolated,labelsVisible,hadPaths
  function frame(now,dt){
    if(tracking){
      const p=tracking.position,delta=p.clone().setZ(.48).sub(controls.target)
@@ -260,10 +268,17 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    const fix=vec(clamp(t.x,wide?-half:-45,wide?half:45)-t.x,clamp(t.y,wide?-half:-18,wide?half:18)-t.y,tracking?0:-t.z)
    t.add(fix);camera.position.add(fix)
    nav.frame(dt);camera.updateMatrixWorld()
+   // Etiquetas, rutas y minimapa solo dependen de la proyección, selección
+   // y capas. No recalcular el DOM si se mueven únicamente los habitantes.
+   if(!redraw&&worldMatrix.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix)&&
+      wasSelected===selected&&wasIsolated===isolate.checked&&labelsVisible===names.checked&&hadPaths===paths)return false
+   redraw=false
+   worldMatrix.copy(camera.matrixWorld);projection.copy(camera.projectionMatrix)
+   wasSelected=selected;wasIsolated=isolate.checked;labelsVisible=names.checked;hadPaths=paths
    if(paths){
      const placePoint=p=>{
        const q=vec(p.x,p.y,1).project(camera)
-       return [(1+q.x)*canvas.clientWidth/2,(1-q.y)*canvas.clientHeight/2]
+       return [(1+q.x)*width/2,(1-q.y)*height/2]
      }
      for(const {a,b,line,label} of routes){
        const [x,y]=placePoint(a),[u,v]=placePoint(b)
@@ -280,9 +295,9 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    const tiles=[]
    for(const {label,p} of sites){
      const q=vec(p.x,p.y,p.z+.25).project(camera)
-     const x=(q.x+1)*canvas.clientWidth/2,y=(1-q.y)*canvas.clientHeight/2
+     const x=(q.x+1)*width/2,y=(1-q.y)*height/2
      const w=small()?36:52
-     label.hidden=distant||pixels(p)<7||!textVisible(q)||q.z>1||q.z< -1||x<w||x>canvas.clientWidth-w||y<38||y>canvas.clientHeight-12||
+     label.hidden=distant||pixels(p)<7||!textVisible(q)||q.z>1||q.z< -1||x<w||x>width-w||y<38||y>height-12||
        tiles.some(([a,b])=>Math.abs(a-x)<w*2&&Math.abs(b-y)<27)
      if(!label.hidden){
        tiles.push([x,y])
@@ -298,6 +313,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    })
    $('viewport').setAttribute('points',points.join(' '))
    $('centerDot').setAttribute('cx',t.x);$('centerDot').setAttribute('cy',-t.y)
+   return true
  }
- return {track,untrack,open,recover:nav.recover,face:nav.face,resize,focus,hit,frame,update,centered,textVisible,pixels}
+ return {get width(){return width},get height(){return height},track,untrack,open,recover:nav.recover,face:nav.face,resize,focus,hit,frame,update,centered,textVisible,pixels}
 }
