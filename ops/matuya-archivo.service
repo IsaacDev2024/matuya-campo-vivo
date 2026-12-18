@@ -5,5 +5,5 @@ After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/flock -n -E 0 /run/lock/matuya-copia.lock /usr/bin/docker exec matuya-social nice -n 12 python -m campo.archivo /data/history.sqlite --days 1
+ExecStart=/usr/bin/flock -n -E 0 /run/lock/matuya-copia.lock /usr/bin/docker exec matuya-social nice -n 12 python -m campo.archivo /data/history.sqlite --days 3
 TimeoutStartSec=10min
