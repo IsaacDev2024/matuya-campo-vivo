@@ -625,7 +625,7 @@ renderer.setAnimationLoop(now=>{
    if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
    if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
    figures.collect(a,size,tracked)
-   if(size<25||a.inside){if(!a.tag.hidden)a.tag.hidden=true;continue}
+   if(size<(agents.size<=13?14:25)||a.inside){if(!a.tag.hidden)a.tag.hidden=true;continue}
    const pos=position.copy(root.position)
    pos.z+=a.seated?1.2:1.5
    pos.project(camera)
