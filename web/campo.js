@@ -353,7 +353,8 @@ function show(){
    p.rim.material.color.set(socialView?borders[z.community]:i===selected?0xfff380:0xc59a69)
    p.flag.position.set(z.x+.44,z.y,0);p.flag.visible=z.alert
  })
- for(const [id,a] of agents)if(!w.farmers.some(f=>f.id===id)){
+ const activeIds=new Set(w.farmers.map(f=>f.id))
+ for(const [id,a] of agents)if(!activeIds.has(id)){
 
    scene.remove(a.root);a.card.remove();a.tag.remove();agents.delete(id)
  }
@@ -367,7 +368,7 @@ function show(){
    trace(a,f,garden?garden.x+.54:f.x,garden?garden.y-1.16:f.y)
    const next=vec(f.x,f.y,.05)
    a.walking=!!a.target&&a.target.distanceTo(next)>.025
-   if(a.walking)a.root.rotation.z=Math.atan2(next.x-a.target.x,a.target.y-next.y)
+   if(a.walking&&!a.path)a.root.rotation.z=Math.atan2(next.x-a.target.x,a.target.y-next.y)
    a.target=next
    a.root.visible=!f.indoors&&(w.paused||w.speed<=2)
    a.root.userData.indoors=a.indoor=f.indoors&&!garden

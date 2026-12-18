@@ -1,33 +1,109 @@
-// Las posiciones del servidor se reproducen en el mismo intervalo para todo el grupo.
-let start=0,period=0,tick=-1,frames=[]
-export function sample(w){
- if(w.tick===tick){if(w.paused)period=0;return}
- const now=performance.now()
- frames=(w.steps||[]).filter(([i])=>i>tick)
- period=tick<0||w.paused||!frames.length||w.tick-tick>8?0:Math.min(1400,Math.max(180,now-start))
- start=now;tick=w.tick
+// Reloj exclusivo del visor. La red trae muestras irregulares y hasta ocho
+// posiciones recientes. Cada tramo conserva el número de paso del servidor.
+let batch
+let smooth=true
+const limit=(n,min,max)=>Math.max(min,Math.min(n,max))
+
+export function setSmoothing(enabled){
+ smooth=enabled
+ batch=undefined
 }
-export function trace(model,person,x,y){
- if(model.tick===tick)return
- const root=model.root,path=frames.map(([,pos])=>pos[person.uid])
- const from=[root.position.x,root.position.y]
- model.tick=tick;model.path=null;model.person=person
- if(period&&model.ready&&path.length&&path.every(Boolean)&&Math.hypot(path[0][0]-from[0],path[0][1]-from[1])<1.6)
-    model.path=[from,...path]
- else root.position.set(x,y,.05)
- model.ready=!person.indoors
+
+export function sample(w,now=performance.now()){
+ const prev=batch
+ if(prev&&w.tick===prev.tick&&!w.paused&&!prev.paused&&w.jumpTo==null&&!prev.jump)return
+ const tick=w.tick, gap=prev?tick-prev.tick:0
+ const interval=prev?now-prev.time:0
+ const reset=!smooth||!prev||w.paused||prev.paused||prev.jump||w.jumpTo!=null||
+   gap<=0||gap>32||interval<0||interval>3500
+ // Una reserva breve absorbe la variación de red. Nunca extrapolar después
+ // de la última muestra ni acumular una cola de varios segundos.
+ const cadence=reset?0:prev.cadence?prev.cadence*.68+interval*.32:interval
+ const duration=reset?0:limit(cadence*1.1,100,1800)
+ const frames=duration?(w.steps||[]).filter(([t])=>t>prev.tick&&t<=tick):[]
+ batch={tick,previous:prev?.tick,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames}
 }
-export function advance(model,now){
- const g=model.root,p=model.path
- if(!p||!period||now-start>=period){
-   if(p)g.position.set(...p[p.length-1],.05)
-   return false
+
+function plausible(a,b,ride){
+ const dt=b[0]-a[0]
+ const length=Math.hypot(b[1]-a[1],b[2]-a[2])
+ return dt>0&&length<=Math.min(ride?12:6,dt*(ride?3.5:1.6))
+}
+
+// Conservar los giros pendientes si la respuesta llega antes de terminar el
+// tramo. Cuando falta el comienzo de un lote, únicamente unir los extremos
+// cercanos durante el tiempo que falta. Un hueco explícito significa que la
+// persona no estaba en el exterior. No dibujar un trayecto a través de la casa.
+function trajectory(m,person,x,y){
+ const {tick,previous,duration,frames}=batch
+ if(!duration||m.tick!==previous||!m.ready||person.indoors||
+    person.uid!==m.person.uid||person.action==='En la huerta'||
+    m.person.action==='En la huerta')return null
+ const pos=m.root.position
+ const points=[[m.cursor??previous,pos.x,pos.y]]
+ if(m.path)for(const p of m.path)if(p[0]>points[0][0])points.push(p)
+ if(tick-points[0][0]>40||points.length>24)return null
+ for(const [t,positions] of frames){
+   const p=positions[person.uid]
+   if(!p)return null
+   if(t<tick)points.push([t,p[0],p[1]])
  }
- const time=Math.max(0,now-start)/period*(p.length-1)
- const i=Math.floor(time),[x,y]=p[i],[u,v]=p[i+1],f=time-i
- g.position.set(x+(u-x)*f,y+(v-y)*f,.05)
- if(Math.hypot(u-x,v-y)<.013)return false
- g.rotation.z=Math.atan2(u-x,y-v)
+ points.push([tick,x,y])
+ let moved=false
+ for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i]
+   if(!plausible(a,b,person.riding||m.person.riding))return null
+   if(a[1]!==b[1]||a[2]!==b[2])moved=true
+ }
+ return moved?points:null
+}
+
+export function trace(model,person,x,y){
+ if(model.packet===batch&&model.person?.uid===person.uid&&model.ready===!person.indoors&&model.endX===x&&model.endY===y){
+   model.person=person
+   return
+ }
+ const path=trajectory(model,person,x,y)
+ model.packet=batch
+ model.person=person
+ model.ready=!person.indoors
+ model.endX=x;model.endY=y
+ model.path=path
+ model.segment=1
+ model.tick=batch.tick
+ model.cursor=path?path[0][0]:batch.tick
+ if(!path)model.root.position.set(x,y,.05)
+}
+
+export function advance(model,now){
+ const path=model.path
+ if(!path)return false
+ const {time,duration,tick}=model.packet
+ const g=model.root
+ const f=limit((now-time)/duration,0,1)
+ const cursor=Math.max(model.cursor,path[0][0]+(tick-path[0][0])*f)
+ while(model.segment<path.length-1&&path[model.segment][0]<cursor)model.segment++
+ const a=path[model.segment-1],b=path[model.segment]
+ const t=(cursor-a[0])/(b[0]-a[0])
+ const dx=b[1]-a[1],dy=b[2]-a[2]
+ const px=g.position.x,py=g.position.y
+ model.cursor=cursor
+ if(f===1){
+   g.position.set(model.endX,model.endY,.05)
+   model.path=null
+ }else g.position.set(a[1]+dx*t,a[2]+dy*t,.05)
+ const distance=Math.hypot(g.position.x-px,g.position.y-py)
+ if(distance<.00001)return false
+ // La zancada sigue al suelo a velocidad de paseo. Al acelerar los días,
+ // limitar la frecuencia evita el parpadeo de brazos y piernas.
+ const dt=limit(now-(model.lastMove??now-200),0,200)
+ const stride=distance/Math.max(.45,g.scale?.z||1)
+ model.phase=(model.phase||0)+Math.min(stride*7.7,dt*.019)
+ model.lastMove=now
+ if(dx||dy){
+   const turn=Math.atan2(dx,-dy)-g.rotation.z
+   g.rotation.z+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt/55))
+ }
  return true
 }
 
