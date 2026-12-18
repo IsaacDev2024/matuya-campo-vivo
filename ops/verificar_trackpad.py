@@ -35,12 +35,32 @@ with sync_playwright() as pw:
  p.select_option('#mapInput','reverse',force=True)
  p.mouse.wheel(45,-40);p.wait_for_timeout(500)
  assert dist(mouse[0],pin()[0])<.01
- p.keyboard.down('Control')
- p.mouse.wheel(0,-35)
- p.keyboard.up('Control')
- p.wait_for_timeout(500)
- print('pinch',dist(*mouse[:2])/dist(*pin()[:2]),dist(ground(mouse,402,450),ground(pin(),402,450)))
+ def shortcut(key,delta):
+  p.keyboard.down(key)
+  p.mouse.wheel(0,delta)
+  p.keyboard.up(key)
+  p.wait_for_timeout(180)
+
+ for key in ('Control','Meta'):
+  shortcut(key,-35)
+  error=dist(ground(mouse,402,450),ground(pin(),402,450))
+  print('zoom',key,dist(*mouse[:2])/dist(*pin()[:2]),error)
+  assert dist(*mouse[:2])>dist(*pin()[:2])
+  assert error<.01
+  shortcut(key,35)
+  assert dist(mouse[0],pin()[0])<.01
+
+ # Arrastre hacia arriba con ⌘ y regreso al mismo punto. La tecla se
+ # puede soltar antes del botón. No se debe activar la selección.
+ title=p.inner_text('#title')
+ p.keyboard.down('Meta')
+ p.mouse.down();p.mouse.move(425,348,steps=5);p.wait_for_timeout(180)
  assert dist(*mouse[:2])>dist(*pin()[:2])
  assert dist(ground(mouse,402,450),ground(pin(),402,450))<.01
+ p.keyboard.up('Meta')
+ p.mouse.move(402,450,steps=5);p.mouse.up();p.wait_for_timeout(180)
+ assert dist(mouse[0],pin()[0])<.01
+ assert p.inner_text('#title')==title
+ assert not p.locator('dialog[open]').count()
  assert not errors,errors
  b.close()
