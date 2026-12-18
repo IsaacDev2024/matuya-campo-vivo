@@ -104,3 +104,13 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
 - **Filas:** AX11.
 - **Opciones:** (a) dejarlo así y declararlo como límite; (b) llevar el río al interior del mapa con vados y un puente posible como obra; (c) introducir carros o animales de carga.
 - **Decisión:** TBD.
+
+## CR-13 (abierta en fase 4, dueña: fase 3) · Civismo sin variación individual
+- **Evidencia:**
+  - al implementar R1 (AX12) se vio que ninguna persona tiene `signals.civic`, así que todas llegan a la decisión de votar con 0,5;
+  - la reputación también arranca en 0,5;
+  - por eso votan los 300 agricultores, una participación del 100 %, sin relación con la participación rural real;
+  - antes de agregar variación individual a la decisión de votar, las personas mayores pasaban de votar todas a no votar ninguna según la escala del costo.
+- **Filas:** AX8, AX12.
+- **Opciones:** (a) derivar el civismo de rasgos ya existentes, como la personalidad, la participación en la junta o los vínculos; (b) asignarlo desde una distribución con fuente; (c) dejarlo como límite declarado.
+- **Decisión:** TBD. Por ahora queda la variación de ±0,1 en la decisión, como en las otras decisiones cívicas.

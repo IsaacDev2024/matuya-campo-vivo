@@ -1,6 +1,6 @@
 # Novedades de realismo pendientes de modelar
 
-**Estado:** abierto el 18 de diciembre de 2026, para modelar más adelante. No hay nada implementado de lo que aquí se describe.
+**Estado:** abierto el 18 de diciembre de 2026, para modelar más adelante. R1 está implementado; R2, R3 y R4 siguen pendientes.
 **Origen:** vacíos que dejaron las etapas 1 a 3 del auxilio ante accidentes y del gobierno elegido ([03_especificacion_auxilio.md](03_especificacion_auxilio.md), [change_requests.md](change_requests.md)).
 **Convenciones:** igual que en el documento 03.
 - **M** es una decisión del modelador.
@@ -45,6 +45,16 @@ Los cuatro principios del proyecto siguen vigentes:
 **Oráculo.** El censo electoral es igual al número de personas de 18 años o más, presentes y con residencia en el municipio. La participación de los mayores cae con la distancia a la mesa.
 
 **Dependencias.** Ninguna. Es el más pequeño de los cuatro.
+
+**Implementado el 18 de diciembre de 2026 (fila AX12, bandera `gobierno`).** Se eligió la opción B, en la que cada familiar adulto decide en su propio agente BESA. Valores, todos D:
+- Desde los 75 años, ir a votar cuesta según la distancia a la mesa, de 0 a 1, con el máximo a 3 km. Ese costo pesa 0,3 en la decisión de votar.
+- Un vehículo en el hogar reduce el costo a la mitad.
+- Los menores de 75 no pagan costo, porque se supone transporte de candidatos el día de elección.
+- La decisión de votar tiene una variación individual de ±0,1, como las demás decisiones cívicas.
+- En la asamblea, la distancia de las personas mayores pesa el doble.
+- Las candidaturas siguen limitadas a los agricultores.
+
+En la primera elección del pueblo de prueba votaron 5 de 30 personas mayores, la mayoría entre las más cercanas a la mesa. Votaron los 300 agricultores. Esto se deja como señal, no se ajusta: nadie tiene un civismo propio, todos llegan con 0,5, y por eso todos los agricultores superan el umbral.
 
 ---
 

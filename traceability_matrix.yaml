@@ -46,6 +46,12 @@ requirements:
   rationale: [O-AUX]
   completion_criterion: network conformance test (no vehicle on a forbidden cell; travel times on the mode network)
   source: modeller decision 2026-12-18
+- id: FR-AUX7
+  statement: Every present adult (18 or older) may vote in elections and attend board assemblies, including household members without an occupation
+  scope: farmers and relatives aged 18+; candidacy still limited to farmers; no national elections
+  rationale: [O-AUX]
+  completion_criterion: electoral census equals present adults; elder turnout falls with distance to the polling place
+  source: Colombian electoral law (every citizen 18+ votes, to verify); docs/04_realismo_pendiente.md R1
 data_sources:
 - id: D-PHONE
   name: Mobile phone ownership and rural coverage in Colombia
@@ -109,9 +115,9 @@ behaviours:
   oracle: ineligible agents never run; agenda equals the two highest recorded saliences
   rows: [AX8]
 - id: B-Vote
-  agent: Human (adult)
+  agent: Human (adult, farmer or resident relative)
   trigger: election day
-  conditions: civic + 0.4 reputation > 0.55 (existing rule, Live.java)
+  conditions: civic + 0.4 reputation - 0.3 ballot_cost + noise(±0.1) > 0.55 (ballot_cost only for age 75+, R1)
   options: registered candidates
   effect: votes for max of agenda match with own problems, tie, same community, retrospective evaluation of incumbent
   source: existing leader election; retrospective voting (Fiorina 1981, to verify)
@@ -253,5 +259,16 @@ matrix:
   test: [test_red.Network, test_red.Transfer]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-11, CR-12]
+  validation_evidence: TBD
+- row: AX12
+  objective: [O-AUX]
+  requirement: [FR-AUX7]
+  data_source: docs/04_realismo_pendiente.md R1; modeller accepted delegated proposals as functional (2026-12-18)
+  behaviour_or_protocol: B-Vote and board assembly extended to resident relatives aged 18+, each deciding in its own BESA agent (Deliberate guard)
+  parameters: {ELDER_AGE: "75 (D)", WALK_LIMIT_M: "3000 (D)", VEHICLE_RELIEF: "0.5 (D)", ballot_cost_weight: "0.3 (D)", vote_noise: "±0.1 (D)", ELDER_MOBILITY_assembly: "2.0 (D)", election_day_transport_for_under_75: "assumed (D)"}
+  implementation_units: "[campo/gobierno.py: voters, ballot_cost, mobility, household_vehicle, vote_tasks, assembly_tasks, salience; campo/Live.java: Deliberate vote]"
+  test: [test_gobierno.Electorate]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-8]
   validation_evidence: TBD
 experiments: []

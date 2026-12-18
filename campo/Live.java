@@ -1011,7 +1011,8 @@ public class Live {
                     c.agenda=top2(c.salience);
                 }
                 case "vote" -> {
-                    if(c.civic+.4*c.trust<=BALLOT){c.vote=null;break;}
+                    // R1: la movilidad reducida (c.due) resta a la disposición de ir a votar.
+                    if(c.civic+.4*c.trust-.3*c.due+jitter(c,.1)<=BALLOT){c.vote=null;break;}
                     double best=-1e9;
                     for(Option o:c.options){
                         double match=(c.salience[o.agenda[0]]+c.salience[o.agenda[1]])/2;

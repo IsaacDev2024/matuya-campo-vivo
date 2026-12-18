@@ -231,6 +231,63 @@ def segment(x, y):
     return "Vereda " + ("norte" if y >= 0 else "sur") + ("oriental" if x >= 0 else "occidental")
 
 
+# R1 (docs/04_realismo_pendiente.md): votan todos los adultos, también los familiares sin oficio.
+ELDER_AGE = 75  # D: desde esta edad la distancia a la plaza pesa el doble
+ELDER_MOBILITY = 2.0  # D
+VEHICLE_RELIEF = 0.5  # D: un vehículo en el hogar reduce el costo a la mitad
+WALK_LIMIT_M = 3000  # D: trayecto a pie a la mesa desde el cual el costo es máximo
+SCALE_M = 111  # metros por unidad (docs/03, sección 3.1)
+
+
+def voters(w):
+    """Adultos presentes con derecho a voto: agricultores y familiares de 18 años o más."""
+    out = [a for a in w["farmers"] if not a.get("absent") and a.get("age", 0) >= MIN_AGE]
+    for h in w["homes"]:
+        for r in h["relatives"]:
+            if r.get("age", 0) < MIN_AGE or r.get("absent") or "uid" not in r:
+                continue
+            mx = r.get("mapX")
+            kin = next((a for a in w["farmers"] if a.get("home") == h["id"]), {})
+            out.append(
+                dict(
+                    uid=r["uid"],
+                    age=r["age"],
+                    home=h["id"],
+                    x=mx if mx is not None else h["x"],
+                    y=r.get("mapY") if mx is not None else h["y"],
+                    community=kin.get("community"),
+                    signals=r.get("signals"),
+                    resident=True,
+                )
+            )
+    return out
+
+
+def mobility(w, a):
+    """Costo de llegar a la plaza: distancia, más pesado con la edad, menor con vehículo en casa."""
+    cost = hypot(a["x"], a["y"]) / 30
+    if a.get("age", 0) >= ELDER_AGE:
+        cost *= ELDER_MOBILITY
+    if household_vehicle(w, a):
+        cost *= VEHICLE_RELIEF
+    return round(cost, 3)
+
+
+def ballot_cost(w, a):
+    """Costo de ir a la mesa para quien tiene movilidad reducida: distancia relativa al borde, 0 a 1."""
+    if a.get("age", 0) < ELDER_AGE:
+        return 0.0  # hay transporte de candidatos el día de elección (supuesto D)
+    cost = min(1.0, hypot(a["x"], a["y"]) * SCALE_M / WALK_LIMIT_M)
+    if household_vehicle(w, a):
+        cost *= VEHICLE_RELIEF
+    return round(cost, 3)
+
+
+def household_vehicle(w, a):
+    fleet = w["lab"].get("socialBook", {}).get("mobility", {}).get("fleet", {})
+    return any(f.get("home") == a.get("home") and f["uid"] in fleet for f in w["farmers"])
+
+
 def homes_of(w):
     where = {a["uid"]: a["home"] for a in w["farmers"]}
     where.update({r["uid"]: h["id"] for h in w["homes"] for r in h["relatives"]})
@@ -339,7 +396,7 @@ def salience(w, a):
     s["cuidado"] = min(1, a.get("careToday", 0) / 120 + (0.4 if h.get("provided", 0) < h.get("target", 0) else 0))
     s["obras"] = max(0.0, (85 - h.get("condition", 100)) / 85)
     s["nómina"] = 1.0 if w.get("village", {}).get("due", {}).get(uid) else 0.0
-    own = [z.get("fertility", 75) for z in w["plots"] if z.get("owner") == a.get("id")]
+    own = [z.get("fertility", 75) for z in w["plots"] if a.get("id") is not None and z.get("owner") == a.get("id")]
     s["suelo"] = max(0.0, (60 - sum(own) / len(own)) / 60) if own else 0.0
     return [round(s[k], 3) for k in ITEMS]
 
@@ -402,9 +459,7 @@ def vote_tasks(w, candidates):
     by = {a["uid"]: a for a in w["farmers"]}
     previous = g["mayors"][-1] if g["mayors"] else None
     tasks = []
-    for a in w["farmers"]:
-        if a.get("absent") or a.get("age", 0) < MIN_AGE:
-            continue
+    for a in voters(w):
         sal = salience(w, a)
         mine = links.get(a["uid"], {}).get("links", {})
         options = []
@@ -433,6 +488,7 @@ def vote_tasks(w, candidates):
                 uid=a["uid"],
                 kind="vote",
                 salience=sal,
+                due=ballot_cost(w, a),
                 civic=sig.get("civic", 0.5),
                 trust=sig.get("trust", trust(w, a["uid"])),
                 options=options,
@@ -617,9 +673,7 @@ def assembly_tasks(w, a_case):
     item = ITEMS.index(a_case["item"])
     where = homes_of(w)
     tasks = []
-    for a in w["farmers"]:
-        if a.get("absent") or a.get("age", 0) < MIN_AGE:
-            continue
+    for a in voters(w):
         sig = a.get("signals") or {}
         tasks.append(
             dict(
@@ -631,7 +685,7 @@ def assembly_tasks(w, a_case):
                 item=item,
                 civic=sig.get("civic", 0.5),
                 trust=trust(w, a["uid"]),
-                due=round(hypot(a["x"], a["y"]) / 30, 3),
+                due=mobility(w, a),
             )
         )
     return tasks

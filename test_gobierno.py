@@ -1,4 +1,4 @@
-"""Conformidad del gobierno elegido (filas AX6, AX7, AX8 y AX10 de traceability_matrix.yaml).
+"""Conformidad del gobierno elegido (filas AX6, AX7, AX8, AX10 y AX12 de traceability_matrix.yaml).
 
 Oráculos de docs/03_especificacion_auxilio.md, sección 9 y sección 8.6.
 """
@@ -189,3 +189,79 @@ class Agents(TestCase):
                     self.assertGreaterEqual(a["cash"], -1e-6)
             finally:
                 obj.close()
+
+
+class Electorate(TestCase):
+    """AX12 · R1 (docs/04_realismo_pendiente.md): votan todos los adultos, con costo de movilidad."""
+
+    def elders(self):
+        w = world()
+        w["homes"][0]["relatives"] = [
+            dict(uid="R1", role="Abuela", age=80),
+            dict(uid="R2", role="Hijo", age=10),
+        ]
+        w["homes"][0].update(x=40, y=0)
+        w["plots"] = [dict(owner=None, fertility=10)]
+        return w
+
+    def test_census_is_every_present_adult(self):
+        w = self.elders()
+        uids = [a["uid"] for a in g.voters(w)]
+        self.assertIn("R1", uids)
+        self.assertNotIn("R2", uids)
+        self.assertEqual(len(uids), len(w["farmers"]) + 1)
+
+    def test_elder_pays_mobility_only_with_reduced_mobility(self):
+        w = self.elders()
+        tasks = {t["uid"]: t for t in g.vote_tasks(w, [dict(uid="C2", agenda=[0, 1])])}
+        self.assertGreater(tasks["R1"]["due"], 0)
+        self.assertEqual(tasks["C1"]["due"], 0.0)
+        far = tasks["R1"]["due"]
+        w["lab"]["socialBook"]["mobility"] = dict(fleet={"C1": dict(kind="Moto")})
+        tasks = {t["uid"]: t for t in g.vote_tasks(w, [dict(uid="C2", agenda=[0, 1])])}
+        self.assertAlmostEqual(tasks["R1"]["due"], far * g.VEHICLE_RELIEF, places=2)
+
+    def test_ballot_cost_grows_with_distance(self):
+        w = self.elders()
+        costs = []
+        for x in (0, 5, 15, 30):
+            costs.append(g.ballot_cost(w, dict(uid="R1", age=80, home=1, x=x, y=0)))
+        self.assertEqual(costs, sorted(costs))
+        self.assertEqual(costs[0], 0.0)
+        self.assertEqual(costs[-1], 1.0)
+        self.assertEqual(g.ballot_cost(w, dict(uid="C1", age=40, home=1, x=30, y=0)), 0.0)
+
+    def test_resident_does_not_own_unowned_plots(self):
+        w = self.elders()
+        elder = next(a for a in g.voters(w) if a["uid"] == "R1")
+        self.assertEqual(g.salience(w, elder)[g.ITEMS.index("suelo")], 0.0)
+
+    def test_elders_vote_in_besa(self):
+        from unittest.mock import patch
+        from campo.live import World
+
+        seen = []
+        original = g.exchange
+
+        def spy(bridge, tasks, w=None):
+            out = original(bridge, tasks, w)
+            if tasks and tasks[0]["kind"] == "vote":
+                seen.append((len(tasks), len(g.voters(w)), out))
+            return out
+
+        with TemporaryDirectory() as tmp, patch.object(g, "exchange", spy):
+            obj = World(Path(tmp) / "w.json", population=50, regional=True,
+                        expand=True, realism=True)
+            try:
+                obj.state["lab"]["flags"].update(gobierno=True)
+                while obj.state["minute"] != 841:
+                    obj.advance(checkpoint=False)
+            finally:
+                obj.close()
+        if not seen:
+            self.skipTest("Sin candidaturas en esta semilla")
+        n, census, results = seen[0]
+        self.assertEqual(n, census)
+        elders = [r for r in results if r["uid"].startswith("R")]
+        self.assertTrue(elders)
+        self.assertTrue(any(r.get("vote") for r in elders), "Ninguna persona mayor votó")
