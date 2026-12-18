@@ -3,6 +3,7 @@
 import gzip
 import tempfile
 import unittest
+from threading import Event, Thread
 from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
@@ -49,6 +50,34 @@ class Viewer(unittest.TestCase):
         self.assertEqual(brief, full)
         self.assertNotIn("socialBook", full["lab"])
         self.assertNotIn("steps", before)
+
+    def test_stopped_clock_invalidates_unchanged_tick(self):
+        release = Event()
+        clock = Thread(target=release.wait)
+        clock.start()
+        try:
+            client = application(self.world, clock).test_client()
+            self.world.state["paused"] = True
+            before = client.get("/live", headers=VIEW)
+            version = {**VIEW, VERSION: before.headers[VERSION]}
+            self.assertIsNone(before.json["error"])
+            self.assertEqual(client.get("/live", headers=version).status_code, 204)
+            self.assertTrue(client.get("/healthz").json["ok"])
+        finally:
+            release.set()
+            clock.join()
+        stopped = client.get("/live", headers=version)
+        self.assertEqual(stopped.status_code, 200)
+        self.assertNotEqual(stopped.headers[VERSION], before.headers[VERSION])
+        self.assertEqual(stopped.json["tick"], before.json["tick"])
+        self.assertEqual(stopped.json["error"], "Reloj detenido")
+        self.assertEqual(client.get("/live").json["error"], "Reloj detenido")
+        self.assertEqual(client.get("/healthz").status_code, 503)
+        self.assertEqual(client.get("/healthz").json["error"], "Reloj detenido")
+        self.assertNotIn("error", self.world.state)
+        self.assertIsNone(self.world.error)
+        self.world.error = "Error del motor"
+        self.assertEqual(client.get("/live", headers=VIEW).json["error"], self.world.error)
 
     def test_versions_and_cache_are_independent(self):
         with patch("deploy.live_lab", wraps=live_lab) as extract:

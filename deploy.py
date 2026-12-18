@@ -24,6 +24,7 @@ COOKIE = "matuya_sesion"
 # Sin sesión solo se sirve la página de entrada y lo que necesita para dibujarse.
 OPEN = {"/login.html", "/login", "/favicon.ico"}
 ADMIN_PAGES = {"/admin.html"}
+CLOCK_STOPPED = "Reloj detenido"
 
 
 def live_lab(lab, viewer=False):
@@ -221,10 +222,17 @@ def application(world, clock, monitor=None, cuentas=None):
             {"Cache-Control": "private, no-store"},
         )
 
+    def live_error():
+        # Las pruebas y las reproducciones pueden servir un mundo sin hilo.
+        if not world.error and clock is not None and not clock.is_alive():
+            return CLOCK_STOPPED
+        return world.error
+
     @app.get("/healthz")
     def health():
         w = world.state
-        ok = clock.is_alive() and world.bridge.proc.poll() is None and not world.error
+        error = live_error()
+        ok = clock is not None and world.bridge.proc.poll() is None and not error
         return jsonify(
             ok=ok,
             farmers=len(w["farmers"]),
@@ -238,7 +246,7 @@ def application(world, clock, monitor=None, cuentas=None):
             )
             if world.history
             else None,
-            error=world.error,
+            error=error,
         ), 200 if ok else 503
 
     instance = uuid.uuid4().hex
@@ -488,7 +496,11 @@ def application(world, clock, monitor=None, cuentas=None):
             with world.lock:
                 if command is not None:
                     world.request(command, user=g.usuario["usuario"] if cuentas is not None else None)
-                tag = f"{instance}-{world.state['tick']}-{world.revision}-{int(bool(world.error))}"
+                # Si termina el reloj, el último paso no cambia. Invalidar el
+                # 204 para que el visor pueda mostrar el fallo de inmediato.
+                error = live_error()
+                status = 2 if error == CLOCK_STOPPED else int(bool(error))
+                tag = f"{instance}-{world.state['tick']}-{world.revision}-{status}"
                 viewer = request.headers.get("X-Matuya-Visor") == "campo-v1"
                 cache = live_cache[viewer]
                 if viewer:
@@ -510,7 +522,7 @@ def application(world, clock, monitor=None, cuentas=None):
                     data = jsonify(
                         dict(
                             state,
-                            error=world.error,
+                            error=error,
                             capacity=world.capacity,
                             farmers=[
                                 {

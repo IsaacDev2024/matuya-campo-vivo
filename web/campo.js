@@ -289,9 +289,11 @@ function show(){
    w.inspections+(w.inspections===1?' alerta revisada':' alertas revisadas'),
    w.harvests+(w.harvests===1?' cosecha':' cosechas')
  ].join(' · ')
- $('status').textContent=w.error?'⚠ BESA desconectado':w.paused?'Ⅱ En pausa':'● En vivo · BESA'
- if(cut)$('status').textContent='Archivo · Día '+w.day+' · '+hm(w.minute)
- else if(w.jumpTo)$('status').textContent='Avanzando a '+hm(w.jumpTo)
+ const status=$('status')
+ if(cut)status.textContent='Archivo · Día '+w.day+' · '+hm(w.minute)
+ else if(w.error)status.textContent=w.error==='Reloj detenido'?'⚠ Reloj detenido':'⚠ BESA desconectado'
+ else if(w.jumpTo)status.textContent='Avanzando a '+hm(w.jumpTo)
+ else status.textContent=w.paused?'Ⅱ En pausa':'● En vivo · BESA'
  $('pause').textContent=w.jumpTo?'Detener salto':w.paused?'Continuar':'Pausar'
  if(!sliding)displayRate(w.speed)
  const current=w.plots[selected]
@@ -676,7 +678,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
 renderer.setAnimationLoop(now=>{
  if(document.hidden){resolutionControl.reset();return}
  const dt=Math.min(100,now-last);last=now
- const stopped=state.paused||!!cut
+ const stopped=state.paused||!!state.error||!!cut
  if(!stopped)resolutionControl.frame(now)
  else resolutionControl.reset()
  if(!stopped||actorsDirty){

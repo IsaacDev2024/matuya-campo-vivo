@@ -20,7 +20,15 @@ READ = """element=>[
 
 def panels(browser, snapshot):
     blob = gzip.compress(json.dumps(snapshot).encode(), compresslevel=1)
-    page, errors = prepare(browser, {snapshot["tick"]: blob}, "clearTimeout(timer)")
+    probe = """
+    clearTimeout(timer)
+    window.testClock = values => {
+      state = {...state, ...values}
+      show()
+      return $('status').textContent
+    }
+    """
+    page, errors = prepare(browser, {snapshot["tick"]: blob}, probe)
     values = {}
     try:
         page.wait_for_selector("#labOpen")
@@ -46,6 +54,9 @@ def panels(browser, snapshot):
             page.wait_for_timeout(100)
             values["persona-" + uid] = lab.evaluate(READ)
         page.click("#labExit")
+        assert page.evaluate("testClock({error:'Reloj detenido',jumpTo:720})") == "⚠ Reloj detenido"
+        assert page.evaluate("testClock({error:null,jumpTo:null,paused:true})") == "Ⅱ En pausa"
+        assert page.evaluate("testClock({paused:false})") == "● En vivo · BESA"
         assert not errors, errors
     finally:
         page.close()
