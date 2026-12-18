@@ -3,6 +3,7 @@ import {nightScene} from './noche.js'
 import {anchor,crowd,step,hitPerson} from './multitud.js'
 import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
+import {shopfronts} from './tiendas.js'
 import {sanitation} from './aseo.js'
 import {separation} from './separacion.js'
 import {walkingSpace,outdoorFurniture} from './paso-libre.js'
@@ -88,6 +89,7 @@ if(cut){
 }
 const floor=footing()
 const grid=territory(scene,boot,floor)
+const drawShops=shopfronts(scene,grid)
 const detail=scaleDetail(grid)
 const sidewalks=walkingSpace(grid.physics)
 const passers=separation(grid.physics)
@@ -258,6 +260,7 @@ function show(){
  const w=state
  if(!w)return
  drawTrails(w)
+ drawShops(w)
  drawNight(w)
  lab.update(w,selected)
  drawShop(w)

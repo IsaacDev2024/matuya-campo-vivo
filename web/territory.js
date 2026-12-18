@@ -26,13 +26,27 @@ export function territory(scene,world,floor=null){
  const lamps=[],panes=[],trees=[],paths=[],structures=[]
  const batches=new Map(),nearby=new Map()
  const physics=collisionWorld(town?.half)
+ // Conservar solo los índices de la fachada comercial. El volumen que
+ // recibe physics siempre es el de la vivienda, esté o no abierta la tienda.
+ const fronts=new Map()
+ let front=null
+ function install(mesh,items){
+   items.forEach(([m,c,home],i)=>{
+     mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)
+     if(!home)return
+     const e=m.elements
+     if(e[12]+e[0]/2>home.left&&e[12]-e[0]/2<home.right&&
+        e[13]-e[5]/2<home.back&&e[14]-e[10]/2<home.top&&e[14]+e[10]/2>0)
+       home.parts.push({mesh,i})
+   })
+ }
  let solid='Construcción'
  // Detalle por sectores. El mapa lejano conserva solamente los volúmenes base.
  function accent(geo,c,x,y,z,w,d,h,angle=0){
    const key=[Math.floor(x/9),Math.floor(y/9),geo.id].join('/')
    if(!nearby.has(key))nearby.set(key,{geo,items:[]})
    const m=new T.Matrix4().makeRotationZ(angle).scale(v(w,d,h)).setPosition(x,y,z)
-   nearby.get(key).items.push([m,new T.Color(c)])
+   nearby.get(key).items.push([m,new T.Color(c),geo===box&&!angle?front:null])
  }
  function windowFrame(x,y,z,w,h){
    for(const k of [-1,0,1]){
@@ -61,7 +75,7 @@ export function territory(scene,world,floor=null){
      else physics.piece(solid,x,y,extent(0),extent(1),z-extent(2),z+extent(2))
    }
    if(!batches.has(geo))batches.set(geo,[])
-   batches.get(geo).push([m,new T.Color(c)])
+   batches.get(geo).push([m,new T.Color(c),geo===box&&!rx&&!ry&&!rz?front:null])
  }
  const block=(...args)=>shape(box,...args)
  function post(c,x,y,z,r,h){shape(pole,c,x,y,z,r,r,h)}
@@ -202,13 +216,17 @@ export function territory(scene,world,floor=null){
  function dwelling(h,s,c,wall){
    const {x,y,id}=h
    const style=h.rural?(id%2?1:4):[0,2,3,1,4][(id*3+Math.floor(id/7))%5]
+   front={id,x,y,s,parts:[],left:x+s*(style===3?-.17:.225),
+     right:x+s*[.86,.785,.87,.814,.789][style],back:y-.155*s,
+     face:y-s*[.63,.488,.63,.647,.615][style],top:s*(style===2?.843:.877)}
+   fronts.set(id,front)
    const paint=[0x19514a,0x236693,0x9c3824,0xd28b23][(id*7)%4]
    const b=(color,u,v,z,w,d,t,rx=0,ry=0)=>block(color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
-   const pane=(u,z,w=.31,hh=.38,front=-.644)=>{
-     panes.push({id,x:x+s*u,y:y+s*(front-.031),z:s*z,width:w*s,height:hh*s})
-     b(blue,u,front,z,w,.044,hh)
-     windowFrame(x+u*s,y+(front-.035)*s,z*s,w*s,hh*s)
-     for(const k of [-1,1])b(paint,u+k*(w/2+.055),front-.028,z,.093,.051,hh+.027)
+   const pane=(u,z,w=.31,hh=.38,wallY=-.644)=>{
+     panes.push({id,x:x+s*u,y:y+s*(wallY-.031),z:s*z,width:w*s,height:hh*s})
+     b(blue,u,wallY,z,w,.044,hh)
+     windowFrame(x+u*s,y+(wallY-.035)*s,z*s,w*s,hh*s)
+     for(const k of [-1,1])b(paint,u+k*(w/2+.055),wallY-.028,z,.093,.051,hh+.027)
    }
    function tiles(z,color){
      roof(x,y,z*s,2.22*s,1.62*s,color)
@@ -315,6 +333,7 @@ export function territory(scene,world,floor=null){
        block(0x386d60,x+.82,y,.69,.79,1.08,.12)
        block(wood,x+.88,y-.46,.24,.25,.05,.5)
      }
+     front=null
      if(rural){
        tree(x+1.55,y+1.25,1.34);tree(x-1.58,y+.59,.98)
        for(const dx of [-1,1])block(wood,x+dx*1.43,y-1.84,.19,1.52,.08,.21)
@@ -535,7 +554,7 @@ export function territory(scene,world,floor=null){
  }
  for(const [geo,items] of batches){
    const obj=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true}),items.length)
-   items.forEach(([m,c],i)=>{obj.setMatrixAt(i,m);obj.setColorAt(i,c)})
+   install(obj,items)
    obj.castShadow=obj.receiveShadow=true
    obj.userData.detail=true;structures.push(obj);scene.add(obj)
  }
@@ -558,7 +577,7 @@ export function territory(scene,world,floor=null){
  const finish=new T.MeshStandardMaterial({flatShading:true})
  for(const {geo,items} of nearby.values()){
    const o=new T.InstancedMesh(geo,finish,items.length)
-   items.forEach(([m,c],i)=>{o.setMatrixAt(i,m);o.setColorAt(i,c)})
+   install(o,items)
    o.computeBoundingSphere();o.userData.detail=true
    grid.closeups.push(o);scene.add(o)
  }
@@ -566,5 +585,6 @@ export function territory(scene,world,floor=null){
  grid.structures=structures
  grid.lamps=lamps
  grid.panes=panes
+ grid.fronts=fronts
  return grid
 }

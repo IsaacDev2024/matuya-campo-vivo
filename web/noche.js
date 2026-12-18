@@ -69,8 +69,8 @@ export function nightScene(scene,panes,menu,focus){
    windows.count=porches.count=0
    if(w.night&&(w.minute>=1080||w.minute<360)){
      const awake=new Set(w.farmers.filter(a=>a.indoors&&a.action!=='Durmiendo').map(a=>a.home))
-     for(const {id,x,y,z,width,height} of panes){
-       if(!awake.has(id))continue
+     for(const {id,x,y,z,width,height,shop} of panes){
+       if(shop||!awake.has(id))continue
        windows.setMatrixAt(windows.count++,matrix(x,y,z,width,.009,height))
        if(z<.9)porches.setMatrixAt(porches.count++,matrix(x,y-.09,.075,1.26+width,1.65,1))
      }

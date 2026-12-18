@@ -47,13 +47,7 @@ export function publicWorks(scene){
        const c=i%2?color:0xfff5db
        part(x+i*.23,wall-.17,1.42,.23,.67,.05,c,.25)
        part(x+i*.23,wall-.487,1.297,.23,.034,.092,c)
-     }
-     const z=pane.z-pane.height/2
-     part(pane.x,wall-.036,z,pane.width+.10,.083,.035,0xf8cc88)
-     for(let i=-1;i<=1;i++){
-       const u=pane.x+i*pane.width*.31
-       part(u,wall-.043,z+.071,.062,.055,.102,color)
-       part(u,wall-.043,z+.133,.04,.04,.022,0xffedc4)
+       part(x+i*.23,wall-.487,1.239,.174,.034,.026,c)
      }
    }
    for(const [id,stage] of stages){
