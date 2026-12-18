@@ -1,12 +1,16 @@
 """Prueba de solo lectura en Chrome con emulación táctil de tableta."""
 import os
 from playwright.sync_api import sync_playwright
+url=os.environ.get('MATUYA_URL','https://wps.jairoserrano.dev/').rstrip('/')+'/'
+credentials=None
+if os.environ.get('MATUYA_USER'):
+ credentials=dict(username=os.environ['MATUYA_USER'],password=os.environ['MATUYA_PASS'])
 with sync_playwright() as pw:
  b=pw.chromium.launch(channel="chrome",args=["--enable-unsafe-swiftshader"])
- p=b.new_page(viewport={"width":1024,"height":768},has_touch=True,is_mobile=True,http_credentials={"username":os.environ["MATUYA_USER"],"password":os.environ['MATUYA_PASS']})
+ p=b.new_page(viewport={"width":1024,"height":768},has_touch=True,is_mobile=True,http_credentials=credentials)
  errors=[]
  p.on('pageerror',lambda err:errors.append(str(err)))
- p.goto("https://wps.jairoserrano.dev/campo.html")
+ p.goto(url+"campo.html")
  p.wait_for_selector('#people .agent')
  p.click('#expand')
  p.wait_for_timeout(900)
