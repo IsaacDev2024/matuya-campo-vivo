@@ -8,9 +8,11 @@ Hay dos cambios en las reglas de movimiento que pueden afectar un experimento. U
 
 El reloj del mundo corre en el servidor. La ficha refleja el último estado confirmado. Para dibujar los instantes intermedios el navegador conserva los giros, suaviza pequeñas demoras y busca un paso libre alrededor de los obstáculos. La posición que se ve puede diferir temporalmente del dato del motor. Para análisis de trayectorias se debe consultar el estado o el historial del modelo.
 
-En [`World.record_steps`](campo/live.py), con caminos y evasión activos, la respuesta general de `/live` conserva los ocho pasos anteriores, incluidos los pasajeros. El campo solicita una respuesta propia con `X-Matuya-Visor: campo-v1`. A velocidad 4 guarda ocho muestras, a 8 guarda once y a 24 guarda 32. La ventana es efímera. Se excluye a quien viaja en el colectivo escolar o en la ambulancia para no dibujar además un peatón. [El servidor](deploy.py) separa las versiones de caché, conserva el código 204 y omite para el visor las matrices de vínculos y los datos de laboratorio que no muestra. La frecuencia de consulta se mantiene.
+En [`World.record_steps`](campo/live.py), con caminos y evasión activos, la respuesta general de `/live` conserva los ocho pasos anteriores, incluidos los pasajeros. El campo solicita una respuesta propia con `X-Matuya-Visor: campo-v1`. A velocidad 4 guarda ocho muestras, a 8 guarda once y a 24 guarda 32. La ventana es efímera. Se excluye a quien viaja en el colectivo escolar o en la ambulancia para no dibujar además un peatón. [El servidor](deploy.py) separa las versiones de caché, conserva el código 204 y omite para el visor las matrices de vínculos y los datos de laboratorio que no muestra. La frecuencia de consulta se mantiene. El campo también recibe los cambios de vehículo y, cuando hay una bajada, el aparcamiento de ese instante. Esa información se descarta al guardar la partida.
 
-La repetición y los cortes históricos muestran instantes guardados. Una partida local tiene sus propios habitantes, reloj y archivos. El panel de recursos consulta la máquina que sirve la partida. Sus valores en una instancia remota no permiten diagnosticar la memoria del computador que está mirando el mapa.
+La repetición y los cortes históricos muestran instantes guardados. Una partida local tiene sus propios habitantes, reloj y archivos. El [panel de rendimiento](ESCALA_VISOR.md#cómo-localizar-un-tirón) separa los cuadros que dibuja el navegador de los recursos de la máquina que sirve la partida. La RAM de la instancia remota no permite diagnosticar la memoria del equipo que muestra el mapa.
+
+La [revisión de escala, materiales y animación](ESCALA_VISOR.md) explica las proporciones, las nuevas pruebas de movimiento y el costo medido en la versión actual del fork.
 
 ## Cambios que se pueden probar
 
@@ -22,7 +24,7 @@ La repetición y los cortes históricos muestran instantes guardados. Una partid
 - **Carga.** Se agrupan piezas repetidas para enviarlas a la GPU juntas. El búfer 3D ajusta su resolución tras carga sostenida, sin cambiar el tamaño de los textos. La cámara y los paneles siguen disponibles en pausa. Una pestaña oculta deja de consultar el estado y de dibujar el mundo.
 - **Red.** Se reutiliza la respuesta inicial y su versión. Las lecturas se serializan, admiten el `204` existente y se espacian al fallar. En un ensayo local sin cambios, el contenido comprimido de `/live` en el arranque pasó de 268.798 a 134.399 bytes. Se comprobó la recuperación tras un `503` simulado. El ahorro de ese arranque no se puede aplicar a todo el tráfico de una sesión.
 
-## Comparación con la rama de análisis del autor
+## Comparación histórica de `6a7b12c` con la rama de análisis del autor
 
 Se compararon `b88a012` y `6a7b12c` con Chromium y Metal en una Mac, semilla 381, paso 80, 300 campesinos y 120 hogares. [El ensayo](tests/visor/medir.py) entrega el mismo estado a ambas versiones, verifica el encuadre, la escala y la resolución de 1.800 × 1.332 píxeles y toma la mediana de al menos 40 cuadros por escena.
 
@@ -53,18 +55,17 @@ Se reprodujo el fallo con el código del autor en `e14f224`. Al incorporar una p
 - **Vehículos y fachadas.** Se reproducía la ambulancia orientada hacia su destino incluso al circular en otra dirección. Su carrocería tocaba una fachada y el despacho permitía atajos por la plaza. El camión podía cortar la esquina al recibir varios pasos juntos. [Las rutas](web/ruta-vial.js) retienen los vértices confirmados y el vehículo gira en el cruce. La ambulancia combina dos lotes de piezas y sus dimensiones se comprueban en el navegador.
 - **Asistencia en la vía.** [El motor](campo/Rescue.java) permite caminar hasta una calle, conducir por tramos libres y continuar a pie. Ante una obstrucción se detiene. [La descripción del tránsito](campo/TRANSITO.md) detalla los límites. La alerta mantiene visible a quien espera auxilio, aunque el despacho clásico use `indoors` para retirarlo del tránsito. La tecla E abre la ficha. El modo experimental de auxilio sigue sus propias decisiones.
 - **Estacionamiento y motos.** Se comprueba el área ocupada al girar, incluidas ruedas y manillar. Se intenta dejar libres la calzada, los accesos y un paso junto a la cancha. El ajuste de una moto o bicicleta aparcada se limita a 1,3 unidades respecto al registro. El propietario y la asignación de plaza se conservan. Si falta la bahía en una grabación antigua se ensayan ambas orientaciones en el punto registrado.
+- **Cambios de vehículo.** Una persona puede montar, estacionar, caminar y volver a montar entre dos respuestas. El medio de transporte del último minuto no describe ese recorrido completo. Se asocia el vehículo al tramo que le corresponde y se cambia el índice de estacionamiento antes de separar los cuerpos. [La nota de escala](ESCALA_VISOR.md) documenta los costos y límites.
 - **Mobiliario.** Los postes de parqueo, los andamios, las vallas y los puestos nocturnos activos ocupan espacio. El mercado aprovecha el mostrador existente. Se corrigió la ubicación visual de árboles, faroles y objetos que bloqueaban las vías.
-- **Lecturas largas.** Un paquete de 32 pasos puede necesitar 33 vértices con su origen. El recorte por número de vértices descartaba también esquinas útiles. El visor mantiene ahora hasta 64 vértices pendientes y un límite de atraso de 40 pasos. Una pausa, una discontinuidad larga o un salto de reloj aún pueden requerir reubicación.
+- **Lecturas largas.** Un paquete de 32 pasos puede necesitar 33 vértices con su origen. El recorte por número de vértices descartaba también esquinas útiles. Al iniciar otra entrega se admiten hasta 96 vértices previos y 64 minutos entre el origen pendiente y el nuevo extremo. El servidor sigue enviando como máximo 32 pasos. Una pausa, una discontinuidad larga o un salto de reloj aún pueden requerir reubicación.
 
 ### Alcance de las comprobaciones
 
 Se ensayaron dos pueblos de prueba y una reproducción local más poblada. El [barrido de tráfico](tests/visor/trafico.py) compara las dimensiones y giros del chasis con la escena por medio de una prueba geométrica independiente del cálculo de la ruta. Repite los cruces y los tramos cada 1/8 de unidad al cambiar el mapa o el mobiliario. Comprueba también el transporte que circula y el estacionado. En las tres series de 361 estados se evaluaron 201.288 posiciones y orientaciones de la ambulancia en la red, incluidas las repeticiones por cambios del entorno. No aparecieron contactos en esos barridos. La cifra cuenta poses de prueba, no viajes ni accidentes distintos.
 
-En la reproducción más poblada se revisaron 9.658.907 posiciones exteriores en 42.569 cuadros con cuatro frecuencias controladas y un reloj irregular. No se detectaron cruces de los obstáculos representados ni superposiciones según los volúmenes de prueba. Con el reloj irregular hubo tres desplazamientos de más de una unidad entre cuadros. A 15 Hz se registró una separación visual temporal de hasta 8,61 unidades entre la ruta interpolada y el cuerpo desplazado al ceder el paso. Conviene vigilar los partidos y las calles estrechas al acelerar el reloj. Los modelos de colisión son aproximaciones y la prueba no demuestra que todas las combinaciones posibles estén libres de contactos.
+En las tres series, las pruebas a 15, 30, 60 y 120 Hz y con demoras irregulares cubrieron 28.144.364 posiciones exteriores en 127.497 cuadros. No se detectaron cruces de los obstáculos representados, superposiciones ni saltos peatonales mayores de una unidad. Los volúmenes de colisión son aproximaciones. En relojes muy acelerados puede haber diferencias entre el lugar dibujado y la ruta interpolada. La [nota de escala](ESCALA_VISOR.md) cuantifica esos límites.
 
-Con el reloj a 24 y 60 intervalos de 16 a 32 pasos, ocho muestras dejaron 60 intervalos incompletos y 1.468 cruces visuales. Con 24 muestras quedaron 24 intervalos incompletos y 18 cruces. Con 32 se cubrieron los 60 intervalos sin registrar cruces. La [comparación](tests/visor/ventanas.py) recorta distintas ventanas sobre la misma serie. Son condiciones de estrés controladas.
-
-En 45 estados, la mediana de la respuesta completa comprimida de ocho pasos fue de 507.715 bytes. La lectura del visor con ocho pasos usó 256.562 bytes. Con 32 usó 281.224 bytes. [El ensayo de costo](tests/visor/costos.py) permite repetir la comparación. La ventana de 32 necesita más memoria temporal. La búsqueda de la ruta médica se hace al despachar, sin añadir solicitudes por cuadro.
+En una medición anterior a las marcas de vehículo, con 45 estados, la mediana de la respuesta completa comprimida de ocho pasos fue de 507.715 bytes. La lectura del visor con ocho pasos usó 256.562 bytes. Con 32 usó 281.224 bytes. [El ensayo de costo](tests/visor/costos.py) permite repetir la comparación. La ventana de 32 necesita más memoria temporal. La búsqueda de la ruta médica se hace al despachar, sin añadir solicitudes por cuadro.
 
 ## Mediciones anteriores del visor en `682205e`
 
@@ -158,10 +159,15 @@ python tests/visor/auxilio.py --webkit
 python tests/visor/paneles.py
 python tests/visor/paneles.py --webkit
 python tests/visor/trafico.py
-python tests/visor/ventanas.py
+python tests/visor/ventanas.py --rapido
+python tests/visor/animacion.py
+python tests/visor/animacion.py --webkit
+python tests/visor/archivos.py
+python tests/visor/archivos.py --webkit
+python tests/visor/fluidez.py --base b88a012
 python tests/visor/costos.py --visor --chromium
 python tests/visor/recorrer.py --irregular
 python tests/visor/observaciones.py > pasos-observados.csv
 ```
 
-En la actualización pasaron 302 pruebas de Python, 52 de JavaScript, 32 combinaciones de controles por navegador y 360 combinaciones de fachada y producto. Se comprobaron la ficha de la persona atendida, el trackpad, los gestos táctiles, el recorrido, la repetición y las obras en instancias locales. Los comandos anteriores generan sus propias partidas. Las cifras de series privadas no se reproducen sin sus estados originales. No se incluyen partidas, cuentas ni respaldos en Git.
+En la actualización pasaron 307 pruebas de Python, 72 de JavaScript, 32 combinaciones de controles por navegador y 360 combinaciones de fachada y producto. Se comprobaron la ficha de la persona atendida, el trackpad, los gestos táctiles, el recorrido, la repetición y las obras en instancias locales. Los comandos anteriores generan sus propias partidas. Las cifras de series privadas no se reproducen sin sus estados originales. No se incluyen partidas, cuentas ni respaldos en Git.

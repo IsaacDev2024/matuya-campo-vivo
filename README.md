@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+> **Fork de IsaacDev2024.** Esta copia incluye una [revisión de la escala y las animaciones](ESCALA_VISOR.md) y [correcciones de movilidad con pruebas reproducibles](MEJORAS_VISOR.md). La instancia pública y los enlaces de las entregas corresponden al [proyecto original de Jairo Serrano](https://github.com/jairoserrano/matuya-campo-vivo).
+
 **Instancia pública:** [wps.jairoserrano.dev](https://wps.jairoserrano.dev/campo.html), con [cuentas propias de lector y administrador](campo/CUENTAS.md) · [Dominio, HTTPS y Cloudflare](campo/DOCKER.md#dominio-wpsjairoserranodev)
 
 [Qué aporta Matuya frente a BESA y WellProdSim](https://wps.jairoserrano.dev/novedades.html) ([fuente](web/novedades.html)) · [Historial completo para análisis con DuckDB y Parquet](campo/ALMACENAMIENTO.md#copia-analítica-con-duckdb)

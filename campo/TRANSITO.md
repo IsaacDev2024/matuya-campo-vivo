@@ -36,6 +36,10 @@ El bus recorre como máximo 1,2 unidades por minuto y el mototaxi 1,55. Con lluv
 
 [El visor 3D](../web/transito.js) agrupa piezas de los vehículos estacionados, las señales y la ambulancia. Recorre los giros de la ruta de carga y del despacho sin cortar por la diagonal entre dos lecturas. Comprueba las dimensiones orientadas del vehículo, los obstáculos y el espacio libre para aparcar. El ajuste en pantalla de una moto o bicicleta estacionada se limita al entorno de 1,3 unidades de su registro y deja la propiedad y la asignación de plaza en el estado del motor.
 
+En el fork, la [escala de calle](../ESCALA_VISOR.md) fija los anchos de vía y las dimensiones de los vehículos en pantalla. Las ruedas se orientan y ruedan según el desplazamiento dibujado. La posición original de la ruta, los horarios del transporte y la duración de los viajes se consultan en el motor.
+
+En la respuesta de Campo vivo se incluyen los cambios de medio de transporte y el estacionamiento de cada bajada. Estas marcas efímeras permiten sincronizar la aparición de la moto aparcada con el final de la conducción. Las repeticiones antiguas pueden carecer de estas marcas. El visor no modifica las decisiones sobre propiedad, combustible o reserva de las plazas.
+
 El dibujo y la evasión por celdas aproximan el espacio que necesita cada cuerpo. Las rutas fijas del transporte público, escolar y de carga no forman un sistema general de prioridades en los cruces. La densidad de peatones, las obras nuevas, los horarios simultáneos o una lectura muy tardía todavía pueden producir discrepancias.
 
 ## Accidentes y atención
