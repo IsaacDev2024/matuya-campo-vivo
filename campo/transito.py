@@ -1,7 +1,7 @@
 """Servicios de pasajeros, estacionamiento y respuesta vial sobre el mundo persistente."""
 
 from math import hypot, sin
-from . import movilidad
+from . import movilidad, auxilio
 from .evidence import stream
 from .territorio import service
 
@@ -294,6 +294,10 @@ def incident(w, a, v, d, draw):
     s = state(w)
     if a["uid"] in crew(s):
         return
+    if auxilio.enabled(w):
+        # Sin despacho omnisciente: gravedad, percepción y avisos (docs/03_especificacion_auxilio.md).
+        auxilio.accident(w, a, v, s, chance, draw, record)
+        return
     uid = a["uid"]
     v["condition"] = max(0, v["condition"] - 12)
     a["stress"] = min(100, a["stress"] + 12)
@@ -365,7 +369,10 @@ def prepare(w, people):
     b = movilidad.book(w)
     by = {a["uid"]: a for a in people.values()}
     advance(w, by, b, s)
-    rescue(w, by, s)
+    if auxilio.enabled(w):
+        auxilio.prepare(w, by, s)
+    else:
+        rescue(w, by, s)
     if not active(w):
         s["parked"] = []
         for v in b["fleet"].values():
@@ -384,7 +391,9 @@ def settle(w, by, offers):
         return
     b = movilidad.book(w)
     s = state(w)
-    for r in s["alerts"]:
+    if auxilio.enabled(w):
+        auxilio.settle(w, by, s)
+    for r in [] if auxilio.enabled(w) else s["alerts"]:
         a = by.get(r["medic"])
         if (
             a

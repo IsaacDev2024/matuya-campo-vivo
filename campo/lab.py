@@ -47,6 +47,7 @@ FLAGS = dict(
     crisis=False,
     demography=False,
     relations=False,
+    auxilio=False,
 )
 
 
@@ -273,6 +274,8 @@ def bridge(w, data, engine):
         routing=flags["roads"],
         avoidance=flags["avoidance"] and flags["roads"],
     )
+    if flags.get("auxilio"):
+        transito.auxilio.bridge(w, data, {a["uid"]: a for a in w["farmers"]})
     if not data["routing"]:
         engine.network = None
         return

@@ -1,0 +1,252 @@
+# Traceability matrix (six-phase ABSS methodology). Owner phase per field: see docs.
+# Started 2026-12-18 with the accident-assistance module. Earlier mechanisms are not yet reconstructed.
+objectives:
+- id: O-AUX
+  objective: Explain how help after a road accident emerges from local perception, social ties and institutions
+  indicator: minutes to first help and to medical care; unattended cases by severity; helper profile; accidents per road segment over time
+  acceptance_criterion: "AC1-AC8, docs/03_especificacion_auxilio.md section 11.5 (fixed 2026-12-18 by delegation of the modeller, before any result)"
+  method: Experiment A/B/C with ablations (docs/03_especificacion_auxilio.md section 10)
+  verdict: TBD
+  proposed_verdict: TBD
+  evidence: TBD
+requirements:
+- id: FR-AUX1
+  statement: Agents perceive outdoor events within average human sight and report them to their BESA decision
+  scope: accidents only in this version; no occlusion by buildings
+  rationale: [O-AUX]
+  completion_criterion: perception conformance test AX1 passes
+  source: modeller decision 2026-12-18 (average human vision); Wagenaar & van der Schrier 1996; Lampinen et al. 2014
+- id: FR-AUX2
+  statement: Accidents have severity levels and neighbours cannot fully replace medical care
+  scope: bicycle and motorbike accidents from transito.py
+  rationale: [O-AUX]
+  completion_criterion: protocol test AX4 passes for each level
+  source: modeller decision 2026-12-18
+- id: FR-AUX3
+  statement: Place-based deficits trigger petitions, a budget allocation by item and institutional learning
+  scope: road segments and the health post
+  rationale: [O-AUX]
+  completion_criterion: tests AX6 and AX7 pass
+  source: modeller decision 2026-12-18 (deficits reported at their place; improvements emerge from government and behaviour)
+- id: FR-AUX4
+  statement: Knowledge travels only through perception or messages over a channel; no omniscient dispatch or report
+  scope: accidents, medical staff, institutions and the mayor
+  rationale: [O-AUX]
+  completion_criterion: tests 'Sin gran hermano' and 'Canales' pass
+  source: modeller decision 2026-12-18 (no Big Brother)
+- id: FR-AUX5
+  statement: The government collects taxes from entities and once a year from peasant households, who decide whether they can pay
+  scope: industry-and-commerce tax and property tax; no national transfers in this version
+  rationale: [O-AUX]
+  completion_criterion: tax conservation and B-PayTax conformance tests pass
+  source: modeller decision 2026-12-18
+- id: FR-AUX6
+  statement: Each transport mode moves only on the road classes it can use; closures are known only by perception or communication
+  scope: walking, bicycle, motorbike, bus or four-wheel vehicle, pack animal
+  rationale: [O-AUX]
+  completion_criterion: network conformance test (no vehicle on a forbidden cell; travel times on the mode network)
+  source: modeller decision 2026-12-18
+data_sources:
+- id: D-PHONE
+  name: Mobile phone ownership and rural coverage in Colombia
+  relevance: PHONE_OWNERSHIP, COVERAGE (FR-AUX4)
+  completeness: not yet consulted (candidate DANE ENTIC Hogares, ECV, rural zone)
+  reliability: official statistics, to verify
+  sufficiency: insufficient for now; values are explicit assumptions (spec section 11) varied in Phase 5
+- id: D-VISION
+  name: Face recognition by distance and illumination
+  relevance: R_IDENTIFY_M, LIGHT_FACTOR (FR-AUX1)
+  completeness: laboratory and field identification studies; not rural Colombia
+  reliability: peer-reviewed experimental studies
+  sufficiency: identification only; noticing an incident needs a separate value (TBD)
+- id: D-BYSTANDER
+  name: Bystander intervention literature
+  relevance: diffusion term and severity moderation (B-Witness)
+  completeness: experimental and CCTV studies, several countries
+  reliability: meta-analysis (Fischer et al. 2011) and cross-national footage (Philpot et al. 2020)
+  sufficiency: qualitative direction only; weights are uncertain parameters varied in Phase 5
+- id: D-SEVERITY
+  name: Injury severity of cyclists and motorcyclists in Colombia
+  relevance: P_SEVERITY (FR-AUX2)
+  completeness: not yet consulted (candidate ANSV and Medicina Legal Forensis)
+  reliability: official statistics, to verify
+  sufficiency: insufficient for now; values are explicit assumptions (spec section 11) varied in Phase 5
+behaviours:
+- id: B-Witness
+  agent: Human
+  trigger: Perception contains an unresolved Accident within reach
+  conditions: awake, outdoors, not handling another emergency
+  options: [pass by, approach and assess, first aid, call medical staff, escort to health post]
+  effect: protocol P-Aid; consequences C1-C5
+  source: D-BYSTANDER; modeller decisions 2026-12-18
+  oracle: AX3 and AX4 in docs/03_especificacion_auxilio.md
+  rows: [AX3, AX4, AX5]
+- id: B-Victim
+  agent: Human (injured)
+  trigger: own accident
+  conditions: conscious
+  options: [carry on, shout for help, phone a relative or contact, phone the health post, go to the health post, wait]
+  effect: depends on severity and means; grave conscious can only shout or phone
+  source: modeller decision 2026-12-18 (own means; no Big Brother)
+  oracle: no call without phone, coverage and consciousness; a shout reaches only agents within R_SHOUT_M
+  rows: [AX9]
+- id: B-PayTax
+  agent: Human (household head)
+  trigger: yearly property tax due
+  conditions: household holds land or house titles
+  options: [pay all, pay part, not pay]
+  effect: transfers to treasury; unpaid amount becomes arrears with 1% monthly interest
+  source: modeller decision 2026-12-18 (not all can pay); tax morale concept, to verify
+  oracle: no household pays more than its balance above the food reserve; treasury plus households money conserved
+  rows: [AX10]
+- id: B-Candidate
+  agent: Human (adult, registered worker, resident)
+  trigger: candidacy window opens before the election
+  conditions: min age TBD; not sole carer of a dependant (TBD)
+  options: [run, not run]
+  effect: publishes an agenda with the two budget items most salient in own perception and memory
+  source: profile() social and duty propensities (existing leader election, initiatives.py:85); participation source TBD
+  oracle: ineligible agents never run; agenda equals the two highest recorded saliences
+  rows: [AX8]
+- id: B-Vote
+  agent: Human (adult)
+  trigger: election day
+  conditions: civic + 0.4 reputation > 0.55 (existing rule, Live.java)
+  options: registered candidates
+  effect: votes for max of agenda match with own problems, tie, same community, retrospective evaluation of incumbent
+  source: existing leader election; retrospective voting (Fiorina 1981, to verify)
+  oracle: retrospective evaluation uses only facts lived or told to the voter
+  rows: [AX8]
+- id: B-Mayor
+  agent: Human (elected; keeps identity, home, ties, memory)
+  trigger: 28-day budget close; petitions approved by the board
+  conditions: in office
+  options: allocation of available budget across items
+  effect: allocation from own agenda, approved petitions, place signals (report and own perception), own effectiveness estimates, ties and community; institution validates and executes
+  source: TBD (personal salience and territorial favouritism as explicit hypotheses to vary)
+  oracle: items sum to available budget; higher observed effectiveness does not lower an item next cycle unless agenda change is declared
+  rows: [AX7, AX8]
+factor_catalogue:
+  policy_levers: [road_upgrades, bridges, TERM_DAYS, reelection_allowed, budget_item_shares, first_aid_training, road_repair_priority, health_staff_hours]
+  model_design: [mayor_info_weights, retrospective_vote_on_off, successor_conversation_on_off, witness_on_off, bystander_diffusion_on_off, tie_effect_on_off, phones_on_off, institutional_learning_on_off]
+  uncertain_parameters: [R_NOTICE_M, R_IDENTIFY_M, LIGHT_FACTOR, R_SHOUT_M, PHONE_OWNERSHIP, COVERAGE, ANSWER_P, P_UNCONSCIOUS, P_SEVERITY, help_weights, theta_help, N_PETITION, alpha, w_archive]
+  uncontrolled: [accident_draws, severity_draws, misjudge_draws, unconscious_draws, answer_draws]
+  responses: [minutes_to_first_help, minutes_to_medical, unattended_by_severity, unattended_no_communication, channel_used, accidents_occurred_vs_reported, helper_tie_distance_witnesses, helper_cost, accidents_per_segment, budget_by_item]
+matrix:
+- row: AX1
+  objective: [O-AUX]
+  requirement: [FR-AUX1]
+  data_source: D-VISION
+  behaviour_or_protocol: Perception component rules P1-P4
+  parameters: {SCALE_M_PER_U: "111 (modeller 2026-12-18; walking-speed source TBD)", R_NOTICE_M: "100 m (D, 50-200)", R_IDENTIFY_M: "20 m (D, 15-25)", LIGHT_FACTOR: "day 1, dusk 0.6, night 0.25 (D)", MISJUDGE_P: "0.2 (D)"}
+  implementation_units: [campo/auxilio.py: bystanders, prepare, light, judged; campo/humans.py: perceptions aid row]
+  test: [test_auxilio.Perception]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-3]
+  validation_evidence: TBD
+- row: AX9
+  objective: [O-AUX]
+  requirement: [FR-AUX4]
+  data_source: D-PHONE
+  behaviour_or_protocol: Communication channels (3.3) and B-Victim own means (5.4); no omniscient dispatch
+  parameters: {R_SHOUT_M: "60 m outdoors, x0.5 indoors (D)", PHONE_OWNERSHIP: "adults 60%, 12-17 30%, under 12 0% (D; not everyone, M)", COVERAGE: "town 0.95, dispersed 0.6 (D)", ANSWER_P: "0.8/0.3/0.1 (D)", P_UNCONSCIOUS: "0.3 (D)", messenger_min_age: "8 (M)"}
+  implementation_units: [campo/auxilio.py: phone, COVERAGE, medics, bridge; campo/Live.java: React.aid victim branch, Ring]
+  test: [test_auxilio.NoBigBrother.test_phones, test_auxilio.NoBigBrother.test_unanswered_call_changes_nothing]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-5]
+  validation_evidence: TBD
+- row: AX2
+  objective: [O-AUX]
+  requirement: [FR-AUX2]
+  data_source: D-SEVERITY
+  behaviour_or_protocol: Severity draw and per-level effects (section 4)
+  parameters: {P_SEVERITY: "0.75/0.20/0.05 (D); moto x1.5, rain x1.2 on moderate+severe", effects_per_level: "section 11.2 (D)", death: "excluded in this version"}
+  implementation_units: [campo/auxilio.py: severity, accident, outcome, close; campo/transito.py: incident]
+  test: [test_auxilio.Severity, test_auxilio.Levels]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-1, CR-2]
+  validation_evidence: TBD
+- row: AX3
+  objective: [O-AUX]
+  requirement: [FR-AUX1, FR-AUX2]
+  data_source: D-BYSTANDER
+  behaviour_or_protocol: B-Witness disposition to help (section 5.2)
+  parameters: {weights: TBD, theta_help: TBD, min_age: "8 simple help (M); 12 first aid minor; 18 stabilize moderate (D)", firstAid_initial: "section 11.3, higher if family is health-related (M+D)"}
+  implementation_units: [campo/Live.java: React.aid (B-Witness), Domestic aid block]
+  test: [test_auxilio.Agents.test_witness_and_protocol]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-4]
+  validation_evidence: TBD
+- row: AX4
+  objective: [O-AUX]
+  requirement: [FR-AUX2]
+  data_source: modeller decision 2026-12-18
+  behaviour_or_protocol: Protocol P-Aid (section 6) with central backup
+  parameters: {R_CONTACT: TBD, max_calls: TBD, central_backup: "none (no Big Brother, modeller 2026-12-18)"}
+  implementation_units: [campo/Live.java: Call, Ring, calls; campo/auxilio.py: settle, bridge]
+  test: [test_auxilio.NoBigBrother, test_auxilio.Levels, test_auxilio.Agents]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-1, CR-2]
+  validation_evidence: TBD
+- row: AX5
+  objective: [O-AUX]
+  requirement: [FR-AUX2]
+  data_source: TBD
+  behaviour_or_protocol: Consequences C1-C5 (gratitude, reputation, story, place memory)
+  parameters: {gratitude: TBD, reputation: TBD, story_expiry: TBD}
+  implementation_units: [campo/auxilio.py: consequences]
+  test: [test_auxilio.Levels.test_gratitude_only_for_helpers]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-5]
+  validation_evidence: TBD
+- row: AX6
+  status: specified, not implemented (stage 2)
+  objective: [O-AUX]
+  requirement: [FR-AUX3]
+  data_source: modeller decision 2026-12-18
+  behaviour_or_protocol: Place signals S1-S2 and generalized petition (8.1, 8.2)
+  parameters: {window_days: "365, one term (D)", N_PETITION: "5 households (D, 3-10)"}
+  implementation_units: TBD
+  test: TBD
+  validation_evidence: TBD
+- row: AX7
+  status: specified, not implemented (stage 2)
+  objective: [O-AUX]
+  requirement: [FR-AUX3]
+  data_source: TBD
+  behaviour_or_protocol: Budget by item, capacities and institutional learning (8.3-8.5)
+  parameters: {item_weights: "w_own 0.4, w_told 0.3, w_report 0.3 (D)", alpha: "0.2 (D)", governor: "elected BESA mayor (modeller 2026-12-18)"}
+  implementation_units: TBD
+  test: TBD
+  validation_evidence: TBD
+- row: AX8
+  status: specified, not implemented (stage 2)
+  objective: [O-AUX]
+  requirement: [FR-AUX3]
+  data_source: modeller decision 2026-12-18 (elected BESA mayor); existing leader election (initiatives.py:85)
+  behaviour_or_protocol: B-Candidate, B-Vote, B-Mayor (section 8.6)
+  parameters: {TERM_DAYS: "365 (M)", reelection: "no consecutive (D)", min_candidate_age: "18 (D)", vote_weights: "agenda 0.4, tie 0.25, community 0.15, retrospective 0.2 (D)", w_archive: "0.5 decaying to 0 in 6 cycles (D)", successor_inherits: "no direct transfer; archive, conversation, experience (M)"}
+  implementation_units: TBD
+  test: TBD
+  validation_evidence: TBD
+- row: AX10
+  status: specified, not implemented (stage 2)
+  objective: [O-AUX]
+  requirement: [FR-AUX5]
+  data_source: modeller decision 2026-12-18 (taxes on entities; yearly on peasants; not all can pay)
+  behaviour_or_protocol: Industry-and-commerce tax every 28 days; yearly property tax; B-PayTax with arrears
+  parameters: {ica: "5 per mil of gross income (D; ref 2-10 per mil, to verify)", predial: "8 per mil of title value, yearly (D; ref 5-16 per mil, to verify)", arrears_interest: "1% monthly (D)", replaces: "daily wealth tax (oficios.py) and 5% sales tax (society.py)"}
+  implementation_units: TBD
+  test: TBD
+  validation_evidence: TBD
+- row: AX11
+  status: specified, not implemented (stage 3 (mode network))
+  objective: [O-AUX]
+  requirement: [FR-AUX6]
+  data_source: modeller decision 2026-12-18 (modes have routes; some places are inaccessible to some modes)
+  behaviour_or_protocol: Mode-specific road network (spec 3.4); medic travel, accident location and evacuation on the network of the mode used
+  parameters: {road_classes: "primary, tertiary, track, path, river ford (D)", mode_access: "table in spec 3.4 (D)", rain_closure_mm: "10 for 4-wheel on tertiary (D)", carriers_for_severe: "2 (D)", segment_class_assignment: TBD}
+  implementation_units: TBD
+  test: TBD
+  validation_evidence: TBD
+experiments: []
