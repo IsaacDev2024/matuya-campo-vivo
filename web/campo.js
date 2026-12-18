@@ -26,7 +26,8 @@ import {explore} from './explore.js'
 import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
 import {OrbitControls} from './vendor/OrbitControls.js'
-import {random} from './plantas.js'
+import {inside,random} from './plantas.js'
+import {footing} from './suelo.js'
 import {parcels,hitPlot} from './parcelas.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
@@ -85,7 +86,8 @@ if(cut){
  $('observerLink').textContent='Volver al vivo'
  for(const id of ['timebar','pause','speed'])$(id).style.display='none'
 }
-const grid=territory(scene,boot)
+const floor=footing()
+const grid=territory(scene,boot,floor)
 const detail=scaleDetail(grid)
 const sidewalks=walkingSpace(grid.physics)
 const passers=separation(grid.physics)
@@ -126,6 +128,7 @@ for(const z of boot.plots.slice(zones.length)){
 }
 const fields=parcels(scene,zones,boot,grid)
 const {plots}=fields
+for(const p of plots)floor.plot(p.box,(x,y)=>inside(x,y,p.pts,0))
 const rand=random(43)
 function tree(x,y,s){
  grid.physics.piece('Árbol',x,y,.12*s,.12*s,0,1.3*s,0,true)
@@ -165,7 +168,7 @@ const hm=t=>pad(Math.floor(t/60))+':'+pad(t%60)
 const phase=t=>t<300?'Noche':t<420?'Amanecer':t<720?'Mañana':t<1020?'Tarde':t<1140?'Atardecer':'Noche'
 const palette=['#0c87b3','#cb4162','#663fb4','#e58113','#105848','#b73098','#373e9d','#89391b']
 const tint=id=>palette[(id-1)%palette.length]
-const figures=crowd(scene)
+const figures=crowd(scene,sun)
 const residents=householdModels(scene,figures)
 const agents=new Map()
 const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value}
@@ -240,6 +243,7 @@ function drawTrails(w){
  const paths=w.footpaths||[],key=JSON.stringify(paths)
  if(key===trailKey)return
  trailKey=key
+ floor.trails(paths)
  senderos.count=paths.length
  paths.forEach(([x,y,a,b,n],i)=>{
   const transform=new T.Matrix4().makeRotationZ(Math.atan2(b-y,a-x))
@@ -248,9 +252,9 @@ function drawTrails(w){
  })
  senderos.instanceMatrix.needsUpdate=true
 }
-let invalidate=true
+let invalidate=true,actorsDirty=true
 function show(){
- invalidate=true
+ actorsDirty=invalidate=true
  const w=state
  if(!w)return
  drawTrails(w)
@@ -648,11 +652,14 @@ renderer.setAnimationLoop(now=>{
  const stopped=state.paused||!!cut
  if(!stopped)resolutionControl.frame(now)
  else resolutionControl.reset()
- trucks.frame(dt)
- passers.begin()
- for(const a of agents.values())step(a,now,passers,dt)
- for(const m of residents.models())step(m,now,passers,dt)
- if(!$('foot').hidden)grid.physics.people($('actors').checked?humanRoots():[])
+ if(!stopped||actorsDirty){
+   actorsDirty=false
+   trucks.frame(dt)
+   passers.begin()
+   for(const a of agents.values())step(a,now,passers,dt,floor,stopped)
+   for(const m of residents.models())step(m,now,passers,dt,floor,stopped)
+ }
+ if(!$('foot').hidden&&(!stopped||invalidate))grid.physics.people($('actors').checked?humanRoots():[])
  tourFrame(dt)
  const changed=view.frame(now,dt)
  // Con el reloj parado la cámara, los paneles y la visita siguen respondiendo.
@@ -665,7 +672,7 @@ renderer.setAnimationLoop(now=>{
  const people=$('actors').checked
  const isolated=$('isolate').checked
  clipScenery(isolated)
- ambience.frame(camera,controls.target,now,state?.paused)
+ ambience.frame(camera,controls.target,now,stopped)
  detail(view,camera)
  if(changed){
    for(const o of grid.closeups)o.visible=view.pixels(o.boundingSphere.center)>27
@@ -698,7 +705,7 @@ renderer.setAnimationLoop(now=>{
    a.screenX=pos.x;a.screenY=pos.y
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
- figures.draw(state?.paused?0:now)
+ figures.draw(stopped?0:now)
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0
  contextual(camera,state,humanRoots,plots)

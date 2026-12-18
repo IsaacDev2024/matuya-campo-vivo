@@ -212,19 +212,19 @@ export function character(r,portrait=false){
    for(const leg of legs)leg.visible=close
    miniature.visible=!close
  }
- function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null){
+ function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null,strength=moving?1:0){
    if(baby)return
    const phase=(step??clock*(running?.016:elder?.0055:.009))+n
-   const stride=moving?Math.sin(phase)*(running?.85:elder?.26:.5):0
-   const bounce=moving?Math.abs(Math.sin(phase))*(running?.053:.017):0
+   const stride=strength*Math.sin(phase)*(running?.85:elder?.26:.5)
+   const bounce=strength*Math.abs(Math.sin(phase))*(running?.053:.017)
    body.position.z=riding?.12:seated?-.23:bounce
    body.rotation.x=riding?.23:working?.38:seated?.1:running&&moving?.14:elder?.071:.012
-   body.rotation.z=moving?stride*.15:0
+   body.rotation.z=stride*.15
    head.rotation.z=clock?Math.sin(clock*.0014+n)*.13:0
    for(let i=0;i<2;i++){
      const cane=elder&&id%3!==0&&i===1
      const f=i===0?stride:-stride
-     const lift=moving?Math.max(0,Math.cos(phase)*(i===0?1:-1)):0
+     const lift=strength*Math.max(0,Math.cos(phase)*(i===0?1:-1))
      legs[i].position.z=riding?.51:seated?.16:.39+bounce
      legs[i].rotation.x=riding?-.99+(riding==="Bicicleta"?Math.sin(phase)*(i?1:-1)*.32:0):seated?-1.36:f-lift*(running?.48:.24)
      knees[i].rotation.x=seated?1.38:lift*(running?1.29:.61)

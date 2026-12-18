@@ -3,7 +3,8 @@
 import * as T from 'three'
 import {appearance,character,signature} from './personajes.js'
 import {mount} from './movilidad.js'
-import {advance,ground} from './marchas.js'
+import {advance} from './marchas.js'
+import {texture} from './superficies.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -12,12 +13,14 @@ export function anchor(person){
  return {root,look,signature:signature(person)}
 }
 
-export function step(m,now,space,dt){
+export function step(m,now,space,dt,floor,stopped){
  const pos=m.root.position
  pos.x=m.baseX;pos.y=m.baseY
- m.moving=advance(m,now)
- space?.place(m,dt)
- pos.z=ground(pos.x,pos.y)
+ m.moving=!stopped&&advance(m,now)
+ space.place(m,stopped?0:dt)
+ pos.z=floor.height(pos.x,pos.y)
+ const strength=m.strength||0
+ m.strength=stopped?0:strength+(Number(m.moving)-strength)*(1-Math.exp(-dt/59))
 }
 
 // Un lote por geometría. No se duplica la geometría de los retratos, ni se
@@ -73,14 +76,22 @@ function batches(scene){
  return {add,begin,finish}
 }
 
-export function crowd(scene){
+export function crowd(scene,sun){
  const {add,begin,finish}=batches(scene)
  const globe=new T.SphereGeometry(1,8,5).rotateX(Math.PI/2)
  const coat=new T.CylinderGeometry(.91,1,1,8).rotateX(Math.PI/2)
  const low=new T.IcosahedronGeometry(1)
  const pixel=new T.OctahedronGeometry(1)
  const circle=new T.CircleGeometry(1,12)
- const shade=new T.MeshBasicMaterial({color:0x231e18,transparent:true,opacity:.26,depthWrite:false})
+ const falloff=texture(64,64,ctx=>{
+   const gradient=ctx.createRadialGradient(32,32,0,32,32,32)
+   gradient.addColorStop(0,'#fff')
+   gradient.addColorStop(.34,'#ffffffc0')
+   gradient.addColorStop(1,'#ffffff00')
+   ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64)
+ })
+ const shade=new T.MeshBasicMaterial({color:0x151910,map:falloff,transparent:true,opacity:.49,depthWrite:false})
+ const direction=new T.Vector3()
  const part=new T.Object3D(),matrix=new T.Matrix4(),tint=new T.Color()
  const full=new Set(),candidates=[]
  let base
@@ -93,9 +104,9 @@ export function crowd(scene){
  }
  function silhouette(m){
    const {n,skin,hair,shirt,trim,hat,pants,baby,skirt,elder}=m.look
-   const {moving,seated,size}=m
+   const {strength,seated,size}=m
    const near=size>=14
-   const stride=moving&&!seated?Math.sin(n+(m.phase||0))*(elder?.32:.56):0
+   const stride=seated?0:strength*Math.sin(n+(m.phase||0))*(elder?.32:.56)
    const lift=.03*Math.abs(stride)-(seated?.18:0)
    const ball=near?globe:low
    if(baby){
@@ -148,7 +159,7 @@ export function crowd(scene){
    if(riding)rig.kind=riding
    mount(rig,riding)
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
-     p.effect==='harvest'?'Sembrando':p.action,m.phase||0)
+     p.effect==='harvest'?'Sembrando':p.action,m.phase||0,m.strength)
    rig.root.updateMatrixWorld()
    rig.root.traverseVisible(copyPart)
  }
@@ -162,12 +173,24 @@ export function crowd(scene){
    begin()
    candidates.sort((a,b)=>b.priority-a.priority)
    const limit=Math.min(candidates.length,budget)
+   direction.subVectors(sun.target.position,sun.position)
+   const length=Math.min(1.32,Math.hypot(direction.x,direction.y)/Math.max(1,-direction.z))
+   const angle=Math.atan2(direction.y,direction.x)
+   const dx=.38*length*Math.cos(angle),dy=.38*length*Math.sin(angle)
    let count=0
    for(const m of candidates){
      const root=m.root
      root.updateMatrix()
      base=root.matrix
-     piece(circle,null,0,0,.007,.314,.19,1)
+     piece(circle,null,0,0,.006,.36,.27,1)
+     if(m.size>=11&&sun.intensity>.9){
+       // Proyección suave sobre el suelo, sin volver a generar el mapa
+       // de sombras del pueblo cada vez que un habitante da un paso.
+       const s=root.scale.z,p=root.position
+       matrix.makeRotationZ(angle).scale(part.scale.set(s*(.24+.43*length),s*.22,1))
+       matrix.setPosition(p.x+dx*s,p.y+dy*s,p.z+.005)
+       add(circle,matrix,null,shade)
+     }
      const close=count<limit&&(m.priority>=(m.rig?threshold*.88:threshold)||m.person.riding&&m.size>=24)
      if(close){
        count++

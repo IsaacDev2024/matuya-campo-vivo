@@ -18,7 +18,7 @@ const river=x=>-10.5+1.3*Math.sin(x*.26)+.62*Math.sin(x*.58)
 const v=(...args)=>new T.Vector3(...args)
 const soil=0xb79155, sand=0xe1c389, wood=0x75422a, white=0xffefd2, blue=0x2c5b62
 const roofs=[0xbc5132,0x99412d,0xde693e]
-export function territory(scene,world){
+export function territory(scene,world,floor=null){
  const town=world.town
  const rng=random(329)
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
@@ -50,6 +50,9 @@ export function territory(scene,world){
  function shape(geo,c,x,y,z,w,d,h,rx=0,ry=0,rz=0){
    const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz,'ZXY'))
    m.scale(v(w,d,h)).setPosition(x,y,z)
+   if(floor&&geo===box&&!rx&&!ry&&w>.13&&d>.13&&z+h/2<=.205){
+     floor.tile(x,y,w,d,z+h/2,rz)
+   }
    if(geo===box||geo===pole){
      const e=m.elements
      const extent=i=>(Math.abs(e[i])+Math.abs(e[i+4])+Math.abs(e[i+8]))*.5
@@ -88,6 +91,10 @@ export function territory(scene,world){
      const a=samples[Math.max(0,i-1)],b=samples[Math.min(i+1,samples.length-1)]
      const theta=Math.atan2(b[1]-a[1],b[0]-a[0])
      const dx=Math.sin(theta)*w/2,dy=Math.cos(theta)*w/2
+     if(floor&&i&&!town){
+       const [u,v]=samples[i-1]
+       floor.tile((u+x)/2,(v+y)/2,Math.hypot(x-u,y-v)+.018,w,z,Math.atan2(y-v,x-u))
+     }
      coords.push(x+dx,y-dy,z,x-dx,y+dy,z)
      if(i){const j=2*i;ix.push(j-2,j,j-1,j-1,j,j+1)}
    })
