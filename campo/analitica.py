@@ -91,16 +91,54 @@ def _columna(valores, tipo):
     return pa.array(valores, getattr(pa, tipo)())
 
 
+def indexada(db, tabla):
+    """Si algún índice empieza por dia, SQLite filtra por día sin recorrer la tabla."""
+    for _, name, *_ in db.execute(f"PRAGMA index_list({_q(tabla)})"):
+        cols = db.execute(f"PRAGMA index_info({_q(name)})").fetchall()
+        if cols and cols[0][2] == "dia":
+            return True
+    return False
+
+
+def _primero(db, tabla, dia):
+    """Primer rowid con dia >= `dia`. Las filas se insertan en orden de día: búsqueda binaria por rowid."""
+    lo, hi = db.execute(f"SELECT min(rowid), max(rowid) + 1 FROM {_q(tabla)}").fetchone()
+    if lo is None:
+        return 0
+    while lo < hi:
+        mid = (lo + hi) // 2
+        row = db.execute(
+            f"SELECT rowid, dia FROM {_q(tabla)} WHERE rowid >= ? ORDER BY rowid LIMIT 1", (mid,)
+        ).fetchone()
+        if row is None or row[1] >= dia:
+            hi = mid
+        else:
+            lo = row[0] + 1
+    return lo
+
+
+def filas(db, tabla, cols, desde, hasta):
+    sel = f"SELECT {','.join(map(_q, cols))} FROM {_q(tabla)} WHERE dia BETWEEN ? AND ?"
+    if indexada(db, tabla):
+        return db.execute(sel + " ORDER BY rowid", (desde, hasta)).fetchall()
+    lo, hi = _primero(db, tabla, desde), _primero(db, tabla, hasta + 1)
+    return db.execute(sel + " AND rowid >= ? AND rowid < ? ORDER BY rowid", (desde, hasta, lo, hi)).fetchall()
+
+
+def primer_dia(db, tabla):
+    if indexada(db, tabla):
+        return db.execute(f"SELECT min(dia) FROM {_q(tabla)}").fetchone()[0]
+    row = db.execute(f"SELECT dia FROM {_q(tabla)} ORDER BY rowid LIMIT 1").fetchone()
+    return row and row[0]
+
+
 def escribir(db, folder, tabla, tipos, desde, hasta, nombre):
     """Copia las filas de [desde, hasta] a un archivo Parquet, de forma atómica. Devuelve las filas."""
     import pyarrow as pa
     import pyarrow.parquet as pq
 
     cols = list(tipos)
-    rows = db.execute(
-        f"SELECT {','.join(map(_q, cols))} FROM {_q(tabla)} WHERE dia BETWEEN ? AND ? ORDER BY rowid",
-        (desde, hasta),
-    ).fetchall()
+    rows = filas(db, tabla, cols, desde, hasta)
     valores = list(zip(*rows)) if rows else [()] * len(cols)
     arrays = []
     for i, col in enumerate(cols):
@@ -150,7 +188,7 @@ def exportar(path=None, destino=None, limite=60, log=print):
         for tabla in tablas():
             if tabla not in existentes:
                 continue
-            primero = db.execute(f"SELECT min(dia) FROM {_q(tabla)}").fetchone()[0]
+            primero = primer_dia(db, tabla)
             if primero is None or primero > cerrado:
                 continue
             folder = base / tabla

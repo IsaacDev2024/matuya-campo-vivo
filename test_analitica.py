@@ -97,6 +97,18 @@ class Export(unittest.TestCase):
         con = analitica.conectar(self.out)
         self.assertAlmostEqual(con.execute("SELECT sum(cantidad) FROM decisiones").fetchone()[0], 32 * 3 * 2 + 2.5)
 
+    def test_unindexed_table_uses_rowid_ranges(self):
+        # hitos no tiene índice por día: el intervalo se ubica por rowid y da las mismas filas.
+        from campo import analitica
+
+        h = poblar(self.path, 70)
+        self.assertFalse(analitica.indexada(h.db, "hitos"))
+        self.assertTrue(analitica.indexada(h.db, "decisiones"))
+        for desde, hasta in ((1, 1), (5, 34), (69, 70), (71, 80)):
+            esperado = h.db.execute("SELECT persona,dia FROM hitos WHERE dia BETWEEN ? AND ? ORDER BY rowid", (desde, hasta)).fetchall()
+            self.assertEqual(analitica.filas(h.db, "hitos", ["persona", "dia"], desde, hasta), esperado)
+        self.assertEqual(analitica.primer_dia(h.db, "hitos"), 1)
+
     def test_history_is_not_modified(self):
         from campo import analitica
 
