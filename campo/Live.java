@@ -1159,6 +1159,7 @@ public class Live {
             if(m.id!=0&&current.id==0){
                 // Adultez. Cambian las capacidades dentro del mismo agente.
                 current.id=m.id;current.x=m.x;current.y=m.y;
+                current.district=m.district;
                 current.energy=m.energy;current.hunger=m.hunger;current.connection=m.connection;
                 current.resident=null;
             }

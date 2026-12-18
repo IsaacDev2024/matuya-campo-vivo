@@ -78,6 +78,40 @@ class Course(TestCase):
         events = self.client.get(f"/milestones?uid={old}&tick={k}").json
         self.assertTrue({"cumpleaños", "incorporación"} <= {e[3] for e in events})
 
+    def test_adulthood_keeps_district_through_hiring(self):
+        w = self.w
+        # La identidad ya está registrada como familiar en el motor BESA.
+        expected = {}
+        for district in sorted({h["district"] for h in w["homes"]}):
+            child = next(
+                r
+                for h in w["homes"] if h["district"] == district
+                for r in h["relatives"] if r["role"].startswith("Hij")
+            )
+            child.update(age=17, birthday=w["day"] + 1)
+            expected[child["uid"]] = district
+        w["minute"] = 1439
+        self.obj.advance()
+        midnight = self.obj.state
+        self.assertEqual(
+            {a["uid"]: a["district"] for a in midnight["farmers"] if a["uid"] in expected},
+            expected,
+        )
+        midnight["minute"] = 359
+        self.obj.advance()
+        morning = self.obj.state
+        self.assertEqual(morning["land"]["day"], morning["day"])
+        workers = {a["id"]: a for a in morning["farmers"]}
+        links = {(e["a"], e["b"]) for e in morning["society"]["links"]}
+        for a in workers.values():
+            if a["uid"] in expected:
+                self.assertEqual(a["district"], expected[a["uid"]])
+                for b in workers.values():
+                    if a is not b and b["district"] == a["district"]:
+                        self.assertIn(tuple(sorted((a["id"], b["id"]))), links)
+            if a["employer"]:
+                self.assertEqual(workers[a["employer"]]["district"], a["district"])
+
     def test_archive(self):
         self.w["minute"] = 329
         self.obj.advance()
