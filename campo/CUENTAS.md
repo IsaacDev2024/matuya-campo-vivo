@@ -43,7 +43,9 @@ Para restablecer una contraseña desde la consola: `python -m campo.cuentas clav
 
 ## Detrás de Apache
 
-Con `CAMPO_AUTH=1`, Apache debe enviar todas las rutas a la aplicación, también `campo.html`, y dejar de pedir la clave básica. Si no, se pediría dos veces o se serviría `campo.html` sin control. La aplicación toma la IP real y el dominio de `X-Forwarded-For` y `X-Forwarded-Host`, que Apache añade al reenviar.
+En producción desde el 18 de diciembre de 2026. Los nombres de usuario y las contraseñas no se publican en el repositorio.
+
+Con `CAMPO_AUTH=1`, Apache debe enviar todas las rutas a la aplicación, también `campo.html`, y dejar de pedir la clave básica. Si no, se pediría dos veces o se serviría `campo.html` sin control. La aplicación toma la IP real y el dominio de `X-Forwarded-For` y `X-Forwarded-Host`, que Apache añade al reenviar. Waitress debe conservar esos encabezados (`clear_untrusted_proxy_headers=False`, ya en deploy.py); si los borra, toda petición parece venir de otro origen y el ingreso responde 403. El `.htaccess` del modo con cuentas necesita `Require all granted`, porque el sitio niega la carpeta por omisión.
 
 Para probar sin HTTPS, por ejemplo por un túnel a `localhost`, se puede usar `CAMPO_COOKIE_SECURE=0`.
 

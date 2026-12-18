@@ -36,6 +36,8 @@ Las columnas A, B y C expresan la mediana de minutos hasta la respuesta entre ca
 
 ## Operación
 
+Con [cuentas propias](CUENTAS.md) Apache reenvía todas las rutas a la aplicación, que exige la sesión; la excepción estática de abajo corresponde al modo anterior con clave básica. La sección *Historial completo para análisis* enlaza descargas Parquet de cada tabla (`history/<tabla>.parquet`, con `?desde=&hasta=` opcional), servidas desde la [copia analítica](ALMACENAMIENTO.md#copia-analítica-con-duckdb).
+
 Los archivos web/analisis.html, .js, .css y .json se publican en el mismo origen. En Apache, copiar los cuatro al DocumentRoot y aplicar la excepción exacta de [ops/matuya.htaccess](../ops/matuya.htaccess) antes del proxy general. Conservar Require valid-user. Los cuatro recursos devolvieron HTTP 401 sin credenciales. La imagen de Docker los sirve también como archivos estáticos al reconstruirla. La entrada en el mapa de la versión fuente estará disponible al desplegar esa versión. En la partida existente se usa el enlace directo.
 
 Para volver a generar el informe a partir de los archivos del servidor se usa el siguiente comando desde el directorio del proyecto, con permisos de lectura sobre las réplicas.
