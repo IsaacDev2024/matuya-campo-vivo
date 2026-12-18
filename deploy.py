@@ -493,6 +493,8 @@ def main():
         port=8080,
         threads=4,
         max_request_body_size=8192,
+        # El puerto solo escucha en 127.0.0.1 y lo usa Apache: conservar X-Forwarded-* para ProxyFix.
+        clear_untrusted_proxy_headers=False,
     )
 
     def terminate(*_):

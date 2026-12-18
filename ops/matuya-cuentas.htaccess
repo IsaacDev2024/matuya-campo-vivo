@@ -1,5 +1,7 @@
 # Modo con cuentas propias (CAMPO_AUTH=1): la aplicación decide quién entra.
 # Todo va a la aplicación; nada se sirve desde la carpeta estática.
+# El vhost niega la carpeta por omisión; aquí se abre porque la aplicación exige la sesión.
+Require all granted
 RewriteEngine On
 RewriteRule ^(?:social/?)?$ http://127.0.0.1:8772/ [P,END]
 RewriteRule ^(?:social/)?(?:index|ensayo)\.html$ /campo.html [R=302,L]
