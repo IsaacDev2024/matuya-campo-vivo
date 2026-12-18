@@ -7,7 +7,7 @@ import signal
 import tempfile
 import uuid
 import time
-from campo.metrics import Monitor
+from campo.metrics import monitor_for
 from campo import chronicle
 import threading
 
@@ -569,7 +569,7 @@ def main():
         world.history = History(world.path.with_name("history.sqlite"))
         world.history.save(world.state, "inicio", world.state)
     clock = threading.Thread(target=world.run, daemon=True)
-    monitor = Monitor(world)
+    monitor = monitor_for(world)
     cuentas = None
     if os.getenv("CAMPO_AUTH") == "1":
         from campo.cuentas import Cuentas
@@ -600,7 +600,8 @@ def main():
     try:
         world.save()
         clock.start()
-        monitor.start()
+        if monitor is not None:
+            monitor.start()
         threading.Thread(target=supervise, daemon=True).start()
         server.run()
     finally:

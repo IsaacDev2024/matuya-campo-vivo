@@ -40,7 +40,11 @@ async () => {
 
 
 def verify(browser, data, touch):
-    page, errors = prepare(browser, data, "", touch=touch)
+    probe = """
+    clearTimeout(timer)
+    window.pauseTest = value=>{ state.paused=value;invalidate=true }
+    """
+    page, errors = prepare(browser, data, probe, touch=touch)
     page.wait_for_selector("#people .agent", state="attached")
     assert page.locator("#cameraMode option").count() == 3
     page.select_option("#cameraMode", "walk")
@@ -52,6 +56,15 @@ def verify(browser, data, touch):
             page.set_viewport_size({"width": width, "height": height})
             problems = page.evaluate(CHECK)
             assert not problems, (touch, pad, width, height, problems)
+    # El panel de rendimiento no depende de que el servidor tenga monitor.
+    page.set_viewport_size({"width": 375 if touch else 1440, "height": 752})
+    page.evaluate("pauseTest(false)")
+    page.click("#resourceButton")
+    page.wait_for_function("document.getElementById('visorFPS').textContent.includes('FPS')")
+    assert page.eval_on_selector("#resources", "e=>e.scrollWidth<=e.clientWidth")
+    page.evaluate("pauseTest(true)")
+    page.wait_for_function("document.getElementById('visorFPS').textContent==='En reposo'")
+    page.click("#resources button")
     page.emulate_media(forced_colors="active")
     if page.evaluate("matchMedia('(forced-colors:active)').matches"):
         assert page.eval_on_selector("#cameraMode", "e=>getComputedStyle(e).appearance!=='none'")

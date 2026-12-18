@@ -34,3 +34,55 @@ export function resolution(apply){
  }
  return {resize,frame,reset}
 }
+
+// Intervalos entre dibujos reales del visor. Incluye los cuadros lentos que
+// la resolución adaptativa descarta y funciona sin otro bucle de animación.
+export function cadence(){
+ let start=null,last,count,max
+ function reset(){start=null}
+ function frame(now){
+   if(start===null||now<=last){
+     start=last=now
+     count=max=0
+     return
+   }
+   max=Math.max(max,now-last)
+   last=now
+   count++
+   const elapsed=now-start
+   if(elapsed<2000)return
+   const result={fps:Math.round(count*1000/elapsed),max:Math.round(max)}
+   start=now
+   count=max=0
+   return result
+ }
+ return {reset,frame}
+}
+
+export function viewerMeter(panel,canvas){
+ const timing=cadence()
+ const rate=panel.querySelector('#visorFPS'),info=panel.querySelector('#visorFrames')
+ let active=false,paused=null
+ function update(){
+   active=!document.hidden&&'popover' in panel&&panel.matches(':popover-open')
+   timing.reset()
+   paused=null
+ }
+ panel.addEventListener('toggle',update)
+ document.addEventListener('visibilitychange',update)
+ update()
+ return stopped=>{
+   if(!active)return
+   if(stopped!==paused){
+     paused=stopped
+     rate.textContent=paused?'En reposo':'Midiendo…'
+     info.textContent=paused?'Se redibuja al mover la cámara.':'Cuadros dibujados en los últimos 2 s'
+     timing.reset()
+   }
+   if(paused)return
+   const sample=timing.frame(performance.now())
+   if(!sample)return
+   rate.textContent=sample.fps+' FPS'
+   info.textContent=canvas.width+' × '+canvas.height+' px · Intervalo máximo '+sample.max+' ms'
+ }
+}

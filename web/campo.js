@@ -23,7 +23,7 @@ import {households} from './families.js'
 import {territory} from './territory.js'
 import {environment} from './ambiente.js'
 import {scaleDetail} from './escala.js'
-import {resolution} from './resolucion.js'
+import {resolution,viewerMeter} from './resolucion.js'
 import {explore} from './explore.js'
 import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
@@ -35,6 +35,7 @@ const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
 const drawWorks=publicWorks(scene)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+const meter=viewerMeter($('resources'),canvas)
 const resolutionControl=resolution(ratio=>renderer.setPixelRatio(ratio))
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -713,7 +714,7 @@ renderer.setAnimationLoop(now=>{
  // Con el reloj parado la cámara, los paneles y la visita siguen respondiendo.
  // No repetir el mismo dibujo si está en pausa o en un corte del archivo.
  if(invalidate||changed||!stopped){rest=now;invalidate=false}
- if(stopped&&now-rest>220)return
+ if(stopped&&now-rest>220){meter(true);return}
  const visible=q=>Math.abs(q.x)<1.1&&Math.abs(q.y)<1.15&&Math.abs(q.z)<1&&view.centered(q)
  const vegetation=$('crops').checked
  const people=$('actors').checked
@@ -778,4 +779,5 @@ renderer.setAnimationLoop(now=>{
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0
  contextual(camera,state,humanRoots,plots)
  renderer.render(scene,camera)
+ meter(stopped)
 })
