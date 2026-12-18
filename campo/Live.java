@@ -254,7 +254,7 @@ public class Live {
         Map<String,Ebdi.Agenda> agendas;
         long choiceSeed; double variability, emotionWeight;
         boolean limited,personal,routing,avoidance;
-        double[][] walls,vehicles;
+        double[][] walls,vehicles,incoming;
         Plot[] plots;
         long tick;
         int price,fencePrice;

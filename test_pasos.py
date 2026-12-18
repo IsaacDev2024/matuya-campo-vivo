@@ -94,3 +94,75 @@ class Steps(unittest.TestCase):
             self.assertEqual(len(set((p["mapX"], p["mapY"]) for p in persons)), 4)
             movement.update(p["gait"] for p in persons)
         self.assertTrue({"Corriendo", "Paseando"} <= movement)
+
+    def resident(self, tick, *, vehicles=(), incoming=(), walls=None, age=68,
+                 enabled=True, x=0, y=0, more=(), **fields):
+        person = dict(uid="R9", age=age, homeX=3, homeY=5, energy=80,
+                      connection=55, mapX=x, mapY=y)
+        person.update(fields)
+        return self.engine.exchange(dict(
+            farmers=[], residents=[person, *more], plots=[dict(crop="empty")],
+            tick=tick, minute=560 + tick, routing=True, avoidance=enabled,
+            vehicles=vehicles, incoming=incoming,
+            **(dict(walls=walls or []) if tick == 1 else {}),
+        ))["residents"]
+
+    def test_yield_uses_one_step_and_one_movement_charge(self):
+        # El primer minuto no coincide con el turno ordinario de R9.
+        for t in [1, 2]:
+            r, = self.resident(t, vehicles=[[0, 0, 0, 0]])
+            self.assertEqual((r["passage"], r["yieldTo"]), ("cede", "Vehículo"))
+            self.assertEqual(r["gait"], "Paseando")
+            self.assertEqual(math.hypot(r["mapX"], r["mapY"]), .5)
+            self.assertAlmostEqual(r["energy"], 80 - .055 - .012)
+
+    def test_anticipate_truck_and_step_out_laterally(self):
+        truck = [[0, 0, 1, .48]]
+        r, = self.resident(1, incoming=truck)
+        self.assertEqual((r["mapX"], abs(r["mapY"])), (0, .5))
+        r, = self.resident(2, x=r["mapX"], y=r["mapY"], vehicles=truck, incoming=truck)
+        self.assertEqual((r["mapX"], abs(r["mapY"])), (0, 1))
+        self.assertEqual(r["passage"], "cede")
+        self.assertAlmostEqual(r["energy"], 80 - .055 - .012)
+
+    def test_no_exit_does_not_cut_a_corner_or_jump_a_wall(self):
+        walls = [[x, y, 0, 0] for x, y in [(.5, 0), (-.5, 0), (0, .5), (0, -.5)]]
+        r, = self.resident(1, vehicles=[[0, 0, 0, 0]], walls=walls)
+        self.assertEqual((r["mapX"], r["mapY"]), (0, 0))
+        self.assertEqual((r["gait"], r["passage"]), ("En pausa", "espera"))
+        self.assertAlmostEqual(r["energy"], 80 - .055)
+
+    def test_reserve_occupied_neighbors_before_stepping_aside(self):
+        other = dict(uid="R10", age=70, mapX=-.5, mapY=0, energy=85, connection=60)
+        r, b = self.resident(1, vehicles=[[0, 0, 0, 0]], more=[other])
+        self.assertNotEqual((r["mapX"], r["mapY"]), (-.5, 0))
+        self.assertNotEqual((r["mapX"], r["mapY"]), (b["mapX"], b["mapY"]))
+
+    def test_new_entrance_does_not_pay_for_a_previous_position(self):
+        r, = self.resident(1, x=None, y=None, incoming=[[2.5, 4, 0, 0]])
+        self.assertNotIn("passage", r)
+        self.assertEqual(r["gait"], "En pausa")
+        self.assertAlmostEqual(r["energy"], 80 - .055)
+        self.assertNotEqual((r["mapX"], r["mapY"]), (2.5, 4))
+
+    def test_no_invented_steps_for_infant_or_disabled_routing(self):
+        r, = self.resident(1, age=1, incoming=[[0, 0, 1, .48]])
+        self.assertEqual((r["mapX"], r["mapY"], r["gait"]), (0, 0, "En pausa"))
+        r, = self.resident(2, enabled=False, vehicles=[[0, 0, 0, 0]])
+        self.assertIsNone(r.get("mapX"))
+        self.assertIsNone(r.get("mapY"))
+
+    def test_school_bus_reserves_both_edges_even_off_grid(self):
+        # A 15,607… la caja alcanza la columna 17. Los incrementos
+        # fraccionarios pueden detenerse antes del extremo derecho.
+        bus = [[17 - 39 / 28, 6.5, 1.4, .5]]
+        r, = self.resident(1, x=17, y=7, vehicles=bus)
+        self.assertEqual((r["passage"], r["yieldTo"]), ("cede", "Vehículo"))
+        self.assertNotEqual((r["mapX"], r["mapY"]), (17, 7))
+        self.assertGreater(max(abs(r["mapX"] - bus[0][0]) - 1.4,
+                               abs(r["mapY"] - 6.5) - .5), 0)
+
+    def test_yield_preserves_rest_recovery(self):
+        r, = self.resident(1, energy=.001, vehicles=[[0, 0, 0, 0]])
+        self.assertAlmostEqual(r["energy"], .001 + .16 - .012)
+        self.assertEqual(r["passage"], "cede")

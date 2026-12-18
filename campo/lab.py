@@ -277,6 +277,8 @@ def bridge(w, data, engine):
         routing=flags["roads"],
         avoidance=flags["avoidance"] and flags["roads"],
     )
+    if data["avoidance"] and data.get("residents") and transito.active(w):
+        data["incoming"] = transito.obstacles(w, upcoming=True)
     if flags.get("auxilio"):
         transito.auxilio.bridge(w, data, {a["uid"]: a for a in w["farmers"]})
     if not data["routing"]:

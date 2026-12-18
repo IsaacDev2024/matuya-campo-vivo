@@ -1,3 +1,4 @@
+from copy import deepcopy
 from unittest import TestCase
 from campo import movilidad as m, transito as t
 
@@ -92,6 +93,28 @@ class Transit(TestCase):
         self.w["society"]["state"]["enabled"] = False
         self.send("Bus")
         self.assertFalse(self.s["cars"])
+
+    def test_anticipation_is_read_only_and_respects_lights(self):
+        self.send("Bus")
+        self.s["cars"][0]["x"] = -10
+        for tick in [481, 483]:
+            self.w["tick"] = tick - 1
+            prior = deepcopy(self.w)
+            future = t.obstacles(self.w, upcoming=True)
+            self.assertEqual(prior, self.w)
+            self.w["tick"] = tick
+            t.advance(self.w, self.by, self.b, self.s)
+            self.assertEqual(future, t.obstacles(self.w))
+
+    def test_school_pickup_space_before_passengers_board(self):
+        self.w["minute"] = 720
+        self.b["offers"] = ["R9"]
+        self.assertFalse(t.obstacles(self.w))
+        footprint = t.obstacles(self.w, upcoming=True)
+        self.assertEqual(footprint[0], [m.EAST, m.LANE, 1.4, .5])
+        self.assertEqual(len(footprint), 3)
+        self.assertLess(footprint[-1][0], footprint[0][0])
+        self.assertNotIn("bus", self.w)
 
     def test_red_light(self):
         self.send("Bus")

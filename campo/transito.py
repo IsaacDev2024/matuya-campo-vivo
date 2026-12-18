@@ -1,7 +1,7 @@
 """Servicios de pasajeros, estacionamiento y respuesta vial sobre el mundo persistente."""
 
 from math import hypot, sin
-from . import movilidad, auxilio
+from . import movilidad, auxilio, transporte
 from .evidence import stream
 from .territorio import service
 
@@ -53,24 +53,42 @@ def route(w):
     return ()
 
 
-def obstacles(w):
+def obstacles(w, *, upcoming=False):
+    """Huellas actuales o próximas, sin avanzar el transporte."""
     if not active(w):
         return []
     rows = []
-    for v in w.get("shop", {}).get("fleet", []):
+    for i, v in enumerate(w.get("shop", {}).get("fleet", [])):
+        if upcoming:
+            v = transporte.pose({**w, "minute": w["minute"] + 1}, i)
         if v["status"] != "En bodega":
-            rows.append(
-                [
-                    v["x"],
-                    v["y"],
-                    0.48 if abs(sin(v["angle"])) > 0.5 else 1,
-                    1 if abs(sin(v["angle"])) > 0.5 else 0.48,
-                ]
-            )
-    if w.get("bus"):
-        rows.append([w["bus"]["x"], LANE, 1.4, 0.5])
-    for c in w.get("traffic", {}).get("cars", []):
-        rows.append([c["x"], LANE, 1.38 if c["kind"] == "Bus" else 0.52, 0.42])
+            vertical = abs(sin(v["angle"])) > 0.5
+            rows.append([v["x"], v["y"], 0.48 if vertical else 1, 1 if vertical else 0.48])
+    bus = w.get("bus")
+    if not upcoming and bus:
+        rows.append([bus["x"], LANE, 1.4, 0.5])
+    if upcoming:
+        # Los alumnos salen juntos. Reservar la zona de embarque antes de
+        # asignar las posiciones exteriores y anticipar los dos pasos que
+        # requiere salir del centro del carril hasta el andén.
+        t = w["minute"]
+        if not bus and t in (390, 720):
+            m = w["lab"].get("socialBook", {}).get("mobility", {})
+            if m.get("offers"):
+                bus = {"start": t + 1, "back": t == 720}
+        if bus:
+            start = max(bus["start"], t)
+            for minute in range(t + 1, min(start + 2, bus["start"] + 28) + 1):
+                x, y = movilidad.position(bus, minute)
+                rows.append([x, y, 1.4, 0.5])
+    s = w.get("traffic", {})
+    for c in s.get("cars", []):
+        x = c["x"]
+        if upcoming:
+            if c.get("arrived"):
+                continue
+            x += planned_step(c, s, w["tick"] + 1, w["weather"]["rain"] > 10) or 0
+        rows.append([x, LANE, 1.38 if c["kind"] == "Bus" else 0.52, 0.42])
     return rows
 
 
@@ -224,6 +242,34 @@ def dispatch(w, b, s, by, offers):
         )
 
 
+def planned_step(c, s, tick, rain):
+    """El peatón y el vehículo consultan las mismas reglas de circulación."""
+    taxi = c["kind"] == "Mototaxi"
+    speed = (1.55 if taxi else 1.2) * (0.7 if rain else 1)
+    delta = c["end"] - c["x"]
+    step = min(speed, abs(delta)) * (1 if delta > 0 else -1)
+    nx = c["x"] + step
+    # Cruces semaforizados y separación longitudinal por sentido.
+    red = (
+        any(min(c["x"], nx) < k <= max(c["x"], nx) for k in (-9.5, 0, 9.5))
+        and tick % 8 < 3
+    )
+    slow = any(
+        other != c
+        and (other["end"] - other["start"]) * delta > 0
+        and (other["x"] - c["x"]) * delta > 0
+        and abs(other["x"] - nx) < 2.5
+        for other in s["cars"]
+    )
+    if (
+        red
+        or slow
+        or any(abs(r["y"] - LANE) < 1 and abs(r["x"] - nx) < 2 for r in s["alerts"])
+    ):
+        return None
+    return step
+
+
 def advance(w, by, b, s):
     rain = w["weather"]["rain"] > 10
     for c in s["cars"][:]:
@@ -231,31 +277,12 @@ def advance(w, by, b, s):
             s["cars"].remove(c)
             continue
         taxi = c["kind"] == "Mototaxi"
-        speed = (1.55 if taxi else 1.2) * (0.7 if rain else 1)
-        delta = c["end"] - c["x"]
-        step = min(speed, abs(delta)) * (1 if delta > 0 else -1)
-        nx = c["x"] + step
-        # Cruces semaforizados y separación longitudinal por sentido.
-        red = (
-            any(min(c["x"], nx) < k <= max(c["x"], nx) for k in (-9.5, 0, 9.5))
-            and w["tick"] % 8 < 3
-        )
-        slow = any(
-            other != c
-            and (other["end"] - other["start"]) * delta > 0
-            and (other["x"] - c["x"]) * delta > 0
-            and abs(other["x"] - nx) < 2.5
-            for other in s["cars"]
-        )
-        if (
-            red
-            or slow
-            or any(abs(r["y"] - LANE) < 1 and abs(r["x"] - nx) < 2 for r in s["alerts"])
-        ):
+        step = planned_step(c, s, w["tick"], rain)
+        if step is None:
             c["wait"] += 1
             s["wait"] += 1
         else:
-            c["x"] = nx
+            c["x"] += step
             if taxi:
                 v = b["fleet"][c["driver"]]
                 v["fuel"] = max(0, v["fuel"] - 0.02 * abs(step))
