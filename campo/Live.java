@@ -261,6 +261,7 @@ public class Live {
         boolean registryOnly;
         Dialogue[] dialogues;
         String[] medics,postStaff;
+        Civic[] civic;
     }
     static final BlockingQueue<Mind> replies = new LinkedBlockingQueue<>();
 
@@ -951,6 +952,81 @@ public class Live {
         for(Call c:list){c.done=done;ring(c.receiver,c);}
         if(!done.await(3,TimeUnit.SECONDS))throw new IllegalStateException("Llamadas sin respuesta del protocolo");
     }
+    /** Decisiones cívicas (AX8, AX7, AX10): postularse, votar, repartir y pagar el predial. */
+    static class Option { String uid; double tie,retro; boolean same; int[] agenda; }
+    static class Civic extends DataBESA {
+        String key,uid,kind,vote;
+        long seed;
+        double social,duty,civic,trust,cash,reserve,due,works,pay;
+        double[] salience,own,told,report,petitions,estimate,floor,shares;
+        int[] agenda;
+        Option[] options;
+        boolean run;
+        transient CountDownLatch done;
+    }
+    public static class Deliberate extends GuardBESA {
+        static final double RUN=.75, BALLOT=.55;
+        static double jitter(Civic c,double span){
+            return new SplittableRandom(c.seed^((long)c.uid.hashCode()<<13)^c.key.hashCode()).nextDouble(-span,span);
+        }
+        static int[] top2(double[] s){
+            int a=0;for(int i=1;i<s.length;i++)if(s[i]>s[a])a=i;
+            int b=a==0?1:0;for(int i=0;i<s.length;i++)if(i!=a&&s[i]>s[b])b=i;
+            return new int[]{a,b};
+        }
+        public void funcExecGuard(EventBESA event){
+            Civic c=(Civic)event.getData();
+            Mind m=(Mind)getAgent().getState();
+            if(!m.uid.equals(c.uid))throw new IllegalStateException("Decisión cívica fuera de destino");
+            switch(c.kind){
+                case "candidacy" -> {
+                    double top=0;for(double x:c.salience)top=Math.max(top,x);
+                    c.run=.5*c.social+.5*c.duty+.3*top+jitter(c,.1)>RUN;
+                    c.agenda=top2(c.salience);
+                }
+                case "vote" -> {
+                    if(c.civic+.4*c.trust<=BALLOT){c.vote=null;break;}
+                    double best=-1e9;
+                    for(Option o:c.options){
+                        double match=(c.salience[o.agenda[0]]+c.salience[o.agenda[1]])/2;
+                        double u=.4*match+.25*o.tie+.15*(o.same?1:0)+.2*o.retro
+                            +new SplittableRandom(c.seed^o.uid.hashCode()^c.uid.hashCode()).nextDouble(0,.05);
+                        if(u>best){best=u;c.vote=o.uid;}
+                    }
+                }
+                case "allocate" -> {
+                    int n=c.own.length;
+                    double[] score=new double[n];double sum=0,fl=0;
+                    for(int i=0;i<n;i++){
+                        double agenda=(i==c.agenda[0]||i==c.agenda[1])?1:0;
+                        double seen=.4*c.own[i]+.3*c.told[i]+.3*c.report[i];
+                        score[i]=(.35*agenda+.25*c.petitions[i]+.4*seen+.02)*(.5+c.estimate[i]);
+                        sum+=score[i];fl+=c.floor[i];
+                    }
+                    c.shares=new double[n];
+                    double rest=Math.max(0,1-fl);
+                    for(int i=0;i<n;i++)c.shares[i]=c.floor[i]+rest*score[i]/sum;
+                }
+                case "tax" -> {
+                    double capacity=Math.max(0,c.cash-c.reserve);
+                    double will=.5*c.civic+.3*c.trust+.2*c.works;
+                    c.pay=capacity>=c.due && will>=.4 ? c.due : will>=.25 ? Math.min(capacity,c.due*will) : 0;
+                }
+                default -> throw new IllegalArgumentException("Decisión cívica desconocida "+c.kind);
+            }
+            c.done.countDown();
+        }
+    }
+    static void civicBatch(Civic[] tasks)throws Exception{
+        CountDownLatch done=new CountDownLatch(tasks.length);
+        for(Civic t:tasks){
+            if(!agents.containsKey(t.uid))throw new IllegalArgumentException("Persona inexistente "+t.uid);
+            t.done=done;
+            agents.get(t.uid).sendEvent(new EventBESA(Deliberate.class.getName(),t));
+        }
+        if(!done.await(10,TimeUnit.SECONDS))throw new IllegalStateException("Decisión cívica incompleta");
+        System.out.println("LIVE "+output.toJson(tasks));
+    }
     /** Intercambio acotado. Solo el emisor evalúa su presupuesto y el receptor su reserva. */
     static class Dialogue extends DataBESA {
         String key,source,target,kind,status,reason;
@@ -1041,6 +1117,7 @@ public class Live {
                 s.bindGuard("Vida",Contact.class);
                 s.bindGuard("Vida",Converse.class);
                 s.bindGuard("Vida",Ring.class);
+                s.bindGuard("Vida",Deliberate.class);
                 human=new Human(m,s);
                 synchronized(human){human.start();}
                 agents.put(m.uid,human);
@@ -1074,6 +1151,7 @@ public class Live {
     }
     static void step(World w) throws Exception {
         if(w.dialogues!=null){dialogueBatch(w.dialogues);return;}
+        if(w.civic!=null){civicBatch(w.civic);return;}
         if(w.changes!=null){
             if(previous==null || w.plotBase!=sequence || w.plotSequence!=sequence+1){
                 System.out.println("LIVE {\"resync\":true}");

@@ -44,3 +44,42 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
 - **Filas:** AX5, AX9.
 - **Opciones:** incluirlos en la etapa 2 junto con las señales de lugar (AX6), o recortarlos del alcance.
 - **Decisión:** Reputación, relato (C4) y memoria de lugar (C5) entran en la etapa 2, porque las señales de lugar se construyen con relatos y reportes. Las llamadas de menores y mayores quedan para después. D, 18 de diciembre de 2026.
+
+## CR-6 (abierta en fase 4, dueña: fase 3) · Aprobación de peticiones sin asamblea
+- **Evidencia:** la especificación (8.2) pide que la junta convoque y vote con quórum. En la etapa 2a una petición queda aprobada al reunir 5 hogares firmantes.
+- **Filas:** AX6.
+- **Opciones:** (a) etapa 2b: asamblea con los adultos de los hogares firmantes, que deciden asistir y votar en BESA, con el quórum de 12 de la junta del agua; (b) mantener las firmas como aprobación.
+- **Decisión:** TBD (propuesta: a).
+
+## CR-7 (abierta en fase 4, dueña: fase 3) · Capacidades de la partida de salud
+- **Evidencia:** la sección 8.4 lista horas de personal, citas y capacitación en primeros auxilios.
+- **Filas:** AX7.
+- **Implementación:** con más de 20 UM en la partida de salud, se pagan hasta 3 citas adicionales diarias a 1 UM cada una (D). La nómina del personal médico se paga de la partida de salud. La capacitación queda para la etapa 2b.
+- **Decisión:** TBD.
+
+## CR-8 (abierta en fase 4, dueña: fase 3) · Reglas de decisión cívica
+- **Evidencia:** la especificación fija pesos del voto y de la información del alcalde, pero no el umbral de candidatura, el mapeo del aprendizaje ni la regla del predial.
+- **Filas:** AX7, AX8, AX10.
+- **Valores implementados (D):**
+  - candidatura: `0,5·sociabilidad + 0,5·deber + 0,3·saliencia máxima ± 0,1 > 0,75`;
+  - reparto del alcalde: `(0,35·agenda + 0,25·petición + 0,4·(0,4 propia + 0,3 contada + 0,3 informe) + 0,02) × (0,5 + estimación)`, con un piso de nómina igual a las obligaciones pendientes, hasta 50 %;
+  - resultado del aprendizaje: `0,5 + 5·Δindicador`, acotado a [0, 1];
+  - predial: paga todo si le alcanza y su disposición (`0,5·civismo + 0,3·confianza + 0,2·obras`) es al menos 0,4; paga una parte proporcional a su disposición si esta es al menos 0,25; si no, no paga. La reserva es de 3 UM por persona del hogar;
+  - "vio obras" se aproxima con las obras terminadas del pueblo (`reparaciones/10`), no con lo que la persona vio;
+  - votan los adultos del registro laboral. Los adultos mayores que no trabajan aún no votan.
+- **Decisión:** TBD.
+
+## CR-9 (abierta en fase 4, dueña: fase 3) · Impuestos que se conservan
+- **Evidencia:** la sección 11.4 reemplaza el impuesto diario al patrimonio y el 5 % sobre ventas, que quedan retirados con la bandera `gobierno`. No dice nada del 10 % sobre utilidades de las empresas ni de los pasajes del transporte público.
+- **Filas:** AX10.
+- **Implementación:** se conservan los dos. La partida de suelo no tiene programa que la gaste todavía: su saldo vuelve al reparto siguiente.
+- **Decisión:** TBD.
+
+## CR-10 (abierta en fase 4, dueña: fase 3) · Recaudo de los impuestos nuevos
+- **Evidencia:** prueba de 8 días, población 50, semilla por defecto, con ciclos de 3 días solo para la prueba.
+  - Sin la bandera `gobierno`, el presupuesto pasa de 600 a 0 UM. Recauda unos 144 UM: 122 del 5 % sobre ventas y unos 2,7 UM diarios del impuesto al patrimonio.
+  - Con `gobierno`, pasa de 600 a 34,6 UM. Recauda 47,6 UM: 46,6 de predial y 1,0 de industria y comercio. 60 hogares quedan con deuda.
+  - El agotamiento del presupuesto existía antes del cambio. Los impuestos nuevos, con las tarifas D, recaudan cerca de un tercio de lo anterior. Se registra como señal, no se ajusta.
+- **Filas:** AX10.
+- **Opciones:** (a) mantener las tarifas D y observar la respuesta del gobierno; (b) revisar la base de industria y comercio, que hoy solo incluye tiendas y empresas, no venues ni comercio de pueblo.py; (c) añadir transferencias nacionales (decisión 6 de la sección 12, aún abierta).
+- **Decisión:** TBD.

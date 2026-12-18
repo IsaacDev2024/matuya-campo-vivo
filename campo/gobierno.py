@@ -1,0 +1,633 @@
+"""Gobierno local elegido: impuestos, partidas, señales de lugar, peticiones y aprendizaje.
+
+Especificación: docs/03_especificacion_auxilio.md, secciones 8 y 11.4. Filas AX6, AX7, AX8 y AX10.
+Las decisiones (postularse, votar, repartir, pagar el predial) las toma cada persona en la
+guarda Civic de Live.java. Aquí solo hay registros, reglas institucionales y transporte de
+información. Nadie recibe la verdad del mundo: el registro institucional se arma con reportes.
+"""
+
+from math import hypot
+from .evidence import stream, event
+
+ITEMS = ("salud", "vías", "cuidado", "alimentación", "suelo", "obras", "nómina")
+CYCLE = 28  # días entre repartos (sección 8.3)
+TERM_DAYS = 365  # período del alcalde (M)
+MIN_AGE = 18  # candidatura (D)
+N_PETITION = 5  # hogares distintos (D)
+WINDOW = 365  # ventana de señales y peticiones (D)
+ICA = 0.005  # 5 por mil de ingresos brutos (D)
+PREDIAL = 0.008  # 8 por mil del avalúo, anual (D)
+ARREARS = 0.01  # interés de mora mensual (D)
+SLOT_COST = 1.0  # UM por cita adicional diaria pagada con la partida de salud (D)
+STORY_TIE = 0.3  # vínculo mínimo para contar lo ocurrido (C4, D)
+ARCHIVE_CYCLES = 6  # w_archive decae a cero en seis ciclos (D)
+ROADS = {"Vía norte": 14.5, "Vía sur": -14.5}
+CONTRACT_ITEM = {
+    "Medicina": "salud",
+    "Enfermería": "salud",
+    "Auxiliar de cuidado": "salud",
+    "Obras viales": "vías",
+    "Construcción": "obras",
+    "Carpintería": "obras",
+    "Electricidad": "obras",
+    "Mecánica": "obras",
+}
+
+
+def enabled(w):
+    return "lab" in w and w["lab"]["flags"].get("gobierno", False)
+
+
+def state(w):
+    return w.setdefault(
+        "gobierno",
+        dict(
+            mayor=None,
+            agenda=[],
+            termStart=None,
+            nextElection=None,
+            nextCycle=None,
+            cycles=0,
+            mayors=[],
+            items={k: 0.0 for k in ITEMS},
+            allocated={k: 0.0 for k in ITEMS},
+            spent={k: 0.0 for k in ITEMS},
+            archive=[],
+            registry=dict(roads={}, post=dict(calls=0, attended=0, late=0)),
+            heard={},
+            lived={},
+            grievances={},
+            petitions=[],
+            gross={},
+            debts={},
+            collected=dict(ica=0.0, predial=0.0, arrears=0.0),
+            slots=0,
+        ),
+    )
+
+
+# ---- Partidas (AX7). Los programas existentes gastan solo de su partida. ----
+
+
+def can(w, item, amount):
+    if not enabled(w):
+        return True
+    return state(w)["items"][item] + 1e-9 >= amount
+
+
+def available(w, item, budget):
+    return min(budget, state(w)["items"][item]) if enabled(w) else budget
+
+
+def charge(w, item, amount):
+    if enabled(w) and amount:
+        g = state(w)
+        g["items"][item] = round(g["items"][item] - amount, 6)
+        g["spent"][item] = round(g["spent"][item] + amount, 6)
+
+
+def contract_item(name):
+    return CONTRACT_ITEM.get(name, "nómina")
+
+
+def task_item(task):
+    return "vías" if str(task.get("name", "")).startswith("Vía") else "obras"
+
+
+def slots(w):
+    """Citas adicionales del día pagadas por la partida de salud (capacidad 8.4)."""
+    if not enabled(w):
+        return 0
+    g = state(w)
+    n = int(g["items"]["salud"] // SLOT_COST) if g["items"]["salud"] > 20 else 0
+    n = min(n, 3)
+    charge(w, "salud", n * SLOT_COST)
+    w["society"]["state"]["budget"] -= n * SLOT_COST
+    g["slots"] += n
+    return n
+
+
+# ---- Impuestos (AX10) ----
+
+
+def gross(w, key, amount):
+    """Ingresos brutos de una entidad para el impuesto de industria y comercio."""
+    if enabled(w) and amount > 0:
+        g = state(w)["gross"]
+        g[key] = round(g.get(key, 0) + amount, 4)
+
+
+def collect_ica(w):
+    g = state(w)
+    gov = w["society"]["state"]
+    book = w["lab"].get("socialBook", {}).get("enterprise", {}).get("firms", {})
+    firms = {f"E{f['id']}": f for f in book.values()}
+    people = {f"S{a['id']}": a for a in w["farmers"]}
+    total = 0.0
+    for key, base in sorted(g["gross"].items()):
+        due = round(base * ICA, 2)
+        if not due:
+            continue
+        payer = firms.get(key) or people.get(key)
+        if payer is None:
+            continue
+        paid = round(min(due, max(0.0, payer["cash"])), 2)
+        payer["cash"] -= paid
+        total += paid
+        if paid < due:
+            g["debts"][key] = round(g["debts"].get(key, 0) + due - paid, 2)
+    g["gross"] = {}
+    gov["budget"] += total
+    g["collected"]["ica"] = round(g["collected"]["ica"] + total, 2)
+    event(w, "hacienda", f"Industria y comercio · {total:.2f} UM")
+
+
+def appraisal(w, h):
+    from .vivienda import price
+
+    people = {a["id"]: a for a in w["farmers"]}
+    members = {people[i]["uid"] for i in h["members"] if i in people}
+    land = sum(
+        w.get("land", {}).get("price", 0)
+        + int(z.get("fenced", False)) * w.get("land", {}).get("fencePrice", 0)
+        for z in w["plots"]
+        if z.get("owner") in h["members"]
+    )
+    house = price(h) / 100 if h.get("deed", {}).get("owner") in members else 0
+    return land + house
+
+
+def head(w, h):
+    people = {a["id"]: a for a in w["farmers"]}
+    adults = [people[i] for i in h["members"] if i in people and not people[i].get("absent")]
+    return max(adults, key=lambda a: (a["cash"], a["uid"]), default=None)
+
+
+def predial_tasks(w):
+    g = state(w)
+    tasks = []
+    for h in w["homes"]:
+        a = head(w, h)
+        if a is None:
+            continue
+        key = f"H{h['id']}"
+        due = round(appraisal(w, h) * PREDIAL + g["debts"].get(key, 0), 2)
+        if due <= 0:
+            continue
+        mind = person(w, a["uid"])
+        tasks.append(
+            dict(
+                key=key,
+                uid=a["uid"],
+                kind="tax",
+                due=due,
+                cash=round(a["cash"], 2),
+                reserve=round(min(a["cash"], 3.0 * (len(h["members"]) + len(h["relatives"]))), 2),
+                civic=mind.get("civic", 0.5),
+                trust=trust(w, a["uid"]),
+                works=works(w, a),
+            )
+        )
+    return tasks
+
+
+def apply_tax(w, task, result):
+    g = state(w)
+    a = next(f for f in w["farmers"] if f["uid"] == task["uid"])
+    pay = round(max(0.0, min(result.get("pay", 0), task["due"], a["cash"])), 2)
+    a["cash"] -= pay
+    w["society"]["state"]["budget"] += pay
+    g["collected"]["predial"] = round(g["collected"]["predial"] + pay, 2)
+    rest = round(task["due"] - pay, 2)
+    if rest > 0:
+        g["debts"][task["key"]] = rest
+    else:
+        g["debts"].pop(task["key"], None)
+    event(w, "hacienda", f"Predial {task['key']} · pagó {pay:.2f} de {task['due']:.2f} UM", a["id"], a["home"], amount=pay)
+
+
+def arrears(w):
+    g = state(w)
+    for k in list(g["debts"]):
+        g["debts"][k] = round(g["debts"][k] * (1 + ARREARS), 2)
+
+
+# ---- Señales de lugar, relatos y peticiones (AX6, C4) ----
+
+
+def segment(x, y):
+    for name, ry in ROADS.items():
+        if abs(y - ry) < 1.5:
+            return name
+    if abs(y - 6.5) < 1.5:
+        return "Vía central"
+    if max(abs(x), abs(y)) <= 28:
+        return "Calles del casco"
+    return "Vereda " + ("norte" if y >= 0 else "sur") + ("oriental" if x >= 0 else "occidental")
+
+
+def homes_of(w):
+    where = {a["uid"]: a["home"] for a in w["farmers"]}
+    where.update({r["uid"]: h["id"] for h in w["homes"] for r in h["relatives"]})
+    return where
+
+
+def accident_closed(w, r, kind):
+    """Se llama al cerrar un caso de auxilio. Registra solo lo reportado y siembra relatos."""
+    if not enabled(w):
+        return
+    g = state(w)
+    day = w["day"]
+    seg = segment(r["x"], r["y"])
+    attended = kind == "Atención completada"
+    if r.get("reported") or attended:
+        roads = g["registry"]["roads"].setdefault(seg, [])
+        roads.append([day, r["severity"]])
+        post = g["registry"]["post"]
+        post["calls"] += 1 if r.get("reported") else 0
+        post["attended"] += int(attended)
+        post["late"] += int(kind == "Sin atención" and r.get("reported"))
+    story = dict(day=day, segment=seg, severity=r["severity"], outcome=kind)
+    involved = set(r.get("known", []))
+    for u in involved:
+        g["lived"].setdefault(u, [])
+        g["lived"][u] = [*g["lived"][u][-19:], story]
+    links = w["lab"].get("socialBook", {}).get("people", {})
+    for u in sorted(involved):
+        for v, link in sorted(links.get(u, {}).get("links", {}).items()):
+            if v in involved or link.get("strength", 0) < STORY_TIE:
+                continue
+            g["heard"][v] = [*g["heard"].get(v, [])[-19:], dict(story, via=u)]
+    where = homes_of(w)
+    topics = [f"vías:{seg}"]
+    if kind == "Sin atención" or r.get("medicSince") and r["medicSince"] > 60:
+        topics.append("salud:puesto")
+    for u in involved:
+        home = where.get(u)
+        if home is None:
+            continue
+        for t in topics:
+            g["grievances"].setdefault(str(home), {})[t] = day
+    petitions(w)
+
+
+def petitions(w):
+    """Peticiones con firmas de N hogares distintos (sección 8.2)."""
+    g = state(w)
+    day = w["day"]
+    counts = {}
+    for home, topics in g["grievances"].items():
+        for t, d in topics.items():
+            if day - d <= WINDOW:
+                counts.setdefault(t, set()).add(home)
+    open_topics = {p["topic"] for p in g["petitions"] if p["day"] >= (g["termStart"] or 0)}
+    for t, homes in sorted(counts.items()):
+        if len(homes) >= N_PETITION and t not in open_topics:
+            g["petitions"].append(
+                dict(topic=t, item=t.split(":")[0], day=day, signatures=len(homes))
+            )
+            event(w, "petición", f"{t} · {len(homes)} hogares firmantes")
+
+
+# ---- Información de cada persona (sin gran hermano) ----
+
+
+def person(w, uid):
+    return w["lab"].get("socialBook", {}).get("people", {}).get(uid, {})
+
+
+def trust(w, uid):
+    t = w.get("tejido", {}).get("people", {}).get(uid, {})
+    return t.get("trust", 0.5)
+
+
+def works(w, a):
+    """Obras terminadas que la persona pudo ver: activos a menos de 10 unidades de su casa."""
+    v = w.get("village", {})
+    return min(1, v.get("repairs", 0) / 10) if v else 0
+
+
+def salience(w, a):
+    """Saliencia de cada partida según lo vivido, visto o escuchado por la persona."""
+    g = state(w)
+    uid = a["uid"]
+    day = w["day"]
+    recent = lambda rows: [s for s in rows if day - s["day"] <= WINDOW]
+    lived = recent(g["lived"].get(uid, []))
+    heard = recent(g["heard"].get(uid, []))
+    h = w["homes"][a["home"] - 1] if a.get("home") else {}
+    people = w["lab"]["people"]
+    p = people.get(str(a.get("id")), {})
+    s = dict.fromkeys(ITEMS, 0.0)
+    s["vías"] = min(1, 0.35 * len(lived) + 0.15 * len(heard))
+    s["salud"] = min(
+        1,
+        0.5 * sum(x["outcome"] == "Sin atención" for x in lived)
+        + 0.2 * sum(x["outcome"] == "Sin atención" for x in heard)
+        + (0.4 if p.get("ill", 0) > day else 0),
+    )
+    s["alimentación"] = 1.0 if (h.get("food") or {}).get("missing", 0) > 0 else 0.0
+    s["cuidado"] = min(1, a.get("careToday", 0) / 120 + (0.4 if h.get("provided", 0) < h.get("target", 0) else 0))
+    s["obras"] = max(0.0, (85 - h.get("condition", 100)) / 85)
+    s["nómina"] = 1.0 if w.get("village", {}).get("due", {}).get(uid) else 0.0
+    own = [z.get("fertility", 75) for z in w["plots"] if z.get("owner") == a.get("id")]
+    s["suelo"] = max(0.0, (60 - sum(own) / len(own)) / 60) if own else 0.0
+    return [round(s[k], 3) for k in ITEMS]
+
+
+# ---- Indicadores institucionales (registros de los propios programas) ----
+
+
+def indicators(w):
+    g = state(w)
+    assets = w.get("village", {}).get("assets", {})
+    roads = [assets[k]["condition"] for k in ROADS if k in assets]
+    others = [a["condition"] for k, a in assets.items() if k not in ROADS]
+    post = g["registry"]["post"]
+    homes = w["homes"]
+    care = w.get("care", {})
+    due = sum(w.get("village", {}).get("due", {}).values()) / 100
+    plots = [z.get("fertility", 75) for z in w["plots"]]
+    return {
+        "salud": post["attended"] / post["calls"] if post["calls"] else 0.5,
+        "vías": sum(roads) / len(roads) / 100 if roads else 0.5,
+        "cuidado": care.get("minutes", 0) / max(1, care.get("minutes", 0) + care.get("unmet", 0)),
+        "alimentación": sum(not (h.get("food") or {}).get("missing", 0) for h in homes) / max(1, len(homes)),
+        "suelo": sum(plots) / len(plots) / 100 if plots else 0.5,
+        "obras": (sum(others) / len(others) if others else 50) / 100,
+        "nómina": 1 / (1 + due / 10),
+    }
+
+
+# ---- Elección (AX8) y reparto (AX7) por intercambio BESA ----
+
+
+def candidacy_tasks(w):
+    g = state(w)
+    last = g["mayors"][-1]["uid"] if g["mayors"] else None
+    profiles = {}
+    from .evidence import profile
+
+    tasks = []
+    for a in w["farmers"]:
+        if a.get("absent") or a.get("age", 0) < MIN_AGE or a["uid"] == last:
+            continue
+        p = profile(w, a)
+        tasks.append(
+            dict(
+                key=f"C-{a['uid']}",
+                uid=a["uid"],
+                kind="candidacy",
+                social=p.get("social", 0.5),
+                duty=p.get("duty", 0.5),
+                salience=salience(w, a),
+            )
+        )
+        profiles[a["uid"]] = p
+    return tasks
+
+
+def vote_tasks(w, candidates):
+    g = state(w)
+    links = w["lab"].get("socialBook", {}).get("people", {})
+    by = {a["uid"]: a for a in w["farmers"]}
+    previous = g["mayors"][-1] if g["mayors"] else None
+    tasks = []
+    for a in w["farmers"]:
+        if a.get("absent") or a.get("age", 0) < MIN_AGE:
+            continue
+        sal = salience(w, a)
+        mine = links.get(a["uid"], {}).get("links", {})
+        options = []
+        for c in candidates:
+            tie = mine.get(c["uid"], {}).get("strength", 0) if c["uid"] != a["uid"] else 1
+            retro = 0.5
+            if previous and (c["uid"] == previous["uid"] or links.get(c["uid"], {}).get("links", {}).get(previous["uid"], {}).get("strength", 0) > 0.6):
+                lived = [x for x in g["lived"].get(a["uid"], []) + g["heard"].get(a["uid"], []) if x["day"] >= previous["start"]]
+                bad = sum(x["outcome"] == "Sin atención" for x in lived)
+                retro = max(0.0, min(1.0, 0.6 - 0.2 * bad))
+                if c["uid"] != previous["uid"]:
+                    retro = 0.5 + (retro - 0.5) / 2
+            options.append(
+                dict(
+                    uid=c["uid"],
+                    tie=round(tie, 3),
+                    same=by.get(c["uid"], {}).get("community") == a.get("community"),
+                    retro=round(retro, 3),
+                    agenda=c["agenda"],
+                )
+            )
+        sig = a.get("signals") or {}
+        tasks.append(
+            dict(
+                key=f"V-{a['uid']}",
+                uid=a["uid"],
+                kind="vote",
+                salience=sal,
+                civic=sig.get("civic", 0.5),
+                trust=sig.get("trust", trust(w, a["uid"])),
+                options=options,
+            )
+        )
+    return tasks
+
+
+def mayor_mind(w):
+    g = state(w)
+    p = person(w, g["mayor"]) if g["mayor"] else {}
+    return p.setdefault("mayorMind", dict(estimates={k: 0.5 for k in ITEMS}, cycles=0))
+
+
+def archive_estimate(w):
+    """Lo que el archivo público permite inferir: cambio registrado de cada indicador."""
+    g = state(w)
+    rows = g["archive"][-6:]
+    est = {}
+    for k in ITEMS:
+        deltas = [r["after"][k] - r["before"][k] for r in rows if r["allocated"].get(k, 0) > 0]
+        est[k] = max(0.0, min(1.0, 0.5 + 5 * sum(deltas) / len(deltas))) if deltas else 0.5
+    return est
+
+
+def allocate_task(w):
+    g = state(w)
+    mind = mayor_mind(w)
+    uid = g["mayor"]
+    a = next(f for f in w["farmers"] if f["uid"] == uid)
+    own = salience(w, a)
+    heard = [x for x in g["heard"].get(uid, []) if w["day"] - x["day"] <= WINDOW]
+    told = [
+        min(1, 0.2 * sum(x["outcome"] == "Sin atención" for x in heard)) if k == "salud"
+        else min(1, 0.15 * len(heard)) if k == "vías" else 0.0
+        for k in ITEMS
+    ]
+    ind = indicators(w)
+    report = [round(1 - ind[k], 3) for k in ITEMS]
+    term = g["termStart"] or 0
+    pet = [1.0 if any(p["item"] == k and p["day"] >= term for p in g["petitions"]) else 0.0 for k in ITEMS]
+    lam = 0.5 * max(0.0, 1 - mind["cycles"] / ARCHIVE_CYCLES)
+    arch = archive_estimate(w)
+    est = [round((1 - lam) * mind["estimates"][k] + lam * arch[k], 3) for k in ITEMS]
+    budget = w["society"]["state"]["budget"]
+    due = sum(w.get("village", {}).get("due", {}).values()) / 100
+    floor = [0.0] * len(ITEMS)
+    floor[ITEMS.index("nómina")] = round(min(0.5, due / budget), 3) if budget > 0 else 0
+    return dict(
+        key=f"A-{uid}-{w['day']}",
+        uid=uid,
+        kind="allocate",
+        agenda=g["agenda"],
+        own=own,
+        told=told,
+        report=report,
+        petitions=pet,
+        estimate=est,
+        floor=floor,
+    )
+
+
+def apply_allocation(w, shares):
+    g = state(w)
+    budget = max(0.0, w["society"]["state"]["budget"])
+    total = sum(shares)
+    if not (0.999 <= total <= 1.001) or min(shares) < 0:
+        raise RuntimeError("Reparto inválido del alcalde")
+    g["items"] = {k: round(budget * s, 4) for k, s in zip(ITEMS, shares)}
+    drift = round(budget - sum(g["items"].values()), 4)
+    g["items"]["nómina"] = round(g["items"]["nómina"] + drift, 4)
+    g["allocated"] = dict(g["items"])
+    g["spent"] = {k: 0.0 for k in ITEMS}
+    g["before"] = indicators(w)
+    event(
+        w,
+        "presupuesto",
+        "Reparto · " + " · ".join(f"{k} {v:.1f}" for k, v in g["items"].items()),
+    )
+    roads_capacity(w)
+
+
+def roads_capacity(w):
+    """Con partida de vías, se programa el tramo con más accidentes reportados."""
+    g = state(w)
+    if g["items"]["vías"] <= 0:
+        return
+    v = w.get("village")
+    if not v or "Obras viales" in v.get("tasks", {}):
+        return
+    reported = {
+        k: sum(1 for d, _ in rows if w["day"] - d <= WINDOW)
+        for k, rows in g["registry"]["roads"].items()
+        if k in ROADS and k in v.get("assets", {})
+    }
+    if not reported or max(reported.values()) == 0:
+        return
+    name = max(sorted(reported), key=reported.get)
+    asset = v["assets"][name]
+    if asset["condition"] >= 100:
+        return
+    v["tasks"]["Obras viales"] = dict(name=name, x=asset["x"], y=asset["y"], work=0)
+    event(w, "obra", f"Prioridad por accidentes reportados · {name}")
+
+
+def learn(w):
+    """El alcalde compara indicadores con el ciclo anterior (α = 0,2)."""
+    g = state(w)
+    if not g.get("before") or not g["mayor"]:
+        return
+    after = indicators(w)
+    g["archive"].append(dict(day=w["day"], mayor=g["mayor"], allocated=g["allocated"], spent=g["spent"], before=g["before"], after=after))
+    g["archive"] = g["archive"][-60:]
+    mind = mayor_mind(w)
+    for k in ITEMS:
+        if g["allocated"].get(k, 0) <= 0:
+            continue
+        result = max(0.0, min(1.0, 0.5 + 5 * (after[k] - g["before"][k])))
+        mind["estimates"][k] = round(mind["estimates"][k] + 0.2 * (result - mind["estimates"][k]), 4)
+    mind["cycles"] += 1
+
+
+def handover(w, new, results):
+    """Sucesión: el saliente puede conversar con el entrante si hay vínculo."""
+    g = state(w)
+    old = g["mayor"]
+    if old:
+        g["mayors"][-1]["end"] = w["day"]
+    g["mayor"] = new
+    g["termStart"] = w["day"]
+    g["nextElection"] = w["day"] + TERM_DAYS
+    g["mayors"].append(dict(uid=new, start=w["day"], votes=results))
+    mind = mayor_mind(w)
+    mind.update(estimates={k: 0.5 for k in ITEMS}, cycles=0)
+    if old and old != new:
+        tie = person(w, new).get("links", {}).get(old, {}).get("strength", 0)
+        if tie > 0:
+            prev = person(w, old).get("mayorMind", {}).get("estimates", {})
+            r = stream(w, "traspaso", old, new, w["day"])
+            for k in ITEMS:
+                if k in prev and r.random() < tie:
+                    mind["estimates"][k] = round((1 - tie) * 0.5 + tie * prev[k], 4)
+
+
+def exchange(bridge, tasks, w=None):
+    if not tasks:
+        return []
+    for t in tasks:
+        t["seed"] = w["lab"]["seed"] if w else 0
+    results = bridge.exchange(dict(civic=tasks))
+    if [r["key"] for r in results] != [t["key"] for t in tasks]:
+        raise RuntimeError("Intercambio cívico incompleto")
+    return results
+
+
+def elect(w, bridge):
+    g = state(w)
+    runs = exchange(bridge, candidacy_tasks(w), w)
+    candidates = [dict(uid=r["uid"], agenda=r["agenda"]) for r in runs if r.get("run")]
+    if not candidates:
+        event(w, "elección", "Sin candidaturas · continúa el gobierno saliente")
+        g["nextElection"] = w["day"] + CYCLE
+        return
+    votes = exchange(bridge, vote_tasks(w, candidates), w)
+    count = {c["uid"]: 0 for c in candidates}
+    for v in votes:
+        if v.get("vote") in count:
+            count[v["vote"]] += 1
+    winner = max(sorted(count), key=count.get)
+    agenda = next(c["agenda"] for c in candidates if c["uid"] == winner)
+    handover(w, winner, count)
+    g["agenda"] = agenda
+    event(
+        w,
+        "elección",
+        f"Alcalde {winner} · {count[winner]} de {sum(count.values())} votos · "
+        f"{len(candidates)} candidaturas · agenda {', '.join(ITEMS[i] for i in agenda)}",
+    )
+
+
+def cycle(w, bridge):
+    """Calendario institucional. Se llama una vez por paso después del paso BESA."""
+    if not enabled(w) or not hasattr(bridge, "exchange") or w["minute"] != 840:
+        return
+    g = state(w)
+    if not w["society"]["state"].get("enabled"):
+        return
+    day = w["day"]
+    if g["nextCycle"] is None:
+        g["nextCycle"] = day
+        g["nextElection"] = day
+    if day < g["nextCycle"] and day < g["nextElection"]:
+        return
+    if day >= g["nextCycle"] and g["mayor"]:
+        learn(w)
+        collect_ica(w)
+        arrears(w)
+    if day >= g["nextElection"]:
+        elect(w, bridge)
+        tasks = predial_tasks(w)
+        for task, result in zip(tasks, exchange(bridge, tasks, w)):
+            apply_tax(w, task, result)
+    if g["mayor"] and day >= g["nextCycle"]:
+        result = exchange(bridge, [allocate_task(w)], w)[0]
+        apply_allocation(w, result["shares"])
+        g["cycles"] += 1
+        g["nextCycle"] = day + CYCLE

@@ -258,6 +258,9 @@ def close(w, by, s, r, kind):
     if r["medicSince"] is not None:
         st["medicMinutes"] = [*st["medicMinutes"][-499:], r["medicSince"]]
     consequences(w, r)
+    from .gobierno import accident_closed
+
+    accident_closed(w, r, kind)
     from .transito import record
 
     record(

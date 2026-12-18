@@ -200,44 +200,48 @@ matrix:
   open_change_requests: [CR-5]
   validation_evidence: TBD
 - row: AX6
-  status: specified, not implemented (stage 2)
   objective: [O-AUX]
   requirement: [FR-AUX3]
   data_source: modeller decision 2026-12-18
   behaviour_or_protocol: Place signals S1-S2 and generalized petition (8.1, 8.2)
   parameters: {window_days: "365, one term (D)", N_PETITION: "5 households (D, 3-10)"}
-  implementation_units: TBD
-  test: TBD
+  implementation_units: [campo/gobierno.py: accident_closed, segment, petitions; campo/auxilio.py: close]
+  test: [test_gobierno.Signals]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-5, CR-6]
   validation_evidence: TBD
 - row: AX7
-  status: specified, not implemented (stage 2)
   objective: [O-AUX]
   requirement: [FR-AUX3]
   data_source: TBD
   behaviour_or_protocol: Budget by item, capacities and institutional learning (8.3-8.5)
   parameters: {item_weights: "w_own 0.4, w_told 0.3, w_report 0.3 (D)", alpha: "0.2 (D)", governor: "elected BESA mayor (modeller 2026-12-18)"}
-  implementation_units: TBD
-  test: TBD
+  implementation_units: [campo/gobierno.py: can, available, charge, apply_allocation, roads_capacity, slots, learn, indicators; hooks in oficios, society, commons, families, municipal, territorio, circuito, vivienda, community]
+  test: [test_gobierno.Items, test_gobierno.Learning, test_gobierno.Signals.test_road_priority_from_reports]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-7, CR-8]
   validation_evidence: TBD
 - row: AX8
-  status: specified, not implemented (stage 2)
   objective: [O-AUX]
   requirement: [FR-AUX3]
   data_source: modeller decision 2026-12-18 (elected BESA mayor); existing leader election (initiatives.py:85)
   behaviour_or_protocol: B-Candidate, B-Vote, B-Mayor (section 8.6)
   parameters: {TERM_DAYS: "365 (M)", reelection: "no consecutive (D)", min_candidate_age: "18 (D)", vote_weights: "agenda 0.4, tie 0.25, community 0.15, retrospective 0.2 (D)", w_archive: "0.5 decaying to 0 in 6 cycles (D)", successor_inherits: "no direct transfer; archive, conversation, experience (M)"}
-  implementation_units: TBD
-  test: TBD
+  implementation_units: [campo/gobierno.py: candidacy_tasks, vote_tasks, allocate_task, elect, handover, cycle; campo/Live.java: Civic, Deliberate, civicBatch]
+  test: [test_gobierno.Agents, test_gobierno.Learning]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-8]
   validation_evidence: TBD
 - row: AX10
-  status: specified, not implemented (stage 2)
   objective: [O-AUX]
   requirement: [FR-AUX5]
   data_source: modeller decision 2026-12-18 (taxes on entities; yearly on peasants; not all can pay)
   behaviour_or_protocol: Industry-and-commerce tax every 28 days; yearly property tax; B-PayTax with arrears
   parameters: {ica: "5 per mil of gross income (D; ref 2-10 per mil, to verify)", predial: "8 per mil of title value, yearly (D; ref 5-16 per mil, to verify)", arrears_interest: "1% monthly (D)", replaces: "daily wealth tax (oficios.py) and 5% sales tax (society.py)"}
-  implementation_units: TBD
-  test: TBD
+  implementation_units: [campo/gobierno.py: gross, collect_ica, appraisal, predial_tasks, apply_tax, arrears; campo/Live.java: Deliberate tax]
+  test: [test_gobierno.Taxes, test_gobierno.Agents]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-8, CR-9]
   validation_evidence: TBD
 - row: AX11
   status: specified, not implemented (stage 3 (mode network))

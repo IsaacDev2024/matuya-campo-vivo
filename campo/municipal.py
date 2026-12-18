@@ -1,6 +1,7 @@
 """Servicios municipales. El turno propone el destino, BESA decide y confirma."""
 from math import hypot
 from .evidence import event, profile, stream
+from . import gobierno
 
 SITES = {
     "Mercado": (-6, 8),
@@ -133,8 +134,9 @@ def account(w, jobs):
                 s["removed"] += 1
         s["working"][job] = uid
         gov = w["society"]["state"]
-        if gov["budget"] >= 0.02:
+        if gov["budget"] >= 0.02 and gobierno.can(w, "nómina", 0.02):
             gov["budget"] -= 0.02
+            gobierno.charge(w, "nómina", 0.02)
             a["cash"] += 0.02
             a["earnings"] += 0.02
             s["payroll"] = round(s["payroll"] + 0.02, 2)
