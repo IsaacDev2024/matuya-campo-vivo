@@ -1,12 +1,12 @@
 import {visit} from './visita.js?v=32b'
 import {nightScene} from './noche.js'
-import {mount} from './movilidad.js'
+import {anchor,crowd,step,hitPerson} from './multitud.js'
 import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
 import {sanitation} from './aseo.js'
-import {sample,trace,advance,sightline,ground} from './marchas.js'
+import {sample,trace,sightline} from './marchas.js'
 import {interaction} from './caminata.js'
-import {character,signature} from './personajes.js'
+import {signature} from './personajes.js'
 import {portraits} from './retratos.js'
 import {places} from './territory.js'
 import {householdModels} from './household-models.js'
@@ -207,11 +207,12 @@ const hm=t=>pad(Math.floor(t/60))+':'+pad(t%60)
 const phase=t=>t<300?'Noche':t<420?'Amanecer':t<720?'Mañana':t<1020?'Tarde':t<1140?'Atardecer':'Noche'
 const palette=['#0c87b3','#cb4162','#663fb4','#e58113','#105848','#b73098','#373e9d','#89391b']
 const tint=id=>palette[(id-1)%palette.length]
-const residents=householdModels(scene)
+const figures=crowd(scene)
+const residents=householdModels(scene,figures)
 const agents=new Map()
 function farmer(f){
  const id=f.id,color=tint(id)
- const model=character({...f,uid:f.uid||'C'+id},true)
+ const model=anchor({...f,uid:f.uid||'C'+id})
  const {root}=model
  scene.add(root)
  const tag=document.createElement('span');tag.className='tag'
@@ -624,12 +625,8 @@ canvas.addEventListener('pointerup',e=>{
  ray.setFromCamera({x:(e.clientX-box.left)*2/box.width-1,y:1-(e.clientY-box.top)*2/box.height},camera)
  if($('cameraMode').value==='walk')return
  if(boot.lab){
-   const hit=ray.intersectObjects(humanRoots().filter(g=>g.visible),true)[0]
-   if(hit){
-     let g=hit.object
-     while(!g.userData.uid&&g.parent)g=g.parent
-     if(g.userData.uid){inspect(g.userData.uid);return}
-   }
+   const uid=hitPerson(ray.ray,humanRoots(),view)
+   if(uid){inspect(uid);return}
  }
  if(view.hit(ray.ray))return
  const hit=ray.intersectObjects(plots.filter(p=>p.ground.visible).map(p=>p.ground))[0]
@@ -645,9 +642,12 @@ canvas.addEventListener('dblclick',e=>{
 const humanRoots=()=>[...Array.from(agents.values(),a=>a.root),...residents.roots()]
 const contextual=interaction(canvas,view,inspect,choose)
 const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
+const position=vec()
 let last=0,shadow=0
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(100,now-last);last=now
+ for(const a of agents.values())step(a,now)
+ for(const m of residents.models())step(m,now)
  if(!$('foot').hidden)grid.physics.people(humanRoots())
  trucks.frame(dt)
  tourFrame(dt)
@@ -698,29 +698,30 @@ renderer.setAnimationLoop(now=>{
  const home=(state?.land?vec(0,5.03,1.6):vec(-7.62,5.03,1.6)).project(camera)
  $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
  if(now-shadow>350){renderer.shadowMap.needsUpdate=true;shadow=now}
- residents.frame(view,camera,visible,people,now)
+ residents.frame(view,camera,visible,people,tracked)
  const labels=[]
  for(const a of agents.values()){
-   const moving=advance(a,now)
-   a.root.position.z=ground(a.root.position.x,a.root.position.y)
-   const agentSize=view.pixels(a.root.position)
-   a.detail(agentSize)
-   a.root.visible=a.person.action!=='Ambulancia en camino'&&people&&agentSize>=6&&!a.indoor&&visible(a.root.position.clone().add(vec(0,0,.57)).project(camera))
-   if(!a.root.visible){a.tag.hidden=true;continue}
-   if(!moving&&a.gathering)a.root.rotation.z=Math.atan2(-a.target.x,a.target.y)
-   const riding=agentSize>=24&&a.person.riding
-   mount(a,riding)
-   const seated=!!riding||a.resting&&!moving
-   if(agentSize>=24)a.animate(state.paused?0:now,moving,false,seated,a.working,riding,a.person.effect==="harvest"?"Sembrando":a.person.action)
-   const pos=a.root.position.clone().add(vec(0,0,seated?1.2:1.5)).project(camera)
-   a.tag.hidden=agentSize<25||!view.textVisible(pos)||a.inside||pos.z>1||pos.z< -1
+   const {root}=a
+   const size=view.pixels(root.position)
+   position.copy(root.position);position.z+=.57*root.scale.z
+   root.visible=people&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
+   if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
+   if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
+   figures.collect(a,size,tracked)
+   if(size<25||a.inside){if(!a.tag.hidden)a.tag.hidden=true;continue}
+   const pos=position.copy(root.position)
+   pos.z+=a.seated?1.2:1.5
+   pos.project(camera)
+   a.tag.hidden=!view.textVisible(pos)||Math.abs(pos.z)>1
    if(!a.tag.hidden && agents.size>13){
      const x=pos.x*canvas.clientWidth/2,y=pos.y*canvas.clientHeight/2
      a.tag.hidden=labels.some(([u,v])=>Math.abs(x-u)<52&&Math.abs(y-v)<24)
      if(!a.tag.hidden)labels.push([x,y])
    }
+   if(a.tag.hidden)continue
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
+ figures.draw(state?.paused?0:now)
  lab.frame(camera)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0
  contextual(camera,state,humanRoots,plots)

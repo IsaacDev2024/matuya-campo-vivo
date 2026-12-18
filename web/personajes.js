@@ -17,12 +17,31 @@ const glasses=new T.TorusGeometry(.048,.005,6,24).rotateX(Math.PI/2)
 const materials=new Map()
 const shirts=[0xb94835,0x226e75,0xe99a21,0x3562a0,0x875587,0x48835b,0xbb5670,0xede4ce]
 export const signature=r=>[r.uid,r.sex,r.age<18?r.age:r.age>=60?'mayor':'adulto'].join('/')
-export function character(r,portrait=false){
+export function appearance(r){
  const n=Number((r.uid||'C0').slice(1))*37+(r.uid?.startsWith('R')?7:0)
  const age=r.age??35,baby=age<2,child=age<12,teen=age<18,elder=age>=60,f=r.sex==='F'
  const skin=[0xa15d3b,0xc28052,0xdf9f70,0x874d34,0xc9875d][n%5]
  const hair=elder?[0xe2dacc,0x9c9894,0xc4b8a3][n%3]:[0x2b211e,0x4f3022,0x372420][n%3]
  const shirt=shirts[n%8],trim=shirts[(n+3)%7],pants=[0x25425c,0x394336,0x433749][n%3]
+ const id=Number(r.uid?.slice(1)||0)
+ const style=(id+Math.floor(n/19)+(r.uid?.startsWith('R')?1:0))%7
+ const build=(n*13+Math.floor(id/5))%9
+ const hat=baby?0:child?(id%4===0?2:0):[0,1,2,0,3,0,1][style]
+ const curls=(style===0||style===5)&&!baby
+ const width=.87+.036*build
+ const weave=0xefe1bc
+ const skirt=f&&!baby&&n%3!==1
+ const scale=new T.Vector3()
+ scale.setScalar(baby?.56:age<6?.46+.036*age:child?.63+.017*(age-6):teen?.82+.022*(age-12):elder?.92:f?.966:1.02)
+ if(!baby){
+   scale.x*=width
+   scale.y*=.92+.022*build
+   scale.z*=.94+.021*((n+1)%7)
+ }
+ return {n,id,age,baby,child,teen,elder,f,skin,hair,shirt,trim,pants,style,hat,curls,build,weave,skirt,scale}
+}
+export function character(r,portrait=false){
+ const {n,id,age,baby,child,teen,elder,f,skin,hair,shirt,trim,pants,style,hat,curls,build,weave,skirt,scale}=appearance(r)
  const root=new T.Group(),body=new T.Group(),legs=[],arms=[],knees=[],elbows=[]
  const shadow=new T.Mesh(circle,shade)
  shadow.scale.set(.285,.162,1);shadow.position.z=.006;root.add(shadow)
@@ -33,14 +52,6 @@ export function character(r,portrait=false){
    o.position.set(x,y,z);o.scale.set(w,d,h);parent.add(o);return o
  }
  const globe=(parent,c,x,y,z,s,w=s,h=s)=>part(parent,ball,c,x,y,z,s,w,h)
- const id=Number(r.uid?.slice(1)||0)
- const style=(id+Math.floor(n/19)+(r.uid?.startsWith('R')?1:0))%7
- const build=(n*13+Math.floor(id/5))%9
- const hat=baby?0:child?(id%4===0?2:0):[0,1,2,0,3,0,1][style]
- const curls=(style===0||style===5)&&!baby
- const width=.87+.036*build
- const weave=0xefe1bc
- const skirt=f&&!baby&&n%3!==1
  const head=new T.Group()
  head.position.set(0,-.013,.873)
  head.scale.setScalar(baby?1.46:age<6?1.19:child?1.04:teen?.93:.885)
@@ -183,11 +194,8 @@ export function character(r,portrait=false){
      }
    }
  }
- root.scale.setScalar(baby?.56:age<6?.46+.036*age:child?.63+.017*(age-6):teen?.82+.022*(age-12):elder?.92:f?.966:1.02)
+ root.scale.copy(scale)
  if(!baby){
-   root.scale.x*=width
-   root.scale.y*=.92+.022*build
-   root.scale.z*=.94+.021*((n+1)%7)
    head.scale.x*=1.04-.015*build
    head.scale.z*=.96+.011*build
  }
@@ -204,9 +212,9 @@ export function character(r,portrait=false){
    for(const leg of legs)leg.visible=close
    miniature.visible=!close
  }
- function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null){
+ function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null){
    if(baby)return
-   const phase=clock*(running?.016:elder?.0055:.009)+n
+   const phase=(step??clock*(running?.016:elder?.0055:.009))+n
    const stride=moving?Math.sin(phase)*(running?.85:elder?.26:.5):0
    const bounce=moving?Math.abs(Math.sin(phase))*(running?.053:.017):0
    body.position.z=riding?.12:seated?-.23:bounce
