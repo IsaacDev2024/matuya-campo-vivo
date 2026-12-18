@@ -48,7 +48,7 @@ window.bench={
 """
 
 
-def snapshots(seed, steps, interval):
+def snapshots(seed, steps, interval, *, speed=8, viewer=False):
     responses = {}
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "prueba.json"
@@ -56,12 +56,15 @@ def snapshots(seed, steps, interval):
         try:
             w.history = History(path.with_name("history.sqlite"))
             w.history.save(w.state, "inicio", w.state)
-            w.state["speed"] = 8
+            w.state["speed"] = speed
+            headers = {"Accept-Encoding": "gzip"}
+            if viewer:
+                headers["X-Matuya-Visor"] = "campo-v1"
             client = application(w, None).test_client()
             for tick in range(1, steps + 1):
                 w.advance()
                 if tick % interval == 0:
-                    response = client.get("/live", headers={"Accept-Encoding": "gzip"})
+                    response = client.get("/live", headers=headers)
                     assert response.status_code == 200 and not w.error
                     assert response.headers["Content-Encoding"] == "gzip"
                     responses[tick] = response.data

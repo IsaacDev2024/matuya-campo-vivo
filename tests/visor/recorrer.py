@@ -11,7 +11,7 @@ from medir import chromium, prepare, snapshots
 PROBE = """
 clearTimeout(timer)
 renderer.setAnimationLoop(null)
-window.recorrer=async ({hz,ticks})=>{
+window.recorrer=async ({hz,ticks,intervals})=>{
   const world=grid.physics,prev=new WeakMap(),cells=new Map()
   const result={hz:hz||'irregular',cuadros:0,posiciones:0,sinLugar:0,obstaculos:0,cruces:0,
     objetosNuevos:0,vehiculos:0,superposiciones:0,ejemplos:[]}
@@ -63,13 +63,13 @@ window.recorrer=async ({hz,ticks})=>{
     prev.set(m,point)
   }
 
-  for(const tick of ticks){
+  for(const [index,tick] of ticks.entries()){
     const res=await fetch('/paso/'+tick)
     const body=res.body.pipeThrough(new DecompressionStream('gzip'))
     state=await new Response(body).json()
     if(state.tick!==tick||state.error)throw Error('Estado inválido en '+tick)
     show()
-    const interval=450+Math.sin(tick*.73)*110+Math.cos(tick*.13)*50
+    const interval=intervals?.[index]??(450+Math.sin(tick*.73)*110+Math.cos(tick*.13)*50)
     for(let j=0,elapsed=0;hz?j<frames:elapsed<interval;j++){
       const delay=hz?1000/hz:delays[result.cuadros%delays.length]
       const dt=Math.min(100,delay)
@@ -90,10 +90,10 @@ window.recorrer=async ({hz,ticks})=>{
 """
 
 
-def run(browser, data, hz):
+def run(browser, data, hz, intervals=None):
     page, errors = prepare(browser, data, PROBE)
     page.wait_for_function("!!window.recorrer")
-    result = page.evaluate("args=>recorrer(args)", {"hz": hz, "ticks": list(data)})
+    result = page.evaluate("args=>recorrer(args)", {"hz": hz, "ticks": list(data), "intervals": intervals})
     page.close()
     assert not errors, errors
     return result
