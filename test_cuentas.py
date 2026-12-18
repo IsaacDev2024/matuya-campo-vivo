@@ -132,7 +132,7 @@ class Web(TestCase):
     def test_reader_sees_but_cannot_change(self):
         self.login("beto", "clave-segura-2")
         self.assertEqual(self.client.get("/live").status_code, 200)
-        self.assertEqual(self.client.get("/sesion").get_json(), dict(usuario="beto", rol="lector"))
+        self.assertEqual(self.client.get("/sesion").get_json(), dict(usuario="beto", rol="lector", visita=False))
         r = self.client.post("/live", json=dict(op="pause", value=True), headers=self.H)
         self.assertEqual(r.status_code, 403)
         self.assertFalse(self.world.commands)
@@ -174,6 +174,13 @@ class Web(TestCase):
         r = self.client.post("/admin/usuarios", headers=self.H, json=dict(accion="rol", usuario="ana", rol="lector"))
         self.assertEqual(r.status_code, 400)
         self.assertTrue(any(e["accion"] == "crear usuario" and e["usuario"] == "ana" for e in self.c.registro()))
+
+    def test_guided_tour_only_first_time(self):
+        self.login("beto", "clave-segura-2")
+        self.assertFalse(self.client.get("/sesion").get_json()["visita"])
+        self.client.post("/cuenta/visita", headers=self.H)
+        self.assertTrue(self.client.get("/sesion").get_json()["visita"])
+        self.assertEqual(self.client.get("/campo.html").headers["Cache-Control"], "no-cache, private")
 
     def test_logout_ends_session(self):
         self.login("beto", "clave-segura-2")

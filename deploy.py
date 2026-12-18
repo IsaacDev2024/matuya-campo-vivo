@@ -106,6 +106,18 @@ def application(world, clock, monitor=None, cuentas=None):
         def sesion():
             return jsonify(g.usuario), 200, {"Cache-Control": "private, no-store"}
 
+        @app.post("/cuenta/visita")
+        def tour_seen():
+            cuentas.visita_vista(g.usuario["usuario"])
+            return jsonify(ok=True)
+
+        @app.after_request
+        def no_stale_pages(response):
+            # Las páginas dependen de la sesión: el navegador debe revalidarlas.
+            if request.path == "/" or request.path.endswith((".html", "sesion.js")):
+                response.headers["Cache-Control"] = "no-cache, private"
+            return response
+
         @app.post("/cuenta/clave")
         def password():
             data = request.get_json(silent=True) or {}

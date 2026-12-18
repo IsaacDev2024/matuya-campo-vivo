@@ -86,6 +86,10 @@ class Cuentas:
         with self.lock:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.executescript(SCHEMA)
+            columns = {r[1] for r in self.db.execute("PRAGMA table_info(usuarios)")}
+            if "visita" not in columns:
+                # Si ya vio la visita guiada; se lanza sola en su primera entrada.
+                self.db.execute("ALTER TABLE usuarios ADD COLUMN visita INTEGER NOT NULL DEFAULT 0")
 
     # ---- Registro ----
     def registrar(self, nombre, accion, detalle="", ip=None):
@@ -226,13 +230,17 @@ class Cuentas:
         now = self.now()
         with self.lock:
             row = self.db.execute(
-                "SELECT u.nombre,u.rol,u.ultimo FROM sesiones s JOIN usuarios u ON u.nombre=s.nombre "
+                "SELECT u.nombre,u.rol,u.ultimo,u.visita FROM sesiones s JOIN usuarios u ON u.nombre=s.nombre "
                 "WHERE s.huella=? AND s.expira>? AND u.activo=1",
                 (huella(token), now),
             ).fetchone()
             if row and (row[2] or 0) + TOUCH_SECONDS < now:
                 self.db.execute("UPDATE usuarios SET ultimo=? WHERE nombre=?", (now, row[0]))
-        return dict(usuario=row[0], rol=row[1]) if row else None
+        return dict(usuario=row[0], rol=row[1], visita=bool(row[3])) if row else None
+
+    def visita_vista(self, nombre):
+        with self.lock:
+            self.db.execute("UPDATE usuarios SET visita=1 WHERE nombre=?", (nombre,))
 
     def salir(self, token, ip=None):
         s = self.sesion(token)
