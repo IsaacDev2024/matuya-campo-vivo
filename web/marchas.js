@@ -19,6 +19,20 @@ export function sample(w,now=performance.now(),space=null){
  batch={tick,space,revision,previous:prev?.tick,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames}
 }
 
+// Un reloj de presentación por respuesta, compartido por todos los peatones.
+// Tras perder varios cuadros, repartir hasta 200 ms de marcha entre los
+// siguientes. Una suspensión o el siguiente paquete cancelan esa espera.
+export function playback(packet,now){
+ if(!packet?.duration)return now
+ if(packet.frame===now)return packet.drawTime
+ const dt=Math.max(0,now-(packet.frame??packet.time))
+ const extra=dt>70?dt-40:-dt*.4
+ packet.lag=dt>=500?0:limit((packet.lag||0)+extra,0,200)
+ packet.frame=now
+ packet.drawTime=now-packet.lag
+ return packet.drawTime
+}
+
 function plausible(a,b,ride){
  const dt=b[0]-a[0]
  const length=Math.hypot(b[1]-a[1],b[2]-a[2])
@@ -182,11 +196,9 @@ export function advance(model,now){
  }
  const t=b.length===1||b===a?0:(cursor-a[0])/(b[0]-a[0])
  let x=t?a[1]+(b[1]-a[1])*t:a[1],y=t?a[2]+(b[2]-a[2])*t:a[2]
- // Si el cuadro omite una esquina, mostrar primero el último vértice
- // alcanzable. No acumular retraso al volver de una pestaña suspendida.
- const elapsed=now-Math.max(time,model.lastFrame??time)
- model.lastFrame=now
- if(space&&!resumed&&i>model.segment&&elapsed<150&&now-time<duration+150&&space.crossing(px,py,x,y)){
+ // Un cuadro tardío también debe pasar por la última esquina alcanzable.
+ // Los saltos de reloj y las pausas ya descartan la ruta en sample().
+ if(space&&!resumed&&i>model.segment&&space.crossing(px,py,x,y)){
    do{
      i--
      if(path[i].length===1){i++;break}

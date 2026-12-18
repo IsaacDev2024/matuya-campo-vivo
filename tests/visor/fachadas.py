@@ -8,6 +8,9 @@ window.probarTiendas=()=>{
  const base={...boot,homes:boot.homes.map(({store,...h})=>h)}
  const check=(ok,label)=>{if(!ok)throw Error(label)}
  const {counters,physics,fronts,panes}=grid
+ for(const [x,y,name] of [[-15.4,1.9,'La Loma'],[15.3,1.9,'La Vega'],[9.3,10.5,'Casa comunal']]){
+   check(physics.blocked(x,y)===name,'Identificación de la construcción en '+name)
+ }
  drawShops(base)
  const revision=physics.revision
  const saved=new Map([...grid.structures,...grid.closeups].map(m=>[m,m.instanceMatrix.array.slice()]))

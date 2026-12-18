@@ -477,6 +477,7 @@ export function territory(scene,world,floor=null){
  for(const x of [8,10.6])block(0x905732,x,10.5,.32,.39,1.7,.42)
  for(const site of places.slice(3,5)){
    const {x,y,group}=site,c=group?0x794990:0x247e76
+   solid=site.name
    block(0xcdb17a,x,y-.38,.005,5,4,.23)
    block(0xf0cb89,x-.42,y,.89,3.2,2.32,1.6)
    roof(x-.42,y,1.68,3.62,2.78,c)

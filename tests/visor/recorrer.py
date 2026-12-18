@@ -13,9 +13,14 @@ clearTimeout(timer)
 renderer.setAnimationLoop(null)
 window.recorrer=async ({hz,ticks})=>{
   const world=grid.physics,prev=new WeakMap(),cells=new Map()
-  const result={hz,cuadros:0,posiciones:0,sinLugar:0,obstaculos:0,cruces:0,
+  const result={hz:hz||'irregular',cuadros:0,posiciones:0,sinLugar:0,obstaculos:0,cruces:0,
     objetosNuevos:0,vehiculos:0,superposiciones:0,ejemplos:[]}
-  const dt=1000/hz,frames=Math.round(450/dt)
+  // Repetir una demora como la de R88 en La Vega y variar el intervalo
+  // entre respuestas. Con un ritmo fijo se conserva el ensayo original.
+  const delays=[16.7,16.7,33.3,16.7,16.7,16.7,33.3,16.7,32,16.7,45,16.7,22,
+    16.7,16.7,16.7,17,16.7,85,16.7,226,33,16.7,16.7,16.7,16.7,16.7]
+  if(!hz)result.saltosMayoresDeUnaUnidad=0
+  const frames=Math.round(450*hz/1000)
   let now=0
   performance.now=()=>now
   state={...state,paused:true}
@@ -38,6 +43,7 @@ window.recorrer=async ({hz,ticks})=>{
     if(solid)issue('obstaculos',solid)
     if(car)issue('vehiculos',car)
     if(old&&(x!==old.x||y!==old.y)){
+      if(!hz&&Math.hypot(x-old.x,y-old.y)>1)result.saltosMayoresDeUnaUnidad++
       const hit=world.crossing(old.x,old.y,x,y)
       if(hit)issue(world.blocked(old.x,old.y)?'objetosNuevos':'cruces',hit)
     }
@@ -63,7 +69,10 @@ window.recorrer=async ({hz,ticks})=>{
     state=await new Response(body).json()
     if(state.tick!==tick||state.error)throw Error('Estado inválido en '+tick)
     show()
-    for(let j=0;j<frames;j++){
+    const interval=450+Math.sin(tick*.73)*110+Math.cos(tick*.13)*50
+    for(let j=0,elapsed=0;hz?j<frames:elapsed<interval;j++){
+      const delay=hz?1000/hz:delays[result.cuadros%delays.length]
+      const dt=Math.min(100,delay)
       trucks.frame(dt)
       passers.begin()
       cells.clear()
@@ -72,7 +81,8 @@ window.recorrer=async ({hz,ticks})=>{
         check(m)
       }
       result.cuadros++
-      now+=dt
+      elapsed+=delay
+      now+=delay
     }
   }
   return result
@@ -93,6 +103,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--canal", help="Canal de Chromium instalado")
     parser.add_argument("--hz", nargs="+", type=int, default=[15, 30, 60, 120])
+    parser.add_argument("--irregular", action="store_true",
+                        help="Añadir una jornada con demoras de red y dibujo variables")
     args = parser.parse_args()
     if not all(10 <= hz <= 240 for hz in args.hz):
         parser.error("La frecuencia debe estar entre 10 y 240 Hz")
@@ -100,6 +112,8 @@ def main():
     with sync_playwright() as pw:
         browser = chromium(pw, args.canal)
         results = [run(browser, data, hz) for hz in args.hz]
+        if args.irregular:
+            results.append(run(browser, data, 0))
         browser.close()
     print(json.dumps(results, indent=2, ensure_ascii=False))
     if any(row["ejemplos"] or not row["posiciones"] for row in results):

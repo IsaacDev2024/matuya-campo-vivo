@@ -1,6 +1,6 @@
 import {test,beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
-import {sample,trace,advance} from '../../web/marchas.js'
+import {sample,trace,advance,playback} from '../../web/marchas.js'
 
 let m
 const person={uid:'C1'}
@@ -15,6 +15,28 @@ function start(){
  packet(0,0,0)
 }
 beforeEach(start)
+
+test('un cuadro lento reparte la demora de todo el grupo sin adelantar el reloj',()=>{
+ const batch={time:0,duration:500}
+ assert.equal(playback(batch,16),16)
+ assert.equal(playback(batch,242),56)
+ for(let i=0;i<450;i++)assert.equal(playback(batch,242),56)
+ let previous=56
+ for(let now=258;now<=738;now+=16){
+   const t=playback(batch,now)
+   assert.ok(t>previous&&t<=now&&t-previous<23)
+   previous=t
+ }
+ assert.equal(previous,738)
+})
+
+test('la espera tiene un límite y no pasa a otra respuesta ni sobrevive a una suspensión',()=>{
+ const a={time:500,duration:550}
+ assert.equal(playback(a,900),700)
+ assert.equal(playback({time:900,duration:500},916),916)
+ assert.equal(playback(a,1510),1510)
+ assert.equal(playback({time:900,duration:0},1190),1190)
+})
 
 test('ocho muestras tras 12 pasos conservan sus tiempos y la posición final',()=>{
  const steps=Array.from({length:8},(_,i)=>[5+i,{C1:[2.5+i*.5,2]}])

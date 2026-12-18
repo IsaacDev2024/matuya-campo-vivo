@@ -17,6 +17,19 @@ function actor(uid,x,y){
  const position={x,y,set(x,y){this.x=x;this.y=y}}
  return {person:{uid},root:{position,rotation:{z:0},scale:{x:1,z:1}}}
 }
+// Tras un bloqueo, cada cuadro pendiente debe alcanzar al menos un vértice
+// seguro. Llegar directamente al final podría ocultar un cruce de pared.
+function finishLate(w,m,now){
+ const limit=m.path.length-1
+ const {position:p}=m.root
+ for(let i=0;m.path&&i<limit;i++){
+   const {x,y}=p
+   advance(m,now+16*i)
+   assert.equal(w.crossing(x,y,p.x,p.y),'')
+   assert.equal(w.blocked(p.x,p.y),'')
+ }
+ assert.equal(m.path,null)
+}
 
 test('el barrido comprueba postes finos, esquinas y paredes giradas',()=>{
  const w=collisionWorld()
@@ -132,8 +145,9 @@ test('instalar un puesto conserva la marcha donde queda paso y revisa los giros 
  assert.ok(m.path)
  assert.ok(Math.abs(m.path[0][1]-.25)<1e-9)
  check(w,m.path)
- advance(m,2000)
+ finishLate(w,m,2000)
  assert.equal(m.root.position.x,1.5)
+ assert.equal(m.root.position.y,0)
 })
 
 test('el patio exterior enlaza con una salida cercana de la misma casa, sin atravesarla',()=>{
@@ -149,8 +163,9 @@ test('el patio exterior enlaza con una salida cercana de la misma casa, sin atra
  trace(m,outside,-1.5,-1)
  assert.ok(m.path)
  check(w,m.path)
- advance(m,1000)
+ finishLate(w,m,1000)
  assert.equal(m.root.position.x,-1.5)
+ assert.equal(m.root.position.y,-1)
  sample({tick:78,steps:[[77,{}],[78,{}]]},1100,space)
  trace(m,garden,.54,-1.16,true)
  check(w,m.path)
@@ -177,6 +192,24 @@ test('en un cambio de cuadro se conserva la esquina que protege al peatón',()=>
  }
  assert.equal(x,.6)
  assert.equal(y,0)
+})
+
+test('R88 bordea la carga de La Vega tras perder un cuadro de 226 ms',()=>{
+ // Paso 1192, semilla 678. Ambos extremos son libres, la recta corta la caja.
+ const start=[13.33643,-.491785],end=[12.963045,.015307]
+ for(const delay of [226,480,1200]){
+   const w=collisionWorld(),space=walkingSpace(w)
+   w.piece('La Vega',13.34,.24,.16,.18,.125,.435)
+   assert.equal(w.crossing(...start,...end),'La Vega')
+   const m=actor('R88',...start)
+   sample({tick:1191},0,space)
+   trace(m,m.person,...start)
+   sample({tick:1192},200,space)
+   trace(m,m.person,...end)
+   advance(m,200)
+   finishLate(w,m,200+delay)
+   assert.deepEqual([m.root.position.x,m.root.position.y],end)
+ }
 })
 
 test('la apertura de una tienda familiar no desplaza al familiar de su patio',()=>{

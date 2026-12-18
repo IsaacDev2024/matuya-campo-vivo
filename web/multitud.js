@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {appearance,character,signature} from './personajes.js'
 import {mount} from './movilidad.js'
-import {advance} from './marchas.js'
+import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
 
 export function anchor(person){
@@ -16,7 +16,7 @@ export function anchor(person){
 export function step(m,now,space,dt,floor,stopped){
  const pos=m.root.position
  pos.x=m.baseX;pos.y=m.baseY
- m.moving=!stopped&&advance(m,now)
+ m.moving=!stopped&&advance(m,playback(m.packet,now))
  m.root.userData.absent=m.absent
  if(m.absent)return
  space.place(m,stopped?0:dt)
