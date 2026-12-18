@@ -265,3 +265,46 @@ class Electorate(TestCase):
         elders = [r for r in results if r["uid"].startswith("R")]
         self.assertTrue(elders)
         self.assertTrue(any(r.get("vote") for r in elders), "Ninguna persona mayor votó")
+
+
+class Civism(TestCase):
+    """AX13 · CR-13: civismo propio desde rasgos y experiencia en asambleas."""
+
+    def test_civic_varies_with_traits(self):
+        w = world()
+        w["lab"]["people"]["1"].update(duty=0.9, attachment=0.9, solidarity=0.9, tradition=0.9, social=0.9)
+        w["lab"]["people"]["2"].update(duty=0.1, attachment=0.1, solidarity=0.1, tradition=0.1, social=0.1)
+        hi = g.civic(w, w["farmers"][0])
+        lo = g.civic(w, w["farmers"][1])
+        self.assertAlmostEqual(hi, 0.9, places=3)
+        self.assertAlmostEqual(lo, 0.1, places=3)
+
+    def test_resident_traits_are_stable_and_seeded(self):
+        w = world()
+        elder = dict(uid="R9", age=80, home=1, x=0, y=0)
+        self.assertEqual(g.civic(w, elder), g.civic(w, elder))
+        self.assertGreaterEqual(g.civic(w, elder), 0.0)
+        self.assertLessEqual(g.civic(w, elder), 1.0)
+
+    def test_assembly_experience_moves_civic_within_cap(self):
+        w = world()
+        a = w["farmers"][0]
+        before = g.civic(w, a)
+        for _ in range(20):
+            g.civic_experience(w, [a["uid"]], g.CIVIC_APPROVED)
+        self.assertAlmostEqual(g.civic(w, a), min(1.0, before + g.CIVIC_EXPERIENCE_CAP), places=3)
+        g.civic_experience(w, [a["uid"]], g.CIVIC_FAILED)
+        self.assertLess(g.civic(w, a), min(1.0, before + g.CIVIC_EXPERIENCE_CAP))
+
+    def test_assembly_records_experience_of_attendees_only(self):
+        w = world()
+        g.state(w)["assemblies"] = [dict(topic="vías:Vía norte", item="vías", day=30, homes=["1"])]
+
+        class Bridge:
+            def exchange(self, data):
+                return [dict(t, run=t["uid"] in ("C1", "C2"), vote="sí") for t in data["civic"]]
+
+        g.assemblies(w, Bridge())
+        exp = g.state(w)["civicExperience"]
+        self.assertEqual(set(exp), {"C1", "C2"})
+        self.assertEqual(exp["C1"], g.CIVIC_FAILED)  # dos asistentes: sin quórum

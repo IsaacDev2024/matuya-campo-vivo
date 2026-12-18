@@ -179,7 +179,6 @@ def predial_tasks(w):
         due = round(appraisal(w, h) * PREDIAL + g["debts"].get(key, 0), 2)
         if due <= 0:
             continue
-        mind = person(w, a["uid"])
         tasks.append(
             dict(
                 key=key,
@@ -188,7 +187,7 @@ def predial_tasks(w):
                 due=due,
                 cash=round(a["cash"], 2),
                 reserve=round(min(a["cash"], 3.0 * (len(h["members"]) + len(h["relatives"]))), 2),
-                civic=mind.get("civic", 0.5),
+                civic=civic(w, a),
                 trust=trust(w, a["uid"]),
                 works=works(w, a),
             )
@@ -361,6 +360,38 @@ def person(w, uid):
     return w["lab"].get("socialBook", {}).get("people", {}).get(uid, {})
 
 
+# CR-13: civismo propio, desde rasgos de personalidad y experiencia en asambleas (D).
+CIVIC_WEIGHTS = dict(duty=0.3, attachment=0.25, solidarity=0.2, tradition=0.15, social=0.1)
+CIVIC_APPROVED = 0.05
+CIVIC_FAILED = -0.03
+CIVIC_EXPERIENCE_CAP = 0.3
+
+
+def traits(w, a):
+    """Rasgos del agricultor; a un familiar se le sortean una vez, con semilla, los que no tiene."""
+    if a.get("id") is not None and str(a["id"]) in w["lab"]["people"]:
+        return w["lab"]["people"][str(a["id"])]
+    rng = stream(w, "civismo", a["uid"])
+    drawn = {k: round(rng.uniform(0.08, 0.92), 2) for k in CIVIC_WEIGHTS}
+    social = person(w, a["uid"]).get("social")
+    if social is not None:
+        drawn["social"] = social
+    return drawn
+
+
+def civic(w, a):
+    t = traits(w, a)
+    base = sum(wt * t.get(k, 0.5) for k, wt in CIVIC_WEIGHTS.items())
+    lived = state(w).get("civicExperience", {}).get(a["uid"], 0.0)
+    return round(min(1.0, max(0.0, base + lived)), 3)
+
+
+def civic_experience(w, uids, delta):
+    exp = state(w).setdefault("civicExperience", {})
+    for u in uids:
+        exp[u] = round(max(-CIVIC_EXPERIENCE_CAP, min(CIVIC_EXPERIENCE_CAP, exp.get(u, 0.0) + delta)), 3)
+
+
 def trust(w, uid):
     """Confianza que el motor BESA ya usa: la reputación en el libro del pueblo."""
     t = w["lab"].get("socialBook", {}).get("pueblo", {}).get("people", {}).get(uid, {})
@@ -489,7 +520,7 @@ def vote_tasks(w, candidates):
                 kind="vote",
                 salience=sal,
                 due=ballot_cost(w, a),
-                civic=sig.get("civic", 0.5),
+                civic=civic(w, a),
                 trust=sig.get("trust", trust(w, a["uid"])),
                 options=options,
             )
@@ -674,7 +705,6 @@ def assembly_tasks(w, a_case):
     where = homes_of(w)
     tasks = []
     for a in voters(w):
-        sig = a.get("signals") or {}
         tasks.append(
             dict(
                 key=f"J-{a['uid']}-{a_case['topic']}",
@@ -683,7 +713,7 @@ def assembly_tasks(w, a_case):
                 affected=str(where.get(a["uid"])) in a_case["homes"],
                 salience=salience(w, a),
                 item=item,
-                civic=sig.get("civic", 0.5),
+                civic=civic(w, a),
                 trust=trust(w, a["uid"]),
                 due=mobility(w, a),
             )
@@ -701,6 +731,7 @@ def assemblies(w, bridge):
         yes = sum(r.get("vote") == "sí" for r in present)
         no = len(present) - yes
         state_ = "sin quórum" if len(present) < QUORUM else "aprobada" if yes > no else "rechazada"
+        civic_experience(w, [r["uid"] for r in present], CIVIC_APPROVED if state_ == "aprobada" else CIVIC_FAILED)
         g.setdefault("decided", []).append(dict(case, present=len(present), yes=yes, no=no, result=state_))
         if state_ == "aprobada":
             g["petitions"].append(

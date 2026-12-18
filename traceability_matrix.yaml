@@ -117,7 +117,7 @@ behaviours:
 - id: B-Vote
   agent: Human (adult, farmer or resident relative)
   trigger: election day
-  conditions: civic + 0.4 reputation - 0.3 ballot_cost + noise(±0.1) > 0.55 (ballot_cost only for age 75+, R1)
+  conditions: civic (own, AX13) + 0.4 reputation - 0.3 ballot_cost + noise(±0.1) > 0.55 (ballot_cost only for age 75+, R1)
   options: registered candidates
   effect: votes for max of agenda match with own problems, tie, same community, retrospective evaluation of incumbent
   source: existing leader election; retrospective voting (Fiorina 1981, to verify)
@@ -270,5 +270,16 @@ matrix:
   test: [test_gobierno.Electorate]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-8]
+  validation_evidence: TBD
+- row: AX13
+  objective: [O-AUX]
+  requirement: [FR-AUX7]
+  data_source: CR-13 (delegated proposal accepted as functional by the modeller, 2026-12-18)
+  behaviour_or_protocol: Each person's civic disposition derives from existing personality traits plus lived assembly outcomes; used by B-Vote, assembly attendance and B-PayTax
+  parameters: {CIVIC_WEIGHTS: "duty 0.3, attachment 0.25, solidarity 0.2, tradition 0.15, social 0.1 (D)", CIVIC_APPROVED: "+0.05 (D)", CIVIC_FAILED: "-0.03 (D)", CIVIC_EXPERIENCE_CAP: "0.3 (D)", resident_missing_traits: "seeded draw U(0.08, 0.92) (D)"}
+  implementation_units: "[campo/gobierno.py: traits, civic, civic_experience, assemblies, vote_tasks, assembly_tasks, predial_tasks]"
+  test: [test_gobierno.Civism]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-13]
   validation_evidence: TBD
 experiments: []

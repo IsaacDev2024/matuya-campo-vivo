@@ -113,4 +113,13 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
   - antes de agregar variación individual a la decisión de votar, las personas mayores pasaban de votar todas a no votar ninguna según la escala del costo.
 - **Filas:** AX8, AX12.
 - **Opciones:** (a) derivar el civismo de rasgos ya existentes, como la personalidad, la participación en la junta o los vínculos; (b) asignarlo desde una distribución con fuente; (c) dejarlo como límite declarado.
-- **Decisión:** TBD. Por ahora queda la variación de ±0,1 en la decisión, como en las otras decisiones cívicas.
+- **Decisión:** (a), propuesta delegada (D), implementada en la fila AX13:
+  - civismo = 0,3·deber + 0,25·arraigo + 0,2·solidaridad + 0,15·tradición + 0,1·sociabilidad;
+  - a los familiares se les sortean con semilla los rasgos que no tienen;
+  - la experiencia en asambleas suma +0,05 si la asamblea se aprueba y −0,03 si se rechaza o no tiene quórum, con un límite de ±0,3;
+  - el civismo se usa en el voto, la asistencia a asambleas y el pago del predial.
+- **Resultado en el primer día del pueblo de prueba:**
+  - civismo con media 0,50, desviación 0,12 y rango de 0,19 a 0,82;
+  - votan 261 de 300 agricultores y 8 de 30 personas mayores;
+  - el predial recaudado baja de 46,6 a 31,4 UM: de 120 hogares, 28 pagan completo, 32 una parte y 60 nada.
+- **Señal nueva, sin ajustar:** hay 113 candidaturas en 300 agricultores. Esa regla usa sociabilidad y deber, no el civismo, y no se tocó.
