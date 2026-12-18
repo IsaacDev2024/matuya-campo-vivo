@@ -1,0 +1,124 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Novedades · Matuya</title>
+<style>
+body{margin:auto;max-width:960px;padding:4vw;font:17px/1.6 system-ui;color:#233b33;background:#faf9f1;overflow-wrap:anywhere}
+h1,h2,h3{font-family:Georgia;color:#174c39;line-height:1.2}h2{margin-top:2.2em;border-top:1px solid #acbbad;padding-top:1em}h3{margin:.2em 0 .5em;font-size:1.12em}
+a{color:#126349}.lead{font-size:1.08em}
+.base{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.base div{background:#eef3ea;border:1px solid #c9d6c8;border-radius:10px;padding:14px 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+article{background:#fff;border:1px solid #c9d6c8;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column}
+article p{margin:.35em 0}.was{color:#5b6b63;font-size:.93em}.was b{color:#4b5a53}
+.more{margin-top:auto;padding-top:.6em;font-size:.92em}
+.tag{display:inline-block;font:600 .72em system-ui;letter-spacing:.04em;text-transform:uppercase;border-radius:99px;padding:2px 9px;margin-bottom:6px}
+.live{background:#d8ecd9;color:#1c5a35}.test{background:#f6e3c4;color:#7a4d0b}
+ul.kept li{margin:.25em 0}small{color:#5b6b63}
+</style>
+<a href="campo.html">Volver a Matuya</a> · <a href="fuentes.html">Fuentes y supuestos</a>
+<h1>¿Qué tiene de nuevo Matuya?</h1>
+<p class="lead">Matuya se construye sobre dos trabajos anteriores: la plataforma de agentes <strong>BESA</strong> y el simulador campesino <strong>WellProdSim</strong>. Esta página cuenta, en pocas palabras, qué se tomó de ellos y qué agregó Matuya. Cada tarjeta enlaza a la explicación completa en GitHub.</p>
+<p><small>Revisado el 18 de diciembre de 2026 contra <a href="https://github.com/ISCOUTB/wpsSimulator">ISCOUTB/wpsSimulator</a>, <a href="https://github.com/ISCOUTB/KernelBESA">KernelBESA</a> y <a href="https://github.com/ISCOUTB/eBDIBESA">eBDIBESA</a>.</small></p>
+
+<h2>El punto de partida</h2>
+<div class="base">
+<div><h3>BESA</h3><p>Es la plataforma donde viven los agentes. Cada agente tiene su propio estado y unas <em>guardas</em>: piezas que se activan cuando le llega un mensaje y deciden qué hacer. La extensión <em>eBDI</em> agrega metas ordenadas por prioridad y emociones que influyen en cuál meta gana.</p>
+<p class="more"><a href="https://github.com/ISCOUTB/KernelBESA">Núcleo BESA</a> · <a href="https://github.com/ISCOUTB/eBDIBESA">eBDI</a></p></div>
+<div><h3>WellProdSim</h3><p>Simula el bienestar y la productividad de familias campesinas de los Montes de María. <strong>Cada familia es un agente</strong>, con una pirámide de metas en seis niveles: sobrevivir, cumplir obligaciones, cultivar, conseguir recursos, relacionarse y descansar. A su alrededor hay agentes para el cultivo y el clima, el mercado, el banco, una autoridad cívica que asigna tierra y capacitaciones, y un generador de imprevistos.</p>
+<p class="more"><a href="https://github.com/ISCOUTB/wpsSimulator">Código de WellProdSim</a> · <a href="https://doi.org/10.1007/978-3-031-75233-9_8">Artículo eBDI</a></p></div>
+</div>
+
+<h2>Lo que Matuya conserva</h2>
+<ul class="kept">
+<li>El núcleo BESA: agentes con estado propio, guardas y mensajes entre ellos.</li>
+<li>El catálogo de 41 metas campesinas y su orden por niveles, adaptado a minutos y a una moneda simulada.</li>
+<li>El modelo de crecimiento del ñame y el arroz, con agua, fertilidad y plagas.</li>
+</ul>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/EBDI.md">De WellProdSim a Matuya: metas y emociones</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/FUENTES.md">Qué se tomó de cada fuente</a></p>
+
+<h2>Novedades que ya corren en el pueblo</h2>
+<p><small>En estas tarjetas, "Antes" es lo que trae WellProdSim.</small></p>
+<div class="grid">
+<article><span class="tag live">En el pueblo</span><h3>Una persona, un agente</h3>
+<p class="was"><b>Antes:</b> un agente por familia.</p>
+<p>Ahora cada habitante tiene su propio agente: 300 adultos y 150 familiares. Un niño crece dentro del mismo agente y cambia lo que puede hacer.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/INCERTIDUMBRE.md">Cómo está organizado el agente</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/MOTOR.md">El motor</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Un pueblo con calles y veredas</h3>
+<p class="was"><b>Antes:</b> parcelas sin un pueblo alrededor.</p>
+<p>Hay casco urbano, plaza, escuela, puesto de salud y veredas. La gente camina por caminos reales, se cruza, cede el paso, y usa bicicleta, moto o bus.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/REGIONES.md">El pueblo</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/MOVILIDAD.md">Moverse</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/TRANSITO.md">Tránsito</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Un día de verdad</h3>
+<p class="was"><b>Antes:</b> el tiempo de cada familia se medía por días y tareas.</p>
+<p>El reloj avanza minuto a minuto. Cada persona tiene horario: duerme, come, trabaja, va a la escuela, al médico o a la iglesia, y algunas salen de noche.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/RITMOS.md">Horarios</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/OBSERVACION.md">Vida diaria</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Familias que se cuidan</h3>
+<p class="was"><b>Antes:</b> la familia era una sola unidad.</p>
+<p>Dentro de cada hogar se reparten el cuidado de niños y abuelos, la comida y los oficios. Ese tiempo de cuidado se cuenta como trabajo.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/MODELO_SOCIAL.md">Cómo funciona la sociedad</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/FAMILIAS.md">Familias y cuidado</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Amistades y conversaciones</h3>
+<p class="was"><b>Antes:</b> la colaboración era un intercambio entre familias.</p>
+<p>Las personas se conocen, conversan, hacen acuerdos y se piden favores. Cada vínculo se fortalece o se debilita con lo que pasa entre ellas.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/VINCULOS.md">Vínculos y acuerdos</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Recordar y aprender</h3>
+<p class="was"><b>Antes:</b> las metas eran fijas.</p>
+<p>Cada persona recuerda lo que vivió y lo que le contaron, y con eso aprende qué le conviene. Puede ponerse metas nuevas y copiar prácticas de otras personas.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/MEMORIA_Y_ARCHIVO.md">Memoria</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/MOTOR_ADAPTATIVO.md">Aprendizaje</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/OBSERVACION_METAS.md">Aprender solo o de otros</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Una economía local</h3>
+<p class="was"><b>Antes:</b> un mercado y un banco.</p>
+<p>Hay tiendas familiares que compiten, jornales, un camión que lleva la cosecha, arreglos de vivienda, compra y venta de casas y tierra, y ahorro para obras familiares.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/SOCIEDAD.md">Economía</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/EMPRESAS.md">Tiendas</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/CIRCUITO.md">De una gotera a la economía</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/MERCADO_VIVIENDA.md">Vivienda</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Del individuo a la comunidad</h3>
+<p class="was"><b>Antes:</b> los resultados colectivos eran sumas de familias.</p>
+<p>La junta convoca, la gente decide si va, y lo que resulta depende de quién llegó. Si alguien se entera de un problema, también decide qué hacer con lo que sabe.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/EMERGENCIA.md">Decisiones y resultados</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/SOCIEDAD_21_30.md">Del habitante a la comunidad</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/REALISMO.md">Laboratorio</a></p></article>
+
+<article><span class="tag live">En el pueblo</span><h3>Un mundo que no se apaga</h3>
+<p class="was"><b>Antes:</b> corridas que empiezan y terminan.</p>
+<p>El pueblo corre todo el tiempo y guarda su historia. Se puede volver a ver un momento, compararlo con otro y descargar los datos.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/ALMACENAMIENTO.md">Guardar y recuperar</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/REPETICION.md">Repetición</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/main/campo/OBSERVATORIO.md">Observatorio</a></p></article>
+</div>
+
+<h2>Novedades en prueba</h2>
+<p>Estas novedades están construidas pero apagadas en el pueblo principal. Se observan en una copia de prueba antes de encenderlas. Aquí "Antes" es lo que Matuya hacía hasta ahora.</p>
+<div class="grid">
+<article><span class="tag test">En prueba</span><h3>Ayudar en un accidente</h3>
+<p class="was"><b>Antes:</b> un accidente se resolvía solo.</p>
+<p>Quien ve o escucha un accidente decide si ayuda, según la gravedad, lo cerca que está y si conoce a la persona. No hay un "gran hermano": el médico solo llega si alguien le avisa, por teléfono o yendo hasta el puesto.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/03_especificacion_auxilio.md">Especificación del auxilio</a></p></article>
+
+<article><span class="tag test">En prueba</span><h3>Un alcalde elegido</h3>
+<p class="was"><b>Antes:</b> una autoridad cívica fija que asignaba tierra y cursos.</p>
+<p>El pueblo elige cada año a una persona del pueblo. El alcalde reparte el presupuesto según lo que vio, lo que le contaron y lo que pide la junta. No hereda la mente del anterior: aprende como cualquiera.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/03_especificacion_auxilio.md">Gobierno elegido (sección 8)</a> · <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/change_requests.md">Decisiones abiertas</a></p></article>
+
+<article><span class="tag test">En prueba</span><h3>Impuestos que no todos pagan</h3>
+<p class="was"><b>Antes:</b> un cobro diario sobre la riqueza y otro sobre las ventas.</p>
+<p>Los negocios pagan industria y comercio cada mes, y los hogares pagan el predial una vez al año. Cada familia decide cuánto puede pagar; quien no paga acumula deuda.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/03_especificacion_auxilio.md">Impuestos y partidas</a></p></article>
+
+<article><span class="tag test">En prueba</span><h3>Caminos según el medio</h3>
+<p class="was"><b>Antes:</b> todos los medios usaban los mismos caminos.</p>
+<p>Las vías tienen clases: principal, carreteable, trocha y sendero. La moto no entra al sendero; si la vía no sirve, la persona se baja y camina. A un herido grave hay que llevarlo cargado al puesto de salud.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/red_vial_propuesta.svg">Mapa de clases de vía</a></p></article>
+
+<article><span class="tag test">En prueba</span><h3>Votan todos los adultos</h3>
+<p class="was"><b>Antes:</b> en la elección solo votaban los adultos que trabajan.</p>
+<p>También votan los abuelos y abuelas. Para alguien de más de 75 años, ir lejos a votar cuesta, salvo que en casa haya un vehículo. Cada persona tiene además su propio sentido cívico.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/04_realismo_pendiente.md">Novedades de realismo (R1)</a></p></article>
+
+<article><span class="tag test">En prueba</span><h3>Plata que manda la Nación</h3>
+<p class="was"><b>Antes:</b> el pueblo dependía solo de lo que recaudaba.</p>
+<p>Como en los municipios reales, la Nación gira dinero para salud, agua y gastos generales. La plata de salud y de agua no se puede mover a otra cosa, aunque el alcalde quiera.</p>
+<p class="more"><a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/04_realismo_pendiente.md">Novedades de realismo (R2)</a></p></article>
+</div>
+
+<h2>Lo que viene</h2>
+<p>Asistencia técnica para el suelo, y un río que crece con la lluvia y corta el paso a las veredas. <a href="https://github.com/jairoserrano/matuya-campo-vivo/blob/auxilio-accidentes/docs/04_realismo_pendiente.md">Ver el documento de pendientes</a>.</p>
+<p><small>Matuya es un laboratorio de hipótesis inspirado en María la Baja, Bolívar. Las personas, hogares y cifras son simuladas.</small></p>
