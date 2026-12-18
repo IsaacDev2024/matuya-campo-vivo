@@ -158,3 +158,14 @@ test('la espera de auxilio solo se ve en el lugar de una alerta vigente',()=>{
  }
  assert.ok(patient.indoors)
 })
+
+test('un corte anterior a las bahías permite girar en el mismo sitio sin invadir la calzada',()=>{
+ const w=collisionWorld(62)
+ const [p]=w.parking([{uid:'C2',kind:'Moto',x:7,y:4}])
+ assert.equal(p.x,7)
+ assert.equal(p.y,4)
+ assert.equal(p.turn,true)
+ assert.equal(w.hit(7,4,0),'Moto estacionada')
+ assert.equal(w.vehicleAt(7,3.5),'')
+ assert.equal(inLane(p.x,p.y,.39,.15),false)
+})

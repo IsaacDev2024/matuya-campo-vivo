@@ -172,7 +172,8 @@ export function collisionWorld(half){
      const alleyX=bay===null&&blocked(x,y-.5)&&blocked(x,y+.5)
      function park(u,v,turn,relax=0){
        const a=turn?.39:.15,b=turn?.15:.39
-       // Intentar los bordes antes de ocupar la cancha durante un partido.
+       // Reservar un paso de .47 junto a las líneas de la cancha
+       // antes de ocupar el borde cuando el espacio es insuficiente.
        if(half&&inLane(u,v,a,b,relax===2))return false
        if(!relax&&half&&Math.abs(u+13)<3.11+a&&Math.abs(v+16)<1.935+b)return false
        if(!fits(u,v,1,0,a,b,all))return false
@@ -191,7 +192,9 @@ export function collisionWorld(half){
      if(bay!==null){
        const slot=half&&Number.isInteger(bay)&&bays[bay]
        if(slot&&Math.hypot(x-slot.x,y-slot.y)<=1.3&&park(slot.x,slot.y,slot.turn))return
-       if(park(x,y,false))return
+       // Las grabaciones antiguas no traen índice de bahía. Intentar
+       // ambos sentidos en el punto registrado antes de desplazarlo.
+       if(park(x,y,false)||bay===undefined&&park(x,y,true))return
      }
      const side=crossing(x,y-.75,x,y+.75)&&!crossing(x-.75,y,x+.75,y)
      for(const [along,lateral] of choices){
