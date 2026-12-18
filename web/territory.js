@@ -373,10 +373,20 @@ export function territory(scene,world,floor=null){
    post(0xf9e5be,0,0,.78,.22,.8)
    post(0xedcc9c,0,0,1.16,.79,.14)
    post(0x6bced6,0,0,1.24,.72,.045)
-   post(0xadeaea,0,0,1.5,.08,.54)
+   const rim=new T.LatheGeometry([[1,0],[1,.75],[.98,1],[.916,1],[.9,.72],[.9,0]]
+     .map(([r,h])=>new T.Vector2(r,h)),8).rotateX(Math.PI/2)
+   accent(rim,0xffe6be,0,0,.376,1.67,1.67,.091)
+   accent(rim,0xffe6be,0,0,1.226,.79,.79,.078)
+   // Un mismo arco parabólico para todos los chorros. El vaso de piedra
+   // sigue siendo el volumen sólido, el agua es un detalle de cerca.
+   const stream=new T.TubeGeometry(new T.QuadraticBezierCurve3(
+     v(.64,0,1.253),v(.93,0,1.55),v(1.22,0,.402)),12,.021,5,false)
+   const spray=new T.TubeGeometry(new T.QuadraticBezierCurve3(
+     v(.011,0,1.259),v(.131,0,2.23),v(.251,0,1.259)),14,.015,5,false)
    for(let i=0;i<10;i++){
      const a=i*Math.PI/5
-     post(0x96e3dc,.74*Math.cos(a),.74*Math.sin(a),.79,.031,.83)
+     accent(stream,0x98e6f0,0,0,0,1,1,1,a)
+     if(i%2===0)accent(spray,0xa0eff0,0,0,0,1,1,1,a)
    }
  }else{
  for(const sign of [-1,1]){

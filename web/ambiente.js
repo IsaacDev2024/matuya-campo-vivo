@@ -77,6 +77,31 @@ const architecture=`
    }
  }
 `
+// El agua comparte el reloj de la escena. Se evalúa solo en la fuente,
+// en coordenadas del mapa, sin crear partículas ni repintar texturas.
+const fountain=`
+ if(abs(localPlace.x)<1.49 && abs(localPlace.y)<1.49 && localPlace.z>.409){
+   float r=length(localPlace.xy);
+   float h=localPlace.z;
+   bool upper=abs(h-1.2625)<.001 && r<.72;
+   if(upper || (abs(h-.4115)<.001 && r<1.48)){
+     // Distancia al punto de caída más cercano en cada sector del vaso.
+     float sector=upper ? 1.256637 : .628319;
+     float angle=mod(atan(localPlace.y,localPlace.x+.00001)+sector*.5,sector)-sector*.5;
+     float source=upper ? .251 : 1.22;
+     float ring=length(r*vec2(cos(angle),sin(angle))-vec2(source,0.));
+     float phase=ring*52.-waterTime*5.+fine.g*2.;
+     float crest=smoothstep(.6,.98,sin(phase));
+     float splash=(1.-smoothstep(.01,.098,ring))*(.7+.14*sin(phase*1.8));
+     diffuseColor.rgb*=vec3(.81,1.01,1.06)*(.97+.038*cos(phase));
+     diffuseColor.rgb+=vec3(.34,.54,.5)*(splash+.6*crest*(1.-smoothstep(.02,.37,ring)));
+   }else if(diffuseColor.g>diffuseColor.r && ((r<.28 && h>1.263) || (r>.61 && h>1.23 && r<1.23) ||
+            (r>.82 && r<1.25 && h>.4115))){
+     float sparkle=sin(r*37.-waterTime*12.);
+     diffuseColor.rgb+=vec3(.18,.33,.29)*(.65+.35*sparkle);
+   }
+ }
+`
 const water=`
  float ripple=sin(22.*localPlace.y+4.*sin(1.55*localPlace.x+waterTime)+sin(waterTime*1.6+localPlace.x));
  diffuseColor.rgb*=vec3(.79,1.04,1.08)*(.965+.05*ripple);
@@ -161,7 +186,7 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  finish(ground.material,'grass',noise,clock,grass)
  paths.forEach(({material},i)=>finish(material,i<4?'water':'dirt',noise,clock,i<4?water:road))
  for(const mat of new Set(scene.children.filter(o=>o.userData.detail).map(o=>o.material))){
-   finish(mat,'architecture',noise,clock,architecture)
+   finish(mat,'architecture',noise,clock,world.town?architecture+fountain:architecture)
  }
  const fog=scene.fog=new T.Fog(0xc8e7e5,30,130)
  const direction=new T.Vector3()
