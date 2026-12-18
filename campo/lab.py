@@ -34,6 +34,7 @@ FLAGS = dict(
     rhythms=True,
     costumbres=True,
     despensas=True,
+    **{k:True for k in pueblo.emergencia.FLAGS},
     **{k:True for k in pueblo.SWITCHES},
     coordination=True,
     credit=False,

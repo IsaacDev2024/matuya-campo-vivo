@@ -2,7 +2,7 @@
 
 from statistics import fmean
 
-from . import bienestar, humans, tejido
+from . import bienestar, humans, tejido, emergencia
 from .evidence import stream
 
 SWITCHES = (
@@ -72,6 +72,7 @@ def prepare(w):
     if not b:
         return
     for a in w["farmers"]:
+        emergencia.assign(w, a, b)
         perceive(w, a, a, b, flags)
 
 
@@ -102,6 +103,7 @@ def perceive(w, a, row, b=None, flags=None):
             carer=a.get("careToday", 0) > 0,
             producer=a.get("titles", 0) > 0,
         )
+    emergencia.offer(w, a, b, signals)
     if signals:
         row["signals"] = signals
 
@@ -338,6 +340,8 @@ def after(w):
     for uid, a in by.items():
         p = b["people"][uid]
         signals = a.pop("signals", {}) or {}
+        if t == 930 and signals.get("assembly"):
+            emergencia.memory(p).update(chosen=signals.get("chosen"),score=round(signals["willingness"],3))
         if t == 1080:
             p["delegate"] = signals.get("delegate", False)
             p["member"] = signals.get("member", False)
@@ -350,7 +354,9 @@ def after(w):
             bienestar.update(w, a, h, p["health"])
             p["load"] = p["health"]["alerta"]
     from .vecinos import exchange
-    exchange(w,b)
+
+    exchange(w, b)
+    emergencia.advance(w, b, by)
     commerce(w, b, by)
     if t == 1080:
         tejido.assembly(w, b, by)
@@ -394,7 +400,7 @@ def report(w, uid):
             )
     return dict(
         groups=groups,
-        **{k: v for k, v in b.items() if k not in ("people", "rooms")},
+        **{k: v for k, v in b.items() if k not in ("people", "rooms", "landUse")},
         person=p,
         family=[
             {"uid": u, "load": x.get("load", 0), "member": x.get("member", False)}

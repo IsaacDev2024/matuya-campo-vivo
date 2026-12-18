@@ -110,21 +110,32 @@ function logSocial(rows){
 function healthPanel(){
  const b=state.pueblo,p=b?.person
  if(!p)return ''
- const h=p.health
+ const h=p.health,m=p.socialMind
  return panel('Bienestar y decisiones de '+esc(state.person.uid),
+ (m?.estimates?'<p>Día '+m.day+' · '+esc(m.chosen||'Se abstuvo')+' · disposición '+m.score+' · aprendizaje '+m.learning+' · asistencia previa de contactos '+m.norm+'</p><p>'+Object.entries(m.estimates).map(([k,v])=>esc(k)+' '+v).join(' · ')+'</p>':'')+
  stats([['Carga física',num(h.fisica)],['Carga mental',num(h.mental)],['Sed',num(h.sed)],['Necesidad de aseo',num(h.aseo)],['Sueño anterior',h.ayer==null?'Sin día completo':num(h.ayer)+' min'],['Deuda estimada',num(h.deuda)+' min'],['Reputación',num(p.reputation)],['Cooperativa',p.member?'Miembro':'Sin afiliación'],['Junta',p.delegate?'Participa':'—'],['Destino laboral',esc(p.destination)]])+
  '<p>'+esc(h.etapa)+' · '+esc(p.goal||'Sin objetivo aprendido esta jornada')+'</p>'+
  (p.episode?'<p>Última experiencia evaluada · '+esc(p.episode.action)+' · recompensa '+num(p.episode.score)+'</p>':'')+
  table(['Hogar','Carga / 100','Cooperativa'],b.family.map(r=>[jump(r.uid),num(r.load),r.member?'Sí':'—']))+
  '<details><summary>Aprendizaje y sucesos personales</summary>'+table(['Actividad','Preferencia'],Object.entries(p.habits).map(([k,v])=>[esc(placeNames[k]),num(v)]))+logSocial(p.diary||[])+'</details>',true)
 }
+function networkReport(b){
+ const rows=b.networkDays||[],r=rows.at(-1),g=b.gathering,c=b.creditCircle
+ const proposal=g?'<p>Día '+g.day+' · '+esc(g.cause||'Sin grupo suficiente')+' · '+Object.values(g.votes).reduce((a,v)=>a+v,0)+' apoyos · '+Object.keys(g.invited).length+' invitaciones · '+(g.participants??'pendiente')+' asistentes</p>'+bars(g.votes):''
+ const finances='<p>Préstamos vigentes · '+(c?.loans.length||0)+' &nbsp; Vencimientos incompletos · '+(c?.defaults||0)+' &nbsp; Trueques del último corte · '+(b.barter?.swaps.length||0)+'</p>'
+ return panel('Redes y acción colectiva',proposal+finances+(r?
+ stats([['Diversidad de acciones (bits)',r.entropy],['Modularidad por sector',r.modularity],['Densidad',r.density],['Gini patrimonial',r.gini??'—'],['Moran espacial',r.moran??'—'],['Senderos',r.paths]])+
+ '<p>Día '+r.day+' · Mayor grado '+jump(r.leader)+' con '+r.degree+' vínculos. Cambiaron de quintil '+r.mobility+' de '+r.matched+' hogares comparables. Coincidencia familiar '+r.shared+' de '+r.pairs+' pares con voto.</p>'+
+ '<details><summary>Últimos 14 cortes · 17:45</summary>'+rows.slice(-14).reverse().map(d=>'<p>Día '+d.day+' · modularidad '+d.modularity+' · déficit alimentario '+(100*d.shortage).toFixed(1)+' % · '+(r.day-d.day<2?'<a href="campo.html?replay='+d.tick+'">Revisar escena</a>':'tick '+d.tick)+'</p>').join('')+'</details>':
+ '<p>Primer corte de redes pendiente a las 17:45 del pueblo.</p>'),true)
+}
 function community(){
  const b=state.pueblo
- if(!b)return panel('Vida en comunidad','Este corte todavía no tiene mediciones sociales.')
+ if(!b)return networkReport(b)+panel('Vida en comunidad','Este corte todavía no tiene mediciones sociales.')
  const s=b.samples,last=s.at(-1),max=Math.max(1,...s.map(x=>x[outcome]))
  const graph=s.length?'<svg class="chart" viewBox="0 0 740 175" role="img" aria-label="'+outcomes[outcome]+'"><path stroke="#bbccc5" d="M8 154H732"/><polyline stroke="#14775d" stroke-width="3" fill="none" points="'+s.map((r,i)=>(9+722*i/Math.max(1,s.length-1))+','+(154-140*r[outcome]/max)).join(' ')+'"/>'+s.map((r,i)=>'<circle fill="#136451" r="3" cx="'+(9+722*i/Math.max(1,s.length-1))+'" cy="'+(154-140*r[outcome]/max)+'"><title>Día '+r.day+' · '+time(r.minute)+' · '+num(r[outcome])+'</title></circle>').join('')+'</svg><div class="row"><span>Día '+s[0].day+' · '+time(s[0].minute)+'</span><b>Último valor · '+num(last[outcome])+'</b><span>Día '+last.day+' · '+time(last.minute)+'</span></div>':'<p>La primera medición se publica a la próxima hora en punto.</p>'
  return stats([['Fondo común',num(b.fund)+' UM'],['Aportes',num(b.dues)+' UM'],['Hospedajes',num(b.visits)],['Ventas externas y hospedaje',num(b.external)+' UM'],['Casos abiertos',b.cases.filter(r=>r.status==='Abierto').length]])+
- '<div class="grid">'+panel('Vida en comunidad','<select id="outcome" aria-label="Serie social">'+Object.entries(outcomes).map(([k,v])=>'<option value="'+k+'" '+(outcome===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+graph+
+ '<div class="grid">'+networkReport(b)+panel('Vida en comunidad','<select id="outcome" aria-label="Serie social">'+Object.entries(outcomes).map(([k,v])=>'<option value="'+k+'" '+(outcome===k?'selected':'')+'>'+v+'</option>').join('')+'</select>'+graph+
  '<p class="sub">Hasta siete días de cortes horarios. El sueño se estima cada 15 minutos. La deuda requiere un día completo de seguimiento.</p>',true)+
  panel('Decisión municipal','<p>Prioridad vigente · <b>'+esc(b.platform||'Pendiente de votación')+'</b></p>'+bars(b.votes||{})+'<p>Próxima elección · '+(b.nextVote?'día '+b.nextVote:'primera asamblea')+' a las 18:00</p>')+
  panel('Actividad de los locales',table(['Lugar','Ventas','Importe UM','Comisión UM'],Object.entries(b.venues).map(([k,x])=>[esc(placeNames[k]),x.sales,num(x.total),num(x.commission)])))+

@@ -28,9 +28,16 @@ public class Live {
     // Oferta efímera enviada al agente. El inventario y la contabilidad viven en Python.
     static class Signals {
         double load,trust,civic,organize;
+        boolean assembly;
+        double desire,belong,reward,thanks,willingness;
+        String cause,chosen;
         boolean ballot,join,carer,producer,member,worry,delegate;
         String need,vote;
         void respond(double connection,double hunger){
+            if(assembly){
+                willingness=.52*desire+.21*belong+.12*reward+.11*thanks+.2*(1-connection/100)-.002*load-.001*hunger;
+                if(willingness>.30)chosen=cause;
+            }
             if(join){
                 member=civic+.06*(trust-.5)+.0003*(connection-50)>.967;
                 delegate=organize+.04*(trust-.5)>.94;
@@ -64,13 +71,13 @@ public class Live {
     }
     static class StoreBid {
         boolean owner, eligible;
-        double ambition,risk,skill,score,ask,margin,offer,previous,remaining,sold;
+        double gap,ambition,risk,skill,score,ask,margin,offer,previous,remaining,sold;
         String choice;
         void choose(double cash, double stress){
-            score=.55*ambition+.45*risk-.002*stress;
+            score=.55*ambition+.45*risk-.002*stress+.14*gap;
             ask=Math.round(100*(.6+.35*skill+.22*ambition))/100.;
             margin=owner?Math.max(.05,Math.min(.25,previous+(sold>0 && remaining<.01?.012:-.025))):.06+.07*risk;
-            offer=Math.round((.80+.35*risk)*100)/100.;
+            offer=Math.round((.80+.35*risk+.09*gap)*100)/100.;
             if(owner) choice="manage";
             else if(eligible && cash>=32 && score>=.62 && stress<80) choice="open";
             else choice=stress<85?"work":"rest";

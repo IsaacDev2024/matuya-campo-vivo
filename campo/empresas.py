@@ -84,7 +84,12 @@ def prepare(w, people):
             if str(a["id"]) in shops:
                 continue
             previous = owners.get(a["uid"], {})
-            a["storeBid"] = dict(
+            days=w["lab"]["socialBook"].get("pueblo",{}).get("pantryDays",[])
+            gap=0
+            if days and w["lab"]["flags"].get("localMarket"):
+                last=days[-1]
+                gap=(last["requests"]-last["deliveries"])/max(1,len(w["homes"]))
+            a["storeBid"] = dict(gap=gap,
                 previous=previous.get("markup", 0.12),
                 remaining=previous.get("stock", 0.0),
                 sold=previous.get("sold", 0.0),

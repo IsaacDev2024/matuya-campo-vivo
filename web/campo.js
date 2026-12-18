@@ -264,9 +264,27 @@ function registry(w){
    $('ledger').children[i].textContent='C'+f.id+' · '+(ids.join(', ')||job(f))+' · '+f.cash.toFixed(1)+' UM'+(f.paidDay===w.day?' · cobró hoy':'')
  })
 }
+const senderos=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0xb99359,transparent:true,opacity:.52,depthWrite:false}),96)
+senderos.count=0
+senderos.frustumCulled=false
+scene.add(senderos)
+let trailKey=''
+function drawTrails(w){
+ const paths=w.footpaths||[],key=JSON.stringify(paths)
+ if(key===trailKey)return
+ trailKey=key
+ senderos.count=paths.length
+ paths.forEach(([x,y,a,b,n],i)=>{
+  const transform=new T.Matrix4().makeRotationZ(Math.atan2(b-y,a-x))
+  transform.scale(new T.Vector3(Math.hypot(a-x,b-y)+.2,Math.min(.68,.12+.02*n),1))
+  senderos.setMatrixAt(i,transform.setPosition((x+a)/2,(y+b)/2,.026))
+ })
+ senderos.instanceMatrix.needsUpdate=true
+}
 function show(){
  const w=state
  if(!w)return
+ drawTrails(w)
  drawNight(w)
  lab.update(w,selected)
  drawShop(w)

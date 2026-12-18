@@ -2,7 +2,7 @@
 
 from math import hypot
 
-from . import bonds, tejido
+from . import bonds, tejido, emergencia
 
 
 def exchange(w, book):
@@ -39,7 +39,7 @@ def exchange(w, book):
         if uid not in profiles:
             continue
         total = sum(h["pantry"].values())
-        need = max(1, h.get("food", {}).get("need", 0))
+        need = max(1, (h.get("food") or {}).get("need", 0))
         if total < need / 2:
             requests.append((h, uid, need - total))
         elif total > need * 2 and (
@@ -59,7 +59,17 @@ def exchange(w, book):
             d = hypot(home["x"] - h["x"], home["y"] - h["y"])
             if home["side"] == h["side"] and d <= 24:
                 strength = profiles[uid]["links"].get(other, {}).get("strength", 0)
-                choices.append((d - 4 * strength, home["id"], home, other, surplus))
+                owed = (
+                    book["people"][other]
+                    .get("socialMind", {})
+                    .get("gratitude", {})
+                    .get(uid, 0)
+                    if flags.get("mindSocial")
+                    else 0
+                )
+                choices.append(
+                    (d - 4 * strength - 3 * owed, home["id"], home, other, surplus)
+                )
         if not choices:
             continue
         _, _, home, other, surplus = min(choices)
@@ -73,6 +83,7 @@ def exchange(w, book):
         memory[str(h["id"])] = w["day"]
         bonds.touch(profiles[uid], other, w["day"])
         bonds.touch(profiles[other], uid, w["day"])
+        emergencia.favor(w, book, other, uid, kg)
         rows.append(dict(source=home["id"], target=h["id"], kg=kg, product=product))
         tejido.record(
             w,
