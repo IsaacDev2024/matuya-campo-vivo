@@ -130,6 +130,7 @@ export function transit(scene){
    }
    if(line&&!bus)bus=colectivo(scene,'Bus público',0x279174)
    bus?.update({bus:line,paused:w.paused})
+   if(w.paused)for(const {g,x,y} of targets)g.position.set(x,y,0)
    const active=new Set(targets.map(t=>t.g))
    for(const [id,g] of pool)if(!active.has(g)){
      g.visible=false

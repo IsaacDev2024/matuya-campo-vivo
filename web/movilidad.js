@@ -74,12 +74,14 @@ export function colectivo(scene,name='Colectivo escolar',yellow=0xf4b22b){
  return {
    update(w){
      trip=w.bus
-     if(trip&&(!g.visible||w.paused||Math.abs(trip.x-g.position.x)>5))g.position.set(trip.x,trip.y,0)
+     if(trip&&(!g.visible||w.paused||Math.hypot(trip.x-g.position.x,trip.y-g.position.y)>5))g.position.set(trip.x,trip.y,0)
      g.visible=!!trip
    },
    frame(dt,positions){
      if(!trip)return
-     g.position.x+=(trip.x-g.position.x)*(1-Math.exp(-dt/135))
+     const fraction=1-Math.exp(-dt/135)
+     g.position.x+=(trip.x-g.position.x)*fraction
+     g.position.y+=(trip.y-g.position.y)*fraction
      g.rotation.z=trip.back?Math.PI:0
      positions.push({x:g.position.x,y:g.position.y,angle:g.rotation.z,name:g.name,a:1.48,b:.56,top:1.41})
    }
