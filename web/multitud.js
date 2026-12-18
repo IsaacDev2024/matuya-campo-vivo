@@ -78,6 +78,7 @@ export function crowd(scene){
  const globe=new T.SphereGeometry(1,8,5).rotateX(Math.PI/2)
  const coat=new T.CylinderGeometry(.91,1,1,8).rotateX(Math.PI/2)
  const low=new T.IcosahedronGeometry(1)
+ const pixel=new T.OctahedronGeometry(1)
  const circle=new T.CircleGeometry(1,12)
  const shade=new T.MeshBasicMaterial({color:0x231e18,transparent:true,opacity:.26,depthWrite:false})
  const part=new T.Object3D(),matrix=new T.Matrix4(),tint=new T.Color()
@@ -102,6 +103,11 @@ export function crowd(scene){
      piece(ball,0xffebc9,0,-.02,.32,.25,.26,.38,-.55)
      piece(ball,skin,0,.18,.73,.23,.22,.24)
      piece(ball,hair,0,.25,.85,.23,.21,.15)
+     return
+   }
+   if(size<9){
+     piece(low,shirt,0,0,.42,.269,.21,.51)
+     piece(pixel,hat===1?0xffdb80:hat===2?trim:hat===3?0xe9dbab:hair,0,0,.939,hat?.39:.244,.243,.236)
      return
    }
    if(!near)piece(low,pants,0,0,.24,.2,.14,.23)

@@ -87,12 +87,22 @@ export function inside(x,y,points,margin){
  }
  return ok
 }
-export function sow(kind,pts,index){
+export function sow(kind,pts,index,centered=false){
  const rng=random(29+index),gap={rice:.39,yam:.61,corn:.52,banana:1.03,beans:.49}[kind]
  const box=new T.Box2().setFromPoints(pts),locations=[]
  for(let x=box.min.x+.25;x<box.max.x;x+=gap){
    for(let y=box.min.y+.28;y<box.max.y;y+=gap*.88){
      if(inside(x,y,pts,gap*.48))locations.push([x,y])
+   }
+ }
+ // En polígonos regulares centrar el conjunto sin cambiar la cantidad de
+ // plantas ni permitir que una fila salga de los límites de la parcela.
+ if(centered&&locations.length){
+   const planted=new T.Box2()
+   for(const [x,y] of locations)planted.expandByPoint(new T.Vector2(x,y))
+   const shift=box.getCenter(new T.Vector2()).sub(planted.getCenter(new T.Vector2()))
+   if(locations.every(([x,y])=>inside(x+shift.x,y+shift.y,pts,gap*.46))){
+     for(const p of locations){p[0]+=shift.x;p[1]+=shift.y}
    }
  }
  const field=new T.InstancedMesh(models[kind],new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),locations.length)

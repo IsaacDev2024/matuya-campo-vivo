@@ -23,7 +23,7 @@ export function territory(scene,world){
  const rng=random(329)
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
  pole.rotateX(Math.PI/2)
- const lamps=[],panes=[]
+ const lamps=[],panes=[],trees=[],paths=[],structures=[]
  const batches=new Map(),nearby=new Map()
  const physics=collisionWorld(town?.half)
  let solid='Construcción'
@@ -94,7 +94,7 @@ export function territory(scene,world){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(coords,3));g.setIndex(ix);g.computeVertexNormals()
    const path=new T.Mesh(g,new T.MeshStandardMaterial({color,side:T.DoubleSide}))
-   path.receiveShadow=true;scene.add(path)
+   path.receiveShadow=true;scene.add(path);paths.push(path)
  }
  const extent=town?.half||65
  const stream=Array.from({length:extent*5+1},(_,i)=>[i*.4-extent,channel(i*.4-extent)])
@@ -126,6 +126,7 @@ export function territory(scene,world){
  }
  }
  function tree(x,y,s){
+   trees.push({x,y,s})
    const prev=solid
    solid='Árbol'
    for(let i=0;i<14;i++){
@@ -519,7 +520,7 @@ export function territory(scene,world){
    const obj=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true}),items.length)
    items.forEach(([m,c],i)=>{obj.setMatrixAt(i,m);obj.setColorAt(i,c)})
    obj.castShadow=obj.receiveShadow=true
-   obj.userData.detail=true;scene.add(obj)
+   obj.userData.detail=true;structures.push(obj);scene.add(obj)
  }
  const lines=[]
  const limit=town?.half||45
@@ -544,6 +545,8 @@ export function territory(scene,world){
    o.computeBoundingSphere();o.userData.detail=true
    grid.closeups.push(o);scene.add(o)
  }
+ grid.land={ground,trees,paths,channel}
+ grid.structures=structures
  grid.lamps=lamps
  grid.panes=panes
  return grid

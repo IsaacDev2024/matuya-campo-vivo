@@ -190,7 +190,7 @@ export function parcels(scene,zones,boot,grid){
      const amount=layer?smooth(scale,15,27):vegetation?0:1
      base.paint(p,z,p.rim,amount)
      if(layer&&!p.field){
-       p.field=sow(z.crop,p.pts,i)
+       p.field=sow(z.crop,p.pts,i,true)
        scene.add(p.field);cache.add(p)
      }
      if(p.field)p.field.visible=layer

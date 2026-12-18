@@ -19,6 +19,8 @@ import {lifePanel} from './vida.js'
 import {vereda} from './vereda.js'
 import {households} from './families.js'
 import {territory} from './territory.js'
+import {environment} from './ambiente.js'
+import {scaleDetail} from './escala.js'
 import {explore} from './explore.js'
 import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
@@ -83,6 +85,7 @@ if(cut){
  for(const id of ['timebar','pause','speed'])$(id).style.display='none'
 }
 const grid=territory(scene,boot)
+const detail=scaleDetail(grid)
 const sidewalks=walkingSpace(grid.physics)
 const passers=separation(grid.physics)
 const drawNight=nightScene(scene,grid.panes,$('destinations'),look)
@@ -147,24 +150,10 @@ function cottage(x,y){
 if(!boot.town)cottage(-7.62,5.03)
 const porch=new T.PointLight(0xffb853,0,5)
 porch.position.set(-7.62,4.05,1.39);if(!boot.town)scene.add(porch)
-const C=hex=>new T.Color(hex)
-const change=(v,a,b)=>T.MathUtils.smoothstep(v,a,b)
-const sky=$('sky')
+const ambience=environment(scene,grid,boot,sun,hemi,renderer,$('sky'))
 function lighting(hour){
- const day=change(hour,5,7)*(1-change(hour,17,19))
- const dusk=4*day*(1-day)
- const angle=(hour-6)*Math.PI/12
- sun.position.set(-15*Math.cos(angle),-5,Math.max(3,17*Math.sin(angle))).setLength(65).add(sun.target.position)
- sun.color.copy(C(0x92b8ff)).lerp(C(0xfff0ce),day).lerp(C(0xff974c),dusk)
- sun.intensity=.26+1.87*day+.8*dusk
- hemi.color.copy(C(0x83a7ff)).lerp(C(0xfff9e5),day)
- hemi.groundColor.copy(C(0x526289)).lerp(C(0xdbdfbd),day)
- hemi.intensity=1.15+.5*day
- grid.lamps.forEach(l=>l.intensity=(1-day)*7)
- const inner=C(0x253f64).lerp(C(0xd2dbac),day).lerp(C(0xffbb7c),dusk)
- const outer=C(0x07142b).lerp(C(0x8bad8a),day).lerp(C(0x956479),dusk)
- sky.parentElement.style.background='radial-gradient(ellipse at 48% 46%,#'+inner.getHexString()+',#'+outer.getHexString()+')'
- sky.style.opacity=1-day
+ ambience.light(hour)
+ const change=T.MathUtils.smoothstep
  const lit=change(hour,17.8,19)*(1-change(hour,20.8,21.1))+change(hour,5,5.25)*(1-change(hour,6,6.5))
  porch.intensity=lit*6
  windows.forEach(o=>{o.material.emissive.set(0xffaf42);o.material.emissiveIntensity=lit*2})
@@ -596,7 +585,7 @@ const humanRoots=()=>[...Array.from(agents.values(),a=>a.root),...residents.root
 const contextual=interaction(canvas,view,inspect,choose)
 const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
 const position=vec()
-let last=0,shadow=0
+let last=0
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(100,now-last);last=now
  trucks.frame(dt)
@@ -607,22 +596,18 @@ renderer.setAnimationLoop(now=>{
  tourFrame(dt)
  view.frame(now,dt)
  families.frame(camera,view)
- const size=view.pixels(),detail=size>=20
  const visible=q=>Math.abs(q.x)<1.1&&Math.abs(q.y)<1.15&&Math.abs(q.z)<1&&view.centered(q)
  const vegetation=$('crops').checked
  const people=$('actors').checked
  const isolated=$('isolate').checked
  clipScenery(isolated)
- sun.position.sub(sun.target.position)
- sun.target.position.copy(controls.target)
- sun.position.add(sun.target.position)
- sun.castShadow=detail
+ ambience.frame(camera,controls.target,now,state?.paused)
+ detail(view,camera)
  for(const o of grid.closeups)o.visible=view.pixels(o.boundingSphere.center)>27
  const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  fields.frame(view,camera,frustum,lab,now,vegetation)
  const home=(state?.land?vec(0,5.03,1.6):vec(-7.62,5.03,1.6)).project(camera)
  $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
- if(now-shadow>350){renderer.shadowMap.needsUpdate=true;shadow=now}
  residents.frame(view,camera,visible,people,tracked)
  const labels=[]
  for(const a of agents.values()){
