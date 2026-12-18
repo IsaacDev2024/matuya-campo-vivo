@@ -3,7 +3,7 @@ project: Matuya Campo vivo
 current_phase: 4
 gates: {1: passed, 2: passed, 3: passed, 4: open, 5: open, 6: open}
 reconstructed_phases: [1, 2]   # objective and requirements drafted from modeller decisions of 2026-12-18; criteria still TBD
-open_change_requests: [CR-8, CR-9, CR-11, CR-12, CR-13]  # CR-1..CR-5 decided 2026-12-18 (D)
+open_change_requests: [CR-8, CR-9, CR-11, CR-12, CR-13, CR-14]  # CR-1..CR-5 decided 2026-12-18 (D)
 platform: Java + BESA (campo/Live.java) with Python world components (campo/*.py)
 modules:
   accident_assistance:
@@ -15,4 +15,5 @@ modules:
     stage_2a: {rows: [AX6, AX7, AX8, AX10], flag: gobierno, default: off, status: implemented, reviewer: TBD}
     stage_2b: {items: [junta assembly for petitions, first-aid training, reputation C2, place memory C5], status: implemented, reviewer: TBD}
     stage_3: {rows: [AX11], flag: redVial, default: off, status: implemented, reviewer: TBD}
-    stage_4_R1: {rows: [AX12], flag: gobierno, default: off, status: implemented, reviewer: TBD}
+    stage_4_R1: {rows: [AX12, AX13], flag: gobierno, default: off, status: implemented, reviewer: TBD}
+    stage_4_R2: {rows: [AX14], flag: transferencias, default: off, status: implemented, reviewer: TBD}

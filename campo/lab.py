@@ -50,6 +50,7 @@ FLAGS = dict(
     auxilio=False,
     gobierno=False,
     redVial=False,
+    transferencias=False,
 )
 
 

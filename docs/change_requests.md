@@ -123,3 +123,17 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
   - votan 261 de 300 agricultores y 8 de 30 personas mayores;
   - el predial recaudado baja de 46,6 a 31,4 UM: de 120 hogares, 28 pagan completo, 32 una parte y 60 nada.
 - **Señal nueva, sin ajustar:** hay 113 candidaturas en 300 agricultores. Esa regla usa sociabilidad y deber, no el civismo, y no se tocó.
+
+## CR-14 (abierta en fase 4, dueña: fase 2) · Las transferencias dependen de una base propia muy pequeña
+- **Evidencia:**
+  - corrida de 8 días con ciclos de 3, banderas `gobierno`, `auxilio` y `transferencias`;
+  - el presupuesto pasó de 600 a 32,5 UM con transferencias y a 31,9 UM sin ellas;
+  - la Nación giró 2,64 UM en 8 días, unos 104 UM al año;
+  - la base propia liquidada del año (predial sin deudas más ICA) es de unos 50 UM, mientras que solo la nómina gastó 82,9 UM en el último reparto.
+- **Interpretación:** la proporción del DNP (67,5 % de los ingresos totales) se cumple, pero sobre una base pequeña frente al gasto que heredaron los programas. El modelo no tiene conversión de UM a pesos, así que no se puede fijar el giro por habitante con una fuente.
+- **Filas:** AX7, AX14.
+- **Opciones:**
+  - (a) anclar la UM a pesos con una fuente, por ejemplo el ingreso rural mensual, y fijar el giro por habitante según el DNP;
+  - (b) revisar con una fuente la escala del gasto de los programas, como nómina, cuidado y alimentación;
+  - (c) dejarlo como señal: el municipio vive en déficit estructural.
+- **Decisión:** TBD. No se ajustó ningún valor para cerrar la brecha, conforme al principio de que los déficits son señales.

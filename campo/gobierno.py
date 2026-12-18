@@ -71,6 +71,73 @@ def state(w):
     )
 
 
+# ---- R2 · Transferencias de la Nación con destinación específica (AX14) ----
+# Peso de las transferencias en los ingresos totales municipales: 67,51 % (DNP, IDF 2023).
+TRANSFER_SHARE = 0.6751
+# Ley 1176 de 2007: salud 24,5; agua potable 5,4; propósito general 11,6 (educación 58,5 va al
+# departamento en municipios no certificados y queda fuera del presupuesto municipal).
+COMPONENTS = dict(salud=24.5, agua=5.4, general=11.6)
+FREE_GENERAL = 0.42  # libre destinación de propósito general en categorías 4 a 6 (por verificar)
+EARMARK = dict(salud="salud", agua="obras")  # partida que recibe cada componente con destino fijo
+
+
+def transfers(w):
+    return enabled(w) and w["lab"]["flags"].get("transferencias", False)
+
+
+def assess_year(w, tasks):
+    """Base propia liquidada del año (predial sin deudas + ICA liquidado) y giro anual resultante."""
+    g = state(w)
+    predial = sum(round(appraisal(w, h) * PREDIAL, 2) for h in w["homes"] if head(w, h) is not None)
+    base = round(predial + g.get("icaDue", 0.0), 2)
+    g["icaDue"] = 0.0
+    g["ownBase"] = base
+    g["transferYear"] = round(base * TRANSFER_SHARE / (1 - TRANSFER_SHARE), 2)
+    event(w, "hacienda", f"Base propia liquidada {base:.2f} UM · transferencias del año {g['transferYear']:.2f} UM")
+
+
+def giro(w):
+    """Doceava del ciclo: entra al presupuesto y queda marcada por destino hasta el reparto."""
+    g = state(w)
+    amount = round(g.get("transferYear", 0.0) * CYCLE / 365, 2)
+    if amount <= 0:
+        return
+    total = sum(COMPONENTS.values())
+    part = {k: round(amount * v / total, 4) for k, v in COMPONENTS.items()}
+    incoming = g.setdefault("incoming", dict(salud=0.0, obras=0.0, inversión=0.0))
+    incoming["salud"] += part["salud"]
+    incoming["obras"] += part["agua"]
+    incoming["inversión"] += round(part["general"] * (1 - FREE_GENERAL), 4)
+    w["society"]["state"]["budget"] += amount
+    g["collected"]["sgp"] = round(g["collected"].get("sgp", 0.0) + amount, 2)
+    event(w, "hacienda", f"Transferencias de la Nación · {amount:.2f} UM · salud {part['salud']:.2f} · agua {part['agua']:.2f} · propósito general {part['general']:.2f}")
+
+
+def earmarks(w, shares):
+    """Saldo con destino por partida tras el reparto: lo no gastado conserva su destino."""
+    g = state(w)
+    held = g.setdefault("earmarked", {k: 0.0 for k in ITEMS})
+    for k in ITEMS:
+        held[k] = max(0.0, round(held.get(k, 0.0) - g["spent"].get(k, 0.0), 4))
+    incoming = g.pop("incoming", {})
+    held["salud"] += incoming.get("salud", 0.0)
+    held["obras"] += incoming.get("obras", 0.0)
+    invest = [(k, s) for k, s in zip(ITEMS, shares) if k != "nómina"]
+    weight = sum(s for _, s in invest)
+    for k, s in invest:
+        n = len(invest)
+        held[k] += incoming.get("inversión", 0.0) * (s / weight if weight > 0 else 1 / n)
+    budget = max(0.0, w["society"]["state"]["budget"])
+    total = sum(held.values())
+    if total > budget + 1e-6:
+        # El dinero con destino se gastó por fuera de su partida: se registra, no se repone.
+        event(w, "hacienda", f"Saldo con destino {total:.2f} UM supera el presupuesto {budget:.2f} UM")
+        held.update({k: v * budget / total for k, v in held.items()})
+    for k in ITEMS:
+        held[k] = round(held[k], 4)
+    return held
+
+
 # ---- Partidas (AX7). Los programas existentes gastan solo de su partida. ----
 
 
@@ -141,6 +208,7 @@ def collect_ica(w):
         total += paid
         if paid < due:
             g["debts"][key] = round(g["debts"].get(key, 0) + due - paid, 2)
+    g["icaDue"] = round(g.get("icaDue", 0.0) + sum(round(b * ICA, 2) for b in g["gross"].values()), 2)
     g["gross"] = {}
     gov["budget"] += total
     g["collected"]["ica"] = round(g["collected"]["ica"] + total, 2)
@@ -588,7 +656,10 @@ def apply_allocation(w, shares):
     total = sum(shares)
     if not (0.999 <= total <= 1.001) or min(shares) < 0:
         raise RuntimeError("Reparto inválido del alcalde")
-    g["items"] = {k: round(budget * s, 4) for k, s in zip(ITEMS, shares)}
+    held = earmarks(w, shares) if transfers(w) else {k: 0.0 for k in ITEMS}
+    # El alcalde reparte libremente solo lo que no tiene destino fijo.
+    free = max(0.0, budget - sum(held.values()))
+    g["items"] = {k: round(held[k] + free * s, 4) for k, s in zip(ITEMS, shares)}
     drift = round(budget - sum(g["items"].values()), 4)
     g["items"]["nómina"] = round(g["items"]["nómina"] + drift, 4)
     g["allocated"] = dict(g["items"])
@@ -813,9 +884,13 @@ def cycle(w, bridge):
     if day >= g["nextElection"]:
         elect(w, bridge)
         tasks = predial_tasks(w)
+        if transfers(w):
+            assess_year(w, tasks)
         for task, result in zip(tasks, exchange(bridge, tasks, w)):
             apply_tax(w, task, result)
     if g["mayor"] and day >= g["nextCycle"]:
+        if transfers(w):
+            giro(w)
         result = exchange(bridge, [allocate_task(w)], w)[0]
         apply_allocation(w, result["shares"])
         course(w, bridge)

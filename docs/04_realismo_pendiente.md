@@ -1,6 +1,6 @@
 # Novedades de realismo pendientes de modelar
 
-**Estado:** abierto el 18 de diciembre de 2026, para modelar más adelante. R1 está implementado; R2, R3 y R4 siguen pendientes.
+**Estado:** abierto el 18 de diciembre de 2026, para modelar más adelante. R1 y R2 están implementados; R3 y R4 siguen pendientes.
 **Origen:** vacíos que dejaron las etapas 1 a 3 del auxilio ante accidentes y del gobierno elegido ([03_especificacion_auxilio.md](03_especificacion_auxilio.md), [change_requests.md](change_requests.md)).
 **Convenciones:** igual que en el documento 03.
 - **M** es una decisión del modelador.
@@ -92,6 +92,19 @@ En la primera elección del pueblo de prueba votaron 5 de 30 personas mayores, l
 - Con transferencias, la proporción de ingresos propios queda en el rango de la fuente.
 
 **Dependencias.** Ninguna técnica. Cambia el ingreso del gobierno, así que conviene tener R2 antes de estudiar presupuestos.
+
+**Implementado el 18 de diciembre de 2026 (fila AX14, bandera `transferencias`).**
+- El giro anual hace que las transferencias sean el 67,51 % de los ingresos totales (DNP, Índice de Desempeño Fiscal 2023, promedio de todos los municipios). Se calcula sobre lo liquidado en predial e ICA, no sobre lo cobrado.
+- Componentes según la Ley 1176 de 2007. Educación queda fuera, porque la maneja el departamento:
+  - salud (24,5) va a la partida `salud`, con destino fijo;
+  - agua (5,4) va a `obras`, con destino fijo;
+  - propósito general (11,6): el 42 % es de libre destinación (por verificar) y el resto va a inversión, que es cualquier partida menos nómina.
+- El giro se hace cada ciclo de 28 días. Lo que no se gasta conserva su destino.
+- Resultado: el giro es pequeño porque la base propia es pequeña frente al gasto (CR-14).
+
+Fuentes:
+- [Ley 1176 de 2007 (Función Pública)](https://www1.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=28306)
+- [DNP, Índice de Desempeño Fiscal municipal 2023](https://www.dnp.gov.co/publicaciones/Planeacion/Paginas/indice-de-desempeno-fiscal-idf-municipal-2023-y-fortalecimiento-de-las-finanzas-territoriales.aspx)
 
 ---
 

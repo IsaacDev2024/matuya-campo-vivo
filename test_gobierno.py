@@ -308,3 +308,82 @@ class Civism(TestCase):
         exp = g.state(w)["civicExperience"]
         self.assertEqual(set(exp), {"C1", "C2"})
         self.assertEqual(exp["C1"], g.CIVIC_FAILED)  # dos asistentes: sin quórum
+
+
+class Transfers(TestCase):
+    """AX14 · R2: transferencias de la Nación con destinación específica."""
+
+    def funded(self):
+        w = world()
+        w["lab"]["flags"]["transferencias"] = True
+        g.state(w)["transferYear"] = 365.0  # 28 UM por ciclo
+        return w
+
+    def test_share_of_total_revenue(self):
+        w = self.funded()
+        w["land"] = dict(price=100, fencePrice=0)
+        w["plots"] = [dict(owner=i) for i in range(1, 8)]
+        g.state(w)["icaDue"] = 10.0
+        g.assess_year(w, [])
+        s = g.state(w)
+        base = s["ownBase"]
+        self.assertAlmostEqual(base, 7 * 100 * g.PREDIAL + 10.0, places=2)
+        self.assertAlmostEqual(s["transferYear"] / (s["transferYear"] + base), g.TRANSFER_SHARE, places=3)
+
+    def test_earmarked_money_survives_mayor_shares(self):
+        w = self.funded()
+        w["society"]["state"]["budget"] = 0.0
+        g.giro(w)
+        self.assertAlmostEqual(w["society"]["state"]["budget"], 28.0, places=2)
+        # El alcalde pone todo en nómina: salud y agua conservan su destino; inversión no va a nómina.
+        shares = [0, 0, 0, 0, 0, 0, 1]
+        g.apply_allocation(w, shares)
+        s = g.state(w)
+        total = sum(g.COMPONENTS.values())
+        self.assertAlmostEqual(s["items"]["salud"] + s["items"]["obras"] + s["items"]["vías"] + s["items"]["cuidado"]
+                               + s["items"]["alimentación"] + s["items"]["suelo"],
+                               28 * (g.COMPONENTS["salud"] + g.COMPONENTS["agua"]
+                                     + g.COMPONENTS["general"] * (1 - g.FREE_GENERAL)) / total, places=2)
+        self.assertGreaterEqual(s["items"]["salud"], 28 * g.COMPONENTS["salud"] / total - 1e-3)
+        self.assertAlmostEqual(s["items"]["nómina"], 28 * g.COMPONENTS["general"] * g.FREE_GENERAL / total, places=2)
+        self.assertAlmostEqual(sum(s["items"].values()), 28.0, places=2)
+
+    def test_unspent_earmark_keeps_destination(self):
+        w = self.funded()
+        w["society"]["state"]["budget"] = 0.0
+        g.giro(w)
+        g.apply_allocation(w, [0, 0, 0, 0, 0, 0, 1])
+        salud = g.state(w)["earmarked"]["salud"]
+        g.charge(w, "salud", 1.0)
+        w["society"]["state"]["budget"] -= 1.0
+        g.apply_allocation(w, [0, 0, 0, 0, 0, 0, 1])
+        self.assertAlmostEqual(g.state(w)["earmarked"]["salud"], salud - 1.0, places=3)
+        self.assertAlmostEqual(g.state(w)["items"]["salud"], salud - 1.0, places=3)
+
+    def test_off_changes_nothing(self):
+        w = world()
+        w["society"]["state"]["budget"] = 70.0
+        g.apply_allocation(w, [0, 0, 0, 0, 0, 0, 1])
+        self.assertEqual(g.state(w)["items"]["nómina"], 70.0)
+        self.assertNotIn("earmarked", g.state(w))
+
+    def test_besa_town_receives_transfers(self):
+        from campo.live import World
+
+        with TemporaryDirectory() as tmp:
+            obj = World(Path(tmp) / "w.json", population=50, regional=True,
+                        expand=True, realism=True)
+            try:
+                obj.state["lab"]["flags"].update(gobierno=True, transferencias=True)
+                while obj.state["minute"] != 841:
+                    obj.advance(checkpoint=False)
+                w = obj.state
+                s = g.state(w)
+                if s["mayor"] is None:
+                    self.skipTest("Sin candidaturas en esta semilla")
+                self.assertGreater(s["collected"].get("sgp", 0), 0)
+                for k, v in s["earmarked"].items():
+                    self.assertGreaterEqual(s["items"][k] + 1e-6, v)
+                self.assertAlmostEqual(sum(s["items"].values()), w["society"]["state"]["budget"], delta=0.05)
+            finally:
+                obj.close()
