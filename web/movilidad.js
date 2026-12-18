@@ -1,3 +1,5 @@
+import {rigid,axles} from './rodaje.js'
+import {cycleScale,cycleSize as dim,hipOnBike} from './medidas.js'
 import {roadMotion} from './ruta-vial.js'
 import * as T from 'three'
 
@@ -16,21 +18,54 @@ function cycle(moto){
    m.rotation.x=Math.atan2(c-z,b-y)
  }
  for(const y of [-.38,.38]){
-   const tire=part(g,dark,0,y,.19,.18,.18,moto?.59:.21,ring)
+   const r=dim.wheel/1.1
+   const tire=part(g,dark,0,y,dim.wheel,r,r,moto?.56:.17,ring)
    tire.rotation.y=Math.PI/2
-   for(let n=0;n<4;n++)part(g,steel,0,y,.19,.02,.34,.012).rotation.x=n*Math.PI/4
+   for(let n=0;n<5;n++){
+     const spoke=part(g,steel,0,y,dim.wheel,.014,.34,moto?.021:.006)
+     spoke.userData.spoke=spoke.rotation.x=n*Math.PI/5
+   }
+   part(g,dark,0,y,dim.wheel,.058,.042,.042)
+   if(moto){
+     part(g,steel,0,y,dim.wheel,.082,.088,.082,wheel).rotation.z=Math.PI/2
+     for(let j=-2;j<=2;j++){
+       const a=j*.45
+       const side=.216*Math.sin(a)
+       if(Math.abs(y+side)<.215)continue
+       part(g,paint,0,y+side,.19+.216*Math.cos(a),.116,.104,.019).rotation.x=-a
+     }
+   }
  }
- bar(.38,.19,0,.19);bar(.38,.19,.07,.5)
- bar(.07,.5,0,.19);bar(.07,.5,-.31,.47)
- bar(0,.19,-.31,.47);bar(-.38,.19,-.305,.685,.043,steel)
- part(g,dark,0,.04,.52,.17,moto?.38:.18,.048)
- part(g,steel,0,-.305,.685,.43,.038,.036)
- if(moto){
-   part(g,dark,0,.01,.285,.25,.41,.16)
-   part(g,paint,0,-.17,.46,.23,.28,.14)
-   part(g,0xffefbb,0,-.36,.5,.14,.08,.12)
-   part(g,0xd64c39,0,.32,.475,.17,.12,.095)
-   part(g,steel,.132,.22,.215,.05,.39,.049)
+ bar(.38,.19,0,.19);bar(.38,.19,.07,.49)
+ bar(.07,.49,0,.19);bar(.07,.49,-.31,.47)
+ bar(0,.19,-.31,.47);bar(-.38,.19,dim.handle,dim.bar,.038,steel)
+ part(g,dark,0,.033,.52,.163,moto?.396:.18,.048).userData.seat=true
+ part(g,steel,0,dim.handle,dim.bar,.424,.03,.029)
+ for(const k of [-1,1])part(g,dark,k*dim.grip,dim.handle,dim.bar,.098,.043,.037).name="puño"
+ if(!moto){
+   part(g,steel,0,0,.19,.172,.035,.03)
+   part(g,steel,0,0,.19,.029,.022,.184).userData.crank=true
+   for(const k of [-1,1])part(g,dark,k*dim.pedal,0,.19+k*dim.crank,.063,.065,.017).userData.pedal=k
+   for(const side of [-1,1])part(g,dark,.039,.184,.19+side*.046,.008,.371,.01)
+   part(g,steel,.039,0,.19,.053,.053,.072,ring).rotation.y=Math.PI/2
+   part(g,0xc94524,0,.114,.477,.069,.027,.054)
+   part(g,0xffedb1,0,-.324,.589,.057,.039,.049)
+ }else{
+   // El depósito y el motor caben entre las rodillas. Los reposapiés
+   // quedan por fuera de la caja y debajo del centro de la suela.
+   part(g,dark,0,.008,.264,.177,.352,.181)
+   part(g,paint,0,-.162,.447,.173,.251,.132).rotation.x=-.226
+   for(const side of [-1,1]){
+     part(g,steel,.09*side,0,.248,.049,.238,.114)
+     for(let n=0;n<3;n++)part(g,dark,.114*side,0,.224+n*.024,.01,.212,.009)
+     part(g,dark,.145*side,dim.pegY,dim.pegZ-.011,.101,.075,.022).name="estribo"
+     part(g,steel,.141*side,.238,.209,.049,.336,.047).rotation.x=.148
+     part(g,0xf4b33b,.087*side,.314,.45,.04,.044,.026)
+   }
+   part(g,dark,0,-.327,.525,.094,.092,.094,wheel)
+   part(g,0xffefbb,0,-.374,.525,.074,.018,.074,wheel)
+   part(g,dark,0,.27,.481,.181,.154,.066)
+   part(g,0xd83d2f,0,.341,.488,.115,.041,.052)
  }
  return g
 }
@@ -39,14 +74,41 @@ export function vehiculo(kind){
  samples[kind]??=cycle(kind==='Moto')
  return samples[kind].clone()
 }
-export function mount(agent,kind){
+export function spin(model,roll,crank=0){
+ for(const part of model.children){
+   const {spoke,pedal,crank:hub}=part.userData
+   if(spoke!=null)part.rotation.x=spoke+roll
+   if(hub)part.rotation.x=crank
+   if(pedal){
+     part.position.y=-dim.crank*pedal*Math.sin(crank)
+     part.position.z=dim.wheel+dim.crank*pedal*Math.cos(crank)
+   }
+ }
+}
+export function mount(agent,kind,roll=0,crank=0){
  if(kind&&!agent.vehicle){
    agent.vehicle=vehiculo(kind)
+   // El vehículo se hereda del esqueleto para dibujarlo con el mismo giro,
+   // pero su tamaño es independiente del tamaño de la persona que conduce.
+   agent.vehicle.scale.setScalar(cycleScale(kind)).divide(agent.root.scale)
+   const seat=agent.vehicle.children.find(p=>p.userData.seat)
+   seat.position.z+=hipOnBike(kind,agent.root.scale.z)-dim.seat
    agent.root.add(agent.vehicle)
  }
  if(agent.vehicle)agent.vehicle.visible=!!kind
+ if(kind)spin(agent.vehicle,roll,crank)
 }
-export function colectivo(scene,name='Colectivo escolar',yellow=0xf4b22b){
+// Apoyar cada rueda en su cota cuando el cuadro está a caballo entre
+// calzada y andén. El punto de anclaje XY sigue siendo el del recorrido.
+export function wheelSupport(floor,x,y,angle,kind,out){
+ const span=.38*cycleScale(kind)
+ const dx=-span*Math.sin(angle),dy=span*Math.cos(angle)
+ const rear=floor?.height(x+dx,y+dy)??0,front=floor?.height(x-dx,y-dy)??0
+ out.pitch=Math.asin(Math.max(-.42,Math.min(.42,(rear-front)/(2*span))))
+ out.height=(front+rear)/2+cycleScale(kind)*dim.wheel*(1-Math.cos(out.pitch))
+ return out
+}
+export function colectivo(scene,floor,name='Colectivo escolar',yellow=0xf4b22b){
  const g=new T.Group(),glass=0x235168,cream=0xffeed0
  const box=(...args)=>part(g,...args)
  box(yellow,0,0,.54,2.61,1.02,.6)
@@ -65,13 +127,11 @@ export function colectivo(scene,name='Colectivo escolar',yellow=0xf4b22b){
    box(dark,.74,s*.54,.71,.092,.016,.028)
    box(dark,1.15,s*.505,1.04,.085,.11,.16)
    for(let i=0;i<6;i++)box(yellow,i*.498-1.245,s*.503,1.04,.052,.04,.57)
-   for(const x of [-.85,.89]){
-     box(dark,x,s*.487,.21,.218,.146,.218,wheel)
-     box(steel,x,s*.49,.21,.11,.16,.11,wheel)
-   }
  }
- // En una calzada de 0,75 la carrocería y la caja de colisión deben caber.
- g.scale.set(.88,.66,.82)
+ // En este chasis la escala longitudinal difiere de la altura.
+ axles(box,[-.85,.89],.47,.214,.14,.70/.88)
+ rigid(g)
+ g.scale.set(.88,.66,.70)
  const motion=roadMotion()
  g.name=name;g.visible=false;scene.add(g)
  let trip
@@ -85,8 +145,9 @@ export function colectivo(scene,name='Colectivo escolar',yellow=0xf4b22b){
    frame(dt,positions){
      if(!trip)return
      const p=motion.frame(dt)
-     g.position.set(p.x,p.y,0);g.rotation.z=p.angle
-     positions.push({...p,name:g.name,a:1.31,b:.37,top:1.16})
+     g.userData.roll(Math.hypot(g.position.x-p.x,g.position.y-p.y),.214*g.scale.z)
+     g.position.set(p.x,p.y,floor?.height(p.x,p.y)??0);g.rotation.z=p.angle
+     positions.push({...p,name:g.name,a:1.31,b:.37,top:1.01+g.position.z})
    }
  }
 }

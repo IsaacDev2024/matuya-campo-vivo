@@ -9,7 +9,7 @@ const vec=(...xyz)=>new T.Vector3(...xyz)
 const clamp=T.MathUtils.clamp
 export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  const plan=camera,space=labelSpace(canvas)
- const nav=navigation(plan,controls,canvas,c=>{camera=c;onCamera(c)},()=>{flight=null;onMap=false},boot,grid.physics)
+ const nav=navigation(plan,controls,canvas,c=>{camera=c;onCamera(c)},()=>{flight=null;onMap=false},boot,grid.physics,grid.floor)
  const wide=!!boot.town,half=boot.town?.half
  const allPlaces=places
  const sector=$('sector'),parcel=$('parcel')
@@ -254,8 +254,8 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  function track(g){
    flight=null;onMap=false;nav.set('orbit');tracking=g
    const p=g.position
-   controls.target.set(p.x,p.y,.48)
-   camera.position.set(p.x+.81,p.y-2.72,1.78)
+   controls.target.set(p.x,p.y,p.z+.56*g.scale.z)
+   camera.position.set(p.x+.52,p.y-1.77,p.z+1.02)
    controls.update()
  }
  function untrack(){tracking=null}
@@ -263,7 +263,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  let wasSelected,wasIsolated,labelsVisible,hadPaths
  function frame(now,dt){
    if(tracking){
-     const p=tracking.position,delta=p.clone().setZ(.48).sub(controls.target)
+     const p=tracking.position,delta=p.clone().setZ(p.z+.56*tracking.scale.z).sub(controls.target)
      controls.target.add(delta);camera.position.add(delta)
    }
    if(flight){

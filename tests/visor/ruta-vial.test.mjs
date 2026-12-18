@@ -106,7 +106,7 @@ test('de madrugada el mercado emplea su propio mostrador sin duplicarlo',()=>{
  assert.deepEqual(items([market]),[])
  const counter=items([cafe])
  assert.equal(counter.length,3)
- assert.ok(counter.every(p=>Math.abs(p.x-cafe.x)<=1.04&&p.y-p.b>.8))
+ assert.ok(counter.every(p=>Math.abs(p.x-(cafe.x-1.25))<=1.04&&p.y+p.b<-.6&&p.y-p.b>-.98))
  assert.deepEqual(items([{...cafe,staff:0}]),[])
 })
 
@@ -124,19 +124,21 @@ test('la señal de parqueo solo ocupa espacio con las paradas visibles',()=>{
 
 test('el observador a pie respeta ambas ruedas, el giro y la bajada de la moto',()=>{
  const w=collisionWorld(62)
- const bike={a:.22,b:.58,cos:0,sin:1}
- const actor={position:{x:0,y:0},scale:{x:1},userData:{uid:'C4',bike}}
+ const bike={a:.22*.56,b:.58*.56,cos:0,sin:1}
+ const actor={position:{x:0,y:0},scale:{x:.452,z:.534},userData:{uid:'C4',bike}}
  w.people([actor])
- assert.equal(w.hit(.68,0,0),'C4')
- assert.equal(w.hit(0,.68,0),'')
- assert.equal(w.hit(.68,0,0,null,actor),'')
+ assert.equal(w.hit(.414,0,0),'C4')
+ assert.equal(w.hit(.428,0,0),'')
+ assert.equal(w.hit(0,.414,0),'')
+ assert.equal(w.hit(.414,0,0,null,actor),'')
  actor.userData.bike=null
  w.people([actor])
- assert.equal(w.hit(.68,0,0),'')
- assert.equal(w.hit(.32,0,0),'C4')
+ assert.equal(w.hit(.414,0,0),'')
+ assert.equal(w.hit(.185,0,0),'C4')
+ assert.equal(w.hit(.20,0,0),'')
  actor.userData.absent=true
  w.people([actor])
- assert.equal(w.hit(.32,0,0),'')
+ assert.equal(w.hit(.185,0,0),'')
 })
 
 test('el borde del vehículo respeta el ancho del peatón también en otra celda',()=>{

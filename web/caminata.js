@@ -12,10 +12,10 @@ export function pointedPerson(eye,dir,roots,physics){
    delta.subVectors(root.position,eye)
    delta.z+=.55*root.scale.z
    const depth=delta.dot(dir)
-   if(depth<=0||depth>4.2)continue
+   if(depth<=0||depth>2.9)continue
    const offset=delta.addScaledVector(dir,-depth).length()
-   if(offset>.46*root.scale.x+.09*depth)continue
-   const score=offset+.16*depth
+   if(offset>.52*root.scale.x+.043*depth)continue
+   const score=offset+.075*depth
    if(score>=closest)continue
    // Si el cuerpo queda detrás de un objeto bajo, intentar con la cabeza.
    // Una persona al otro lado de una fachada no debe capturar la tecla E.

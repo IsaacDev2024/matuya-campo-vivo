@@ -1,14 +1,21 @@
+import {rigid,axles,vehicleShadows} from './rodaje.js'
 import {roadMotion,freightTurns} from './ruta-vial.js'
 import {transit} from './transito.js'
 import {colectivo} from './movilidad.js'
 import * as T from 'three'
 
 // Coordenadas del servidor en el plano XY. El eje +X es el frente del vehículo.
+const boxGeo=new T.BoxGeometry(),partMat=new T.MeshStandardMaterial()
+const paintwork=new Map()
 function truck(id){
  const body=new T.Group(),paint=id===1?0x138584:0xe3a534,iron=0x25333c,cream=0xffefd2
  body.name='Camión '+id
- const parts=[]
- function box(color,x,y,z,a,b,c){parts.push({color,x,y,z,a,b,c})}
+ function box(color,x,y,z,a,b,c,geo=boxGeo){
+   if(!paintwork.has(color))paintwork.set(color,new T.MeshStandardMaterial({color}))
+   const part=new T.Mesh(geo,paintwork.get(color))
+   part.position.set(x,y,z);part.scale.set(a,b,c);body.add(part)
+   return part
+ }
  box(iron,0,0,.26,1.96,.69,.13)
  box(paint,.58,0,.55,.75,.86,.47)
  box(paint,.49,0,.85,.58,.86,.41)
@@ -29,33 +36,21 @@ function truck(id){
    for(const x of [-.94,-.44,.09])box(paint,x,s*.46,.65,.05,.05,.52)
  }
  for(const x of [-.965,.11])box(0xb9804c,x,0,.64,.052,.86,.37)
- const shell=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),parts.length)
+ axles(box,[-.63,.63],.396,.202,.145)
+ rigid(body)
  const m=new T.Matrix4()
- parts.forEach(({color,x,y,z,a,b,c},i)=>{
-   shell.setMatrixAt(i,m.makeScale(a,b,c).setPosition(x,y,z))
-   shell.setColorAt(i,new T.Color(color))
- })
- shell.castShadow=true
- body.add(shell)
- const wheels=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,18),new T.MeshStandardMaterial(),8)
- let n=0
- for(const x of [-.63,.63])for(const s of [-1,1])for(const r of [.202,.103]){
-   wheels.setMatrixAt(n,m.makeScale(r,r>.2?.147:.16,r).setPosition(x,s*.397,.16))
-   wheels.setColorAt(n++,new T.Color(r>.2?0x222428:0xdde0d7))
- }
- body.add(wheels)
- const cargo=new T.InstancedMesh(new T.BoxGeometry(.45,.36,.23),new T.MeshStandardMaterial(),8)
+ const cargo=new T.InstancedMesh(boxGeo,partMat,8)
  for(let i=0;i<8;i++){
-   cargo.setMatrixAt(i,m.makeTranslation(-.67+.5*(i%2),-.2+.4*((i>>1)%2),.56+.244*(i>>2)))
+   cargo.setMatrixAt(i,m.makeScale(.45,.36,.23).setPosition(-.67+.5*(i%2),-.2+.4*((i>>1)%2),.56+.244*(i>>2)))
    cargo.setColorAt(i,new T.Color([0x56994d,0xf4cc65,0xd85737][i%3]))
  }
  body.add(cargo)
  return {body,cargo}
 }
 
-export function freight(scene,physics){
- const bus=colectivo(scene),roads=transit(scene,physics)
- const pool=[]
+export function freight(scene,physics,floor){
+ const bus=colectivo(scene,floor),roads=transit(scene,physics,floor)
+ const pool=[],shade=vehicleShadows(scene,floor)
  let fleet=[]
  function update(w){
    bus.update(w);roads.update(w)
@@ -81,11 +76,13 @@ export function freight(scene,physics){
    const positions=[]
    fleet.forEach((v,i)=>{
      const {body,motion}=pool[i],p=motion.frame(dt)
-     body.position.set(p.x,p.y,0);body.rotation.z=p.angle
-     positions.push({...p,name:body.name,a:.69,b:.36,top:.74})
+     body.userData.roll(Math.hypot(body.position.x-p.x,body.position.y-p.y),.202*body.scale.z)
+     body.position.set(p.x,p.y,floor?.height(p.x,p.y)??0);body.rotation.z=p.angle
+     positions.push({...p,name:body.name,a:.69,b:.36,top:.74+body.position.z})
    })
    bus.frame(dt,positions);roads.frame(dt,positions)
    physics.vehicles(positions)
+   shade(positions,roads.standing)
  }
- return {update,frame}
+ return {update,frame,detail:roads.detail}
 }

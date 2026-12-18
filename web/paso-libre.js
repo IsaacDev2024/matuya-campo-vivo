@@ -1,3 +1,4 @@
+import {observer} from './medidas.js'
 import {parkingPosts} from './ruta-vial.js'
 
 // Ajustes exclusivamente visuales. Nunca escribe en /live ni modifica una
@@ -103,8 +104,11 @@ export function walkingSpace(world){
    const a=path[path.length-1]
    if(a[1]!==b[1]||a[2]!==b[2]){
      if(world.crossing(a[1],a[2],b[1],b[2])){
-       // Una segunda pasada más fina resuelve callejones estrechos.
-       const route=around(world,a,b,.25)||around(world,a,b,.08)
+       // Si el reloj acelerado deja la meta a varias parcelas, buscar
+       // primero una salida amplia. Se barre el segmento entero también
+       // en la malla gruesa. Conservar las dos mallas para callejones.
+       const wide=distance(a,b)>6&&around(world,a,b,1)
+       const route=wide||around(world,a,b,.25)||around(world,a,b,.08)
        if(!route)return false
        // Repartir el intervalo original entre los vértices del rodeo.
        let length=0
@@ -124,8 +128,40 @@ export function walkingSpace(world){
  return {point,append,crossing:world.crossing,get revision(){return world.revision}}
 }
 
+// Los cuatro turnos de comida y café ocupan las primeras posiciones de
+// campo/ritmos.py. Con red vial se redondean a media unidad. Se aproxima
+// el mostrador por delante de esa fila sin mover a quien atiende.
+export function serves({staff,key},ready){
+ if(!staff)return false
+ if(key==='horno'||key==='mercado')return true
+ return (key==='cafe'||key==='plaza')&&(!ready||ready.has(key))
+}
+export function counter({x,y,key}){
+ if(key==='horno'||key==='mercado')return {x:key==='horno'?-7.8:-4.2,y:8.84,market:true}
+ return {x:x-1.25,y:y-.80,market:false}
+}
+
+// El aviso de apertura puede llegar antes de que haya terminado la
+// interpolación del turno. No instalar un mueble encima de un transeúnte.
+// La próxima muestra vuelve a intentarlo. El panel conserva el turno real.
+export function availableCounters(w,roots,visitor,previous){
+ const ready=new Set()
+ for(const place of w.night?.places||[]){
+   const {key,staff}=place
+   if(!staff||key!=='cafe'&&key!=='plaza')continue
+   if(!previous?.has(key)){
+     const stand=counter(place)
+     const near=({x,y},margin)=>Math.abs(x-stand.x)<1.04+margin&&Math.abs(y-stand.y)<.16+margin
+     if(visitor&&near(visitor,observer.radius))continue
+     if(roots.some(({userData:p,position})=>!p.indoors&&!p.absent&&near(position,p.bike?.b||observer.radius)))continue
+   }
+   ready.add(key)
+ }
+ return ready
+}
+
 // Geometría activa de transito.js, obras.js y noche.js.
-export function outdoorFurniture(w){
+export function outdoorFurniture(w,ready){
  const rows=[]
  if(w.traffic&&w.lab?.flags?.traffic&&w.lab.flags.mobility)rows.push(...parkingPosts)
  if(w.lab?.flags?.infrastructure&&w.village){
@@ -141,10 +177,12 @@ export function outdoorFurniture(w){
      rows.push({name:'Barrera',x,y,a:.57,b:.06,top:.53})
    }
  }
- for(const {x,y,key,staff} of w.night?.places||[]){
-   if(!staff||key!=='cafe'&&key!=='plaza')continue
-   rows.push({name:'Puesto nocturno',x,y:y+1.32,a:1.04,b:.24,top:.94})
-   for(const sign of [-1,1])rows.push({name:'Poste',x:x+sign,y:y+1.32,a:.04,b:.04,top:2.24})
+ for(const place of w.night?.places||[]){
+   if(!serves(place,ready))continue
+   const {x,y,market}=counter(place)
+   if(market)continue
+   rows.push({name:'Puesto nocturno',x,y,a:1.04,b:.16,top:.45})
+   for(const sign of [-1,1])rows.push({name:'Poste',x:x+sign,y,a:.025,b:.025,top:1.062})
  }
  return rows
 }

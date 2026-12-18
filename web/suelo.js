@@ -25,7 +25,8 @@ function level(bucket,x,y,z){
 }
 
 export function footing(){
- const fixed=new Map(),paths=new Map()
+ const fixed=new Map()
+ let base=null
  function tile(x,y,w,d,z,angle){
    add(fixed,rectangle(x,y,w,d,z,angle))
  }
@@ -34,16 +35,44 @@ export function footing(){
    s.contains=contains
    add(fixed,s)
  }
- function trails(rows){
-   paths.clear()
-   for(const [x,y,a,b,n] of rows){
-     add(paths,rectangle((x+a)/2,(y+b)/2,Math.hypot(a-x,b-y)+.2,
-       Math.min(.68,.12+.02*n),.026,Math.atan2(b-y,a-x)))
+ // En las laderas se consulta la misma triangulación del plano visible.
+ // No ejecutar esta interpolación en la explanada central.
+ function terrain(geo,town){
+   const {width,height,widthSegments:n,heightSegments:m}=geo.parameters
+   const {position}=geo.attributes
+   const centre=town?-.081:-.13
+   base=(x,y)=>{
+     if(Math.abs(x)<width*.5-9&&Math.abs(y)<(town?height*.5-9:17))return centre
+     const a=Math.min(n,Math.max(0,(.5+x/width)*n)),b=Math.min(m,Math.max(0,(.5-y/height)*m))
+     const i=Math.min(n-1,Math.floor(a)),j=Math.min(m-1,Math.floor(b)),k=j*(n+1)+i
+     const u=a-i,v=b-j,r=position.getZ(k+1),t=position.getZ(k+n+1)
+     return u+v<=1?(1-u-v)*position.getZ(k)+u*r+v*t:(u+v-1)*position.getZ(k+n+2)+(1-u)*t+(1-v)*r
    }
  }
  function height(x,y){
    const k=key(cell(x),cell(y))
-   return .002+level(paths.get(k),x,y,level(fixed.get(k),x,y,-.13))
+   return .002+level(fixed.get(k),x,y,base?base(x,y):-.13)
  }
- return {tile,plot,trails,height}
+ return {tile,plot,terrain,height}
+}
+
+// Una traza de pisadas es desgaste, no un escalón. Solo cambia cuando el
+// servidor comunica un conjunto de rutas distinto. Todas comparten malla.
+export function trailSurface(rows,height){
+ const points=[],uv=[],triangles=[]
+ for(const [x,y,a,b,n] of rows){
+   const d=Math.hypot(a-x,b-y)
+   if(!d)continue
+   const c=(a-x)/d,s=(b-y)/d,w=Math.min(.68,.12+.02*n)
+   const cols=Math.ceil((d+.2)/.14),lines=Math.ceil(w/.13)
+   for(let j=0;j<=lines;j++)for(let i=0;i<=cols;i++){
+     const u=i/cols,v=j/lines,along=(d+.2)*u-.1,across=w*(v-.5)
+     const px=x+c*along-s*across,py=y+s*along+c*across
+     const k=points.length/3
+     points.push(px,py,height(px,py)-.001)
+     uv.push(u,v)
+     if(i&&j)triangles.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
+   }
+ }
+ return {points,uv,triangles}
 }

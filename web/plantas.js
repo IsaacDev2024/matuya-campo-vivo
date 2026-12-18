@@ -87,7 +87,7 @@ export function inside(x,y,points,margin){
  }
  return ok
 }
-export function sow(kind,pts,index,centered=false){
+export function planting(kind,pts,index,centered=false){
  const rng=random(29+index),gap={rice:.39,yam:.61,corn:.52,banana:1.03,beans:.49}[kind]
  const box=new T.Box2().setFromPoints(pts),locations=[]
  for(let x=box.min.x+.25;x<box.max.x;x+=gap){
@@ -105,11 +105,24 @@ export function sow(kind,pts,index,centered=false){
      for(const p of locations){p[0]+=shift.x;p[1]+=shift.y}
    }
  }
- const field=new T.InstancedMesh(models[kind],new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}),locations.length)
+ const matrix=new Float32Array(locations.length*16),colors=new Float32Array(locations.length*3)
+ const shade=new T.Color()
+ const obj=new T.Object3D()
+ locations.forEach(([x,y],i)=>{
+   obj.position.set(x+.04*rng(),y+.05*rng(),0)
+   obj.rotation.z=rng()*(kind==='corn'?.62:6.28)
+   obj.scale.setScalar(.72+rng()*.31)
+   obj.updateMatrix()
+   obj.matrix.toArray(matrix,i*16)
+   shade.setRGB(1,.82+rng()*.18,.66+rng()*.33).multiplyScalar(.76+.38*rng()).toArray(colors,i*3)
+ })
+ return {matrix,colors,count:locations.length}
+}
+
+export function cropMaterial(breeze){
+ const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
  // Flexión proporcional a la altura. Las raíces permanecen en el suelo.
- const breeze={value:0}
- field.userData.breeze=breeze
- field.material.onBeforeCompile=shader=>{
+ material.onBeforeCompile=shader=>{
    shader.uniforms.breeze=breeze
    shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
@@ -118,16 +131,17 @@ export function sow(kind,pts,index,centered=false){
      transformed.xy += vec2(1.,.36)*sway*position.z*position.z;
    `)
  }
+ return material
+}
+
+export function sow(kind,pts,index,centered=false){
+ const {matrix,colors,count}=planting(kind,pts,index,centered)
+ const breeze={value:0}
+ const field=new T.InstancedMesh(models[kind],cropMaterial(breeze),count)
+ field.userData.breeze=breeze
+ field.instanceMatrix.array.set(matrix)
+ field.instanceColor=new T.InstancedBufferAttribute(colors,3)
  field.castShadow=field.receiveShadow=true
- const obj=new T.Object3D()
- locations.forEach(([x,y],i)=>{
-   obj.position.set(x+.04*rng(),y+.05*rng(),0)
-   obj.rotation.z=rng()*(kind==='corn'?.62:6.28)
-   obj.scale.setScalar(.72+rng()*.31)
-   obj.updateMatrix()
-   field.setMatrixAt(i,obj.matrix)
-   field.setColorAt(i,new T.Color(1,.82+rng()*.18,.66+rng()*.33).multiplyScalar(.76+.38*rng()))
- })
  return field
 }
 

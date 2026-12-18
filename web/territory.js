@@ -1,3 +1,6 @@
+import {finishId as surface} from './materiales.js'
+import {lamppost,marketStalls,parkBench,sportsGround,flowerBed} from './plaza.js'
+import {roads} from './medidas.js'
 import {collisionWorld} from './colisiones.js'
 import * as T from 'three'
 import {random} from './plantas.js'
@@ -42,11 +45,13 @@ export function territory(scene,world,floor=null){
  }
  let solid='Construcción'
  // Detalle por sectores. El mapa lejano conserva solamente los volúmenes base.
- function accent(geo,c,x,y,z,w,d,h,angle=0){
+ function accent(geo,c,x,y,z,w,d,h,angle=0,tilt=0){
    const key=[Math.floor(x/9),Math.floor(y/9),geo.id].join('/')
    if(!nearby.has(key))nearby.set(key,{geo,items:[]})
-   const m=new T.Matrix4().makeRotationZ(angle).scale(v(w,d,h)).setPosition(x,y,z)
-   nearby.get(key).items.push([m,new T.Color(c),geo===box&&!angle?front:null])
+   const m=new T.Matrix4().makeRotationZ(angle)
+   if(tilt)m.multiply(new T.Matrix4().makeRotationX(tilt))
+   m.scale(v(w,d,h)).setPosition(x,y,z)
+   nearby.get(key).items.push([m,new T.Color(c),geo===box&&!angle&&!tilt?front:null])
  }
  function windowFrame(x,y,z,w,h){
    for(const k of [-1,0,1]){
@@ -61,7 +66,13 @@ export function territory(scene,world,floor=null){
    accent(box,wood,x,y,h,w+.11,.08,.055)
    accent(rock,0xffc85b,x+w*.32,y-.035,h*.48,.035,.037,.035)
  }
- function shape(geo,c,x,y,z,w,d,h,rx=0,ry=0,rz=0){
+ function shape(geo,c,x,y,z,w,d,h,rx=0,ry=0,rz=0,skin=0){
+   // Extender hasta la tierra las bases que antes quedaban suspendidas.
+   // Nunca se altera la cota del pavimento ni se rellena un hueco elevado.
+   if(geo===box&&!rx&&!ry&&z-h/2<0&&z-h/2>-.13&&z+h/2<=.205&&w>.13&&d>.13){
+     const top=z+h/2
+     h=top+.132;z=top-h/2
+   }
    const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz,'ZXY'))
    m.scale(v(w,d,h)).setPosition(x,y,z)
    if(floor&&geo===box&&!rx&&!ry&&w>.13&&d>.13&&z+h/2<=.205){
@@ -75,9 +86,11 @@ export function territory(scene,world,floor=null){
      else physics.piece(solid,x,y,extent(0),extent(1),z-extent(2),z+extent(2))
    }
    if(!batches.has(geo))batches.set(geo,[])
-   batches.get(geo).push([m,new T.Color(c),geo===box&&!rx&&!ry&&!rz?front:null])
+   if(geo===box&&c===wood&&!skin)skin=surface.wood
+   batches.get(geo).push([m,new T.Color(c),geo===box&&!rx&&!ry&&!rz?front:null,skin])
  }
  const block=(...args)=>shape(box,...args)
+ const clad=(material,c,x,y,z,w,d,h,rx=0,ry=0,rz=0)=>shape(box,c,x,y,z,w,d,h,rx,ry,rz,material)
  function post(c,x,y,z,r,h){shape(pole,c,x,y,z,r,r,h)}
  function lump(c,x,y,z,w,d,h){shape(rock,c,x,y,z,w,d,h,0,0,rng()*6)}
  const base=town?new T.PlaneGeometry(town.half*2,town.half*2,160,160):new T.PlaneGeometry(130,110,180,150)
@@ -85,16 +98,17 @@ export function territory(scene,world,floor=null){
  const vertex=base.attributes.position,colors=[]
  for(let i=0;i<vertex.count;i++){
    const x=vertex.getX(i),y=vertex.getY(i)
-   const edge=town?T.MathUtils.smoothstep(Math.max(Math.abs(x),Math.abs(y)),town.half-7,town.half):T.MathUtils.smoothstep(Math.max(Math.abs(x)/46,Math.abs(y)/18),1,2)
+   const edge=town?T.MathUtils.smoothstep(Math.max(Math.abs(x),Math.abs(y)),town.pitch*town.rings+1.52,town.half):T.MathUtils.smoothstep(Math.max(Math.abs(x)/46,Math.abs(y)/18),1,2)
    const wave=Math.sin(x*.38)+Math.cos(y*.47)+Math.sin((x+y)*.2)
    // Abrir un valle en los bordes para que el cauce no desaparezca en la ladera.
    const valley=T.MathUtils.smoothstep(Math.abs(y-channel(x)),2.75,7.5)
    const height=edge*(3.4+wave)*valley
-   vertex.setZ(i,-.13+height)
+   vertex.setZ(i,-.13+height+(town ? .049*valley : 0))
    const col=new T.Color(0x91ad56).lerp(new T.Color(0x4c844e),edge*.85)
    col.multiplyScalar(.95+.042*wave+rng()*.09)
    colors.push(col.r,col.g,col.b)
  }
+ floor?.terrain(base,town)
  base.setAttribute('color',new T.Float32BufferAttribute(colors,3));base.computeVertexNormals()
  const ground=new T.Mesh(base,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}))
  ground.receiveShadow=true;scene.add(ground)
@@ -150,17 +164,34 @@ export function territory(scene,world,floor=null){
    trees.push({x,y,s})
    const prev=solid
    solid='Árbol'
-   for(let i=0;i<14;i++){
-     const a=i*2.4+x,rad=.58+.08*Math.sin(i)
-     accent(rock,[0x749842,0x427541,0x54833a,0x84a94c][i%4],x+Math.cos(a)*rad*s,y+Math.sin(a)*rad*s,(.9+.21*(i%4))*s,.207*s,.146*s,.158*s,a)
-   }
-   post(wood,x,y,s*.45,s*.087,s*1.13)
+   // Conservar las cuatro extracciones de la semilla territorial. Las
+   // ramas cambian de forma entre árboles sin mover las parcelas o troncos.
+   const k=new T.Color([0x508137,0x739537,0x256c48,0x668b36,0x347745][Math.floor(rng()*5)])
+   const a=x*2.617+y*5.32,lift=Math.max(.73,.66*s)
+   const top=lift+(.77+.116*Math.sin(a))*s
+   post(wood,x,y,(lift-.106)/2,s*.081,lift+.174)
    physics.piece('Árbol',x,y,.092*s,.092*s,0,Math.max(1.04,s*1.32),0,true)
    solid=prev
-   const k=[0x437a36,0x598635,0x246344,0x658f43,0x2f7250][Math.floor(rng()*5)]
-   lump(k,x,y,1.11*s,.67*s,.6*s,.76*s)
-   lump(k,x+.32*s,y-.2*s,s*.92,.46*s,.49*s,.47*s)
-   lump(new T.Color(k).multiplyScalar(1.28),x-.19*s,y+.12*s,1.47*s,.49*s,.5*s,.52*s)
+   const color=l=>k.clone().multiplyScalar(l)
+   const dx=Math.cos(a)*.27*s,dy=Math.sin(a)*.27*s
+   lump(k,x+dx,y+dy,lift+.43*s,.568*s,.494*s,.45*s)
+   lump(color(.85),x-dx,y-dy,lift+.386*s,.578*s,.528*s,.4*s)
+   lump(color(1.34),x+dy*.49,y-dx*.49,top,.533*s,.495*s,.428*s)
+   for(let i=0;i<4;i++){
+     const t=i*1.57+a+.32*Math.cos(i+x)
+     const u=Math.cos(t),v=Math.sin(t)
+     accent(box,i%2?0x60391f:0x7d4929,x+.157*s*u,y+.157*s*v,lift+.017*s,
+       s*.085,s*.085,s*.55,t+Math.PI/2,.68)
+     accent(box,0x5c391f,x+.078*s*u,y+.078*s*v,.047,
+       s*.058,s*.063,.255*s,t+Math.PI/2,-.34)
+   }
+   for(let i=0;i<11;i++){
+     const t=i*2.4+a,rad=i<7?.536:.344
+     const z=i<7?lift+(.29+.105*Math.sin(t*3))*s:top+.115*s
+     const c=i<7?.89+.19*Math.cos(t):1.3+.27*Math.sin(t)
+     accent(rock,color(c),x+Math.cos(t)*rad*s,y+Math.sin(t)*rad*s,z,.326*s,.239*s,.218*s,t)
+   }
+
  }
  if(!town){
  for(let i=0;i<72;i++){
@@ -189,7 +220,7 @@ export function territory(scene,world,floor=null){
  }
  function roof(x,y,z,w,d,c){
    for(const k of [-1,1]){
-     block(c,x,y+k*d*.25,z+d*.115,w,d*.567,.12,-k*.44)
+     clad(roofs.includes(c)||c===0xc4572e?surface.tile:surface.metal,c,x,y+k*d*.25,z+d*.115,w,d*.567,.106,-k*.44)
    if(w>3)for(let n=-Math.floor(w*2);n<=Math.floor(w*2);n++){
      block(new T.Color(c).multiplyScalar(1.16),x+n*.245,y+k*d*.25,z+d*.115+.07,.041,d*.56,.04,-k*.44)
    }
@@ -207,10 +238,10 @@ export function territory(scene,world,floor=null){
    }
    accent(box,0x936948,x,y,.077,1.96*s,1.34*s,.13)
    for(let i=-7;i<=7;i++)accent(box,wood,x+i*.136*s,y,.959*s,.043,1.57*s,.047)
-   block(wall,x,y,.42*s,1.9*s,1.26*s,1.02*s)
+   clad(surface.lime,wall,x,y,.42*s,1.9*s,1.26*s,1.02*s)
    roof(x,y,.95*s,2.16*s,1.6*s,c)
    block(wood,x,y-.64*s,.34*s,.36*s,.06,.76*s)
-   for(const k of [-1,1])block(blue,x+k*.59*s,y-.64*s,.56*s,.34*s,.07,.35*s)
+   for(const k of [-1,1])clad(surface.glass,blue,x+k*.59*s,y-.64*s,.56*s,.34*s,.07,.35*s)
  }
  // Tipologías sintéticas. La planta de la casa permanece dentro de su lote.
  function dwelling(h,s,c,wall){
@@ -221,12 +252,29 @@ export function territory(scene,world,floor=null){
      face:y-s*[.63,.488,.63,.647,.615][style],top:s*(style===2?.843:.877)}
    fronts.set(id,front)
    const paint=[0x19514a,0x236693,0x9c3824,0xd28b23][(id*7)%4]
-   const b=(color,u,v,z,w,d,t,rx=0,ry=0)=>block(color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
+   const b=(color,u,v,z,w,d,t,rx=0,ry=0,skin=0)=>
+     clad(skin,color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
    const pane=(u,z,w=.31,hh=.38,wallY=-.644)=>{
      panes.push({id,x:x+s*u,y:y+s*(wallY-.031),z:s*z,width:w*s,height:hh*s})
-     b(blue,u,wallY,z,w,.044,hh)
+     b(blue,u,wallY,z,w,.044,hh,0,0,surface.glass)
      windowFrame(x+u*s,y+(wallY-.035)*s,z*s,w*s,hh*s)
-     for(const k of [-1,1])b(paint,u+k*(w/2+.055),wallY-.028,z,.093,.051,hh+.027)
+     for(const k of [-1,1]){
+       const dx=u+k*(w/2+.055)
+       b(paint,dx,wallY-.028,z,.093,.051,hh+.027)
+       for(let i=-2;i<=2;i++)accent(box,new T.Color(paint).multiplyScalar(1.27),
+         x+s*dx,y+s*(wallY-.056),s*(z+i*hh*.178),.082*s,.013*s,.018*s,0,-.38)
+     }
+   }
+   // Molduras sobre las puertas lisas. El vano comercial permanece libre.
+   function joinery(u,v,z,w,h,paint){
+     const f=(c,dx,zz,width,height)=>accent(box,c,x+(u+dx)*s,y+v*s,z*s+zz*s,width*s,.019*s,height*s)
+     f(wood,0,h,w+.046,.04)
+     for(const side of [-1,1]){
+       f(wood,side*(w/2+.007),h/2,.022,h)
+       for(const l of [.274,.728])f(new T.Color(paint).multiplyScalar(1.21),
+         side*w*.212,h*l,w*.34,h*.363)
+     }
+     accent(rock,0xdfaa53,x+(u+w*.33)*s,y+(v-.032)*s,(z+.315)*s,.014*s,.02*s,.016*s)
    }
    function tiles(z,color){
      roof(x,y,z*s,2.22*s,1.62*s,color)
@@ -247,7 +295,7 @@ export function territory(scene,world,floor=null){
    }
    if(style===1){
      // Corredor de finca, postes y tejado profundo.
-     b(0xfff0cb,0,.072,.487,1.82,1.12,1.047)
+     b(0xfff0cb,0,.072,.487,1.82,1.12,1.047,0,0,surface.lime)
      b(paint,0,-.50,.153,1.82,.055,.275)
      b(wood,0,-.52,.386,.375,.064,.76)
      door(x,y-.56*s,.375*s,.766*s)
@@ -262,19 +310,22 @@ export function territory(scene,world,floor=null){
      roof(x,y-.103*s,1.03*s,2.24*s,1.98*s,c)
    }else if(style===2){
      // Casa de dos niveles, balcón de madera y contraventanas.
-     b(0xfff4d9,0,0,.89,1.87,1.26,1.86)
+     b(0xfff4d9,0,0,.89,1.87,1.26,1.86,0,0,surface.lime)
      b(paint,0,0,.12,1.9,1.28,.201)
      for(const k of [-1,1]){
        pane(k*.551,.53);pane(k*.55,1.424,.311,.451)
        b(paint,k*.876,-.867,1.395,.075,.068,.922)
      }
-     for(const z of [.408,1.337])b(wood,0,-.654,z,.35,.061,.787)
+     for(const z of [.408,1.337]){
+       b(wood,0,-.654,z,.35,.061,.787)
+       joinery(0,-.688,z-.392,.35,.787,wood)
+     }
      b(paint,0,-.775,.917,1.968,.361,.11)
      railing(.95,paint)
      tiles(1.868,c)
    }else if(style===3){
      // Fachada de ladrillo con azotea, tanque y escalera lateral.
-     b(0xb96444,0,0,.554,1.85,1.294,1.161)
+     b(0xb96444,0,0,.554,1.85,1.294,1.161,0,0,surface.brick)
      b(0xe6c4a2,0,0,1.153,1.99,1.418,.123)
      b(0x85412d,0,-.661,1.309,1.913,.092,.213)
      for(const k of [-1,1])b(0x85412d,k*.887,0,1.315,.10,1.281,.214)
@@ -282,54 +333,67 @@ export function territory(scene,world,floor=null){
      post(0x202e37,x+.451*s,y+.119*s,1.71*s,.277*s,.061*s)
      b(0x294442,-.51,-.663,.415,.411,.061,.861)
      pane(.32,.602,.61,.493,-.672)
-     for(let j=0;j<10;j++)accent(box,0xcb8762,x,y-.651*s,(.062+.108*j)*s,1.83*s,.013,.012)
+     joinery(-.51,-.697,-.016,.411,.861,0x294442)
      for(const k of [-1,1])b(wood,.964,.164*k,.773,.041,.041,1.55)
      for(let j=0;j<8;j++)b(wood,.967,0,.136+j*.174,.035,.358,.041)
    }else{
      // Tablas verticales, caballete perpendicular a la calle y buhardilla.
-     b(0x75432c,0,0,.497,1.687,1.23,1.054)
+     b(0x75432c,0,0,.497,1.687,1.23,1.054,0,0,surface.plank)
      for(let j=-8;j<=8;j++){
        const top=1.544-Math.abs(j)*.064
-       b(j%2?0xb16c3c:0x9b5934,j*.098,-.626,top/2,.096,.072,top)
+       b(j%2?0xb16c3c:0x9b5934,j*.098,-.626,top/2,.096,.072,top,0,0,surface.wood)
      }
      for(const k of [-1,1]){
-       b(0x466964,k*.494,0,1.257,1.213,1.568,.095,0,k*.578)
+       b(0x466964,k*.494,0,1.257,1.213,1.568,.095,0,k*.578,surface.metal)
        b(white,k*.494,-.797,1.257,1.217,.061,.078,0,k*.578)
        pane(k*.497,.552,.257,.363,-.694)
      }
      b(paint,0,-.68,.391,.373,.063,.758)
-     b(0x30464b,0,-.667,1.173,.262,.061,.21)
+     joinery(0,-.716,.012,.373,.758,paint)
+     b(0x30464b,0,-.667,1.173,.262,.061,.21,0,0,surface.glass)
      windowFrame(x,y-.71*s,1.173*s,.26*s,.21*s)
    }
+ }
+ const craft={physics,box,rock,pole,accent,block,clad,post,lump,roof,shape}
+ function lamp(x,y,high){
+   const previous=solid
+   solid='Farol'
+   const glass=lamppost(craft,x,y,high)
+   const light=new T.PointLight(high?0xffc98b:0xffbd68,0,high?8:5.2)
+   light.position.set(x,y,glass.z)
+   light.userData.glass=glass
+   scene.add(light)
+   lamps.push(light)
+   solid=previous
  }
  if(town){
    const {pitch,core,rings}=town,edge=pitch*rings,c=pitch*core
    // Vías de acceso y caminos entre las fincas.
    for(let n=-rings;n<=rings;n++){
-     const k=n*pitch, w=n===0?1.08:n%core===0?.79:.36
+     const k=n*pitch, w=n===0?roads.rural:n%core===0?roads.farm:roads.path
      const spans=Math.abs(n)>=core?[[-edge,edge]]:[[-edge,-c],[c,edge]]
      for(const [a,b] of spans){
-       block(sand,k,(a+b)/2,-.09,w,b-a,.036)
-       block(sand,(a+b)/2,k,-.08,b-a,w,.036)
+       clad(n%core?surface.path:surface.road,sand,k,(a+b)/2,-.09,w,b-a,.036)
+       clad(n%core?surface.path:surface.road,sand,(a+b)/2,k,-.08,b-a,w,.036)
      }
    }
    for(const y of [-23.5,-20.5,-13,-9,-6.5,-3.5,0,3.5,6.5,14.5,17.5,20.5]){
      const end=Math.abs(y)<7?c:22
-     block(y===0?soil:sand,0,y,-.07,2*end,y===0?1.42:.75,.035)
+     clad(surface.road,y===0?soil:sand,0,y,-.07,2*end,y===0?roads.main:roads.street,.035)
    }
    for(const x of [-22,-9.5,0,9.5,22]){
      const ranges=Math.abs(x)===9.5?[[-13,7]]:[[-c,c]]
-     for(const [a,b] of ranges)block(sand,x,(a+b)/2,-.06,x===0?1.5:.75,b-a,.04)
+     for(const [a,b] of ranges)clad(surface.road,sand,x,(a+b)/2,-.06,x===0?roads.main:roads.street,b-a,.04)
    }
    for(const h of world.homes){
      const {x,y,rural}=h
      solid='Vivienda H'+h.id
      const wall=[0xffe3ad,0xfff5d7,0xf5c998,0xbce1ce,0xfbedc8][h.id%5]
-     block(0xc0ae72,x,y,-.065,rural?4.4:2.55,rural?4.4:2.1,.08)
+     clad(surface.path,0xbfa66b,x,y,-.065,rural?4.4:2.55,rural?4.4:2.1,.08)
      const color=roofs[Math.floor(rng()*3)]
      dwelling(h,rural?1.12:.87+rng()*.16,color,wall)
      if(h.level>=2){
-       block(wall,x+.72,y,.31,.65,.9,.66)
+       clad(surface.lime,wall,x+.72,y,.31,.65,.9,.66)
        block(0x386d60,x+.72,y,.69,.79,1.08,.12)
        block(wood,x+.78,y-.46,.24,.25,.05,.5)
      }
@@ -374,14 +438,7 @@ export function territory(scene,world,floor=null){
      for(const x of [13,15.2,17.4,19.6])tree(sign*x,-10.7,.74+rng()*.78)
      for(const y of [-4.7,4.7]){
        const x=sign*8.05
-       post(blue,x,y,1.07,.068,2.1)
-       post(blue,x,y,.26,.165,.38)
-       post(0xffebad,x,y,2.19,.19,.36)
-       post(blue,x,y,2.41,.25,.08)
-       const light=new T.PointLight(0xffc98b,0,8)
-       light.position.set(x,y,2.13)
-       scene.add(light)
-       lamps.push(light)
+       lamp(x,y,true)
      }
    }
    // Plaza porticada con jardines, bancas y fuente de piedra.
@@ -389,16 +446,14 @@ export function territory(scene,world,floor=null){
    block(0xe7c99a,0,0,.037,17.1,11.6,.035)
    for(const x of [-5,5])for(const y of [-3.12,3.12]){
      block(0xf7deae,x,y,.092,5.58,3.46,.095)
-     block(0x74a04b,x,y,.15,5.26,3.14,.08)
+     clad(surface.grass,0x74a04b,x,y,.15,5.26,3.14,.08)
      for(const dx of [-1.71,1.71]){
        tree(x+dx,y,1.34+rng()*.27)
-       for(let i=0;i<6;i++)lump(i%2?0xe66445:0xffd566,x+dx+(rng()-.5)*1.13,y+Math.sign(y)*.95,.29,.14,.14,.13)
+       flowerBed(craft,rng,x+dx,y+Math.sign(y)*.95)
      }
-     // Dejar los bancos dentro del jardín y libre la mesa del café nocturno.
-     const by=y>0?2.34:-1.13
-     for(const dx of [-.68,.68])block(blue,x+dx,by,.23,.105,.36,.32)
-     block(wood,x,by,.42,1.84,.46,.1)
-     block(wood,x,by+Math.sign(y)*.22,.61,1.84,.075,.38)
+     // Bancos dentro del jardín, lejos del puesto del café.
+     parkBench(craft,x,Math.sign(y)*2.34,Math.sign(y),.19)
+
    }
    solid='Fuente'
    post(0xb98958,0,0,.093,2.08,.09)
@@ -441,28 +496,13 @@ export function territory(scene,world,floor=null){
  }
  solid='Mercado'
  // Mercado cubierto, puestos de frutas y toldos.
- block(0xc9a172,-6,10,.001,6.4,4.9,.19)
- for(const x of [-8.48,-6,-3.52])for(const y of [10,12])post(wood,x,y,.92,.095,1.84)
- roof(-6,11,1.78,5.65,2.65,0xc4572e)
- for(let i=0;i<3;i++){
-   const x=-7.8+1.8*i,c=[0xc64126,0x187965,0xe69b25][i]
-   for(const k of [-1,0,1])for(const j of [-1,0,1])
-     accent(rock,[0xb8431f,0xf2bc24,0x7a983c][i],x+k*.17,9.18+j*.15,.97,.095,.091,.085)
-   block(wood,x,9.53,.43,1.52,1.12,.68)
-   for(const z of [.24,.47,.7])block(0xb67943,x,8.96,z,1.53,.06,.15)
-   for(const side of [-1,1])block(wood,x+side*.67,8.91,.42,.08,.08,.69)
-   for(let j=0;j<6;j++){
-     block(j%2?white:c,x-.75+j*.3,9.48,1.55,.302,1.15,.065,.22)
-     block(j%2?white:c,x-.75+j*.3,8.93,1.34,.302,.06,.2)
-     for(let k=0;k<3;k++)lump([0xf4be25,0xdf5329,0x96c533][(i+k)%3],x-.6+j*.24,9.01+k*.21,.84,.113,.105,.12)
-   }
- }
+ marketStalls(craft)
  // Alcaldía porticada con reloj, asta y bandera.
  solid='Alcaldía'
  const cx=1.5
  block(0xdbcead,cx,10.65,.015,6.4,5.3,.21)
  for(let j=0;j<3;j++)block(0xf2e0bb,cx,9+j*.19,.15+j*.099,4.4-j*.29,1.31,.16)
- block(white,cx,11.6,1,4.85,2.6,1.94)
+ clad(surface.lime,white,cx,11.6,1,4.85,2.6,1.94)
  for(const dx of [-2,-1,1,2])windowFrame(cx+dx*.96,10.21,1.17,.54,.91)
  door(cx,10.21,.95,1.65)
  door(-6,-17.37,.91,1.4)
@@ -474,7 +514,7 @@ export function territory(scene,world,floor=null){
  }
  block(0xf7e6c5,cx,9.58,1.98,5.1,.36,.28)
  roof(cx,11.2,2.06,5.45,3.94,0x385969)
- block(white,cx,11.2,2.78,1.53,1.47,1.67)
+ clad(surface.lime,white,cx,11.2,2.78,1.53,1.47,1.67)
  roof(cx,11.2,3.62,1.86,1.83,0x385969)
  shape(pole,blue,cx,10.43,3.13,.36,.36,.09,Math.PI/2)
  shape(pole,white,cx,10.37,3.13,.3,.3,.055,Math.PI/2)
@@ -493,8 +533,12 @@ export function territory(scene,world,floor=null){
  for(const site of places.slice(3,5)){
    const {x,y,group}=site,c=group?0x794990:0x247e76
    solid=site.name
-   block(0xcdb17a,x,y-.38,.005,5,4,.23)
-   block(0xf0cb89,x-.42,y,.89,3.2,2.32,1.6)
+   // La plataforma termina en la puerta. La calzada de y=0 y la de
+   // y=3.5 conservan su rasante al pasar frente a la cooperativa.
+   block(0xcdb17a,x,y-.05,.005,5,2.44,.23)
+   block(0xd7b477,x-.42,y-1.35,-.012,1.63,.16,.151)
+   block(0xb88857,x-.42,y-1.51,-.046,1.72,.16,.099)
+   clad(surface.lime,0xf0cb89,x-.42,y,.89,3.2,2.32,1.6)
    roof(x-.42,y,1.68,3.62,2.78,c)
    block(c,x-.42,y-1.17,.78,1.34,.09,1.35)
    for(const k of [-1,1])block(white,x-.42,y-1.24,.78,1.72,.05,.067,0,k*.77)
@@ -508,7 +552,7 @@ export function territory(scene,world,floor=null){
    road([[x,6.3],[x,10]],.75)
    block(0xd4b78b,x,10.5,.01,5.6,4.6,.22)
    solid=x<0?'Puesto de salud':'Escuela'
-   block(x<0?0xe4f7ee:0xffcc6e,x,11,.88,4.5,2.3,1.54)
+   clad(surface.lime,x<0?0xe4f7ee:0xffcc6e,x,11,.88,4.5,2.3,1.54)
    if(x<0){
      // Puesto de salud con marquesina y terraza técnica.
      block(0x29867f,x,11,1.718,4.87,2.68,.192)
@@ -537,39 +581,30 @@ export function territory(scene,world,floor=null){
  for(const k of [0,1])block(0x217f74,-16,9.64,1.87,k?.24:.78,.08,k?.78:.24)
  post(wood,19.2,9,1.36,.04,2.72)
  block(0xf2c540,19.59,9,2.48,.78,.06,.38)
- for(const dx of [-1,1])block(wood,17+dx,9,.31,1.38,.42,.19)
+ for(const dx of [-1,1])parkBench(craft,17+dx,9,1,.12,1.35)
  solid='Cancha'
- block(0x387946,-13,-16,.02,5.75,3.25,.18)
- for(const k of [-1,1]){
-   block(white,-13,-16+k*1.45,.12,5.28,.045,.02)
-   block(white,-13+k*2.62,-16,.12,.045,2.93,.02)
-   for(const dy of [-.56,.56])post(white,-13+k*2.62,-16+dy,.53,.037,.85)
-   block(white,-13+k*2.62,-16,.94,.065,1.2,.07)
- }
- block(white,-13,-16,.12,.05,2.9,.02)
- lump(white,-13.34,-16,.23,.12,.12,.12)
+ sportsGround(craft)
  solid='Templo'
- block(0xf7e6cb,-6,-16,.91,3.2,2.6,1.94)
+ clad(surface.lime,0xf7e6cb,-6,-16,.91,3.2,2.6,1.94)
  roof(-6,-16,1.86,3.62,3,0x654e70)
  block(wood,-6,-17.31,.72,.91,.09,1.4)
  block(0xfff1dc,-6,-16.8,2.35,1,1.13,1.25)
  roof(-6,-16.8,2.93,1.3,1.37,0x654e70)
  lump(0xb58f42,-6,-17.39,2.62,.23,.09,.25)
  solid='Farol'
- const glow=new T.MeshBasicMaterial({color:0xffe6ad})
  for(const p of places){
    const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)
-   post(0x543827,x,y,.7,.046,1.56)
-   const bulb=new T.Mesh(new T.IcosahedronGeometry(.15,1),glow)
-   bulb.position.set(x,y,1.58)
-   scene.add(bulb)
-   const lamp=new T.PointLight(0xffbd68,0,5.2)
-   lamp.position.set(x+.34,y,1.54)
-   scene.add(lamp)
-   lamps.push(lamp)
+   lamp(x,y,false)
  }
  for(const [geo,items] of batches){
    const obj=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true}),items.length)
+   if(geo===box){
+     // El lote principal se ordena por tamaño. El acabado viaja con cada
+     // pieza. Las mallas de detalles comparten la caja original sin datos extra.
+     obj.geometry=geo.clone()
+     obj.geometry.setAttribute('finishId',new T.InstancedBufferAttribute(
+       Uint8Array.from(items,item=>item[3]),1))
+   }
    install(obj,items)
    obj.castShadow=obj.receiveShadow=true
    obj.userData.detail=true;structures.push(obj);scene.add(obj)
@@ -589,6 +624,7 @@ export function territory(scene,world,floor=null){
  const grid=new T.LineSegments(gridGeo,new T.LineBasicMaterial({color:0xfff6cf,opacity:.42,transparent:true,depthWrite:false}))
  grid.visible=false;scene.add(grid)
  grid.physics=physics
+ grid.floor=floor
  grid.closeups=[]
  const finish=new T.MeshStandardMaterial({flatShading:true})
  for(const {geo,items} of nearby.values()){

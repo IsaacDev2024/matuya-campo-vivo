@@ -1,0 +1,54 @@
+// Medidas de la escena de calle. Las coordenadas de BESA, su reloj y la escala
+// regional de percepción (111 m por unidad) son independientes de este dibujo.
+export const metresPerUnit=3.2
+export const units=metres=>metres/metresPerUnit
+export const observer=Object.freeze({
+ radius:units(.32),body:units(1.76),eye:units(1.60),
+ walk:units(1.4),run:units(3.8),gravity:units(9.80665),jump:units(.39)
+})
+// Se conserva la variedad por edad y constitución. Los retratos usan el
+// encuadre original. En la calle la suela y la coronilla distan cerca de 1
+// en coordenadas locales del esqueleto, antes de aplicar estas dimensiones.
+export function stature(scale){
+ scale.x*=.452
+ scale.y*=.527
+ scale.z*=units(1.71)
+ return scale
+}
+export const cycleScale=kind=>kind==='Moto'?.56:.504
+export function cycleBody(kind){
+ const s=cycleScale(kind)
+ return {a:.22*s,b:.58*s,top:.72*s}
+}
+export const roads=Object.freeze({
+ path:units(1.35),farm:units(2.9),rural:units(3.84),
+ street:units(3.2),main:units(5.25)
+})
+export const takeoff=Math.sqrt(2*observer.gravity*observer.jump)
+export const walkCycle=.83
+// Alturas en el sistema local del cuadro. Solo se regula el sillín,
+// como en una bicicleta con tija. El manillar y los ejes son fijos.
+export const cycleSize=Object.freeze({
+ wheel:.19,crank:.09,pedal:.088,grip:.163,handle:-.246,bar:.678,
+ peg:.166,pegY:-.083,pegZ:.183,seat:.575
+})
+export function hipOnBike(kind,height){
+ return kind==='Moto'?cycleSize.seat:Math.min(cycleSize.seat,.109+.479*height/cycleScale(kind))
+}
+// Vuelos de la pelota y pequeños saltos en segundos del visor.
+// La altura y la duración proceden de la misma aceleración que A pie.
+export const flightTime=peak=>Math.sqrt(8*peak/observer.gravity)
+export const arcHeight=(u,peak)=>4*peak*u*(1-u)
+
+// Resolver primero todas las colisiones en cotas absolutas. Comparar
+// (z + salto) − z con salto interrumpiría el impulso por redondeo de coma
+// flotante al despegar desde una acera o desde terreno bajo la cota cero.
+export function fall(height,vz,seconds,ground,x,y,vertical){
+ const next=ground+height+vz*seconds-.5*observer.gravity*seconds*seconds
+ const end=vertical(x,y,ground+height,next,ground)
+ return {
+   height:end-ground,
+   grounded:end>next||end===ground,
+   vz:end!==next||end===ground?0:vz-observer.gravity*seconds
+ }
+}

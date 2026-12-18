@@ -1,3 +1,4 @@
+import {observer,takeoff,fall} from './medidas.js'
 import {mapTouch,walkStick} from './tactil.js'
 import * as T from 'three'
 const $=id=>document.getElementById(id)
@@ -5,11 +6,12 @@ const v=(...p)=>new T.Vector3(...p)
 const clamp=T.MathUtils.clamp
 
 // Una referencia común en el suelo. El modo a pie separa la mirada del desplazamiento.
-export function navigation(plan,controls,canvas,change,cancel,world,physics){
- const lens=new T.PerspectiveCamera(56,1,.055,650)
+export function navigation(plan,controls,canvas,change,cancel,world,physics,floor){
+ const lens=new T.PerspectiveCamera(56,1,.032,650)
  lens.up.copy(plan.up)
  const t=controls.target,held=new Map(),pointers=new Map()
- const blocked=physics.hit
+ const ground=(x,y)=>floor?.height(x,y)??0
+ const blocked=(x,y,z,from,subject)=>physics.hit(x,y,ground(x,y)+z,from,subject)
  const pan=controls.panSpeed,turn=controls.rotateSpeed
  let travel=1,look=1
  for(const id of ['invertTravel','invertLook']){
@@ -37,7 +39,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
  const indicator=$('contact')
  let height=0,vz=0,running=false,phase=0,moved=false
  function jump(){
-   if(mode==='walk'&&grounded){vz=4.6;grounded=false}
+   if(mode==='walk'&&grounded){vz=takeoff;grounded=false}
  }
  function land(){height=vz=0;grounded=true}
  function free(){
@@ -75,7 +77,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
    lens.updateProjectionMatrix()
  }
  function walk(){
-   lens.position.copy(t);lens.position.z=1.03+height+(moved&&!height?.015*Math.sin(phase):0)
+   lens.position.copy(t);lens.position.z=ground(t.x,t.y)+observer.eye+height+(moved&&!height?.006*Math.sin(phase):0)
    canvas.dataset.walk=[t.x,t.y,height].map(x=>x.toFixed(3)).join(',')
    lens.lookAt(lens.position.clone().add(v(Math.sin(yaw),Math.cos(yaw),Math.tan(pitch))))
  }
@@ -99,7 +101,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
    $('pad').hidden=!$('showPad').checked
    controls.enabled=!foot
    controls.object=strategic?plan:lens
-   controls.minDistance=strategic?0:1.7
+   controls.minDistance=strategic?0:1.15
    controls.maxDistance=strategic?Infinity:230
    controls.maxPolarAngle=strategic?1.18:1.52
    controls.minPolarAngle=.02
@@ -110,7 +112,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
    lens.zoom=1;lens.fov=foot?72:56;resize()
    if(foot){
      pitch=-.09
-     t.addScaledVector(v(Math.sin(yaw),Math.cos(yaw),0),-4)
+     t.addScaledVector(v(Math.sin(yaw),Math.cos(yaw),0),-2.4)
      free();walk()
    }else{
      const dir=v(-Math.sin(yaw),-Math.cos(yaw),strategic?1.92:.64)
@@ -140,7 +142,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
    cancel();land()
    canvas.focus({preventScroll:true})
    // Preferir la vista frontal con línea de visión libre en calles estrechas.
-   for(const distance of [1.55,1.25,.88])for(const i of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6]){
+   for(const distance of [1.14,.94,.75,1.35])for(const i of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6]){
      const angle=i*Math.PI/6,s=Math.sin(angle),c=Math.cos(angle)
      let clear=true
      for(let d=distance;d>.18;d-=.09){
@@ -148,7 +150,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
        if(blocked(px,py,0,null,subject)||world.town&&Math.max(Math.abs(px),Math.abs(py))>world.town.half-6){clear=false;break}
      }
      if(clear){
-       yaw=angle;pitch=Math.atan2(z-1.03,distance)
+       yaw=angle;pitch=Math.atan2(z-observer.eye-ground(x-s*distance,y-c*distance),distance)
        t.set(x-s*distance,y-c*distance,0)
        walk();return true
      }
@@ -178,16 +180,16 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
  function move(dx,dy,seconds,sign=mode==='walk'?1:travel){
    const cam=controls.object
    const f=cam.getWorldDirection(v());f.z=0;f.normalize()
-   const velocity=mode==='walk'?(running?5.6:2.85):mode==='orbit'?Math.max(4,cam.position.distanceTo(t)*.6):18/plan.zoom
+   const velocity=mode==='walk'?(running?observer.run:observer.walk):mode==='orbit'?Math.max(4,cam.position.distanceTo(t)*.6):18/plan.zoom
    const delta=f.clone().cross(cam.up).multiplyScalar(dx).addScaledVector(f,dy).normalize().multiplyScalar(seconds*velocity*sign)
    if(mode==='walk'){
      const x=t.x,y=t.y
-     const obstacle=physics.move(t,delta.x,delta.y,height)
+     const obstacle=physics.move(t,delta.x,delta.y,height+ground(x,y))
      if(obstacle){
        indicator.textContent='Paso bloqueado · '+obstacle
        indicator.hidden=false;until=performance.now()+600
      }
-     if(t.x!==x||t.y!==y){phase+=seconds*(running?15:10);moved=true}
+     if(t.x!==x||t.y!==y){phase+=Math.hypot(t.x-x,t.y-y)*(running?16:28);moved=true}
    }else{t.add(delta);cam.position.add(delta)}
  }
  const directions={w:[0,1],s:[0,-1],a:[-1,0],d:[1,0]}
@@ -239,11 +241,10 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics){
      if(performance.now()>until)indicator.hidden=true
      const seconds=Math.min(.1,dt*.001)
      stick.frame(seconds)
-     const next=height+vz*seconds-6*seconds*seconds
-     vz-=12*seconds
-     height=physics.vertical(t.x,t.y,height,next)
-     grounded=next<height||height===0
-     if(grounded||height<next)vz=0
+     const jump=fall(height,vz,seconds,ground(t.x,t.y),t.x,t.y,physics.vertical)
+     height=jump.height
+     grounded=jump.grounded
+     vz=jump.vz
      walk();moved=false
    }
    else controls.update()

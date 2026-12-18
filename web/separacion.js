@@ -1,3 +1,4 @@
+import {cycleScale} from './medidas.js'
 import {onBody} from './colisiones.js'
 
 // Separación de muy corto alcance en pantalla. Las reservas del modelo siguen
@@ -10,7 +11,8 @@ const offsets=Array.from({length:angles},(_,i)=>{
  return [Math.cos(a),Math.sin(a)]
 })
 const key=(x,y)=>x*4096+y
-const spacing=m=>Math.min(.235,m.root.scale.x*.21)
+// La persona sentada en la vía tiene las piernas extendidas.
+const spacing=m=>m.person.waitingSince!=null?.226:Math.min(.235,m.root.scale.x*.21)
 export function separation(world){
  const cells=new Map()
  const bins=[]
@@ -100,7 +102,9 @@ export function separation(world){
    m.lastX=x;m.lastY=y
    const riding=m.person.riding
    let angle=root.rotation.z,cos=riding&&Math.cos(angle),sin=riding&&Math.sin(angle)
-   function fits(u,v){return !riding||world.ridingSpace(u,v,cos,sin,root.scale.x,root.scale.y)}
+   // La misma bicicleta conserva sus dimensiones al cambiar de conductor.
+   const cycle=riding&&cycleScale(riding)
+   function fits(u,v){return !riding||world.ridingSpace(u,v,cos,sin,cycle)}
    // Al recorrer un paso estrecho, alinear el manillar con el avance antes
    // de buscar otro sitio. Girar transversalmente puede encajar las ruedas
    // en las fachadas aunque la ruta central tenga espacio de sobra.
@@ -109,14 +113,14 @@ export function separation(world){
      for(const next of [m.bearing,forward,Math.round(forward/(Math.PI/2))*(Math.PI/2)]){
        if(!Number.isFinite(next))continue
        const c=Math.cos(next),s=Math.sin(next)
-       if(!world.ridingSpace(x,y,c,s,root.scale.x,root.scale.y))continue
+       if(!world.ridingSpace(x,y,c,s,cycle))continue
        angle=next;cos=c;sin=s
        break
      }
    }
    const bike=m.bike=riding?(m.bike||{}):null
    if(bike){
-     bike.a=.22*root.scale.x;bike.b=.58*(root.scale.y||root.scale.x)
+     bike.a=.22*cycle;bike.b=.58*cycle
      bike.cos=cos;bike.sin=sin
    }
    function clear(u,v){return !close(u,v,r,bike)&&!world.vehicleAt(u,v,r)&&fits(u,v)}
@@ -124,10 +128,16 @@ export function separation(world){
      return clear(u,v)&&!world.crossing(x,y,u,v)&&(!moved||!world.crossing(px,py,u,v))
    }
    const auto=world.vehicle(x,y,r),other=close(x,y,r,bike)
+   let via=false
    let placed=!auto&&!other&&fits(x,y)
    if(previous&&previous<=.003&&moved&&placed)placed=!world.crossing(px,py,x,y)
    if(previous>.003){
-     const decay=placed?Math.max(Math.exp(-dt/107),1-dt*.0045/previous):1
+     // El ritmo de una corrección lateral pequeña no alcanza para
+     // volver desde otra parcela con el reloj acelerado. Ganar distancia
+     // de forma gradual. La comprobación de la esquina y el tope por
+     // cuadro siguen aplicándose al movimiento completo.
+     const catchup=m.packet?.fast?Math.min(.033,.0045+.016*Math.max(0,previous-.5)):.0045
+     const decay=placed?Math.max(Math.exp(-dt/107),1-dt*catchup/previous):1
      placed=free(x+ox*decay,y+oy*decay)
      if(placed){p.x+=ox*decay;p.y+=oy*decay}
    }
@@ -140,6 +150,7 @@ export function separation(world){
        const route=[[0,px,py]]
        if(m.packet?.space?.append(route,[1,x,y])&&route.length>2){
          cx=route[1][1];cy=route[1][2]
+         via=true
          out=Math.atan2(route[2][1]-cx,cy-route[2][2])
        }
      }
@@ -220,6 +231,7 @@ export function separation(world){
        if(world.crossing(px,py,x,y)){
          const path=[[0,px,py]]
          if(m.packet?.space?.append(path,[1,x,y])){
+           via=true
            sx=path[1][1]-px;sy=path[1][2]-py
          }else if(clear(px,py)){
            if(m.packet?.space)m.blockedReturn={x,y,px,py,revision:world.revision}
@@ -259,7 +271,10 @@ export function separation(world){
      const dx=p.x-px,dy=p.y-py
      const speed=Math.hypot(vx,vy)
      const reach=Math.min(.83,Math.max(.12,dt*.011,speed+dt*.005))
-     if(dx*dx+dy*dy>reach*reach){
+     // Un rodeo seguro puede alejarse del destino antes de alcanzar
+     // la esquina. No acortarlo a cero por el aumento momentáneo de
+     // distancia. El tope por cuadro sigue vigente en ambos casos.
+     if(dx*dx+dy*dy>reach*reach&&(!via||dx*dx+dy*dy>1)){
        const span=Math.hypot(dx,dy),limit=Math.max(1.92,previous+Math.min(.58,speed+.16))**2
        const ux=dx/span,uy=dy/span
        // Una moto puede avanzar más de una unidad por cuadro cuando el
@@ -271,7 +286,10 @@ export function separation(world){
        // En una puerta concurrida, recuperar primero terreno en la
        // dirección de salida. Un paso en sentido contrario puede encerrar
        // al agente entre el grupo y la fachada en cada nuevo cuadro.
-       const steps=previous>1.4?[cap,(reach+cap)/2,reach,reach*.6,0]:[reach,(reach+cap)/2,cap,reach*.6,0]
+       // En avance acelerado priorizar el paso largo ya admitido si
+       // el retraso supera el ancho de un cuerpo y hay espacio libre.
+       const late=m.packet?.fast&&previous>.28&&span>.98
+       const steps=slow||previous>1.4||late?[cap,(reach+cap)/2,reach,reach*.6,0]:[reach,(reach+cap)/2,cap,reach*.6,0]
        shorten:for(const d of steps){
          for(let i=0;i<offsets.length;i++){
            const [c,s]=offsets[i]

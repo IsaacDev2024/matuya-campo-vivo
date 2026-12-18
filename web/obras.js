@@ -15,7 +15,7 @@ export function publicWorks(scene){
    mesh.setColorAt(mesh.count,new T.Color(color))
    mesh.setMatrixAt(mesh.count++,pose.matrix)
  }
- return (w,physics,panes=[])=>{
+ return (w,physics,panes=[],fronts=null)=>{
    const v=w.lab?.flags?.infrastructure?w.village:null
    if(!v){mesh.count=0;key='';physics?.sites([]);return}
    const jobs=(w.lab.shifts??[]).filter(s=>s.site&&s.day===w.day&&s.minutes<90&&w.minute<720)
@@ -38,16 +38,22 @@ export function publicWorks(scene){
      const color={milk:0x3879a7,oil:0x558035,eggs:0xd07829}[store.good]
      const pane=panes.find(p=>p.id===id&&p.x>=x&&p.z<.9)??
        {x:x+.54,y:y-.66,z:.55,width:.31,height:.38}
-     const wall=pane.y
+     // Apoyar el toldo en la fachada a la altura del dintel. La esquina
+     // inferior deja más de dos metros libres sobre el patio.
+     const bay=fronts?.get(id)
+     const wall=bay?.face??pane.y,z=Math.max(.897,(bay?.top??.84)+.067)
+     const cx=bay?(bay.left+bay.right)/2:pane.x
+     const span=bay?bay.right-bay.left+.13:1
+     const pitch=span/7
      for(const side of [-1,1]){
-       part(x+side*.69,wall+.08,1.18,.047,.043,.61,0x744628)
-       part(x+side*.69,wall-.15,1.35,.041,.65,.043,0x744628,.29)
+       part(cx+side*(span/2-.026),wall-.021,z-.061,.028,.046,.23,0x744628)
+       part(cx+side*(span/2-.026),wall-.138,z-.045,.027,.371,.026,0x744628,.235)
      }
      for(let i=-3;i<=3;i++){
-       const c=i%2?color:0xfff5db
-       part(x+i*.23,wall-.17,1.42,.23,.67,.05,c,.25)
-       part(x+i*.23,wall-.487,1.297,.23,.034,.092,c)
-       part(x+i*.23,wall-.487,1.239,.174,.034,.026,c)
+       const c=i%2?color:0xfff3cb
+       part(cx+i*pitch,wall-.152,z,pitch,.42,.027,c,.245)
+       part(cx+i*pitch,wall-.352,z-.079,pitch,.022,.058,c)
+       part(cx+i*pitch,wall-.352,z-.115,pitch*.82,.022,.014,c)
      }
    }
    for(const [id,stage] of stages){
@@ -62,9 +68,9 @@ export function publicWorks(scene){
    for(const s of jobs){
      const {x,y}=w.homes[s.site-1]
      for(const dx of [-.67,.67])part(x+dx,y-.765,.55,.05,.05,1.1,0x385764)
-     part(x,y-.765,.75,1.51,.15,.075,0xbf8749)
+     part(x,y-.765,.31,1.51,.15,.049,0xbf8749)
      part(x,y-.765,1.05,1.4,.04,.065,0xebaa31)
-     for(let i=0;i<=Math.floor(s.minutes/30);i++)part(x-.4+i*.28,y-.765,.87,.23,.11,.16,0xad5230)
+     for(let i=0;i<=Math.floor(s.minutes/30);i++)part(x-.4+i*.28,y-.765,.388,.23,.11,.108,0xad5230)
    }
    for(const [job,task] of Object.entries(v.tasks)){
      const {x,y}=task

@@ -1,7 +1,8 @@
+import {cycleScale,observer} from '../../web/medidas.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {collisionWorld} from '../../web/colisiones.js'
-import {walkingSpace,outdoorFurniture} from '../../web/paso-libre.js'
+import {walkingSpace,outdoorFurniture,availableCounters,counter,serves} from '../../web/paso-libre.js'
 import {separation} from '../../web/separacion.js'
 import {sample,trace,advance} from '../../web/marchas.js'
 
@@ -186,10 +187,10 @@ test('una fila de puestos mantiene al visitante del lado desde el que llegó',()
  w.piece('Mostrador',0,0,3.6,.48,0,.8)
  const left=[0,-.48,.8]
  const end=nav.point(1,0,-.03,left)
- assert.ok(end[2]>.69)
+ assert.ok(end[2]>.48+observer.radius)
  assert.equal(w.crossing(left[1],left[2],end[1],end[2]),'')
  const lower=nav.point(1,0,-.03,[0,-.4,-.8])
- assert.ok(lower[2]<-.69)
+ assert.ok(lower[2]< -(.48+observer.radius))
  assert.deepEqual(nav.point(1,0,-1,left),[1,0,-1])
 })
 
@@ -257,12 +258,20 @@ test('en un cambio de cuadro se conserva la esquina que protege al peatón',()=>
 })
 
 test('R88 bordea la carga de La Vega tras perder un cuadro de 226 ms',()=>{
- // Paso 1192, semilla 678. Ambos extremos son libres, la recta corta la caja.
- const start=[13.33643,-.491785],end=[12.963045,.015307]
+ // Semilla 678, paso 1192. Con el radio actual ya cabe entre la
+ // caja y la recta original. Repetir a escala la misma esquina bloqueada.
+ const original=collisionWorld()
+ original.piece('La Vega',13.34,.24,.16,.18,.125,.435)
+ assert.equal(original.crossing(13.33643,-.491785,12.963045,.015307),'')
+ const ratio=observer.radius/.215
+ const point=(x,y)=>[13.34+(x-13.34)*ratio,.24+(y-.24)*ratio]
+ const start=point(13.33643,-.491785),end=point(12.963045,.015307)
  for(const delay of [226,480,1200]){
    const w=collisionWorld(),space=walkingSpace(w)
-   w.piece('La Vega',13.34,.24,.16,.18,.125,.435)
+   w.piece('La Vega',13.34,.24,.16*ratio,.18*ratio,.125,.435)
    assert.equal(w.crossing(...start,...end),'La Vega')
+   assert.equal(w.blocked(...start),'')
+   assert.equal(w.blocked(...end),'')
    const m=actor('R88',...start)
    sample({tick:1191},0,space)
    trace(m,m.person,...start)
@@ -466,21 +475,22 @@ test('una parada descentrada a la entrada del callejón deja paso por un lateral
 
 test('el manillar puede girar en un paso estrecho sin que la bicicleta salte a la salida',()=>{
  const w=collisionWorld(),s=separation(w)
- for(const sign of [-1,1])w.piece('Pared',0,sign*1.57,1.03,1,0,2)
+ const bike=cycleScale('Bicicleta')
+ for(const sign of [-1,1])w.piece('Pared',0,sign*(1+.57*bike),1.03,1,0,2)
  const m=actor('C1',1.4,0)
  m.person.riding='Bicicleta'
  m.root.scale.y=1
  m.lastX=m.drawX=m.lastY=m.drawY=0
  m.bearing=Math.PI/4
- assert.ok(w.ridingSpace(0,0,Math.SQRT1_2,Math.SQRT1_2,1))
- assert.ok(!w.ridingSpace(.98,0,1,0,1))
+ assert.ok(w.ridingSpace(0,0,Math.SQRT1_2,Math.SQRT1_2,bike))
+ assert.ok(!w.ridingSpace(.98,0,1,0,bike))
  s.begin()
  s.place(m,16)
  assert.ok(m.drawX>0&&Math.hypot(m.drawX,m.drawY)<1)
  assert.equal(m.bearing,m.root.rotation.z)
  assert.equal(m.bike.cos,Math.cos(m.bearing))
  assert.equal(m.bike.sin,Math.sin(m.bearing))
- assert.ok(w.ridingSpace(m.drawX,m.drawY,m.bike.cos,m.bike.sin,1))
+ assert.ok(w.ridingSpace(m.drawX,m.drawY,m.bike.cos,m.bike.sin,bike))
  assert.equal(w.crossing(0,0,m.drawX,m.drawY),'')
 })
 
@@ -514,4 +524,102 @@ test('al llenarse un paso dos peatones se acomodan sin saltar ni mover a quien e
        assert.ok(Math.hypot(m.drawX-n.drawX,m.drawY-n.drawY)>=.42)
    }
  }
+})
+
+test('el café espera a que el pasillo esté libre y aparece delante de los cuatro turnos',()=>{
+ const place={key:'cafe',x:-5,y:0,staff:1}
+ const w={night:{places:[place]}},shape=counter(place)
+ const roots=[{userData:{},position:{...shape}}]
+ const waiting=availableCounters(w,roots)
+ assert.equal(outdoorFurniture(w,waiting).length,0)
+ roots[0].position.y=-.5
+ const visitor=availableCounters(w,roots,shape,waiting)
+ assert.equal(outdoorFurniture(w,visitor).length,0)
+ const ready=availableCounters(w,roots,null,visitor)
+ const world=collisionWorld()
+ world.displays(outdoorFurniture(w,ready))
+ for(let i=0;i<4;i++){
+   const x=place.x-2+.5*i
+   assert.equal(world.blocked(x,-.5),'')
+   assert.equal(world.blocked(x,shape.y),'Puesto nocturno')
+   assert.equal(world.blocked(x,-1.16),'')
+ }
+ place.staff=0
+ const closed=availableCounters(w,roots,null,ready)
+ assert.equal(outdoorFurniture(w,closed).length,0)
+})
+
+test('la bici de la esquina no cierra el eje de la calle de H16 y H18',()=>{
+ const w=collisionWorld(62)
+ w.piece('Vivienda H16',-17,-19,1.045,.65,0,1.25)
+ w.piece('Vivienda H18',-14,-19,.972,.65,0,1.25)
+ const [b]=w.parking([{kind:'Bicicleta',x:-16,y:-20,bay:null}])
+ assert.ok(b&&Math.hypot(b.x+16,b.y+20)<=1.3)
+ assert.equal(w.routes.crossing(-15.5,-20,-15.5,-18.5),'')
+})
+test('en línea recta la moto no acumula demora a 15 Hz',()=>{
+ const s=separation(collisionWorld())
+ const m=actor('C214',0,0)
+ m.person.riding='Moto'
+ m.packet={frameMs:1000/15,lag:0}
+ for(let i=0;i<=7;i++){
+   s.begin()
+   const start=m.root.position.y
+   m.root.position.y=-1.22*i
+   s.place(m,1000/15)
+   assert.ok(Math.abs(m.root.position.y-start)<=1.55)
+   assert.ok(Math.abs(m.root.position.y+1.22*i)<.001)
+ }
+})
+
+test('el personal de ronda nunca crea un puesto en la plaza ni en el archivo',()=>{
+ for(const key of ['ronda','relevo']){
+   assert.equal(serves({key,staff:3}),false)
+   assert.equal(serves({key,staff:3},new Set(['plaza'])),false)
+ }
+ assert.ok(serves({key:'cafe',staff:2}))
+ assert.ok(serves({key:'mercado',staff:1},new Set()))
+})
+
+test('dos entregas consecutivas de 32 minutos conservan el rodeo de la escuela',()=>{
+ const w=collisionWorld(),nav=walkingSpace(w),m=actor('R11',-8,-8)
+ w.piece('Escuela',0,0,2,2,0,2)
+ sample({tick:0,paused:true},0,nav)
+ trace(m,m.person,-8,-8)
+ sample({tick:0},1,nav)
+ trace(m,m.person,-8,-8)
+ for(const first of [0,32]){
+   const steps=Array.from({length:32},(_,i)=>{
+     const t=first+i+1
+     return [t,{R11:[Math.min(8,t*.5-8),Math.max(-8,(t-32)*.5-8)]}]
+   })
+   sample({tick:first+32,speed:48,steps},first?1290:650,nav)
+   trace(m,m.person,...steps.at(-1)[1].R11)
+ }
+ assert.equal(m.path.length,65)
+ assert.deepEqual(m.path[32],[32,8,-8])
+ check(w,m.path)
+ finishLate(w,m,4000)
+ assert.equal(m.root.position.x,8)
+ assert.equal(m.root.position.y,8)
+})
+
+test('cuando una parcela cercada tapa el destino lejano, retoma la marcha sin saltar la cerca',()=>{
+ const w=collisionWorld(),nav=walkingSpace(w),space=separation(w)
+ // Una esquina que exige alejarse primero del destino.
+ w.piece('Lado',0,1.8,2,.04,0,1)
+ w.piece('Extremo',1.96,1,.04,.82,0,1)
+ const m=actor('C268',0,0),p=m.root.position
+ m.packet={space:nav,fast:true}
+ m.drawX=0;m.drawY=0;m.lastX=0;m.lastY=41
+ m.shiftX=0;m.shiftY=-41
+ for(let i=0;i<190;i++){
+   const x=m.drawX,y=m.drawY
+   p.set(0,41)
+   space.begin()
+   space.place(m,16.7)
+   assert.equal(w.crossing(x,y,p.x,p.y),'')
+   assert.ok(Math.hypot(x-p.x,y-p.y)<=1)
+ }
+ assert.ok(Math.hypot(p.x,p.y-41)<.05)
 })

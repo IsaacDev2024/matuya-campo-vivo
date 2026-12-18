@@ -47,6 +47,22 @@ window.checkTraffic=async ({ticks,networks,sequence,frames})=>{
    }
    return street
  }
+ // Eje y dos rodadas, cada 1/16 de unidad. Un cambio brusco de
+ // altura mayor de 10 cm delata un pedestal o una ladera sobre la vía.
+ let surfaces=0,maxRise=0
+ for(const network of networks)for(const [x,y,kind] of network){
+   if(kind===2)continue
+   for(const offset of [-.238,0,.238]){
+     const a=x+(kind===1?offset:0),b=y+(kind===0?offset:0)
+     let old=floor.height(a,b)
+     for(let i=1;i<=8;i++){
+       const u=a+(kind===0?i/16:0),v=b+(kind===1?i/16:0),z=floor.height(u,v)
+       const slope=Math.abs(z-old)
+       if(!Number.isFinite(slope)||slope>.1/3.2)throw Error('Escalón en '+u+','+v+' de '+slope)
+       maxRise=Math.max(maxRise,slope);surfaces++;old=z
+     }
+   }
+ }
  const layouts=networks.map(sweep)
  let now=0,revision,plan
  const seen=new Set()
@@ -100,8 +116,11 @@ window.checkTraffic=async ({ticks,networks,sequence,frames})=>{
          people.push({name:'A pie',x,y,a:Math.min(.235,.21*scale.x),round:true})
          continue
        }
+       // Medidas exteriores del vehículo. La talla de quien conduce
+       // solo modifica su postura sobre el asiento.
+       const size=m.person.riding==='Moto'?.56:.504
        const rider={name:m.person.riding+' en marcha',x,y,c:Math.cos(angle),s:Math.sin(angle),
-         a:.22*scale.x,b:.58*scale.y,top:.8}
+         a:.22*size,b:.58*size,top:.8}
        check(rider)
        for(const v of rows)if(overlap(rider,v))note(rider,v)
        for(const v of cycles)if(overlap(rider,v))note(rider,v)
@@ -116,6 +135,6 @@ window.checkTraffic=async ({ticks,networks,sequence,frames})=>{
      now+=dt
    }
  }
- return {muestras:ticks.length,cuadros:frames*ticks.length,posiciones:layouts.map(l=>l.length),
+ return {alturas:surfaces,desnivelMaximo:maxRise,muestras:ticks.length,cuadros:frames*ticks.length,posiciones:layouts.map(l=>l.length),
    estacionamientos:seen.size,volumenes:stats,contactos:contacts,primeros:first}
 }

@@ -14,7 +14,7 @@ renderer.setAnimationLoop(null)
 window.recorrer=async ({hz,ticks,intervals})=>{
   const world=grid.physics,prev=new WeakMap(),cells=new Map()
   const result={hz:hz||'irregular',cuadros:0,posiciones:0,sinLugar:0,obstaculos:0,cruces:0,
-    objetosNuevos:0,vehiculos:0,superposiciones:0,saltosPeatonales:0,desfaseMaximo:0,ejemplos:[]}
+    objetosNuevos:0,vehiculos:0,superposiciones:0,saltosPeatonales:0,desfaseMaximo:0,detenidos:0,ejemplos:[]}
   // Repetir una demora como la de R88 en La Vega y variar el intervalo
   // entre respuestas. Con un ritmo fijo se conserva el ensayo original.
   const delays=[16.7,16.7,33.3,16.7,16.7,16.7,33.3,16.7,32,16.7,45,16.7,22,
@@ -61,7 +61,12 @@ window.recorrer=async ({hz,ticks,intervals})=>{
       }
     }
     const key=Math.floor(x)*4096+Math.floor(y)
-    const point={x,y,r,uid,riding:!!m.person.riding}
+    // Distinguir una espera legítima del caso de una bicicleta que
+    // quedó detenida junto a una cerca mientras su ruta seguía avanzando.
+    const behind=Math.hypot(m.shiftX||0,m.shiftY||0)>1
+    const stuck=behind&&old&&Math.hypot(x-old.x,y-old.y)<.005?old.stuck+1:0
+    if(stuck===20)issue('detenidos',world.crossing(x,y,m.baseX,m.baseY))
+    const point={x,y,r,uid,stuck,riding:!!m.person.riding}
     if(!cells.has(key))cells.set(key,[])
     cells.get(key).push(point)
     prev.set(m,point)

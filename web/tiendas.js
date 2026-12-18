@@ -1,6 +1,7 @@
 // Una tienda es parte de la vivienda. Se sustituye el vano de la ventana
 // derecha por un mostrador hacia el interior. No ocupa ni reserva el patio.
 import * as T from 'three'
+import {finishId} from './materiales.js'
 import {texture} from './superficies.js'
 
 const products={
@@ -35,12 +36,20 @@ function batch(){
  const bottle=new T.CylinderGeometry(.5,.5,1,8).rotateX(Math.PI/2).toNonIndexed()
  const shoulder=new T.CylinderGeometry(.27,.5,1,8,1,true).rotateX(Math.PI/2).toNonIndexed()
  const panel=new T.PlaneGeometry().rotateX(Math.PI/2).toNonIndexed()
- const position=[],color=[],uv=[],details=[],tint=new T.Color()
- function add(geo,c,x,y,z,w,d,h,row){
+ const position=[],color=[],uv=[],finish=[],details=[],tint=new T.Color()
+ function add(geo,c,x,y,z,w,d,h,row,pattern=0,light=0,origin){
    tint.set(c)
-   const p=geo.attributes.position,t=geo.attributes.uv
+   const p=geo.attributes.position,t=geo.attributes.uv,n=geo.attributes.normal
    for(let i=0;i<p.count;i++){
-     position.push(x+w*p.getX(i),y+d*p.getY(i),z+h*p.getZ(i))
+     const a=x+w*p.getX(i),v=y+d*p.getY(i),u=z+h*p.getZ(i)
+     position.push(a,v,u)
+     // Mantener la fase de las juntas en cada cara del muro recortado.
+     let j=Math.abs(n.getX(i))>.5?v-(origin?.[13]??y):a-(origin?.[12]??x)
+     let k=Math.abs(n.getZ(i))>.5?v-(origin?.[13]??y):u-(origin?.[14]??z)
+     if(pattern===finishId.brick){j*=.81;k*=1.04}
+     else if(pattern===finishId.wood&&(origin?.[0]??w)>(origin?.[10]??h))[j,k]=[k,j]
+     else if(pattern===finishId.plank){j*=1.25;k*=.71}
+     finish.push(j,k,pattern-1,light)
      color.push(tint.r,tint.g,tint.b)
      if(row==null)uv.push(.5,.125)
      else uv.push(t.getX(i),(3-row+t.getY(i))/4)
@@ -51,11 +60,36 @@ function batch(){
    // se dibuja el mueble sin procesar cada botella o cada huevo.
    const g=new T.BufferGeometry()
    g.userData.distant=position.length/3
-   for(const draw of details)draw()
+   const spans=details.map(({draw,sphere})=>{
+     const start=position.length/3
+     draw()
+     return {start,end:position.length/3,sphere,visible:false}
+   })
    g.setAttribute('position',new T.Float32BufferAttribute(position,3))
    g.setAttribute('color',new T.Float32BufferAttribute(color,3))
+   g.setAttribute('cutFinish',new T.Float32BufferAttribute(finish,4))
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    g.computeVertexNormals()
+   const total=position.length/3
+   const ids=total>=65535?new Uint32Array(total):new Uint16Array(total)
+   for(let i=0;i<g.userData.distant;i++)ids[i]=i
+   const index=new T.BufferAttribute(ids,1).setUsage(T.DynamicDrawUsage)
+   g.setIndex(index)
+   g.setDrawRange(0,g.userData.distant)
+   g.userData.clip=(frustum,view)=>{
+     let dirty=false
+     for(const span of spans){
+       const active=!!frustum&&frustum.intersectsSphere(span.sphere)&&view.pixels(span.sphere.center)>26
+       if(active!==span.visible){span.visible=active;dirty=true}
+     }
+     if(!dirty)return
+     let n=g.userData.distant
+     for(const {start,end,visible} of spans)if(visible)for(let i=start;i<end;i++)ids[n++]=i
+     g.setDrawRange(0,n)
+     index.clearUpdateRanges()
+     if(n>g.userData.distant)index.addUpdateRange(g.userData.distant,n-g.userData.distant)
+     index.needsUpdate=true
+   }
    return g
  }
  return {add,build,box,bottle,shoulder,egg,panel,details}
@@ -64,15 +98,18 @@ function batch(){
 function openBay(f,b,undo){
  const {left,right,back,top}=f
  const color=new T.Color()
+ let pattern,origin
  // Conservar los paños laterales, el fondo y el piso de arriba. Nunca
  // se recorta la puerta. El original se restaura al cerrar el negocio.
  function piece(x,u,y,v,z,w){
    if(u-x>.0001&&v-y>.0001&&w-z>.0001)
-     b.add(b.box,color,(x+u)/2,(y+v)/2,(z+w)/2,u-x,v-y,w-z)
+     b.add(b.box,color,(x+u)/2,(y+v)/2,(z+w)/2,u-x,v-y,w-z,null,pattern,0,origin)
  }
  for(const {mesh,i} of f.parts){
    const m=new T.Matrix4()
    mesh.getMatrixAt(i,m);mesh.getColorAt(i,color)
+   pattern=mesh.geometry.attributes.finishId?.getX(i)??0
+   origin=m.elements
    const e=m.elements,x=e[12]-e[0]/2,u=x+e[0],y=e[13]-e[5]/2,v=y+e[5],z=e[14]-e[10]/2,w=z+e[10]
    const l=Math.max(x,left),r=Math.min(u,right)
    piece(x,l,y,v,z,w)
@@ -89,51 +126,74 @@ function furniture(f,b,good){
  const {s,left,right,face,back}=f
  const x=(left+right)/2,w=right-left,d=back-face
  const {trim,row}=products[good]
- const dark=0x56301f,oak=0xac632e,honey=0xf0ae5d
+ // Las alturas de trabajo y los envases se miden en la calle. La
+ // fachada decide el ancho del mueble, no el tamaño de una botella.
+ const dark=0x56301f,oak=0xa75c2b,honey=0xefb363
+ const top=.296,ceiling=.827*s
  function part(c,u,v,z,a,l,h,geo=b.box,label){
-   b.add(geo,c,x+u*w,face+v*d,z*s,a*w,l*d,h*s,label)
+   const grain=geo===b.box&&h>.014?finishId.wood:0
+   const glow=c===0xffd584?2:label!=null?.62:.18+.42*(1-Math.abs(u))*(1-v*.77)
+   b.add(geo,c,x+u*w,face+v*d,z,a*w,l*d,h,label,grain,glow)
  }
- part(0x412b24,0,.975,.43,1,.048,.86)
+ part(0x412b24,0,.975,ceiling/2,1,.048,ceiling)
  for(const side of [-1,1]){
-   part(dark,side*.47,.5,.43,.06,1,.86)
-   part(honey,side*.47,.027,.43,.019,.046,.86)
+   part(dark,side*.47,.5,ceiling/2,.06,1,ceiling)
+   part(honey,side*.47,.027,ceiling/2,.019,.046,ceiling)
  }
- part(oak,0,.50,.836,.91,1,.048)
- part(dark,0,.29,.217,.91,.45,.41)
- for(let i=-4;i<=4;i++)part(i%2?0xb86b36:0xc68345,i*.099,.057,.22,.094,.046,.34)
- part(dark,0,.055,.068,.94,.088,.065)
- part(trim,0,.055,.351,.93,.097,.048)
- part(honey,0,.032,.337,.92,.054,.012)
- part(0xd8994b,0,.326,.415,.88,.59,.063)
- part(0xffc374,0,.027,.419,.89,.054,.052)
- part(dark,0,.039,.383,.89,.045,.018)
- part(0xffffff,0,.026,.21,.80,1,Math.min(.18,.23*w/s),b.panel,row)
- // Estante al fondo y mercancía en primer plano. Las piezas identifican
- // el tipo de tienda, sin representar cantidades de inventario o ventas.
- b.details.push(()=>{
-   part(oak,0,.817,.622,.91,.34,.042)
-   part(honey,0,.645,.632,.91,.034,.025)
-   for(let i=-2;i<=2;i++){
-     part(i%2?trim:0xf0c582,i*.159,.819,.704,.104,.151,.121)
-     part(0xffe7a5,i*.159,.814,.773,.09,.130,.021)
-   }
-   if(good==='eggs'){
-     part(0xab7842,0,.323,.47,.82,.51,.052)
-     part(0xf7bd70,0,.089,.487,.84,.04,.05)
-     for(let i=0;i<10;i++)part(i%3?0xffebc2:0xe4a563,(i%5-2)*.151,i<5?.218:.424,.528,.119,.19,.103,b.egg)
-   }else{
-     for(let i=-2;i<=2;i++){
-       const u=i*.153,v=i%2?.376:.233,z=.446
-       const body=good==='oil'?0xd59c21:0xfffae4
-       part(0x885428,u,v,.448,.143,.198,.004,b.bottle)
-       part(body,u,v,z+.064,.118,.175,.128,b.bottle)
-       part(body,u,v,z+.145,.118,.175,.034,b.shoulder)
-       part(trim,u,v,z+.072,.12,.18,.057,b.bottle)
-       part(body,u,v,z+.176,.064,.094,.034,b.bottle)
-       part(good==='milk'?0x3573ac:0x4b702e,u,v,z+.201,.076,.108,.022,b.bottle)
+ part(oak,0,.50,ceiling,.91,1,.048)
+ part(dark,0,.29,.127,.91,.45,.286)
+ for(let i=-4;i<=4;i++)part(i%2?0xb86b36:0xc68345,i*.099,.057,.135,.095,.046,.229)
+ part(dark,0,.055,.023,.94,.088,.041)
+ part(trim,0,.055,.235,.93,.097,.033)
+ part(honey,0,.032,.218,.92,.054,.008)
+ part(0xd8994b,0,.326,top-.019,.88,.59,.038)
+ part(0xffc374,0,.027,top-.019,.89,.054,.032)
+ part(dark,0,.039,top-.04,.89,.045,.012)
+ const sign=Math.min(w*.788,.62)
+ part(0xffffff,0,.026,.133,sign/w,1,sign*.225,b.panel,row)
+ // Las piezas distinguen el producto. No representan cantidades de inventario.
+ b.details.push({sphere:new T.Sphere(new T.Vector3(f.x,f.y,.52),1.55),draw(){
+   for(const z of [.306,.481]){
+     part(oak,0,.817,z,.91,.34,.029)
+     part(honey,0,.645,z+.002,.91,.034,.019)
+     const count=Math.floor(w*11)
+     for(let i=0;i<count;i++){
+       const u=(i+.5)/count*.8-.4,h=i%3?.088:.109
+       const jar=(i+(z>.4?1:0))%3
+       part([trim,0xd7ab67,0xaf6741][jar],u,.813,z+.015+h/2,.056/w,.056/d,h,b.bottle)
+       part(0xffe7a5,u,.813,z+.02+h,.06/w,.06/d,.012,b.bottle)
+       part(jar?0xffecd0:0xeda64d,u,.813,z+.061,.057/w,.057/d,.027,b.bottle)
      }
    }
- })
+   part(trim,0,.056,ceiling-.031,.9,.099,.039)
+   part(honey,0,.042,ceiling-.054,.89,.062,.01)
+   for(let i=-3;i<=3;i++)part(0xffd584,i*.124,.003,ceiling-.031,.015,.012,.008,b.egg)
+   // El borde queda libre para que el cliente apoye una compra.
+   if(good==='eggs'){
+     for(const u of [-.206,.206]){
+       part(0xa97539,u,.34,top+.014,.35,.375,.028)
+       for(const k of [-1,1])part(0xf7bd70,u,.34+k*.179,top+.029,.35,.026,.016)
+       for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++){
+         const a=u+i*.046
+         part((i+j)%3?0xffebc2:0xe4a563,a,.34+j*.092,top+.039,.017/w,.017/d,.023,b.egg)
+       }
+     }
+   }else{
+     const oil=good==='oil',body=oil?0xe5a227:0xfffae4
+     const count=Math.round(w*6.5)
+     for(let i=0;i<count;i++)for(let j=0;j<2;j++){
+       const u=(i+.5)/count*.81-.405+(j?.017:-.017),v=.284+j*.178
+       function jar(c,z,r,h,g=b.bottle){part(c,u,v,top+z,r/w,r/d,h,g)}
+       jar(0x885428,.001,.04,.002)
+       jar(body,.031,.032,.062)
+       jar(body,.071,.032,.018,b.shoulder)
+       jar(trim,.035,.033,.027)
+       jar(0xffdea3,.028,.0335,.003)
+       jar(body,.086,.017,.014)
+       jar(oil?0x4b702e:0x3573ac,.097,.02,.011)
+     }
+   }
+ }})
 }
 
 export function shopfronts(scene,grid){

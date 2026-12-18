@@ -1,3 +1,4 @@
+import {materialMap,vertexFinish,fragmentFinish} from './materiales.js'
 import * as T from 'three'
 import {texture} from './superficies.js'
 import {random} from './plantas.js'
@@ -56,6 +57,8 @@ const grass=`
  float stains=texture2D(terrainNoise,localPlace.xy*.052).g;
  diffuseColor.rgb*=vec3(.74,.92,.98)*(.74+.26*fine.r+.16*fine.g+.17*stains);
  diffuseColor.rgb+=vec3(.028,.018,.002)*fine.b;
+ float blade=texture(localGrain,vec3(localPlace.xy*.76,7.)).r;
+ diffuseColor.rgb*=.21+1.31*blade;
 `
 const road=`
  vec3 fine=texture2D(terrainNoise,localPlace.xy*.124).rgb;
@@ -147,26 +150,46 @@ const evening=`
  }
 `
 
-function finish(material,key,noise,clock,lights,fragment){
+// La brisa usa la misma fase espacial que los cultivos. Solo alcanza las
+// copas verdes. Los troncos, cimientos y cuerpos de colisión siguen fijos.
+const breeze=`
+ if(instanceMatrix[3].z>.79&&instanceColor.g>1.12*instanceColor.r&&instanceColor.g>instanceColor.b){
+   float phase=dot(instanceMatrix[3].xy,vec2(.73,.37));
+   float sway=.016*sin(1.73*waterTime+phase)+.008*sin(3.5*waterTime+1.7*phase);
+   transformed.xy+=vec2(1.,.36)*sway*(1.+position.z);
+ }
+`
+
+function finish(material,key,noise,clock,lights,fragment,atlas=null){
  const before=material.onBeforeCompile
  const stamp=material.customProgramCacheKey()
  material.customProgramCacheKey=()=>stamp+key
  material.onBeforeCompile=(shader,renderer)=>{
    before.call(material,shader,renderer)
+   if(atlas)shader.uniforms.localGrain={value:atlas}
    shader.uniforms.terrainNoise={value:noise}
    shader.uniforms.waterTime=clock
    Object.assign(shader.uniforms,lights)
-   shader.vertexShader='varying vec3 localPlace;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   const built=key==='buildings',cut=key==='counter'
+   const grain=atlas?'uniform highp sampler2DArray localGrain;\n':''
+   const uv=cut?'varying vec3 surfaceUv; varying float lampPickup;\n':built?'varying vec3 surfaceUv;\n':''
+   const attributes=cut?uv+'attribute vec4 cutFinish;\n':built?uv+'attribute float finishId;\n':''
+   shader.vertexShader=attributes+'uniform float waterTime; varying vec3 localPlace;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      #ifdef USE_INSTANCING
+       ${key==='trees'?breeze:''}
        localPlace=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
      #else
        localPlace=(modelMatrix*vec4(transformed,1.)).xyz;
      #endif
+     ${built?vertexFinish:cut?'surfaceUv=cutFinish.xyz; lampPickup=cutFinish.w;':''}
    `)
-   shader.fragmentShader='uniform sampler2D streetMap;uniform float nightLevel;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
+   // La tira bajo la cornisa ilumina solo el mostrador y su rótulo en la
+   // noche. Se mantiene el mismo número de luces dinámicas en la escena.
+   const warm=cut?'reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.12,.64,.26)*lampPickup*nightLevel;':''
+   shader.fragmentShader=grain+uv+'uniform sampler2D streetMap;uniform float nightLevel;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
      shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+fragment)
-     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+evening)
+     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+evening+warm)
  }
 }
 
@@ -185,12 +208,11 @@ function streetlights(scene,lamps){
  const glow=new T.MeshBasicMaterial({color:0xff9835,map:halo,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
  const circle=new T.PlaneGeometry(1,1)
  const bulbs=new T.InstancedMesh(circle,glow,lamps.length)
- const high=lamps.filter(l=>l.position.z>2)
- const glass=new T.InstancedMesh(new T.CylinderGeometry(.192,.192,.361,8).rotateX(Math.PI/2),
-   new T.MeshBasicMaterial({color:0xffdb86,transparent:true,depthWrite:false}),high.length)
+ const glass=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,8).rotateX(Math.PI/2),
+   new T.MeshBasicMaterial({color:0xffdf8d,transparent:true,depthWrite:false}),lamps.length)
  const matrix=new T.Matrix4()
- high.forEach(({position:p},i)=>{
-   glass.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z+.06))
+ lamps.forEach(({position:p,userData:{glass:{r,h}}},i)=>{
+   glass.setMatrixAt(i,matrix.makeScale(r+.002,r+.002,h*2).setPosition(p))
  })
  bulbs.frustumCulled=false
  scene.add(bulbs,glass)
@@ -208,8 +230,8 @@ function streetlights(scene,lamps){
      if(d<d1){d3=d2;d2=d1;next=best;d1=d;best=p}
      else if(d<d2){d3=d2;d2=d;next=p}
      else if(d<d3)d3=d
-     const size=p.z>2?2.84:2.15
-     one.set(p.x-(p.z>2?0:.34),p.y,p.z+.05)
+     const size=p.z>1.5?2.26:1.65
+     one.copy(p)
      bulbs.setMatrixAt(i,matrix.makeRotationFromQuaternion(camera.quaternion).scale(scale.set(size,size,1)).setPosition(one))
    })
    bulbs.instanceMatrix.needsUpdate=true
@@ -220,18 +242,36 @@ function streetlights(scene,lamps){
  }
 }
 
-export function environment(scene,grid,world,sun,hemi,renderer,sky){
+// El archivo y el paseo usan los mismos acabados sin instalar el reloj
+// ni las conexiones del campo vivo. Soltar mapas al cambiar de paisaje.
+export function surfaces(scene,grid,world){
  const {ground,paths}=grid.land
- const {width,height}=ground.geometry.parameters
- const backdrop=horizon(scene,grid.land)
  const lamps=streetlights(scene,grid.lamps)
- const noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
+ const atlas=materialMap(),noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
  ground.material.map=meadow(grid.land,world)
- finish(ground.material,'grass',noise,clock,lights,grass)
+ finish(ground.material,'grass',noise,clock,lights,grass,atlas)
  paths.forEach(({material},i)=>finish(material,i<4?'water':'dirt',noise,clock,lights,i<4?water:road))
- for(const mat of new Set(scene.children.filter(o=>o.userData.detail).map(o=>o.material))){
-   finish(mat,'architecture',noise,clock,lights,world.town?architecture+fountain:architecture)
+ const handled=new Set()
+ for(const o of scene.children){
+   if(!o.userData.detail||handled.has(o.material))continue
+   handled.add(o.material)
+   const built=!!o.geometry.attributes.finishId||o===grid.counters
+   const finishCode=architecture+(built?fragmentFinish:'')+(world.town?fountain:'')
+   const crown=o.geometry.type==='DodecahedronGeometry'&&grid.structures.includes(o)
+   finish(o.material,o===grid.counters?'counter':built?'buildings':crown?'trees':'architecture',noise,clock,lights,finishCode,built?atlas:null)
  }
+ function dispose(){
+   atlas.dispose()
+   noise.dispose()
+   lights.streetMap.value.dispose()
+ }
+ return {clock,lights,lamps,dispose}
+}
+
+export function environment(scene,grid,world,sun,hemi,renderer,sky){
+ const {width,height}=grid.land.ground.geometry.parameters
+ const backdrop=horizon(scene,grid.land)
+ const {clock,lights,lamps,dispose}=surfaces(scene,grid,world)
  const fog=scene.fog=new T.Fog(0xc8e7e5,30,130)
  const direction=new T.Vector3()
  const shadow=sun.shadow.camera
@@ -251,8 +291,10 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    const horizon=C(0x233a6a).lerp(C(0xc3e6f1),day).lerp(C(0xffbe84),dusk)
    const zenith=C(0x051123).lerp(C(0x63b8ed),day).lerp(C(0x785e97),dusk)
    fog.color.copy(horizon).lerp(C(0x81bacc),day*.38)
-   sky.parentElement.style.background='linear-gradient(#'+zenith.getHexString()+',#'+horizon.getHexString()+' 53%)'
-   sky.style.opacity=darkness
+   if(sky){
+     sky.parentElement.style.background='linear-gradient(#'+zenith.getHexString()+',#'+horizon.getHexString()+' 53%)'
+     sky.style.opacity=darkness
+   }else scene.background.copy(horizon)
    renderer.shadowMap.needsUpdate=true
  }
  function frame(camera,target,now,paused){
@@ -278,5 +320,5 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    }
    sun.position.copy(direction).add(sun.target.position)
  }
- return {light,frame}
+ return {light,frame,dispose}
 }

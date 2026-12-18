@@ -1,8 +1,9 @@
+import {observer,cycleBody} from './medidas.js'
 import {bays,inLane} from './ruta-vial.js'
 
 // El observador ocupa un cilindro vertical. Los volúmenes se construyen al crear
 // las piezas del mapa, sin depender del zoom, del encuadre o de la cámara.
-const radius=.215,body=1.15
+const {radius,body}=observer
 const key=(x,y)=>x*4096+y
 const cell=x=>Math.floor(x/2)
 function add(index,s){
@@ -125,8 +126,8 @@ export function collisionWorld(half){
    for(const g of roots){
      if(g.userData.indoors||g.userData.absent)continue
      const {x,y}=g.position
-     const body=g.userData.bike||{a:.21*g.scale.x,b:0,round:true}
-     add(actors,{actor:g,name:g.userData.uid,x,y,...body,bottom:0,top:2.6,mobile:true})
+     const body=g.userData.bike||{a:g.userData.patient?.226:Math.min(.235,.21*g.scale.x),b:0,round:true}
+     add(actors,{actor:g,name:g.userData.uid,x,y,...body,bottom:g.position.z||0,top:(g.position.z||0)+1.14*(g.scale.z||1),mobile:true})
    }
  }
  function sites(rows){
@@ -168,10 +169,11 @@ export function collisionWorld(half){
    parked.clear();parkingRevision++
    const result=[]
    function assign({kind,x,y,bay},i){
+     const size=cycleBody(kind)
      const alleyY=bay===null&&blocked(x-.5,y)&&blocked(x+.5,y)
      const alleyX=bay===null&&blocked(x,y-.5)&&blocked(x,y+.5)
      function park(u,v,turn,relax=0){
-       const a=turn?.39:.15,b=turn?.15:.39
+       const a=turn?size.b:size.a,b=turn?size.a:size.b
        // Reservar un paso de .47 junto a las líneas de la cancha
        // antes de ocupar el borde cuando el espacio es insuficiente.
        if(half&&inLane(u,v,a,b,relax===2))return false
@@ -181,16 +183,25 @@ export function collisionWorld(half){
          if(alleyY&&Math.abs(x-u)<a+radius||alleyX&&Math.abs(y-v)<b+radius)return false
          // En la boca de un callejón el centro de la parada puede quedar
          // fuera de las paredes. Buscar un lado transitable en cada eje.
-         const margin=.235+.002,w=a+margin,h=b+margin
+         const margin=radius+.02,w=a+margin,h=b+margin
          if(crossing(u-w,v-h,u-w,v+h)&&crossing(u+w,v-h,u+w,v+h))return false
          if(crossing(u-w,v-h,u+w,v-h)&&crossing(u-w,v+h,u+w,v+h))return false
-         const dx=turn?.20:0,dy=turn?0:.20
+         // Una rueda atravesada en la boca puede cerrar una calle aunque
+         // quepa en el hueco. Comprobar ambos sentidos en las coordenadas
+         // de la rejilla antes de aceptar el sitio. Priorizar el sentido
+         // largo del callejón si había paso entre las fachadas.
+         const j=Math.round(u*2)/2,k=Math.round(v*2)/2
+         if(Math.abs(j-u)<a+margin&&blocked(j-.626,v)&&blocked(j+.626,v)&&
+            !crossing(j,v-.62,j,v+.62,all))return false
+         if(Math.abs(k-v)<b+margin&&blocked(u,k-.626)&&blocked(u,k+.626)&&
+            !crossing(u-.62,k,u+.62,k,all))return false
+         const dx=turn?a*.53:0,dy=turn?0:b*.53
          if(crossing(u-dx,v-dy,u+dx,v+dy))return false
        }
        if(bay===null&&crossing(x,y,u,v)&&!blocked(x,y)&&
           (crossing(x,y,x,v)||crossing(x,v,u,v))&&
           (crossing(x,y,u,y)||crossing(u,y,u,v)))return false
-       add(parked,{name:kind+' estacionada',x:u,y:v,a,b,bottom:0,top:.48,cos:1,sin:0,mobile:true})
+       add(parked,{name:kind+' estacionada',x:u,y:v,a,b,bottom:0,top:size.top,cos:1,sin:0,mobile:true})
        result[i]={x:u,y:v,kind,turn}
        return true
      }
@@ -257,13 +268,13 @@ export function collisionWorld(half){
    })
    return name
  }
- function vertical(x,y,old,next){
+ function vertical(x,y,old,next,ground=0){
    let z=next
    contacts(x,y,s=>{
      if(old>=s.top-1e-5&&next<=s.top)z=Math.max(z,s.top)
      if(old+body<=s.bottom+1e-5&&next+body>=s.bottom)z=Math.min(z,s.bottom-body)
    },false)
-   return Math.max(0,z)
+   return Math.max(ground,z)
  }
  function move(pos,dx,dy,z){
    const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.045))

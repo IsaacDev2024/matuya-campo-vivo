@@ -18,7 +18,8 @@ export function sample(w,now=performance.now(),space=null){
  const frames=duration?(w.steps||[]).filter(([t])=>t>prev.tick&&t<=tick):[]
  const parked=new Set()
  if(duration)for(const p of w.traffic?.parked||[])if(p.kind==='Moto')parked.add(p.uid)
- batch={tick,space,revision,previous:prev?.tick,frameMs:reset?0:prev.frameMs,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames,parked}
+ batch={tick,space,revision,previous:prev?.tick,frameMs:reset?0:prev.frameMs,
+   fast:w.speed>8&&w.speed<144,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames,parked}
 }
 
 // Un reloj de presentación por respuesta, compartido por todos los peatones.
@@ -51,7 +52,7 @@ function plausible(a,b,ride,parked){
 // Rodear una pared puede añadir varios metros a un solo paso de dibujo.
 // Distribuir ese exceso entre los tramos contiguos que ya estaban en marcha.
 // Los extremos y las esperas permanecen intactos. Solo cambia el dibujo.
-function spread(points){
+function spread(points,limitPerStep){
  const length=i=>Math.hypot(points[i][1]-points[i-1][1],points[i][2]-points[i-1][2])
  for(let start=0;start<points.length-1;){
    let end=start,total=0,fast=false
@@ -59,7 +60,7 @@ function spread(points){
      const d=length(end+1)
      if(d===0)break
      total+=d
-     if(d>1.6*(points[end+1][0]-points[end][0]))fast=true
+     if(d>limitPerStep*(points[end+1][0]-points[end][0]))fast=true
      end++
    }
    if(fast&&end>start+1){
@@ -119,9 +120,10 @@ function trajectory(m,person,raw,garden,adjust){
    if(!changed||p.length===1)points.push(p)
    else if(!append(p))return null
  }
- // Una lectura de 32 pasos ya ocupa 33 vértices con el origen.
- // Un rodeo puede añadir esquinas sin aumentar el retraso del reloj.
- if(tick-points[0][0]>40||points.length>64)return null
+ // Caben dos entregas de 32 pasos aunque quede pendiente el giro
+ // anterior. Las esquinas de un rodeo consumen vértices, no minutos.
+ // La duración del dibujo sigue acotada por el reloj de cada entrega.
+ if(tick-points[0][0]>64||points.length>96)return null
  const riding=person.riding||m.person.riding,parked=batch.parked.has(person.uid)
  let last=m.raw,entered=false
  function join(next,edge){
@@ -163,7 +165,10 @@ function trajectory(m,person,raw,garden,adjust){
    entered=false
  }
  if(!join(raw,garden||m.garden&&last===m.raw))return null
- if(detour&&!points.some(p=>p.length===1))spread(points)
+ // A velocidad alta la moto puede recorrer una diagonal entera en
+ // un solo cuadro. Repartir el recorrido por longitud. Conservar las
+ // esquinas, las esperas, las entradas a edificios y ambos extremos.
+ if((detour||batch.fast)&&!points.some(p=>p.length===1))spread(points,batch.fast?1:1.6)
  return points
 }
 
@@ -255,11 +260,9 @@ export function advance(model,now){
  model.baseX=g.position.x;model.baseY=g.position.y
  const distance=Math.hypot(g.position.x-px,g.position.y-py)
  if(resumed||distance<.00001)return false
- // La zancada sigue al suelo a velocidad de paseo. Al acelerar los días,
- // limitar la frecuencia evita el parpadeo de brazos y piernas.
+ // La orientación sigue el giro de la ruta. La pisada usa la posición
+ // final después de las comprobaciones de espacio.
  const dt=limit(now-(model.lastMove??now-200),0,200)
- const stride=distance/Math.max(.45,g.scale?.z||1)
- model.phase=(model.phase||0)+Math.min(stride*7.7,dt*.019)
  model.lastMove=now
  if(dx||dy){
    const turn=Math.atan2(dx,-dy)-g.rotation.z
@@ -294,11 +297,4 @@ export function sightline(scene){
    }
  }
  return range
-}
-export function ground(x,y){
- if(Math.abs(x)<8.58&&Math.abs(y)<5.82){
-   if(Math.abs(Math.abs(x)-5)<2.63&&Math.abs(Math.abs(y)-3.12)<1.57)return .197
-   return .059
- }
- return .01
 }

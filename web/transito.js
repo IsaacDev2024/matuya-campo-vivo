@@ -1,7 +1,9 @@
+import {rigid,axles,finish} from './rodaje.js'
+import {cycleScale,cycleBody} from './medidas.js'
 import {ambulanceRoute,bays,parkingPosts,roadMotion} from './ruta-vial.js'
 import * as T from 'three'
-import {colectivo,vehiculo} from './movilidad.js'
-import {character} from './personajes.js'
+import {colectivo,vehiculo,wheelSupport} from './movilidad.js'
+import {character,appearance} from './personajes.js'
 
 const cube=new T.BoxGeometry(),paint=new Map()
 function block(g,color,x,y,z,w,d,h,geometry=cube){
@@ -10,35 +12,15 @@ function block(g,color,x,y,z,w,d,h,geometry=cube){
  obj.position.set(x,y,z);obj.scale.set(w,d,h);g.add(obj)
  return obj
 }
-// Se agrupan una sola vez las piezas que se mueven como un cuerpo rígido.
-// Un lote para la carrocería y otro para ruedas y tapacubos.
-const finish=new T.MeshStandardMaterial({roughness:.78})
-function rigid(group){
- const pieces=new Map()
- for(const part of group.children){
-   if(!pieces.has(part.geometry))pieces.set(part.geometry,[])
-   pieces.get(part.geometry).push(part)
- }
- group.clear()
- for(const [geometry,items] of pieces){
-   const mesh=new T.InstancedMesh(geometry,finish,items.length)
-   items.forEach((part,i)=>{
-     part.updateMatrix()
-     mesh.setMatrixAt(i,part.matrix)
-     mesh.setColorAt(i,part.material.color)
-   })
-   mesh.computeBoundingSphere()
-   group.add(mesh)
- }
- return group
-}
-const wheel=new T.CylinderGeometry(1,1,1,16)
+const wheel=new T.CylinderGeometry(1,1,1,20)
 function ambulance(){
  const g=new T.Group(),white=0xf7f6eb,red=0xd33c29,ink=0x243743
  const glass=0x20506a,steel=0xb9cacc
  const panel=(...params)=>block(g,...params)
  panel(ink,0,0,.24,1.79,.85,.12)
  panel(white,0,0,.51,1.8,.92,.5)
+ panel(steel,-.31,0,1.215,.42,.44,.03)
+ for(let i=-3;i<=3;i++)panel(ink,-.31+i*.049,0,1.232,.019,.283,.009)
  panel(white,-.34,0,.97,1.13,.93,.46)
  panel(glass,.546,0,.913,.63,.88,.343)
  panel(white,.54,0,1.106,.67,.92,.062)
@@ -51,8 +33,14 @@ function ambulance(){
  panel(ink,-.916,0,.72,.026,.017,.95)
  panel(ink,-.916,0,.285,.036,.923,.105)
  for(const s of [-1,1]){
-   panel(red,.5,s*.21,1.215,.15,.249,.084)
+   panel(red,.5,s*.21,1.211,.15,.249,.084).userData.beacon=s
    panel(red,0,s*.47,.49,1.8,.021,.09)
+   panel(ink,0,s*.461,.327,1.78,.026,.036)
+   panel(steel,.218,s*.468,.623,.014,.018,.166)
+   panel(ink,.367,s*.477,.742,.111,.015,.023)
+   panel(white,.62,s*.441,.912,.021,.024,.352)
+   panel(0xf9ca43,-.831,s*.471,1.13,.063,.018,.038)
+   panel(steel,-.65,s*.47,.87,.13,.017,.032)
    panel(red,-.32,s*.47,.9,.39,.021,.11)
    panel(red,-.32,s*.47,.9,.11,.021,.39)
    panel(white,.827,s*.441,.916,.047,.032,.36)
@@ -60,24 +48,55 @@ function ambulance(){
    panel(0xffe59a,.919,s*.326,.587,.031,.165,.109)
    panel(red,-.914,s*.403,.48,.032,.086,.2)
    panel(glass,-.914,s*.209,.924,.026,.289,.238)
-   for(const x of [-.56,.56]){
-     panel(ink,x,s*.415,.2,.2,.139,.2,wheel)
-     panel(steel,x,s*.49,.2,.094,.013,.094,wheel)
-   }
+ }
+ axles(panel,[-.56,.56],.409,.2,.138)
+ return rigid(g)
+}
+// Una mototaxi lejana no necesita los dedos, hebillas y caras completas.
+// Conservar la misma posición, carrocería y colores de las dos personas.
+function taxiFar(people){
+ const g=new T.Group()
+ block(g,0x303f41,0,.133,.437,.193,.711,.17)
+ block(g,0xffc93d,0,.055,1.268,.57,.83,.052)
+ block(g,0xb53829,0,-.192,.348,.193,.285,.25)
+ for(const k of [-1,1]){
+   block(g,0x2c3434,0,k*.38,.19,.104,.314,.378)
+   block(g,0x273446,k*.233,.36,.808,.024,.025,.918)
+ }
+ for(const [i,person] of people.entries()){
+   const {skin,shirt}=appearance(person)
+   const y=.276*i
+   block(g,shirt,0,y-.061,.757,.221,.19,.381).rotation.x=.36
+   block(g,skin,0,y-.155,.972,.156,.17,.174)
+   block(g,0x214853,0,y-.151,1.04,.188,.207,.095)
  }
  return rigid(g)
 }
 function taxi(people){
  const g=vehiculo('Moto')
  for(let i=0;i<2;i++){
-   const person=character(people[i]||{uid:'C'+(5+i),age:34,sex:i?'F':'M'})
-   person.detail(45);person.animate(0,false,false,true,false,'Moto')
-   person.root.position.y=.25*i-.08
-   person.root.scale.setScalar(.92)
+   const person=character(people[i],true,true)
+   person.detail(45)
+   person.animate(0,false,false,true,false,'Moto',i?'Pasajero':null)
+   person.root.position.y=.276*i
+   person.root.scale.divideScalar(cycleScale('Moto'))
    g.add(person.root)
  }
- block(g,0xffc93d,0,.13,1.21,.57,.83,.052)
- for(const s of [-1,1])block(g,0x273446,.233*s,.36,.78,.024,.025,.87)
+ block(g,0x303f41,0,.285,.52,.187,.21,.048)
+ block(g,0xffc93d,0,.055,1.268,.57,.83,.052)
+ for(const s of [-1,1])block(g,0x273446,.233*s,.36,.808,.024,.025,.918)
+ rigid(g)
+ const near=g.children.slice(),far=taxiFar(people)
+ far.visible=false
+ g.add(far)
+ g.userData.distance=size=>{
+   const show=size>(far.visible?45:37)
+   if(far.visible===!show)return
+   far.visible=!show
+   for(const part of near)part.visible=show
+ }
+ g.userData.distance(0)
+ g.scale.setScalar(cycleScale('Moto'))
  return g
 }
 function parkingSigns(){
@@ -96,23 +115,71 @@ function parkingSigns(){
  }
  return rigid(g)
 }
-export function transit(scene,physics){
- let bus,parking,targets=[],last=''
+const cone=new T.CylinderGeometry(.24,1,1,16).rotateX(Math.PI/2)
+const tape=new T.CylinderGeometry(.036,.045,1,16).rotateX(Math.PI/2)
+const smallTire=new T.TorusGeometry(1,.16,4,8)
+function parkedModel(kind,detail){
+ const moto=kind==='Moto'
+ const model=detail===3?vehiculo(kind):new T.Group()
+ if(detail===3)block(model,0x363933,.097,.088,.094,.017,.019,.25).rotation.y=-.73
+ else{
+   for(const y of [-.38,.38]){
+     if(detail===1)block(model,0x29343b,0,y,.188,.093,.319,.375)
+     else block(model,0x29343b,0,y,.19,.164,.164,moto?.32:.168,smallTire).rotation.y=Math.PI/2
+   }
+   block(model,moto?0xb9382b:0x247f91,0,0,.32,moto?.226:.077,.681,moto?.286:.19)
+   block(model,0x273135,0,.056,.496,.164,moto?.372:.169,.061)
+   block(model,0x34444b,0,-.246,.674,.418,.047,.053)
+   block(model,0x949f9e,0,-.313,.428,.046,.054,.503).rotation.x=-.228
+ }
+ model.scale.setScalar(cycleScale(kind))
+ model.updateMatrixWorld()
+ return model.children
+}
+
+export function transit(scene,physics,floor){
+ let bus,parking,targets=[],standing=[],last='',signals=false
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  // Una malla instanciada por geometría, sin replicar las piezas de cada bicicleta.
  const batches=new Map(),sources=new Map(),matrix=new T.Matrix4()
+ const sphere=new T.Sphere(new T.Vector3(),.54)
+ let changed=true
  function park(rows){
    const key=physics.revision+JSON.stringify(rows)
    if(key===last)return
    last=key
-   const groups=new Map()
-   for(const p of physics.parking(rows)){
-     if(!sources.has(p.kind)){
-       const model=vehiculo(p.kind)
-       model.scale.setScalar(.66)
-       model.updateMatrixWorld()
-       sources.set(p.kind,model.children)
+   changed=true
+   standing=physics.parking(rows)
+   for(const p of standing){
+     const angle=p.turn?Math.PI/2:0
+     Object.assign(p,cycleBody(p.kind),{angle})
+     wheelSupport(floor,p.x,p.y,angle,p.kind,p)
+     p.base=new T.Matrix4().makeRotationZ(angle).multiply(
+       new T.Matrix4().makeRotationX(p.pitch)).setPosition(p.x,p.y,p.height)
+   }
+ }
+ // El recinto de colisión se conserva completo. Mantener los lotes de
+ // dibujo mientras la cámara no cambie de sector ni de distancia útil.
+ function detail(view,frustum,moved){
+   for(const {g} of targets)if(g.userData.distance)g.userData.distance(view.pixels(g.position))
+   if(!changed&&!moved)return
+   for(const p of standing){
+     sphere.center.set(p.x,p.y,p.height+.17)
+     let level=0
+     if(frustum.intersectsSphere(sphere)){
+       const size=view.pixels(p)
+       level=size>(p.detail===3?39:45)?3:size>14?2:1
      }
-     for(const part of sources.get(p.kind)){
+     if(level!==p.detail){p.detail=level;changed=true}
+   }
+   if(!changed)return
+   changed=false
+   const groups=new Map()
+   for(const p of standing){
+     if(!p.detail)continue
+     const key=p.kind+p.detail
+     if(!sources.has(key))sources.set(key,parkedModel(p.kind,p.detail))
+     for(const part of sources.get(key)){
        if(!groups.has(part.geometry))groups.set(part.geometry,[])
        groups.get(part.geometry).push([p,part])
      }
@@ -127,10 +194,14 @@ export function transit(scene,physics){
      }
      mesh.visible=true;mesh.count=items.length
      items.forEach(([p,part],i)=>{
-       mesh.setMatrixAt(i,matrix.makeRotationZ(p.turn?Math.PI/2:0).setPosition(p.x,p.y,0).multiply(part.matrixWorld))
+       mesh.setMatrixAt(i,matrix.multiplyMatrices(p.base,part.matrixWorld))
        mesh.setColorAt(i,part.material.color)
      })
-     mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
+     for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
+       attribute.clearUpdateRanges()
+       attribute.addUpdateRange(0,mesh.count*attribute.itemSize)
+       attribute.needsUpdate=true
+     }
      mesh.computeBoundingSphere()
    }
  }
@@ -159,7 +230,8 @@ export function transit(scene,physics){
    const id='taxi'+car.driver+'-'+car.passengers[0]
    let g=pool.get(id)
    if(!g){
-     const people=[car.driver,car.passengers[0]].map(u=>w.farmers?.find(a=>a.uid===u))
+     const people=[car.driver,car.passengers[0]].map((uid,i)=>
+       w.farmers?.find(a=>a.uid===uid)||{uid:uid||'C'+(5+i),age:34,sex:i?'F':'M'})
      g=taxi(people)
      g.userData.motion=roadMotion()
      pool.set(id,g);scene.add(g)
@@ -168,7 +240,7 @@ export function transit(scene,physics){
    motion.set(w,[[car.x,car.y]],car.end<car.start?Math.PI:0,!g.visible||g.userData.start!==car.start)
    g.userData.start=car.start
    g.visible=true
-   targets.push({g,motion,offset:Math.PI/2,collider:{name:'Mototaxi',a:.32,b:.64,top:1.25}})
+   targets.push({g,motion,offset:Math.PI/2,collider:{name:'Mototaxi',a:.17,b:.34,top:.74}})
  }
  function warning(r){
    const id='warning'+r.uid
@@ -179,20 +251,23 @@ export function transit(scene,physics){
    }
    if(!g){
      g=new T.Group()
-     for(const x of [-.5,.5]){
-       block(g,0xf36f28,x,0,.22,.09,.1,.5)
-       block(g,0xffffff,x,0,.33,.098,.11,.083)
+     // Señalizar por los lados. La persona atendida y sus piernas quedan
+     // visibles entre los dos conos, incluso con la cámara a ras del suelo.
+     for(const x of [-.31,.31]){
+       block(g,0x3b3b33,x,0,.014,.153,.153,.027)
+       block(g,0xf57b16,x,0,.114,.065,.065,.178,cone)
+       block(g,0xfffaea,x,0,.12,1,1,.032,tape)
      }
-     block(g,0xefaa26,0,0,.19,.95,.1,.089)
      rigid(g)
      pool.set(id,g);scene.add(g)
    }
-   g.position.set(r.x,r.y,0)
+   g.position.set(r.x,r.y,floor?.height(r.x,r.y)??0)
    g.visible=true
-   targets.push({g,collider:{name:'Incidente vial',a:.55,b:.16,top:.48}})
+   targets.push({g,cones:true,collider:{name:'Incidente vial',a:.077,b:.077,top:.21}})
  }
  function update(w){
    const s=w.traffic
+   signals=!w.paused&&!w.error
    targets=[]
    park(s?.parked||[])
    if(s&&w.lab?.flags?.traffic&&!parking){parking=parkingSigns();scene.add(parking)}
@@ -208,7 +283,7 @@ export function transit(scene,physics){
        emergency(w,r)
      }
    }
-   if(line&&!bus)bus=colectivo(scene,'Bus público',0x279174)
+   if(line&&!bus)bus=colectivo(scene,floor,'Bus público',0x279174)
    bus?.update({bus:line,paused:w.paused,tick:w.tick})
    const active=new Set(targets.map(t=>t.g))
    for(const [id,g] of pool)if(!active.has(g)){
@@ -218,18 +293,30 @@ export function transit(scene,physics){
      scene.remove(g);pool.delete(id)
      if(id.startsWith('rescue'))spares.push(g)
      else if(id.startsWith('warning'))cones.push(g)
+     else g.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
    }
  }
  function frame(dt,positions){
    bus?.frame(dt,positions)
-   for(const {g,collider,motion,offset=0} of targets){
+   for(const {g,collider,motion,cones,offset=0} of targets){
      const p=g.position
      if(motion){
        const next=motion.frame(dt)
-       p.set(next.x,next.y,0);g.rotation.z=next.angle+offset
+       const d=Math.hypot(next.x-p.x,next.y-p.y)
+       g.userData.roll(d,offset?.19*cycleScale('Moto'):.128,signals&&!reduced.matches?dt*.001:0)
+       p.set(next.x,next.y,floor?.height(next.x,next.y)??0)
+       g.rotation.set(0,0,next.angle+offset,'ZXY')
+       if(offset){
+         const support=wheelSupport(floor,next.x,next.y,g.rotation.z,'Moto',g.userData)
+         p.z=support.height;g.rotation.x=support.pitch
+       }
      }
-     positions.push({...collider,x:p.x,y:p.y,angle:g.rotation.z})
+     if(cones){
+       for(const dx of [-.31,.31])positions.push({...collider,x:p.x+dx,y:p.y,top:collider.top+p.z,angle:0})
+       continue
+     }
+     positions.push({...collider,x:p.x,y:p.y,top:collider.top+p.z,angle:g.rotation.z})
    }
  }
- return {update,frame}
+ return {update,frame,detail,get standing(){return standing}}
 }

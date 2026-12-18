@@ -73,12 +73,12 @@ def snapshots(seed, steps, interval, *, speed=8, viewer=False):
             w.close()
 
 
-def prepare(browser, data, probe, revision=None, *, touch=False, transform=None):
+def prepare(browser, data, probe, revision=None, *, touch=False, transform=None, motion="reduce"):
     state = gzip.decompress(next(iter(data.values())))
     errors = []
     page = browser.new_page(
         viewport={"width": 1440, "height": 900},
-        reduced_motion="reduce",
+        reduced_motion=motion,
         device_scale_factor=2,
         has_touch=touch,
         service_workers="block",
@@ -175,6 +175,12 @@ def main():
         if args.base:
             before = results["original"][name]
             assert (row["width"], row["height"]) == (before["width"], before["height"]), name
+            # La altura del ojo, el punto de llegada y el ángulo de A pie
+            # cambiaron con la escala. Se compara la misma opción de interfaz
+            # y se conservan ambas poses en la salida, sin equiparar los planos.
+            if name == "walk":
+                assert all(abs(x-y) < 1e-6 for x, y in zip(row["camera"][3:], before["camera"][3:])), name
+                continue
             assert all(abs(x-y) < 1e-6 for x, y in zip(row["camera"], before["camera"])), name
             assert abs(row["scale"]-before["scale"]) < .001, name
     print(json.dumps(results, indent=2))

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {buildFence} from './estates.js'
-import {sow,foliage,inside} from './plantas.js'
+import {planting,foliage,inside,cropMaterial} from './plantas.js'
 import {cropAtlas,crops,soilDetail} from './superficies.js'
 
 const color=new T.Color()
@@ -105,7 +105,7 @@ function terrain(scene,plots){
    geo.setDrawRange(0,count)
    geo.index.needsUpdate=true
  }
- return {paint,filter}
+ return {paint,filter,dispose(){atlas.dispose();grain.dispose()}}
 }
 
 function flags(scene,count){
@@ -131,6 +131,71 @@ function flags(scene,count){
  return {add,begin:()=>mesh.count=0,finish}
 }
 
+// Sembrar una vez por parcela y reutilizar sus posiciones. Una llamada
+// por especie y nivel de detalle visible. Al cambiar de hora o de cámara
+// solo se copian al búfer los grupos en los que cambió alguna planta.
+function plantBatches(scene){
+ const groups=new Map(),breeze={value:0},material=cropMaterial(breeze)
+ function begin(now){
+   breeze.value=now*.001
+   for(const b of groups.values()){b.num=0;b.count=0;b.dirty=false}
+ }
+ function include(field,geometry,shade,height,dry){
+   if(!field.count)return
+   const key=2*geometry.id+Number(shade)
+   let b=groups.get(key)
+   if(!b){
+     b={geometry,shade,fields:[],num:0,count:0}
+     groups.set(key,b)
+   }
+   if(b.fields[b.num]!==field||field.height!==height||field.dry!==dry||field.key!==key)b.dirty=true
+   field.height=height;field.dry=dry;field.key=key
+   b.fields[b.num++]=field
+   b.count+=field.count
+ }
+ function finish(){
+   for(const b of groups.values()){
+     b.fields.length=b.num
+     if(!b.count){if(b.mesh)b.mesh.visible=false;continue}
+     let mesh=b.mesh
+     if(!mesh||mesh.instanceMatrix.count<b.count){
+       if(mesh){mesh.removeFromParent();mesh.dispose()}
+       const capacity=Math.max(256,Math.ceil(b.count*1.35))
+       mesh=b.mesh=new T.InstancedMesh(b.geometry,material,capacity)
+       mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3)
+       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+       mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+       mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=b.shade
+       scene.add(mesh);b.dirty=true
+     }
+     mesh.visible=true
+     if(!b.dirty&&mesh.count===b.count)continue
+     mesh.count=b.count
+     const matrices=mesh.instanceMatrix.array,tints=mesh.instanceColor.array
+     let offset=0
+     for(const f of b.fields){
+       const end=offset+f.count
+       matrices.set(f.matrix,offset*16)
+       tints.set(f.colors,offset*3)
+       for(let i=offset;i<end;i++)matrices[i*16+10]*=f.height
+       if(f.dry){
+         color.setHex(0xffbc6a)
+         for(let i=offset;i<end;i++){
+           tints[3*i+1]*=color.g;tints[3*i+2]*=color.b
+         }
+       }
+       offset=end
+     }
+     for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
+       a.clearUpdateRanges()
+       a.addUpdateRange(0,b.count*a.itemSize)
+       a.needsUpdate=true
+     }
+   }
+ }
+ return {begin,include,finish}
+}
+
 export function parcels(scene,zones,boot,grid){
  const plots=zones.map(({polygon,region},i)=>{
    const pts=region||polygon.map(([x,y])=>new T.Vector2((x-y)/141.42,(x+y-2160)/141.42))
@@ -141,18 +206,16 @@ export function parcels(scene,zones,boot,grid){
  const base=terrain(scene,plots),alerts=flags(scene,plots.length)
  const label=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xfff8b1}))
  scene.add(label)
- const cache=new Set()
+ const cache=new Set(),beds=plantBatches(scene)
  let current,selection
  function discard(p){
-   p.field.removeFromParent()
-   p.field.dispose();p.field.material.dispose()
    p.field=null;cache.delete(p)
  }
  function update(w,index,communities){
    if(index!==selection){
      selection=index
      label.geometry.dispose()
-     label.geometry=new T.BufferGeometry().setFromPoints(plots[index].pts)
+     if(index>=0)label.geometry=new T.BufferGeometry().setFromPoints(plots[index].pts)
      label.position.z=.026
    }
    current=w
@@ -173,6 +236,7 @@ export function parcels(scene,zones,boot,grid){
    if(!current)return
    let changed=false
    alerts.begin()
+   beds.begin(now)
    for(let i=0;i<plots.length;i++){
      const p=plots[i],z=current.plots[i]
      if(p.recover){p.recover=false;view.recover()}
@@ -190,26 +254,22 @@ export function parcels(scene,zones,boot,grid){
      const amount=layer?smooth(scale,15,27):vegetation?0:1
      base.paint(p,z,p.rim,amount)
      if(layer&&!p.field){
-       p.field=sow(z.crop,p.pts,i,true)
-       scene.add(p.field);cache.add(p)
+       p.field=planting(z.crop,p.pts,i,true)
+       cache.add(p)
      }
      if(p.field)p.field.visible=layer
      if(!layer)continue
-     const field=p.field
-     const detail=scale>=threshold
-     field.geometry=foliage(z.crop,detail)
-     field.castShadow=scale>=22
-     field.scale.z=(.1+.9*z.growth/100)*(.28+.72*amount)
-     field.material.color.set(z.dry?0xffbc6a:0xffffff)
-     if(!current.paused)field.userData.breeze.value=now*.001
+     const height=(.1+.9*z.growth/100)*(.28+.72*amount)
+     beds.include(p.field,foliage(z.crop,scale>=threshold),scale>=22,height,z.dry)
    }
+   beds.finish()
    if(changed)base.filter()
-   label.visible=plots[selection].active
+   label.visible=selection>=0&&plots[selection].active
    alerts.finish()
    if(cache.size>64)for(const p of cache){
      if(!p.field.visible)discard(p)
      if(cache.size<=64)break
    }
  }
- return {plots,frame,update}
+ return {plots,frame,update,dispose:base.dispose}
 }

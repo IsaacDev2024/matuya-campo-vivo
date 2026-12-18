@@ -1,10 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from './vendor/OrbitControls.js'
-import {territory} from './territory.js'
-import {character,signature} from './personajes.js'
-import {ground} from './marchas.js'
-import {nightScene} from './noche.js'
-import {sow} from './plantas.js'
+import {landscape3D} from './archivo-3d.js'
+import {outdoorFurniture} from './paso-libre.js'
 
 const $=id=>document.getElementById(id)
 document.title='Matuya · Repetición'
@@ -47,7 +44,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
 const camera=new T.PerspectiveCamera(42,1,.08,600)
 camera.up.set(0,0,1)
 const orbit=new OrbitControls(camera,canvas)
-orbit.maxPolarAngle=1.5;orbit.minDistance=1.4;orbit.maxDistance=235
+orbit.maxPolarAngle=1.5;orbit.minDistance=.84;orbit.maxDistance=235
 const v=(...args)=>new T.Vector3(...args)
 function focus(x,y,d=12){
  orbit.target.set(x,y,.48)
@@ -55,31 +52,19 @@ function focus(x,y,d=12){
  orbit.update()
 }
 focus(0,0,32)
+let dirty=true,film,layout
+orbit.addEventListener('change',()=>{dirty=true})
+canvas.addEventListener('webglcontextrestored',()=>{dirty=true;renderer.shadowMap.needsUpdate=true})
 new ResizeObserver(()=>{
+ dirty=true
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
 }).observe(canvas)
-let scene,grid,sun,sky,night,layout,fields=[],models=new Map()
 function landscape(key){
  if(key===layout)return
- if(scene){
-   for(const m of models.values())m.root.removeFromParent()
-   scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.dispose()})
- }
+ film?.dispose()
+ film=landscape3D(renderer,camera,orbit,doc.layouts[key],focus)
  layout=key
- const map=doc.layouts[key]
- scene=new T.Scene();scene.background=new T.Color(0xb3d9da)
- grid=territory(scene,map)
- sky=new T.HemisphereLight(0xfffdeb,0x969278,1.65);scene.add(sky)
- sun=new T.DirectionalLight(0xffedc4,1.8);sun.position.set(10,-15,22);scene.add(sun)
- night=nightScene(scene,grid.panes,document.createElement('select'),focus)
- models=new Map()
- fields=map.plots.map(({x,y})=>{
-   const pts=[[-2,-1.85],[1.85,-1.85],[2,1.85],[-1.9,1.85]].map(([u,v])=>new T.Vector2(x+u,y+v))
-   const base=new T.Mesh(new T.ShapeGeometry(new T.Shape(pts)),new T.MeshStandardMaterial({color:0x895832}))
-   base.position.z=.006;scene.add(base)
-   return {pts,x,y,base}
- })
 }
 function track(reset=false){
  const f=doc.frames[Math.floor(position)]
@@ -87,77 +72,41 @@ function track(reset=false){
  if(!a){$('reason').textContent='Elige una persona para ver su actividad y su motivo.';return}
  const h=doc.layouts[f.layout].homes[a[3]-1]
  const x=a[4]??h?.x,y=a[5]??h?.y
- if(reset&&Number.isFinite(x))focus(x,y,5)
+ if(reset&&Number.isFinite(x))focus(x,y,2.72)
  $('reason').textContent=[a[0]+' · '+a[1]+' años · H'+a[3],a[6]||'Sin actividad',a[7],a[9],a[11]>=0?'Parcela '+(a[11]+1):'', 'Energía '+a[8].toFixed(1),a[4]==null?'Sin posición exterior · referencia del hogar':''].filter(Boolean).join('\n')
 }
 function renderFrame(){
  const i=Math.floor(position),u=position-i,f=doc.frames[i],g=doc.frames[i+1]||f
  landscape(f.layout)
  if(i!==previous){
-   const day=Math.min(1,Math.max(0,Math.min(f.minute-300,1140-f.minute)/100))
-   sun.intensity=.31+day*1.62;sky.intensity=1+day*.65
-   sky.color.set(day>.4?0xfff9e9:0x91b9ff)
-   scene.background.set(day>.4?0xb3d9da:0x132740)
-   grid.lamps.forEach(m=>m.intensity=7*(1-day))
-   night({minute:f.minute,night:{places:f.places},farmers:f.actors.map(a=>({home:a[3],indoors:a[4]==null,action:a[6]}))})
+   const stage={minute:f.minute,night:{places:f.places},farmers:f.actors.map(a=>({home:a[3],indoors:a[4]==null,action:a[6]}))}
+   film.night(stage)
+   film.grid.physics.displays(outdoorFurniture(stage))
    $('stamp').textContent=date(f)+' · Paso '+f.tick
    $('rail').value=i
    $('notes').textContent=[...f.events.map(e=>e.kind+' · '+e.text),...Object.entries(f.counts).filter(([,n])=>n).map(([k,n])=>names[k]+' · '+n)].join(' · ')
-   for(const m of models.values())m.root.visible=false
-   const next=new Map(g.actors.map(a=>[a[0],a]))
-   f.visible=f.actors.map(a=>{
-     if(a[6]!=='En la huerta')return a
-     const h=doc.layouts[f.layout].homes[a[3]-1]
-     if(!h)return a
-     const garden=a.slice()
-     garden[4]=h.x+.54;garden[5]=h.y-1.16
-     return garden
-   }).filter(a=>a[4]!=null&&a[5]!=null).map(a=>{
-     const b=next.get(a[0]),dx=(b?.[4]??a[4])-a[4],dy=(b?.[5]??a[5])-a[5]
-     const move=Math.hypot(dx,dy)
-     return {a,dx,dy,moving:move>.002&&move<1.6}
-   })
+   const next=new Map(g.actors.map(a=>[a[0],outside(a,g)]))
+   const actors=[]
+   for(const a of f.actors){
+     const from=outside(a,f)
+     if(!from)continue
+     const [uid,age,sex]=a,[x,y]=from,[u,v]=next.get(uid)||from
+     actors.push({uid,age,sex,x,y,u,v,action:a[6],reason:a[7],gait:a[10],effect:a[12]})
+   }
+   film.frame(i,f.minute,actors,f.crops)
    track()
    previous=i
  }
- const clock=(f.tick+u)*1000
- for(const {a,dx,dy,moving} of f.visible){
-   const x=a[4]+(moving?dx*u:0),y=a[5]+(moving?dy*u:0)
-   if(a[0]===follow){
-     const delta=v(x,y,.48).sub(orbit.target)
-     camera.position.add(delta);orbit.target.add(delta)
-   }
- }
- orbit.update()
- const scale=canvas.clientHeight/(2*Math.tan(camera.fov*Math.PI/360))
- const span=orbit.getDistance()
- for(const o of grid.closeups)o.visible=span<48
- for(const {a,dx,dy,moving} of f.visible){
-   const x=a[4]+(moving?dx*u:0),y=a[5]+(moving?dy*u:0)
-   const point=v(x,y,.5),size=scale/camera.position.distanceTo(point),screen=point.project(camera)
-   let m=models.get(a[0])
-   if(Math.abs(screen.x)>1.25||Math.abs(screen.y)>1.35||screen.z>1||size<3){if(m)m.root.visible=false;continue}
-   const r={uid:a[0],age:a[1],sex:a[2]}
-   if(m?.signature!==signature(r)){
-     m?.root.removeFromParent()
-     m=character(r,true);models.set(a[0],m);scene.add(m.root)
-   }
-   m.root.visible=true;m.root.position.set(x,y,ground(x,y))
-   m.root.rotation.z=moving?Math.atan2(dx,-dy):0
-   m.detail(size)
-   if(size>=24)m.animate(clock,moving,a[10]==='Corriendo',false,false,false,a[12]==='harvest'?'Sembrando':a[6])
- }
- fields.forEach((p,j)=>{
-   const [kind,growth,dry]=f.crops[j]
-   const active=kind!=='empty'&&span<38&&Math.hypot(p.x-orbit.target.x,p.y-orbit.target.y)<span+5
-   if(p.field&&p.kind!==kind){scene.remove(p.field);p.field.dispose();p.field.material.dispose();p.field=null}
-   if(active&&!p.field){p.field=sow(kind,p.pts,j);p.kind=kind;scene.add(p.field)}
-   if(p.field)p.field.visible=active
-   if(active){p.field.scale.z=.1+.009*growth;p.field.userData.breeze.value=clock/1000;p.field.material.color.set(dry?0xffbc6a:0xffffff)}
- })
- renderer.render(scene,camera)
+ film.draw(u,(f.tick+u)*1000,follow)
 }
-function play(on){playing=on;last=performance.now();$('play').textContent=playing?'Ⅱ Pausar':'▶ Reproducir'}
+function outside(a,f){
+ if(a[6]==='En la huerta'){
+   const h=doc.layouts[f.layout].homes[a[3]-1]
+   if(h)return [h.x+.54,h.y-1.16]
+ }
+ return a[4]!=null&&a[5]!=null?[a[4],a[5]]:null
+}
+function play(on){dirty=true;playing=on;last=performance.now();$('play').textContent=playing?'Ⅱ Pausar':'▶ Reproducir'}
 function step(delta){
  if(!doc)return
  play(false);position=Math.max(0,Math.min(doc.frames.length-1,Math.floor(position)+delta))
@@ -165,12 +114,13 @@ function step(delta){
 $('play').onclick=()=>{if(!doc)return;if(position>=doc.frames.length-1)position=0;play(!playing)}
 $('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1)
 $('rail').oninput=()=>{play(false);position=+$('rail').value}
-$('who').onchange=()=>{follow=$('who').value;track(true)}
+$('who').onchange=()=>{dirty=true;follow=$('who').value;track(true)}
 function center(x,y,d){follow='';$('who').value='';focus(x,y,d);if(doc)track()}
 $('center').onclick=()=>center(0,0,24)
 $('wide').onclick=()=>center(0,0,165)
+document.addEventListener('visibilitychange',()=>{last=performance.now()})
 renderer.setAnimationLoop(now=>{
- if(!doc||document.hidden)return
+ if(!doc||document.hidden||!playing&&!dirty)return
  if(playing){
    position+=Math.max(0,Math.min(250,now-last))*Number($('rate').value)/1000
    if(position>=doc.frames.length-1){
@@ -180,6 +130,7 @@ renderer.setAnimationLoop(now=>{
  }
  last=now
  renderFrame()
+ dirty=false
 })
 function error(e){$('error').textContent=e.message}
 async function parse(text){

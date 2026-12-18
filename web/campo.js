@@ -7,7 +7,7 @@ import {publicWorks} from './obras.js'
 import {shopfronts} from './tiendas.js'
 import {sanitation} from './aseo.js'
 import {separation} from './separacion.js'
-import {walkingSpace,outdoorFurniture} from './paso-libre.js'
+import {walkingSpace,outdoorFurniture,availableCounters} from './paso-libre.js'
 import {sample,trace,sightline} from './marchas.js'
 import {interaction} from './caminata.js'
 import {signature} from './personajes.js'
@@ -29,11 +29,11 @@ import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
 import {OrbitControls} from './vendor/OrbitControls.js'
 import {inside,random} from './plantas.js'
-import {footing} from './suelo.js'
+import {footing,trailSurface} from './suelo.js'
 import {parcels,hitPlot} from './parcelas.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
-const drawWaste=sanitation(scene),drawWorks=publicWorks(scene)
+const drawWorks=publicWorks(scene)
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
 const resolutionControl=resolution(ratio=>renderer.setPixelRatio(ratio))
 renderer.shadowMap.enabled=true
@@ -90,13 +90,15 @@ if(cut){
  for(const id of ['timebar','pause','speed'])$(id).style.display='none'
 }
 const floor=footing()
+const drawWaste=sanitation(scene,floor)
 const grid=territory(scene,boot,floor)
 const drawShops=shopfronts(scene,grid)
-const detail=scaleDetail(grid)
+const detail=scaleDetail(grid,sun)
 const sidewalks=walkingSpace(grid.physics)
 const passers=separation(grid.physics)
+let readyCounters
 const drawNight=nightScene(scene,grid.panes,$('destinations'),look)
-const trucks=freight(scene,grid.physics)
+const trucks=freight(scene,grid.physics,floor)
 const focusDepth=sightline(scene)
 // Enfoque en coordenadas de cámara, con el suelo continuo como referencia.
 const cuts=Array.from({length:4},()=>new T.Plane())
@@ -172,7 +174,7 @@ const hm=t=>pad(Math.floor(t/60))+':'+pad(t%60)
 const phase=t=>t<300?'Noche':t<420?'Amanecer':t<720?'Mañana':t<1020?'Tarde':t<1140?'Atardecer':'Noche'
 const palette=['#0c87b3','#cb4162','#663fb4','#e58113','#105848','#b73098','#373e9d','#89391b']
 const tint=id=>palette[(id-1)%palette.length]
-const figures=crowd(scene,sun)
+const figures=crowd(scene,sun,floor,drawNight.lights)
 const residents=householdModels(scene,figures)
 const agents=new Map()
 // Reservar primero el cuerpo de quienes circulan sobre ruedas. El orden
@@ -243,23 +245,31 @@ function registry(w){
    setText($('ledger').children[i],'C'+f.id+' · '+(ids.join(', ')||job(f))+' · '+f.cash.toFixed(1)+' UM'+(f.paidDay===w.day?' · cobró hoy':''))
  })
 }
-const senderos=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({color:0xb99359,transparent:true,opacity:.52,depthWrite:false}),96)
-senderos.count=0
-senderos.frustumCulled=false
+const senderos=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ vertexShader:`varying vec2 wear;
+   void main(){wear=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 wear;
+   void main(){
+     float edge=1.-smoothstep(.22,.50,abs(wear.y-.5+.031*cos(wear.x*41.)));
+     float end=1.-smoothstep(.41,.50,abs(wear.x-.5));
+     gl_FragColor=vec4(.66,.48,.245,.50*edge*end);
+   }`
+}))
+senderos.visible=false
 scene.add(senderos)
 let trailKey=''
 function drawTrails(w){
  const paths=w.footpaths||[],key=JSON.stringify(paths)
  if(key===trailKey)return
  trailKey=key
- floor.trails(paths)
- senderos.count=paths.length
- paths.forEach(([x,y,a,b,n],i)=>{
-  const transform=new T.Matrix4().makeRotationZ(Math.atan2(b-y,a-x))
-  transform.scale(new T.Vector3(Math.hypot(a-x,b-y)+.2,Math.min(.68,.12+.02*n),1))
-  senderos.setMatrixAt(i,transform.setPosition((x+a)/2,(y+b)/2,.026))
- })
- senderos.instanceMatrix.needsUpdate=true
+ const {points,uv,triangles}=trailSurface(paths,floor.height)
+ senderos.geometry.dispose()
+ const geo=senderos.geometry=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geo.setIndex(triangles)
+ senderos.visible=triangles.length>0
 }
 let invalidate=true,actorsDirty=true
 function show(){
@@ -268,12 +278,13 @@ function show(){
  if(!w)return
  drawTrails(w)
  drawShops(w)
- drawNight(w)
+ readyCounters=availableCounters(w,roots,$('foot').hidden?null:controls.target,readyCounters)
+ drawNight(w,readyCounters)
  lab.update(w,selected)
  drawShop(w)
  drawLife(w)
  drawWaste(w.municipal)
- drawWorks(w,grid.physics,grid.panes)
+ drawWorks(w,grid.physics,grid.panes,grid.fronts)
  drawRural(w)
  families.display(w)
  registry(w)
@@ -332,7 +343,7 @@ function show(){
    b.disabled=op===current.crop||(current.crop==='empty'&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
  })
  fields.update(w,selected,socialView?borders:null)
- grid.physics.displays(outdoorFurniture(w))
+ grid.physics.displays(outdoorFurniture(w,readyCounters))
  trucks.update(w)
  sample(w,performance.now(),sidewalks)
  residents.update(w)
@@ -364,9 +375,11 @@ function show(){
    a.indoor=f.indoors&&!garden
    a.root.userData.indoors=a.indoor||a.unplaced||f.action==='Ambulancia en camino'
    a.inside=overviewMode||f.indoors
+   a.root.userData.patient=!!waiting
    a.resting=!!waiting||f.reason==='Pausa de mediodía'
    a.gathering=boot.town&&f.action==='En encuentro vecinal'
    a.eating=f.action==='Almorzando'
+   a.atCounter=f.action==='Atendiendo el café'||f.action==='Sirviendo comidas'
    const label=waiting?f.action:a.resting?f.action+' · hasta las 14:00':f.action==='En espera'?'En espera':f.action==='Recuperándose'?'Recuperando energía':''
    setText(a.tag,'C'+f.id+(label?' · '+label:f.reason==='Alerta urgente'?' !':''))
    const caseFile=f.action==='Atendiendo accidente'&&w.traffic?.alerts?.find(r=>r.medic===f.uid)
@@ -671,7 +684,8 @@ schedule()
 
 const position=vec()
 const projection=new T.Matrix4(),frustum=new T.Frustum()
-let last=0,rest=0
+let last=0,rest=0,animationTime=0
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 for(const event of ['input','change','click','visibilitychange','pointerdown','keydown']){
  document.addEventListener(event,()=>{invalidate=true},true)
 }
@@ -683,7 +697,7 @@ renderer.setAnimationLoop(now=>{
  if(document.hidden){resolutionControl.reset();return}
  const dt=Math.min(100,now-last);last=now
  const stopped=state.paused||!!state.error||!!cut
- if(!stopped)resolutionControl.frame(now)
+ if(!stopped){resolutionControl.frame(now);animationTime+=dt}
  else resolutionControl.reset()
  if(!stopped||actorsDirty){
    actorsDirty=false
@@ -705,15 +719,15 @@ renderer.setAnimationLoop(now=>{
  const people=$('actors').checked
  const isolated=$('isolate').checked
  clipScenery(isolated)
- ambience.frame(camera,controls.target,now,stopped)
- detail(view,camera)
+ ambience.frame(camera,controls.target,animationTime,stopped||reduced.matches)
+ detail(view,camera,changed)
  if(changed){
-   for(const o of grid.closeups)o.visible=view.pixels(o.boundingSphere.center)>27
    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    const home=position.set(state.land?0:-7.62,5.03,1.6).project(camera)
    $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
  }
- fields.frame(view,camera,frustum,lab,now,vegetation)
+ trucks.detail(view,frustum,changed)
+ fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation)
  residents.frame(view,camera,visible,people,tracked)
  view.space.people(changed)
  // A poca distancia los nombres de las familias del primer plano pueden
@@ -735,6 +749,7 @@ renderer.setAnimationLoop(now=>{
    position.copy(root.position);position.z+=.57*root.scale.z
    root.visible=people&&!a.unplaced&&!a.absent&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
    if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
+   if(!a.moving&&a.atCounter)root.rotation.z=0
    if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
    if(a.helping!=null&&!a.moving){
      const patient=agents.get(a.helping)
@@ -744,9 +759,9 @@ renderer.setAnimationLoop(now=>{
      }
    }
    figures.collect(a,size,tracked)
-   if(size<(agents.size<=13?14:25)||a.inside){if(!a.tag.hidden)a.tag.hidden=true;continue}
+   if(size*root.scale.z<(agents.size<=13?11:20)||a.inside){if(!a.tag.hidden)a.tag.hidden=true;continue}
    const pos=position.copy(root.position)
-   pos.z+=a.seated?1.2:1.5
+   pos.z+=(a.seated&&!a.person.riding?.90:1.16)*root.scale.z+.08
    pos.project(camera)
    let hidden=!view.textVisible(pos)||Math.abs(pos.z)>1
    if(!hidden){
@@ -758,7 +773,7 @@ renderer.setAnimationLoop(now=>{
    a.screenX=pos.x;a.screenY=pos.y
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
- figures.draw(stopped?0:now)
+ figures.draw(animationTime)
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0
  contextual(camera,state,humanRoots,plots)

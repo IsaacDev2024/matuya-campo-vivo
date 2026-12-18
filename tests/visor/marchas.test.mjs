@@ -164,3 +164,21 @@ test('un viaje completo entre lecturas interrumpe la marcha sin unir los extremo
  advance(m,1260)
  assert.deepEqual(position(),[6,3])
 })
+
+test('al acelerar reparte un tramo rápido y conserva cada esquina y espera',()=>{
+ const moto={uid:'C1',riding:'Moto'}
+ const steps=[[1,{C1:[1.5,0]}],[2,{C1:[1.5,.5]}],[3,{C1:[1.5,.5]}],[4,{C1:[1.5,2]}]]
+ packet(4,500,1.5,2,steps,{speed:24},moto)
+ const at=k=>{advance(m,500+550*k/4);return position()}
+ assert.deepEqual(at(1),[1,0])
+ assert.deepEqual(at(1.5),[1.5,0])
+ assert.deepEqual(at(2),[1.5,.5])
+ assert.deepEqual(at(2.75),[1.5,.5])
+ assert.deepEqual(at(4),[1.5,2])
+})
+test('con el reloj habitual conserva el tiempo original del giro rápido',()=>{
+ const steps=[[1,{C1:[1.5,0]}],[2,{C1:[1.5,.5]}]]
+ packet(2,500,1.5,.5,steps,{speed:8},{uid:'C1',riding:'Moto'})
+ advance(m,775)
+ assert.deepEqual(position(),[1.5,0])
+})

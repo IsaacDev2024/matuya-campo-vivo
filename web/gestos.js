@@ -1,4 +1,6 @@
+import {units,flightTime,arcHeight} from './medidas.js'
 import * as T from 'three'
+import {routine,usesHands as occupied} from './oficios.js'
 
 // Coordenadas locales del personaje. El frente es −Y y el suelo Z=0.
 const hoop=new T.TorusGeometry(.085,.012,6,20)
@@ -8,12 +10,15 @@ const kinds=new Map([
  ['Cosechando','cosecha'],['En la huerta','azada'],['Sembrando','siembra'],
  ['Juego compartido','pelota'],['En la cancha','pelota'],['Explorando','salto']
 ])
-export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age}){
+export const usesHands=action=>kinds.has(action)||occupied(action)
+export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance}){
  let props,kind,items
+ const occupation=stance?routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}):null
  const palm=new T.Vector3(),tip=new T.Vector3(),end=new T.Vector3()
  function setup(name){
    props?.removeFromParent()
    props=new T.Group()
+   props.name=name
    root.add(props)
    kind=name
    items=[]
@@ -40,12 +45,22 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      part(props,hoop,0xd3a33d,0,0,.2,1,1,1).rotation.x=Math.PI/2
      globe(props,0x88cfda,0,0,.2,.068,.009,.068)
    }else if(kind==='pelota'){
-     globe(props,0xffe6a1,0,0,0,.125)
-     for(let i=0;i<6;i++)globe(props,0x24585b,.11*Math.cos(i*1.047),.11*Math.sin(i*1.047),0,.033)
-     globe(props,0xc63b29,0,0,.11,.041)
+     // Escala uniforme incluso con una persona menuda o corpulenta.
+     const ball=new T.Group()
+     props.scale.setScalar(units(.109)).divide(root.scale)
+     props.add(ball)
+     const shell=globe(ball,0xffedc7,0,0,0,1)
+     shell.userData.ball=true
+     for(let i=0;i<6;i++){
+       const a=i*Math.PI/3
+       globe(ball,0x24585b,.85*Math.cos(a),.85*Math.sin(a),0,.196)
+     }
+     for(const k of [-1,1])globe(ball,0xc54e3a,0,0,.839*k,.21)
    }else if(kind==='azada'){
-     part(props,tube,0x9e622e,0,0,.04,.016,.016,.73)
-     part(props,box,0x45565a,0,-.04,-.315,.136,.112,.026)
+     part(props,tube,0x9e622e,0,0,.38,.015,.015,.76)
+     for(const z of [.03,.436,.672])part(props,tube,0x65371f,0,0,z,.018,.018,.061)
+     part(props,box,0x45565a,0,-.027,0,.141,.095,.023)
+     part(props,box,0xaab1ad,0,-.071,0,.144,.012,.022)
    }else if(kind==='cosecha'||kind==='siembra'){
      part(props,tube,0xb57132,.42,-.19,.096,.168,.168,.174)
      part(props,hoop,0xe4b873,.42,-.19,.18,2,2,1)
@@ -54,12 +69,13 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    }
  }
  function hand(){
-   palm.set(0,0,-.15).applyMatrix4(elbows[0].matrix).applyMatrix4(arms[0].matrix).applyMatrix4(body.matrix)
+   palm.set(0,0,-.151).applyMatrix4(elbows[0].matrix).applyMatrix4(arms[0].matrix).applyMatrix4(body.matrix)
  }
  return (clock,moving,action)=>{
    const name=action==='Explorando'&&age>=5?['cometa','pelota','salto'][n%3]:kinds.get(action)
-   head.rotation.x=0
+   if(!stance)head.rotation.x=0
    if(props)props.visible=false
+   occupation?.(clock,moving,age>=2?action:null)
    if(!name||age<2||moving&&name!=='pelota'&&name!=='salto'&&name!=='cometa')return
    if(name!==kind)setup(name)
    props.visible=true
@@ -70,7 +86,7 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      elbows[0].rotation.x=-.49
      elbows[0].updateMatrix();arms[0].updateMatrix();body.updateMatrix();hand()
      const kite=props.children[0]
-     kite.position.set(-.85+.28*Math.sin(phase*.5),-.64,2.04+.18*bend)
+     kite.position.set(-.85+.28*Math.sin(phase),-.64,2.04+.18*bend)
      kite.rotation.z=.3*Math.sin(phase)
      tip.copy(kite.position).sub(palm)
      const line=items[0]
@@ -84,26 +100,27 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      return
    }
    if(kind==='pelota'){
-     // Dos arcos de vuelo con contacto en el suelo a mitad de ciclo.
-     const u=cycle*2%1
-     props.position.set(.105,-.25-.62*bend,.127+4*u*(1-u)*(moving?.15:.34))
-     props.rotation.x=phase*2
-     if(!moving){
-       legs[1].rotation.x=-.8*Math.max(0,Math.cos(phase))
-       knees[1].rotation.x=.47*Math.max(0,-Math.sin(phase))
-       arms[0].rotation.x=.32*Math.cos(phase)
-       arms[1].rotation.x=-arms[0].rotation.x
-     }
+     const peak=units(moving?.21:.47)
+     const turn=(clock*.001/(2*flightTime(peak))+n*.013)%1
+     const u=turn*2%1,k=turn<.5?-1:1
+     const rad=props.scale.z
+     props.position.set(k*.061*(1-2*u),-.226-props.scale.y,rad+arcHeight(u,peak)/root.scale.z)
+     props.children[0].rotation.x=turn*Math.PI*4
+     props.children[0].rotation.y=.58*Math.sin(2*Math.PI*turn)
+     if(!moving)stance?.kick(turn)
+     head.rotation.x=.27
      return
    }
    if(kind==='salto'){
      if(!moving){
-       const u=Math.max(0,(cycle-.22)/.78),jump=4*u*(1-u)
-       body.position.z=.13*jump
+       const peak=units(.198),duration=flightTime(peak)
+       const u=Math.max(0,1-(1-cycle)*1.75/duration)
+       const jump=arcHeight(u,1),dz=peak*jump/root.scale.z
+       body.position.z+=dz
        for(let i=0;i<2;i++){
-         legs[i].position.z+=.13*jump
-         knees[i].rotation.x=.55*jump
-         legs[i].rotation.x=-.28*jump
+         legs[i].position.z+=dz
+         knees[i].rotation.x+=.47*jump
+         legs[i].rotation.x-=.235*jump
          arms[i].rotation.x=-.25-1.18*jump
        }
      }
@@ -121,10 +138,21 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      arms[i].rotation.x=kind==='agua'?-.74:kind==='lupa'?-1.23:-.98+.56*bend
      elbows[i].rotation.x=kind==='lupa'?-.64:-.43+.31*bend
    }
+   if(stance){
+     stance.plant(.503-squat*.4)
+     if(kind==='agua')stance.grasp(0,-.16,-.289,.525+.046*bend)
+     if(kind==='lupa')stance.grasp(0,-.113,-.272,.602)
+     if(kind==='siembra'||kind==='cosecha'){
+       stance.grasp(0,-.116,-.331,.526-.227*bend)
+       stance.grasp(1,.143,-.186,.41+.043*bend)
+     }
+   }
    elbows[0].updateMatrix();arms[0].updateMatrix();body.updateMatrix();hand()
    if(kind==='agua'){
      const can=props.children[0]
      can.position.copy(palm);can.rotation.x=.22+bend*.62
+     end.set(.061,-.012,-.105).applyQuaternion(can.quaternion).add(palm)
+     stance?.grasp(1,end.x,end.y,end.z)
      tip.set(0,-.26,-.043).applyQuaternion(can.quaternion).add(palm)
      items.forEach((drop,i)=>{
        const u=(cycle*4+i/13)%1
@@ -132,10 +160,16 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
        drop.position.set(tip.x+.042*u*Math.sin(i*3),tip.y-.26*u,tip.z*(1-u*u)+.014)
      })
    }else if(kind==='azada'){
-     end.set(palm.x,-.7,.03+.33*(1-bend)).sub(palm)
-     props.position.copy(palm)
-     props.quaternion.setFromUnitVectors(up,end.clone().normalize().negate())
-     props.scale.z=end.length()/.315
+     // El mango conserva su largo y ambas manos lo acompañan durante
+     // el golpe. El extremo metálico llega a la tierra al final del arco.
+     props.position.set(-.313,-.405,.038+.266*(1-bend))
+     tip.set(.563,.46-.07*bend,0)
+     tip.z=Math.sqrt(1-tip.lengthSq())
+     props.quaternion.setFromUnitVectors(up,tip)
+     for(let i=0;i<2;i++){
+       end.copy(props.position).addScaledVector(tip,i?.672:.436)
+       stance?.grasp(i,end.x,end.y,end.z)
+     }
    }else if(kind==='lupa'){
      props.position.copy(palm);props.rotation.x=.3*Math.sin(phase)
    }else{
