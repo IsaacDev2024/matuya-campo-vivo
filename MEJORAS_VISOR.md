@@ -1,8 +1,8 @@
 # Matuya · Revisión del visor 3D
 
-Este fork de [Matuya, de Jairo Serrano](https://github.com/jairoserrano/matuya-campo-vivo) conserva las tres cámaras existentes. La [primera revisión gráfica](https://github.com/IsaacDev2024/matuya-campo-vivo/compare/ad9ab3e...682205e) se hizo sobre `ad9ab3e`. Esta actualización integra las ramas del autor hasta `e3db478` (principal), `f5a0f9a` (auxilio), `dceb004` (cuentas) y `61d2d75` (análisis del historial).
+Este fork de [Matuya, de Jairo Serrano](https://github.com/jairoserrano/matuya-campo-vivo) conserva las tres cámaras existentes. La [primera revisión gráfica](https://github.com/IsaacDev2024/matuya-campo-vivo/compare/ad9ab3e...682205e) se hizo sobre `ad9ab3e`. Esta actualización integra las ramas del autor hasta `e14f224` (principal y análisis del historial), `f5a0f9a` (auxilio) y `dceb004` (cuentas).
 
-Hay dos cambios en las reglas de movimiento que pueden afectar un experimento. Un paso de evasión de un familiar cuenta para la marcha y la energía. Una ambulancia del despacho clásico usa la calzada y el personal termina a pie. Al comparar resultados se debe registrar la revisión, la semilla, el estado inicial y las opciones activas. La selección del personal, las reglas de salud, la economía y la adjudicación de comercios siguen bajo las reglas del proyecto integrado.
+Hay dos cambios en las reglas de movimiento que pueden afectar un experimento. Un paso de evasión de un familiar cuenta para la marcha y la energía. Una ambulancia del despacho clásico usa la calzada y el personal termina a pie. Además se corrigió la pérdida del distrito al cumplir 18 años, que podía interrumpir la contratación. Al comparar resultados se debe registrar la revisión, la semilla, el estado inicial, cualquier reparación de datos y las opciones activas. Se mantienen las reglas de selección del personal, salud, salarios y adjudicación de comercios.
 
 ## Qué se ve en vivo
 
@@ -37,6 +37,18 @@ Se compararon `b88a012` y `6a7b12c` con Chromium y Metal en una Mac, semilla 381
 La reducción de llamadas describe envíos a la GPU. Para estimar los cuadros por segundo hay que observar también la carga, la sincronización vertical, la GPU y la pestaña activa.
 
 ## Cambios que conviene comunicar al autor
+
+### Un cumpleaños podía detener el reloj a las 06:00
+
+[El cambio de rol](campo/dynamics.py) conserva el identificador del familiar y le asigna el distrito de su hogar. La red de confianza se actualiza con ese dato. Al reutilizar el agente en [Live.register](campo/Live.java), el distrito de la persona adulta se quedaba en el valor inicial de Java, cero. El motor podía consultar parcelas de otro distrito. En la siguiente [contratación](campo/land.py) buscaba vínculos que no estaban en el grupo de origen y podía lanzar un `KeyError`.
+
+Se reprodujo el fallo con el código del autor en `e14f224`. Al incorporar una persona de cada distrito en una misma medianoche, las seis quedaron en el distrito 0. En otra ejecución con una sola incorporación del distrito 2 falló la contratación de las 06:00. La [prueba de regresión](test_lifecourse.py) verifica la identidad y el distrito de las seis incorporaciones, la cobertura de los vínculos locales y los empleadores de la mañana. El agente ahora recibe el distrito ya decidido por el modelo. Se conservan el salario, la prioridad y los valores de confianza.
+
+**Partidas anteriores.** La corrección de Java se aplica a las nuevas incorporaciones. Para revisar un guardado previo, conviene comparar antes del arranque el distrito de cada trabajador que conserva un identificador de familiar con el de su hogar. Verificar el hogar de origen en `lab.dynamics.origin`, las mudanzas y la pertenencia familiar antes de corregir una copia. Al cargar el mundo, `Society.members` puede crear enlaces para un distrito equivocado y encubrir la inconsistencia. La actualización no migra archivos históricos ni borra relaciones.
+
+**Aviso en pantalla.** Si el servidor continúa atendiendo solicitudes después de que termine el hilo de simulación, el número de paso queda inmóvil. [La respuesta en vivo](deploy.py) cambia de versión en ese momento y muestra «Reloj detenido» en el campo. El aviso tiene prioridad sobre un avance programado y se distingue de una pausa voluntaria. Se conserva el último estado y no se añade una consulta periódica.
+
+### Tránsito e interacciones
 
 - **Vehículos y fachadas.** Se reproducía la ambulancia orientada hacia su destino incluso al circular en otra dirección. Su carrocería tocaba una fachada y el despacho permitía atajos por la plaza. El camión podía cortar la esquina al recibir varios pasos juntos. [Las rutas](web/ruta-vial.js) retienen los vértices confirmados y el vehículo gira en el cruce. La ambulancia combina dos lotes de piezas y sus dimensiones se comprueban en el navegador.
 - **Asistencia en la vía.** [El motor](campo/Rescue.java) permite caminar hasta una calle, conducir por tramos libres y continuar a pie. Ante una obstrucción se detiene. [La descripción del tránsito](campo/TRANSITO.md) detalla los límites. La alerta mantiene visible a quien espera auxilio, aunque el despacho clásico use `indoors` para retirarlo del tránsito. La tecla E abre la ficha. El modo experimental de auxilio sigue sus propias decisiones.
@@ -152,4 +164,4 @@ python tests/visor/recorrer.py --irregular
 python tests/visor/observaciones.py > pasos-observados.csv
 ```
 
-En la actualización pasaron 300 pruebas de Python, 52 de JavaScript, 32 combinaciones de controles por navegador y 360 combinaciones de fachada y producto. Se comprobaron la ficha de la persona atendida, el trackpad, los gestos táctiles, el recorrido, la repetición y las obras en instancias locales. Los comandos anteriores generan sus propias partidas. Las cifras de series privadas no se reproducen sin sus estados originales. No se incluyen partidas, cuentas ni respaldos en Git.
+En la actualización pasaron 302 pruebas de Python, 52 de JavaScript, 32 combinaciones de controles por navegador y 360 combinaciones de fachada y producto. Se comprobaron la ficha de la persona atendida, el trackpad, los gestos táctiles, el recorrido, la repetición y las obras en instancias locales. Los comandos anteriores generan sus propias partidas. Las cifras de series privadas no se reproducen sin sus estados originales. No se incluyen partidas, cuentas ni respaldos en Git.
