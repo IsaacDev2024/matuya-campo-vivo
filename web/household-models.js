@@ -33,7 +33,7 @@ export function householdModels(scene,figures){
    for(const m of resident.values()){
      const g=m.root
      pos.copy(g.position);pos.z+=.5*g.scale.z
-     g.visible=people&&!m.unplaced&&visible(pos.project(camera))
+     g.visible=people&&!m.absent&&!m.unplaced&&visible(pos.project(camera))
      if(g.visible)figures.collect(m,view.pixels(g.position),tracked)
    }
  }

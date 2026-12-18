@@ -263,7 +263,7 @@ function show(){
  drawShop(w)
  drawLife(w)
  drawWaste(w.municipal)
- drawWorks(w,grid.physics)
+ drawWorks(w,grid.physics,grid.panes)
  trucks.update(w)
  drawRural(w)
  families.display(w)
@@ -336,7 +336,7 @@ function show(){
    }
    if(!a)a=farmer(f)
    const garden=f.action==='En la huerta'?w.homes?.[f.home-1]:null
-   trace(a,f,garden?garden.x+.54:f.x,garden?garden.y-1.16:f.y)
+   trace(a,f,garden?garden.x+.54:f.x,garden?garden.y-1.16:f.y,!!garden)
    const next=vec(f.x,f.y,.05)
    a.walking=!!a.target&&a.target.distanceTo(next)>.025
    if(a.walking&&!a.path)a.root.rotation.z=Math.atan2(next.x-a.target.x,a.target.y-next.y)
@@ -666,7 +666,6 @@ renderer.setAnimationLoop(now=>{
  // No repetir el mismo dibujo si está en pausa o en un corte del archivo.
  if(invalidate||changed||!stopped){rest=now;invalidate=false}
  if(stopped&&now-rest>220)return
- if(changed)families.frame(camera,view)
  const visible=q=>Math.abs(q.x)<1.1&&Math.abs(q.y)<1.15&&Math.abs(q.z)<1&&view.centered(q)
  const vegetation=$('crops').checked
  const people=$('actors').checked
@@ -683,11 +682,24 @@ renderer.setAnimationLoop(now=>{
  fields.frame(view,camera,frustum,lab,now,vegetation)
  residents.frame(view,camera,visible,people,tracked)
  view.space.people(changed)
+ // A poca distancia los nombres de las familias del primer plano pueden
+ // tapar la cara de un vecino. Desplazar el rótulo, no a la persona.
+ const closeLabels=(camera.isPerspectiveCamera||view.pixels()>=42)&&$('names').checked
+ if(closeLabels&&people)for(const root of roots){
+   if(root.userData.indoors||root.userData.absent)continue
+   const size=view.pixels(root.position)*root.scale.z
+   if(size<22)continue
+   position.copy(root.position);position.z+=.91*root.scale.z
+   position.project(camera)
+   if(Math.abs(position.z)>1||!view.centered(position))continue
+   view.space.protect((1+position.x)*view.width/2,(1-position.y)*view.height/2,.22*size)
+ }
+ if(changed||closeLabels)families.frame(camera,view)
  for(const a of agents.values()){
    const {root}=a
    const size=view.pixels(root.position)
    position.copy(root.position);position.z+=.57*root.scale.z
-   root.visible=people&&!a.unplaced&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
+   root.visible=people&&!a.unplaced&&!a.absent&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
    if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
    if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
    figures.collect(a,size,tracked)

@@ -1,5 +1,5 @@
 // Reloj exclusivo del visor. La red trae muestras irregulares y hasta ocho
-// posiciones recientes. Cada tramo conserva el número de paso del servidor.
+// posiciones recientes. El inicio y el fin siguen los pasos del servidor.
 let batch
 const limit=(n,min,max)=>Math.max(min,Math.min(n,max))
 
@@ -25,57 +25,114 @@ function plausible(a,b,ride){
  return dt>0&&length<=Math.min(ride?12:6,dt*(ride?3.5:1.6))
 }
 
+// Rodear una pared puede añadir varios metros a un solo paso de dibujo.
+// Distribuir ese exceso entre los tramos contiguos que ya estaban en marcha.
+// Los extremos y las esperas permanecen intactos. Solo cambia el dibujo.
+function spread(points){
+ const length=i=>Math.hypot(points[i][1]-points[i-1][1],points[i][2]-points[i-1][2])
+ for(let start=0;start<points.length-1;){
+   let end=start,total=0,fast=false
+   while(end+1<points.length){
+     const d=length(end+1)
+     if(d===0)break
+     total+=d
+     if(d>1.6*(points[end+1][0]-points[end][0]))fast=true
+     end++
+   }
+   if(fast&&end>start+1){
+     const time=points[start][0],span=points[end][0]-time
+     let covered=0
+     for(let i=start+1;i<end;i++){
+       covered+=length(i)
+       points[i]=[time+span*covered/total,points[i][1],points[i][2]]
+     }
+   }
+   start=end+1
+ }
+}
+
 // Conservar los giros pendientes si la respuesta llega antes de terminar el
 // tramo. Cuando falta el comienzo de un lote, únicamente unir los extremos
 // cercanos durante el tiempo que falta. Un hueco explícito significa que la
 // persona no estaba en el exterior. No dibujar un trayecto a través de la casa.
-function trajectory(m,person,raw){
+function trajectory(m,person,raw,garden){
  const {tick,previous,duration,frames,space,revision}=batch
- if(!duration||m.tick!==previous||!m.ready||person.indoors||
-    person.uid!==m.person.uid||person.action==='En la huerta'||
-    m.person.action==='En la huerta')return null
+ if(!duration||m.tick!==previous||!m.ready||person.indoors&&!garden||person.uid!==m.person.uid)return null
+ // El motor incluye la huerta en el hogar. El mapa ya la representa en el
+ // patio exterior. Solo enlazar ese patio con su salida o entrada cercana.
+ const patio=!!(garden||m.garden)
+ if(patio&&(garden===m.garden||!person.home||person.home!==m.person.home))return null
+ if(!patio&&(person.action==='En la huerta'||m.person.action==='En la huerta'))return null
  const pos=m.root.position
- const here=[m.cursor??previous,m.baseX??pos.x,m.baseY??pos.y]
+ const here=m.absent?[m.cursor]:[m.cursor??previous,m.baseX??pos.x,m.baseY??pos.y]
  // Una obra o un puesto que acaba de abrir obliga a comprobar de nuevo
  // los tramos pendientes. Los demás peatones pueden seguir caminando.
  const changed=space&&m.packet?.revision!==revision
- const origin=changed?space.point(...here):here
+ const origin=changed&&!m.absent?space.point(...here):here
  if(!origin)return null
  const points=[origin]
+ let detour=false
  function append(p){
    if(!space){points.push(p);return true}
-   const end=space.point(...p,points[points.length-1])
-   return end&&space.append(points,end)
+   const a=points[points.length-1]
+   if(a.length===1){
+     const start=space.point(...p)
+     if(!start)return false
+     points.push(start)
+     return true
+   }
+   const end=space.point(...p,a)
+   const count=points.length
+   if(!end||!space.append(points,end))return false
+   if(points.length>count+1||end[1]!==p[1]||end[2]!==p[2])detour=true
+   return true
  }
- if(m.path)for(const p of m.path)if(p[0]>here[0]){
-   if(!changed)points.push(p)
+ const pending=m.path||m.interrupted
+ if(pending)for(const p of pending)if(p[0]>here[0]){
+   if(!changed||p.length===1)points.push(p)
    else if(!append(p))return null
  }
  if(tick-points[0][0]>40||points.length>32)return null
  const riding=person.riding||m.person.riding
- let last=m.raw
+ let last=m.raw,entered=false
+ function join(next,edge){
+   const possible=!last||(edge?Math.hypot(last[1]-next[1],last[2]-next[2])<=2.55:plausible(last,next,riding))
+   if(!possible||!append(next))return false
+   last=next
+   return true
+ }
  for(const [t,positions] of frames){
    const p=positions[person.uid]
-   if(!p)return null
+   if(!p){
+     if(m.garden&&last===m.raw)continue
+     if(garden){entered=true;continue}
+     // Un paso sin coordenadas exteriores separa dos recorridos. Conservar
+     // ambos tramos y su hora, sin unir la entrada y la salida por el interior.
+     if(t===tick)return null
+     points.push([t])
+     last=null
+     continue
+   }
+   if(entered)return null
    if(t===tick)continue
-   const next=[t,p[0],p[1]]
-   if(!plausible(last,next,riding))return null
-   if(!append(next))return null
-   last=next
+   if(!join([t,p[0],p[1]],m.garden&&last===m.raw))return null
  }
- return plausible(last,raw,riding)&&append(raw)?points:null
+ if(!join(raw,garden||m.garden&&last===m.raw))return null
+ if(detour&&!points.some(p=>p.length===1))spread(points)
+ return points
 }
 
-export function trace(model,person,x,y){
- if(model.packet===batch&&model.person?.uid===person.uid&&model.ready===!person.indoors&&
+export function trace(model,person,x,y,garden=false){
+ const outside=!person.indoors||garden
+ if(model.packet===batch&&model.person?.uid===person.uid&&model.ready===outside&&model.garden===garden&&
     model.raw[1]===x&&model.raw[2]===y){
    model.person=person
    return
  }
  const raw=[batch.tick,x,y]
- const points=trajectory(model,person,raw)
+ const points=trajectory(model,person,raw,garden)
  let target=points?points[points.length-1]:raw
- if(!points&&batch.space&&(!person.indoors||person.action==='En la huerta')){
+ if(!points&&batch.space&&outside){
    const same=model.ready&&model.person.uid===person.uid&&model.raw[1]===x&&model.raw[2]===y
    target=batch.space.point(...raw,same?[model.tick,model.endX,model.endY]:null)
  }
@@ -84,16 +141,20 @@ export function trace(model,person,x,y){
  model.unplaced=!target
  model.packet=batch
  model.person=person
- model.ready=!person.indoors&&!!target
+ model.garden=garden
+ model.ready=outside&&!!target
  model.endX=target?.[1]??x;model.endY=target?.[2]??y
  model.offset=Math.hypot(x-model.endX,y-model.endY)
- model.path=path
+ model.interrupted=path?.some(p=>p.length===1)?path:null
+ model.path=model.interrupted?null:path
+ model.absent=!!(path&&path[0].length===1)
  model.segment=1
  model.tick=batch.tick
  model.cursor=path?path[0][0]:batch.tick
  if(!path){
    if(model.baseX!==model.endX||model.baseY!==model.endY||!batch.space){
      model.shiftX=model.shiftY=0
+     model.drawX=model.drawY=null
    }
    model.baseX=model.endX;model.baseY=model.endY
    model.root.position.set(model.endX,model.endY,.05)
@@ -101,25 +162,47 @@ export function trace(model,person,x,y){
 }
 
 export function advance(model,now){
- const path=model.path
+ const path=model.path||model.interrupted
  if(!path)return false
- const {time,duration,tick}=model.packet
+ const {time,duration,tick,space}=model.packet
  const g=model.root
  const f=limit((now-time)/duration,0,1)
- const cursor=Math.max(model.cursor,path[0][0]+(tick-path[0][0])*f)
- while(model.segment<path.length-1&&path[model.segment][0]<cursor)model.segment++
- const a=path[model.segment-1],b=path[model.segment]
- const t=(cursor-a[0])/(b[0]-a[0])
- const dx=b[1]-a[1],dy=b[2]-a[2]
+ let cursor=Math.max(model.cursor,path[0][0]+(tick-path[0][0])*f)
  const px=g.position.x,py=g.position.y
+ let i=model.segment
+ while(i<path.length-1&&path[i][0]<=cursor)i++
+ const b=path[i],a=cursor>=tick?b:path[i-1]
+ const resumed=model.absent
+ model.absent=a.length===1
+ if(model.absent){
+   model.segment=i;model.cursor=cursor
+   model.drawX=model.drawY=null
+   model.shiftX=model.shiftY=0
+   return false
+ }
+ const t=b.length===1||b===a?0:(cursor-a[0])/(b[0]-a[0])
+ let x=t?a[1]+(b[1]-a[1])*t:a[1],y=t?a[2]+(b[2]-a[2])*t:a[2]
+ // Si el cuadro omite una esquina, mostrar primero el último vértice
+ // alcanzable. No acumular retraso al volver de una pestaña suspendida.
+ const elapsed=now-Math.max(time,model.lastFrame??time)
+ model.lastFrame=now
+ if(space&&!resumed&&i>model.segment&&elapsed<150&&now-time<duration+150&&space.crossing(px,py,x,y)){
+   do{
+     i--
+     if(path[i].length===1){i++;break}
+     cursor=path[i][0];x=path[i][1];y=path[i][2]
+   }while(i>model.segment&&space.crossing(px,py,x,y))
+ }
+ model.segment=i+(path[i][0]===cursor?1:0)
  model.cursor=cursor
- if(f===1){
+ if(cursor>=tick){
    g.position.set(model.endX,model.endY,.05)
-   model.path=null
- }else g.position.set(a[1]+dx*t,a[2]+dy*t,.05)
+   model.path=model.interrupted=null
+ }else g.position.set(x,y,.05)
+ const dx=x-px,dy=y-py
  model.baseX=g.position.x;model.baseY=g.position.y
  const distance=Math.hypot(g.position.x-px,g.position.y-py)
- if(distance<.00001)return false
+ if(resumed||distance<.00001)return false
  // La zancada sigue al suelo a velocidad de paseo. Al acelerar los días,
  // limitar la frecuencia evita el parpadeo de brazos y piernas.
  const dt=limit(now-(model.lastMove??now-200),0,200)

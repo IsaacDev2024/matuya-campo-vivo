@@ -64,7 +64,6 @@ test('pausa durante el movimiento y salto fijan la muestra',()=>{
 })
 test('no conecta interiores, ausencias, personas diferentes ni ubicaciones imposibles',()=>{
  for(const move of [
-   ()=>packet(2,500,1,0,[[1,{}],[2,{C1:[1,0]}]]),
    ()=>packet(1,500,.5,0,[],{},{...person,indoors:true}),
    ()=>packet(1,500,.5,0,[],{},{uid:'C2'}),
    ()=>packet(1,500,8),
@@ -85,4 +84,20 @@ test('la última posición oficial prevalece sin alterar los datos recibidos',()
  advance(m,1500)
  assert.deepEqual(position(),[.9,0])
  assert.deepEqual(steps,original)
+})
+
+test('respeta un intervalo sin posición exterior y recupera la marcha al salir',()=>{
+ packet(4,500,3.5,0,[[1,{C1:[.5,0]}],[2,{}],[3,{C1:[3,0]}],[4,{C1:[3.5,0]}]])
+ assert.equal(m.path,null)
+ advance(m,568.75)
+ assert.deepEqual(position(),[.25,0])
+ advance(m,800)
+ assert.equal(m.absent,true)
+ assert.ok(m.root.position.x<=.5)
+ advance(m,981.25)
+ assert.equal(m.absent,false)
+ assert.deepEqual(position(),[3.25,0])
+ advance(m,1050)
+ assert.deepEqual(position(),[3.5,0])
+ assert.equal(m.interrupted,null)
 })

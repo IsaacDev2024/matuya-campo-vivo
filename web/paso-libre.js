@@ -108,15 +108,14 @@ export function walkingSpace(world){
    path.push(b)
    return true
  }
- return {point,append,get revision(){return world.revision}}
+ return {point,append,crossing:world.crossing,get revision(){return world.revision}}
 }
 
 // Elementos temporales que ya se dibujan en obras.js y noche.js.
 export function outdoorFurniture(w){
  const rows=[]
  if(w.lab?.flags?.infrastructure&&w.village){
-   for(const {x,y,store,buildPlan} of w.homes){
-     if(store)rows.push({name:'Tienda',x,y:y-.96,a:.79,b:.19,top:.79})
+   for(const {x,y,buildPlan} of w.homes){
      if(buildPlan)rows.push({name:'Andamio',x:x+1.14,y,a:.07,b:.56,top:1.12})
    }
    for(const s of w.lab.shifts||[]){

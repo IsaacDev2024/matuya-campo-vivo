@@ -1,4 +1,4 @@
-// Orden de prioridad en el mapa: controles, lugares, hogares y personas.
+// Orden de prioridad en el mapa: controles, lugares, rostros, hogares y nombres.
 // Las cajas de la interfaz solo se leen cuando cambia su tamaño o visibilidad.
 export function labels(canvas){
  const hud=[...canvas.parentElement.querySelectorAll('nav,#tools,#navigation,#lens,#mini,#timebar,#scale,#followText,#tour,#routeLegend,#pad,#message,#home')]
@@ -13,6 +13,10 @@ export function labels(canvas){
    for(const box of boxes)if(left<box.right+4&&right>box.left-4&&top<box.bottom+4&&bottom>box.top-4)return false
    boxes.push({left,right,top,bottom})
    return true
+ }
+ function protect(x,y,r){
+   if(x+r>0&&x-r<width&&y+r>0&&y-r<height)
+     boxes.push({left:x-r,right:x+r,top:y-r,bottom:y+r*2.4})
  }
  function begin(){
    if(dirty){
@@ -33,5 +37,5 @@ export function labels(canvas){
    if(redraw)pins=boxes.length
    boxes.length=pins
  }
- return {reserve,begin,people,invalidate,get dirty(){return dirty}}
+ return {reserve,protect,begin,people,invalidate,get dirty(){return dirty}}
 }

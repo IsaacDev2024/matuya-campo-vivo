@@ -92,13 +92,13 @@ export function collisionWorld(half){
  function people(roots){
    actors.clear()
    for(const g of roots){
-     if(g.userData.indoors)continue
+     if(g.userData.indoors||g.userData.absent)continue
      const {x,y}=g.position
      add(actors,{actor:g,name:g.userData.uid,x,y,a:.21*g.scale.x,b:0,round:true,bottom:0,top:2.6,mobile:true})
    }
  }
  function sites(rows){
-   const key=JSON.stringify(rows.map(({x,y,stage})=>[x,y,stage<.2]))
+   const key=JSON.stringify(rows.map(({x,y,stage})=>[x,y,stage<.2,stage<1]))
    if(history===key)return
    history=key;revision++
    works.clear()
@@ -108,11 +108,11 @@ export function collisionWorld(half){
    trucks.clear()
    for(const {x,y,angle,name,a=1.04,b=.49,top=1.12} of rows)add(trucks,{x,y,name,a,b,bottom:0,top,cos:Math.cos(angle),sin:Math.sin(angle),mobile:true})
  }
- function vehicleAt(x,y){
+ function vehicle(x,y){
    const bucket=trucks.get(key(cell(x),cell(y)))
-   if(bucket)for(const s of bucket)if(gap(s,x,y)<0)return s.name
-   return ''
+   if(bucket)for(const s of bucket)if(gap(s,x,y)<0)return s
  }
+ function vehicleAt(x,y){return vehicle(x,y)?.name||''}
  function contacts(x,y,visit,includePeople=true){
    const k=key(cell(x),cell(y))
    for(const layer of [fixed,fences,works,stalls,actors,trucks]){
@@ -191,6 +191,6 @@ export function collisionWorld(half){
    }
    return ''
  }
- return {piece,fence,people,sites,displays,vehicles,vehicleAt,hit,vertical,move,
+ return {piece,fence,people,sites,displays,vehicles,vehicle,vehicleAt,hit,vertical,move,
    blocked,crossing,get revision(){return revision}}
 }

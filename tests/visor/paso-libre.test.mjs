@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {collisionWorld} from '../../web/colisiones.js'
-import {walkingSpace} from '../../web/paso-libre.js'
+import {walkingSpace,outdoorFurniture} from '../../web/paso-libre.js'
 import {separation} from '../../web/separacion.js'
 import {sample,trace,advance} from '../../web/marchas.js'
 
@@ -134,4 +134,99 @@ test('instalar un puesto conserva la marcha donde queda paso y revisa los giros 
  check(w,m.path)
  advance(m,2000)
  assert.equal(m.root.position.x,1.5)
+})
+
+test('el patio exterior enlaza con una salida cercana de la misma casa, sin atravesarla',()=>{
+ const w=collisionWorld(),space=walkingSpace(w)
+ w.piece('Vivienda',0,0,.88,.98,0,1.7)
+ const outside={uid:'C1',home:1,action:'Caminando'}
+ const garden={...outside,action:'En la huerta',indoors:true}
+ const m=actor('C1',.54,-1.16)
+ sample({tick:72},0,space)
+ trace(m,garden,.54,-1.16,true)
+ const steps=[[73,{}],[74,{}],[75,{}],[76,{C1:[-1.5,-1]}]]
+ sample({tick:76,steps},450,space)
+ trace(m,outside,-1.5,-1)
+ assert.ok(m.path)
+ check(w,m.path)
+ advance(m,1000)
+ assert.equal(m.root.position.x,-1.5)
+ sample({tick:78,steps:[[77,{}],[78,{}]]},1100,space)
+ trace(m,garden,.54,-1.16,true)
+ check(w,m.path)
+ sample({tick:81,steps:[[79,{}],[80,{}]]},1600,space)
+ trace(m,{...outside,home:2},.7,-1.4)
+ assert.equal(m.path,null)
+})
+
+test('en un cambio de cuadro se conserva la esquina que protege al peatón',()=>{
+ const w=collisionWorld(),space=walkingSpace(w)
+ w.piece('Banco',0,0,.16,.24,0,.9)
+ const m=actor('R1',-.6,0)
+ sample({tick:0},0,space)
+ trace(m,m.person,-.6,0)
+ sample({tick:1},200,space)
+ trace(m,m.person,.6,0)
+ assert.ok(m.path)
+ let x=-.6,y=0
+ for(let now=200;now<600;now+=41){
+   advance(m,now)
+   const p=m.root.position
+   assert.equal(w.crossing(x,y,p.x,p.y),'')
+   x=p.x;y=p.y
+ }
+ assert.equal(x,.6)
+ assert.equal(y,0)
+})
+
+test('la apertura de una tienda familiar no desplaza al familiar de su patio',()=>{
+ const w=collisionWorld()
+ const state={homes:[{id:31,x:-2,y:-19}],village:{tasks:{}},lab:{flags:{infrastructure:true}}}
+ w.displays(outdoorFurniture(state))
+ const revision=w.revision
+ assert.equal(w.blocked(-2.5,-20),'')
+ state.homes[0].store={id:4,good:'oil'}
+ w.displays(outdoorFurniture(state))
+ assert.equal(w.revision,revision)
+ assert.equal(w.blocked(-2.5,-20),'')
+ state.homes[0].buildPlan={minutes:2,target:10}
+ w.displays(outdoorFurniture(state))
+ assert.equal(w.blocked(-.86,-19),'Andamio')
+})
+
+test('tras apartarse de otra persona, un cuadro lento conserva el lado accesible del muro',()=>{
+ const w=collisionWorld(),s=separation(w)
+ w.piece('Mercado',0,0,.75,.16,0,.9)
+ const m=actor('C1',1.35,-.4)
+ m.drawX=-1.3;m.drawY=.26
+ m.shiftX=-.17;m.shiftY=.66
+ const first=[m.drawX,m.drawY]
+ assert.equal(w.crossing(...first,1.35,-.4),'Mercado')
+ for(let i=0;i<28;i++){
+   s.begin()
+   const from=[m.drawX,m.drawY]
+   m.root.position.set(1.35,-.4)
+   s.place(m,66)
+   assert.equal(w.crossing(...from,m.drawX,m.drawY),'')
+   assert.equal(w.blocked(m.drawX,m.drawY),'')
+ }
+ assert.equal(m.drawX,1.35)
+ assert.equal(m.drawY,-.4)
+})
+
+test('un vehículo se aparta y el peatón vuelve a su posición sin invadir la pared',()=>{
+ const w=collisionWorld(),s=separation(w)
+ w.piece('Fachada',0,1.3,3,.3,0,2)
+ const m=actor('R4',0,0)
+ for(let i=-25;i<60;i++){
+   const old=[m.drawX??0,m.drawY??0]
+   w.vehicles([{name:'Camión',x:i*.11,y:.05,a:.94,b:.44,angle:0}])
+   m.root.position.set(0,0)
+   s.begin()
+   s.place(m,16)
+   assert.equal(w.vehicleAt(m.drawX,m.drawY),'')
+   assert.equal(w.crossing(...old,m.drawX,m.drawY),'')
+ }
+ assert.equal(m.drawX,0)
+ assert.equal(m.drawY,0)
 })

@@ -60,12 +60,23 @@ export function households(boot,focus,edit){
      pins[i].pin.classList.toggle('occupied',inside>0)
    })
  }
+ const point=new T.Vector3()
  function frame(camera,view){
-   for(const {pin,position} of pins){
-     const p=position.clone().project(camera)
-     pin.hidden=!view.textVisible(p)||view.pixels(position)<42||Math.abs(p.x)>.96||Math.abs(p.y)>.95||Math.abs(p.z)>1
-     if(!pin.hidden)pin.hidden=!view.space.reserve((1+p.x)*view.width/2,(1-p.y)*view.height/2,22+pin.textContent.length*6.7,25)
-     if(!pin.hidden){pin.style.left=(1+p.x)*50+'%';pin.style.top=(1-p.y)*50+'%'}
+   for(const row of pins){
+     const {pin,position}=row
+     const p=point.copy(position).project(camera)
+     let hidden=!view.textVisible(p)||view.pixels(position)<42||Math.abs(p.x)>.96||Math.abs(p.y)>.95||Math.abs(p.z)>1
+     if(!hidden){
+       const x=(1+p.x)*view.width/2,y=(1-p.y)*view.height/2
+       const w=22+pin.textContent.length*6.7
+       const offset=[0,28,56,84,-28].find(d=>view.space.reserve(x,y+d,w,25))
+       hidden=offset==null
+       if(!hidden&&(x!==row.x||y+offset!==row.y)){
+         row.x=x;row.y=y+offset
+         pin.style.left=row.x+'px';pin.style.top=row.y+'px'
+       }
+     }
+     if(pin.hidden!==hidden)pin.hidden=hidden
    }
  }
  return {display,frame}
