@@ -8,7 +8,7 @@ import {sow} from './plantas.js'
 
 const $=id=>document.getElementById(id)
 document.title='Matuya · Repetición'
-document.querySelectorAll('style,link[rel=stylesheet]').forEach(x=>x.remove())
+document.querySelectorAll('style,link[rel=stylesheet]:not([href^="selectores.css"])').forEach(x=>x.remove())
 const style=document.createElement('link')
 style.rel='stylesheet';style.href='replay.css?v=31';document.head.append(style)
 document.body.innerHTML=`
