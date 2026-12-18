@@ -1,6 +1,6 @@
 # Incertidumbre y recuperación en el ABM de Matuya
 
-[Campo](https://141.148.183.105/campo.html) · [Indicadores](https://141.148.183.105/estudio.html?view=town) · [Fuentes](FUENTES.md) · [Auditoría](ESTUDIO.md)
+[Campo](https://wps.jairoserrano.dev/campo.html) · [Indicadores](https://wps.jairoserrano.dev/estudio.html?view=town) · [Fuentes](FUENTES.md) · [Auditoría](ESTUDIO.md)
 
 Cada habitante tiene un agente Human en BESA y un identificador persistente. La misma persona cambia de capacidades al crecer. En [Live.java](Live.java) las guardias React, Domestic, Contact y Converse atienden trabajo, vida doméstica, cuidado y conversaciones. El coordinador Python prepara percepciones, proyectos e instituciones y liquida resultados. El navegador presenta el mundo y envía intervenciones. Una unidad de tiempo del motor equivale a un minuto simulado. Acelerar la reproducción cambia cuántos pasos se procesan por segundo.
 

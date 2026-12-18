@@ -1,6 +1,6 @@
 # Motor adaptativo de Matuya
 
-[Campo](https://141.148.183.105/campo.html) · [Estudio social](https://141.148.183.105/estudio.html?view=town) · [Diseño de investigación](APRENDIZAJE.md) · [Motor de referencia](MOTOR.md)
+[Campo](https://wps.jairoserrano.dev/campo.html) · [Estudio social](https://wps.jairoserrano.dev/estudio.html?view=town) · [Diseño de investigación](APRENDIZAJE.md) · [Motor de referencia](MOTOR.md)
 
 Esta entrega implementa una primera versión acotada de aprendizaje. Mantiene un Human BESA por residente, el catálogo de 41 metas de referencia y las prioridades de las guardias. Los trabajadores pueden formular objetivos numéricos a partir de experiencias. La generación se limita a tres indicadores y a planes previamente autorizados. Los menores mantienen su comportamiento doméstico y escolar. No se ha implementado la invención de nuevas acciones ni la transmisión automática a descendientes.
 

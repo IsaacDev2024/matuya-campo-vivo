@@ -1,6 +1,6 @@
 # Entrega 33 · Decisiones individuales y resultados colectivos
 
-En [Campo](https://141.148.183.105/campo.html) se observa el desplazamiento. En [Comunidad](https://141.148.183.105/estudio.html?view=community) se consulta la última convocatoria y la serie diaria. La ficha de bienestar muestra la última estimación individual. Una persona puede apoyar una causa y después faltar por distancia, cuidados, energía o trabajo.
+En [Campo](https://wps.jairoserrano.dev/campo.html) se observa el desplazamiento. En [Comunidad](https://wps.jairoserrano.dev/estudio.html?view=community) se consulta la última convocatoria y la serie diaria. La ficha de bienestar muestra la última estimación individual. Una persona puede apoyar una causa y después faltar por distancia, cuidados, energía o trabajo.
 
 ## Cómo reproducir la observación
 

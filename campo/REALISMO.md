@@ -2,7 +2,7 @@
 
 [Laboratorio social](DINAMICA.md) · Demografía, redes, patrimonio, subsidios y calibración ECV 2025.
 
-[Observatorio de comportamiento](https://141.148.183.105/analisis.html) · [Indicadores, resultados de las tres semillas y límites](OBSERVATORIO.md)
+[Observatorio de comportamiento](https://wps.jairoserrano.dev/analisis.html) · [Indicadores, resultados de las tres semillas y límites](OBSERVATORIO.md)
 
 El [diseño original](PLAN_REALISMO.md) plantea medir quién se entera de un incidente, qué decide y qué deja de hacer. El laboratorio implementa las seis etapas como hipótesis experimentales. Las 300 personas BESA, 150 familiares y 120 hogares son sintéticos. Las reglas y resultados no permiten predecir cómo actuaría una familia concreta.
 

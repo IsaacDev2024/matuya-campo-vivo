@@ -1,6 +1,6 @@
 # Entregas 21 a 30 · Del habitante a la comunidad
 
-[Mapa](https://141.148.183.105/campo.html) · [Comunidad](https://141.148.183.105/estudio.html?view=community) · [Persona y hogar](https://141.148.183.105/estudio.html?view=life)
+[Mapa](https://wps.jairoserrano.dev/campo.html) · [Comunidad](https://wps.jairoserrano.dev/estudio.html?view=community) · [Persona y hogar](https://wps.jairoserrano.dev/estudio.html?view=life)
 
 ## Cómo observar el modelo
 

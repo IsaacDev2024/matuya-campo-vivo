@@ -2,9 +2,9 @@
 
 ![Modelos de bus, mototaxi y ambulancia en una escena de prueba del visor](Transito19.png)
 
-La imagen reúne los modelos del visor en una escena de prueba. En [Campo](https://141.148.183.105/campo.html), abre **Sociedad → Mercado → Movilidad** durante un viaje. Cada botón centra la cámara en un vehículo o incidente activo. Las tres zonas de estacionamiento se señalan con una P azul. El bus verde es el servicio público, independiente del [colectivo escolar amarillo](MOVILIDAD_PERSONAL.md).
+La imagen reúne los modelos del visor en una escena de prueba. En [Campo](https://wps.jairoserrano.dev/campo.html), abre **Sociedad → Mercado → Movilidad** durante un viaje. Cada botón centra la cámara en un vehículo o incidente activo. Las tres zonas de estacionamiento se señalan con una P azul. El bus verde es el servicio público, independiente del [colectivo escolar amarillo](MOVILIDAD_PERSONAL.md).
 
-En [Contratos y obras](https://141.148.183.105/estudio.html?view=work), **Tráfico y emergencias** muestra vehículos en servicio, estacionamiento, espera acumulada, personas involucradas y atención efectiva. Los identificadores llevan a **Mi actividad vial**. La sección de cada persona incluye su participación como conductor, pasajero, paciente o integrante del personal sanitario. El historial vial conserva 120 eventos por corte. La espera acumulada se expresa en minutos por vehículo desde la activación. No se deben sumar esos totales entre escenas.
+En [Contratos y obras](https://wps.jairoserrano.dev/estudio.html?view=work), **Tráfico y emergencias** muestra vehículos en servicio, estacionamiento, espera acumulada, personas involucradas y atención efectiva. Los identificadores llevan a **Mi actividad vial**. La sección de cada persona incluye su participación como conductor, pasajero, paciente o integrante del personal sanitario. El historial vial conserva 120 eventos por corte. La espera acumulada se expresa en minutos por vehículo desde la activación. No se deben sumar esos totales entre escenas.
 
 ## Decisiones, turnos y tarifas
 

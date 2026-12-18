@@ -1,6 +1,6 @@
 # Vivienda y patrimonio en Matuya
 
-En [Contratos y obras](https://141.148.183.105/estudio.html?view=work) abre **Mercado inmobiliario**. Una fila representa un inmueble. Pulsa el identificador del titular para consultar **Vivienda y patrimonio**. La ficha reúne la vivienda donde reside, las que posee y las operaciones recientes. Una casa libre puede ser privada. «Libre» describe la ocupación.
+En [Contratos y obras](https://wps.jairoserrano.dev/estudio.html?view=work) abre **Mercado inmobiliario**. Una fila representa un inmueble. Pulsa el identificador del titular para consultar **Vivienda y patrimonio**. La ficha reúne la vivienda donde reside, las que posee y las operaciones recientes. Una casa libre puede ser privada. «Libre» describe la ocupación.
 
 Para seguir una decisión individual, compara la última intención con los movimientos del mismo día. Si varias personas intentaron comprar el mismo solar, solo una recibe la escritura. La ficha muestra los recursos al liquidar y las preferencias del agente. La bitácora conserva las 200 operaciones más recientes del pueblo y contadores acumulados. Las escenas anteriores a la incorporación del mercado carecen de escrituras. Para consultar una situación pasada, elige una escena posterior a la activación.
 
@@ -42,4 +42,4 @@ En un [ensayo aislado](resultados/vivienda-333.jsonl) se reprodujeron 960 pasos 
 
 ## Recorrido a pie
 
-En [Campo](https://141.148.183.105/campo.html?camera=walk), W avanza en la dirección de la mirada, S retrocede, A va a la izquierda y D a la derecha. Espacio salta y E interactúa. La inversión del mapa no altera estas teclas. [La prueba de recorrido](../ops/verificar_recorrido.py) verifica las cuatro direcciones con la inversión del mapa activa, colisiones y acceso a la Alcaldía.
+En [Campo](https://wps.jairoserrano.dev/campo.html?camera=walk), W avanza en la dirección de la mirada, S retrocede, A va a la izquierda y D a la derecha. Espacio salta y E interactúa. La inversión del mapa no altera estas teclas. [La prueba de recorrido](../ops/verificar_recorrido.py) verifica las cuatro direcciones con la inversión del mapa activa, colisiones y acceso a la Alcaldía.

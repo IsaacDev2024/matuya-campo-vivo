@@ -15,6 +15,12 @@ El servidor guarda el mundo activo en el volumen Docker `matuya_dinamica`. La ba
 
 Las capas de imágenes y la caché comparten bloques. Para medir el ahorro total usa `df`. Docker conserva las imágenes etiquetadas de producción y reversión y las que requieren los contenedores de experimentos. Usa la etiqueta explícita del despliegue, ya que se retiró la etiqueta obsoleta `matuya-dynamics:latest`. Los registros y configuraciones de los 23 contenedores retirados se guardaron en `docker-retirados` bajo el directorio privado de respaldos.
 
+### Limpieza del 18 de diciembre de 2026
+
+Se retiraron los doce contenedores `matuya-prev-*` de los despliegues 16 a 32 y sus imágenes, después de guardar en `docker-retirados` la configuración, el registro y las diferencias de cada uno. Quedaron 5 imágenes y 8 contenedores. Se conservan la producción, la reversión `matuya-prev-587756` con la imagen `visita32b` y los contenedores de experimentos.
+
+Las copias sueltas `pre-*`, los mundos horarios anteriores a la carpeta `campo`, `unificacion` y las plantillas antiguas de `.htaccess` se archivaron en Borg como `sueltos-20261218T022117Z` y `sueltos-20261218T022135Z`. Se extrajeron en una carpeta temporal, se compararon con `sueltos-*.sha256` y después se quitaron los originales. Los 284 MB ocupan 38 MB deduplicados. `pre-ae-587756` sigue suelta como punto de reversión. Sus tres carpetas previas compartían el mismo `history.sqlite` por enlace duro, por lo que solo se archivaron sus otros archivos.
+
 ## Tres tipos de copia
 
 * **Horaria.** El temporizador existente ejecuta [matuya-backup](../ops/matuya-backup). En `/var/backups/matuya/campo` conserva siete días de mundos comprimidos y una copia SQLite independiente. La API de SQLite incorpora las transacciones confirmadas del WAL y se ejecuta quick_check. El reemplazo es atómico por archivo. La base y el JSON pueden diferir unos pasos. El proceso necesita espacio temporal para otra base completa.

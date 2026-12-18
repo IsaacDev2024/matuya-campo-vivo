@@ -1,14 +1,14 @@
 # Cómo funciona la sociedad de Matuya
 
-[Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](ESTUDIO.md)
+[Estudio social](https://wps.jairoserrano.dev/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](ESTUDIO.md)
 
-[Movilidad BESA y seguimiento de personas](MOVILIDAD.md) · [Paseo diurno en 3D](https://141.148.183.105/paseo.html)
+[Movilidad BESA y seguimiento de personas](MOVILIDAD.md) · [Paseo diurno en 3D](https://wps.jairoserrano.dev/paseo.html)
 
 [Habitantes 3D y recorrido en primera persona](RECORRIDO_3D.md) · Modelos, controles, interacción y límites.
 
 [Vínculos, memoria y acuerdos BESA](VINCULOS.md) · Desarrollo infantil, círculos, vocaciones, especialidades y formación de hogares.
 
-Esta guía describe la partida única de [Campo](https://141.148.183.105/campo.html). Para reproducir una observación, identifica la instancia, el día, el minuto, el paso, la semilla, los módulos activos y la versión del código.
+Esta guía describe la partida única de [Campo](https://wps.jairoserrano.dev/campo.html). Para reproducir una observación, identifica la instancia, el día, el minuto, el paso, la semilla, los módulos activos y la versión del código.
 
 ## Decisión de arquitectura
 
@@ -18,7 +18,7 @@ Esta regla se aplica al laboratorio social desde la migración a BESA universal.
 
 ## Registro de población y migración
 
-Antes de la migración, en el día 169, minuto 368, el [censo](https://141.148.183.105/generaciones.html) contenía 451 personas en 120 hogares. De ellas, 299 tenían un agente y 152 figuraban como familiares sin agente propio, entre ellos 122 menores y 30 adultos. Estas cifras son un corte de la partida, no parámetros fijos.
+Antes de la migración, en el día 169, minuto 368, el [censo](https://wps.jairoserrano.dev/generaciones.html) contenía 451 personas en 120 hogares. De ellas, 299 tenían un agente y 152 figuraban como familiares sin agente propio, entre ellos 122 menores y 30 adultos. Estas cifras son un corte de la partida, no parámetros fijos.
 
 | Concepto | Implementación actual | Consecuencia para interpretar los datos |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ Los índices de energía, hambre y conexión van de 0 a 100. Son valores sintét
 
 ### Cómo comprobar una persona y su hogar
 
-En [Generaciones](https://141.148.183.105/generaciones.html?uid=R1) busca R1, consulta su actividad, motivo, cuidado recibido y mensajes. Pulsa el código del cuidador y busca la misma clave en su historia. La escena histórica conserva los indicadores al corte. Los cortes previos a la migración no muestran confirmaciones nuevas. El Observatorio y los promedios monetarios de Red de vida utilizan el registro laboral. El denominador del censo incluye a toda la población.
+En [Generaciones](https://wps.jairoserrano.dev/generaciones.html?uid=R1) busca R1, consulta su actividad, motivo, cuidado recibido y mensajes. Pulsa el código del cuidador y busca la misma clave en su historia. La escena histórica conserva los indicadores al corte. Los cortes previos a la migración no muestran confirmaciones nuevas. El Observatorio y los promedios monetarios de Red de vida utilizan el registro laboral. El denominador del censo incluye a toda la población.
 
 Las rutas census y healthz exponen registry con agents, workers, tick, requests y confirmed. Las dos últimas cifras corresponden al último minuto ejecutado. Los cambios de actividad doméstica se archivan en hitos. La interfaz consulta los 120 hitos más recientes hasta el instante elegido.
 
@@ -121,4 +121,4 @@ El primer corte con registro universal se guardó el día 172 a la 01:50, paso 2
 
 El día 172 a las 06:00, paso 246120, R1 envió una petición de turno a C1 en el hogar H1. Los dos historiales guardaron la clave R1-246120 y el primer minuto atendido de una meta de 300. Fue un turno ordinario propuesto por el hogar. El caso de iniciativa propia por hambre se comprobó en la prueba aislada test_initiative. En el minuto 06:01 el servidor registró 120 peticiones y 120 confirmaciones en todo el pueblo. Son mensajes de un minuto, no 120 vínculos nuevos ni el acumulado diario.
 
-Para verificar el ejemplo, abre [el registro de C1 a las 06:01](https://141.148.183.105/vida-red.html?id=1&day=172&minute=361) o consulta milestones con uid=R1 y uid=C1 usando tick=246121 en ambas consultas. El historial detallado está sujeto a su ventana de conservación. La versión desplegada pasó las 63 pruebas de la batería del laboratorio. Esto comprueba propiedades de implementación y no implica que el comportamiento esté validado en campo.
+Para verificar el ejemplo, abre [el registro de C1 a las 06:01](https://wps.jairoserrano.dev/vida-red.html?id=1&day=172&minute=361) o consulta milestones con uid=R1 y uid=C1 usando tick=246121 en ambas consultas. El historial detallado está sujeto a su ventana de conservación. La versión desplegada pasó las 63 pruebas de la batería del laboratorio. Esto comprueba propiedades de implementación y no implica que el comportamiento esté validado en campo.

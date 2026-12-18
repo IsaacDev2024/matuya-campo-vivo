@@ -4,7 +4,7 @@
 
 [Motor BESA y rendimiento](MOTOR.md) · [Diseño de aprendizaje individual y colectivo](APRENDIZAJE.md)
 
-[Estudio social](https://141.148.183.105/estudio.html?view=town) · [Campo](https://141.148.183.105/campo.html) · [Procedencia](FUENTES.md) · [Incertidumbre](INCERTIDUMBRE.md)
+[Estudio social](https://wps.jairoserrano.dev/estudio.html?view=town) · [Campo](https://wps.jairoserrano.dev/campo.html) · [Procedencia](FUENTES.md) · [Incertidumbre](INCERTIDUMBRE.md)
 
 ## Qué se puede observar
 

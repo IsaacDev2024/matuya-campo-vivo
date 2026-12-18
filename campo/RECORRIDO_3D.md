@@ -1,8 +1,8 @@
 # Recorrido 3D por Matuya
 
-[Movilidad BESA y seguimiento de personas](MOVILIDAD.md) · [Paseo diurno en 3D](https://141.148.183.105/paseo.html)
+[Movilidad BESA y seguimiento de personas](MOVILIDAD.md) · [Paseo diurno en 3D](https://wps.jairoserrano.dev/paseo.html)
 
-[Entrar a pie](https://141.148.183.105/campo.html?camera=walk) · [Comparar generaciones](https://141.148.183.105/generaciones.html)
+[Entrar a pie](https://wps.jairoserrano.dev/campo.html?camera=walk) · [Comparar generaciones](https://wps.jairoserrano.dev/generaciones.html)
 
 ## Cómo recorrer el pueblo
 
@@ -56,7 +56,7 @@ En A pie, cuando un paso se bloquea, aparece el nombre del obstáculo junto a la
 
 Las cajas y los postes se registran durante la construcción del pueblo, con volúmenes rectangulares y circulares. Las superficies inclinadas se aproximan por su caja envolvente. Las cercas utilizan las matrices de postes y travesaños de [estates.js](../web/estates.js). Si se retira una cerca se libera el paso. La abertura entre postes permite entrar caminando y el salto permite salvar obstáculos bajos. Se actualiza la posición de las personas exteriores antes de mover la cámara. Si un agente se acerca hasta ocupar el espacio del visitante, se permite retroceder para salir. Este control no cambia la movilidad BESA ni evita choques entre agentes. Las hojas, los cultivos y las decoraciones pequeñas no son obstáculos sólidos.
 
-Los hogares tienen cinco variantes de construcción. Se distinguen la casa con chimenea, el corredor con postes, el balcón de dos pisos, la azotea con tanque y la fachada de tablas con buhardilla. La escuela tiene pórtico a dos aguas y el puesto de salud una terraza y marquesina. Las variantes se asignan con el identificador y el entorno rural o urbano. Son decisiones visuales sin efecto en los indicadores de patrimonio. Se puede enfocar un hogar con el parámetro home, por ejemplo [H3 en un corte diurno](https://141.148.183.105/campo.html?home=3&tick=270960) mientras ese corte esté disponible. El enlace [H3 en vivo](https://141.148.183.105/campo.html?home=3) usa el reloj actual.
+Los hogares tienen cinco variantes de construcción. Se distinguen la casa con chimenea, el corredor con postes, el balcón de dos pisos, la azotea con tanque y la fachada de tablas con buhardilla. La escuela tiene pórtico a dos aguas y el puesto de salud una terraza y marquesina. Las variantes se asignan con el identificador y el entorno rural o urbano. Son decisiones visuales sin efecto en los indicadores de patrimonio. Se puede enfocar un hogar con el parámetro home, por ejemplo [H3 en un corte diurno](https://wps.jairoserrano.dev/campo.html?home=3&tick=270960) mientras ese corte esté disponible. El enlace [H3 en vivo](https://wps.jairoserrano.dev/campo.html?home=3) usa el reloj actual.
 
 Los personajes usan proporciones, peinados, sombreros, gorras, ruanas, petos, delantales, chalecos, gafas, bolsos y botas combinados por identidad. Se comparten las mismas variantes en el mapa y los retratos.
 

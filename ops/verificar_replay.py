@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 
 def verify():
-    url = os.environ.get("MATUYA_URL", "https://141.148.183.105/").rstrip("/") + "/"
+    url = os.environ.get("MATUYA_URL", "https://wps.jairoserrano.dev/").rstrip("/") + "/"
     auth = None
     if os.environ.get("MATUYA_USER"):
         auth = {

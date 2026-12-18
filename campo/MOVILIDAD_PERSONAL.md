@@ -2,9 +2,9 @@
 
 ![Vista de los modelos generados por el visor 3D](Movilidad18.png)
 
-Esta lámina muestra los modelos en una escena de prueba. El [mapa de producción](https://141.148.183.105/campo.html) los muestra cuando hay viajes. En **Sociedad → Mercado → Movilidad** se puede centrar la cámara en el colectivo o en una persona que está montando bicicleta o moto. El botón centra la vista en ese instante. Acércate a los agentes para ver el vehículo. El apartado se oculta si no hay viajes activos.
+Esta lámina muestra los modelos en una escena de prueba. El [mapa de producción](https://wps.jairoserrano.dev/campo.html) los muestra cuando hay viajes. En **Sociedad → Mercado → Movilidad** se puede centrar la cámara en el colectivo o en una persona que está montando bicicleta o moto. El botón centra la vista en ese instante. Acércate a los agentes para ver el vehículo. El apartado se oculta si no hay viajes activos.
 
-En [Contratos y obras](https://141.148.183.105/estudio.html?view=work) consulta **Movilidad y transporte escolar**. Los identificadores enlazan con la ficha de vida. **Mis desplazamientos** filtra viajes, propiedad y operaciones de la persona. Las cifras de distancia corresponden a unidades del mapa. La tabla de trayectos conserva los últimos 30 despachos y el registro económico, 120 movimientos. Para observar periodos más largos usa los cortes históricos. No sumes las ventanas solapadas de varias escenas.
+En [Contratos y obras](https://wps.jairoserrano.dev/estudio.html?view=work) consulta **Movilidad y transporte escolar**. Los identificadores enlazan con la ficha de vida. **Mis desplazamientos** filtra viajes, propiedad y operaciones de la persona. Las cifras de distancia corresponden a unidades del mapa. La tabla de trayectos conserva los últimos 30 despachos y el registro económico, 120 movimientos. Para observar periodos más largos usa los cortes históricos. No sumes las ventanas solapadas de varias escenas.
 
 ## Responsabilidades
 

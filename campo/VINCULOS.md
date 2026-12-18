@@ -1,6 +1,6 @@
 # Vínculos, memoria y acuerdos en Matuya
 
-En [Generaciones](https://141.148.183.105/generaciones.html) elige una persona o un especialista, revisa **Vínculos y aprendizaje** y abre una fila de **Diálogos BESA**. Pulsa el identificador del interlocutor para consultar la otra trayectoria en el mismo corte. Anota el día, el minuto y el paso. Usa el selector de archivo para comparar instantes guardados. Los cortes anteriores a la instalación carecen de estos datos.
+En [Generaciones](https://wps.jairoserrano.dev/generaciones.html) elige una persona o un especialista, revisa **Vínculos y aprendizaje** y abre una fila de **Diálogos BESA**. Pulsa el identificador del interlocutor para consultar la otra trayectoria en el mismo corte. Anota el día, el minuto y el paso. Usa el selector de archivo para comparar instantes guardados. Los cortes anteriores a la instalación carecen de estos datos.
 
 ## Qué decide cada componente
 

@@ -1,6 +1,6 @@
 # Campo · Simulación social de Matuya
 
-La [entrada principal](https://141.148.183.105/) abre [Campo](https://141.148.183.105/campo.html). El [observatorio](https://141.148.183.105/analisis.html), [Generaciones](https://141.148.183.105/generaciones.html) y la [red personal](https://141.148.183.105/vida-red.html) usan la misma partida. El paseo diurno es una reproducción de solo lectura. Las ediciones del mapa afectan al mundo compartido.
+La [entrada principal](https://wps.jairoserrano.dev/) abre [Campo](https://wps.jairoserrano.dev/campo.html). El [observatorio](https://wps.jairoserrano.dev/analisis.html), [Generaciones](https://wps.jairoserrano.dev/generaciones.html) y la [red personal](https://wps.jairoserrano.dev/vida-red.html) usan la misma partida. El paseo diurno es una reproducción de solo lectura. Las ediciones del mapa afectan al mundo compartido.
 
 La única instancia de producción es el contenedor matuya-social en 127.0.0.1, puerto 8772, con el volumen matuya_dinamica. Se conservaron estos nombres internos para preservar el estado. Apache autentica el acceso, sirve campo.html y envía los recursos y las API al mismo contenedor. Los marcadores antiguos con /social se redirigen a la raíz. Para actualizar el acceso se ejecuta `sudo python3 ops/publicar_social.py` en ~/matuya-dynamics. El Compose clásico crea un mundo separado y no debe usarse para reiniciar esta instancia. Para reiniciarla se utiliza `sudo docker restart -t 45 matuya-social`.
 

@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={"width":1024,"height":768},has_touch=False,is_mobile=False,http_credentials={"username":os.environ["MATUYA_USER"],"password":os.environ['MATUYA_PASS']})
  errors=[]
  p.on('pageerror',lambda err:errors.append(str(err)))
- p.goto("https://141.148.183.105/campo.html")
+ p.goto("https://wps.jairoserrano.dev/campo.html")
  p.wait_for_selector('#people .agent')
  p.click('#expand')
  p.wait_for_timeout(900)

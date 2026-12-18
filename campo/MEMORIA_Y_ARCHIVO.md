@@ -4,7 +4,7 @@ Las entregas 13 a 15 conectan dos registros. El investigador puede recuperar el 
 
 ## Cómo evaluar una decisión
 
-En [Persona y hogar](https://141.148.183.105/estudio.html?view=life) selecciona habitante y fecha. **Memoria autobiográfica y social** presenta los recuerdos del habitante, las experiencias de otros y los ajustes de puntuación. La ficha de emociones eBDI muestra los niveles de prioridad, opciones disponibles, probabilidades y sorteo. El selector de tiempo marca con **Parquet** las escenas archivadas. También se pueden consultar con `/study?uid=C1&tick=N`, `/census?tick=N` y `/frozen?tick=N`. El acceso conserva la autenticación del servidor.
+En [Persona y hogar](https://wps.jairoserrano.dev/estudio.html?view=life) selecciona habitante y fecha. **Memoria autobiográfica y social** presenta los recuerdos del habitante, las experiencias de otros y los ajustes de puntuación. La ficha de emociones eBDI muestra los niveles de prioridad, opciones disponibles, probabilidades y sorteo. El selector de tiempo marca con **Parquet** las escenas archivadas. También se pueden consultar con `/study?uid=C1&tick=N`, `/census?tick=N` y `/frozen?tick=N`. El acceso conserva la autenticación del servidor.
 
 Para una auditoría, compara el corte de las 16:00 con el de las 18:00 y la decisión de la tarde siguiente. Comprueba si el agente tenía una experiencia previa, recibió un relato, cambió de plan y logró dedicar minutos a su objetivo. El registro de las 16:00 precede a muchas deliberaciones porque las solicitudes se escalonan hasta las 17:00. La ausencia de un plan puede significar que el agente estaba atendiendo sus obligaciones. Los cortes anteriores a la actualización carecen de la nueva memoria y no se rellenan retrospectivamente.
 

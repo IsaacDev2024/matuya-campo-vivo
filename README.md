@@ -1,5 +1,7 @@
 # Matuya · Campo vivo
 
+**Instancia pública:** [wps.jairoserrano.dev](https://wps.jairoserrano.dev/campo.html), con usuario y contraseña · [Dominio, HTTPS y Cloudflare](campo/DOCKER.md#dominio-wpsjairoserranodev)
+
 [Entrega 33 · redes, mingas, crédito y territorio](campo/EMERGENCIA.md)
 
 [Entrega 32 · visita guiada en 3D y despensas vecinales](campo/VISITA.md)
@@ -40,9 +42,9 @@
 
 [Incertidumbre, decisiones BESA y recuperación](campo/INCERTIDUMBRE.md)
 
-[Estudio social](https://141.148.183.105/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](campo/ESTUDIO.md)
+[Estudio social](https://wps.jairoserrano.dev/estudio.html) · [Contratos, infraestructura, memoria y guía de auditoría](campo/ESTUDIO.md)
 
-[Movilidad BESA y seguimiento de personas](campo/MOVILIDAD.md) · [Paseo diurno en 3D](https://141.148.183.105/paseo.html)
+[Movilidad BESA y seguimiento de personas](campo/MOVILIDAD.md) · [Paseo diurno en 3D](https://wps.jairoserrano.dev/paseo.html)
 
 [Habitantes 3D y recorrido en primera persona](campo/RECORRIDO_3D.md) · Modelos, controles, interacción y límites.
 
@@ -50,15 +52,15 @@
 
 [Cómo funciona la sociedad de Matuya](campo/MODELO_SOCIAL.md) · Población, decisiones, instituciones y migración a un agente BESA por persona.
 
-[Campo · simulación en vivo](https://141.148.183.105/campo.html) · [Operación del servidor](campo/DINAMICA.md)
+[Campo · simulación en vivo](https://wps.jairoserrano.dev/campo.html) · [Operación del servidor](campo/DINAMICA.md)
 
-[Generaciones y archivo 3D](https://141.148.183.105/generaciones.html) · [Ciclo de vida, aprendizaje y límites](campo/GENERACIONES.md)
+[Generaciones y archivo 3D](https://wps.jairoserrano.dev/generaciones.html) · [Ciclo de vida, aprendizaje y límites](campo/GENERACIONES.md)
 
-[Red de vida](https://141.148.183.105/vida-red.html) · [Guía de auditoría individual y familiar](campo/RED-DE-VIDA.md)
+[Red de vida](https://wps.jairoserrano.dev/vida-red.html) · [Guía de auditoría individual y familiar](campo/RED-DE-VIDA.md)
 
 [Laboratorio social](campo/DINAMICA.md) · Demografía, redes, patrimonio, subsidios y calibración ECV 2025.
 
-[Observatorio de comportamiento](https://141.148.183.105/analisis.html) · [Indicadores, resultados de las tres semillas y límites](campo/OBSERVATORIO.md)
+[Observatorio de comportamiento](https://wps.jairoserrano.dev/analisis.html) · [Indicadores, resultados de las tres semillas y límites](campo/OBSERVATORIO.md)
 
 [Laboratorio de realismo](campo/REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.
 

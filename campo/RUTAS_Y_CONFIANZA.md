@@ -2,7 +2,7 @@
 
 ## Observar el mundo
 
-En [Campo](https://141.148.183.105/campo.html) abre **Sociedad → Mercado → Ver camión**. El botón centra la cámara en la posición actual, muestra la fase del recorrido, el estado mecánico y el cupo o la cantidad descargada. En [Contratos y obras](https://141.148.183.105/estudio.html?view=work) busca **Tiendas familiares**. Allí aparecen el transporte actual y la coordinación del último cierre comercial. Pulsa un identificador para revisar la participación de una persona. Cada jornada comercial se publica a las 17:00. Los cortes anteriores a esta entrega carecen de los nuevos campos.
+En [Campo](https://wps.jairoserrano.dev/campo.html) abre **Sociedad → Mercado → Ver camión**. El botón centra la cámara en la posición actual, muestra la fase del recorrido, el estado mecánico y el cupo o la cantidad descargada. En [Contratos y obras](https://wps.jairoserrano.dev/estudio.html?view=work) busca **Tiendas familiares**. Allí aparecen el transporte actual y la coordinación del último cierre comercial. Pulsa un identificador para revisar la participación de una persona. Cada jornada comercial se publica a las 17:00. Los cortes anteriores a esta entrega carecen de los nuevos campos.
 
 En Laboratorio se pueden desactivar por separado **Vehículos de carga** y **Relevos y confianza laboral**. Con vehículos desactivados se conserva el cupo abstracto original. Con coordinación desactivada se conserva el turno de las [tiendas de la entrega 16](EMPRESAS.md) sin anticipación, reputación ni relevos nuevos. Para comparar políticas cambia las opciones antes de las 06:02 en copias del mismo mundo y conserva la semilla. Cambiar opciones durante el turno mezcla las reglas de las dos políticas.
 

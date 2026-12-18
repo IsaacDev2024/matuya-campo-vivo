@@ -89,6 +89,25 @@ Para cambiar la contraseña en el servidor, ejecuta `sudo htpasswd -B -C 9 /etc/
 
 El certificado de IP se renueva mediante /opt/matuya-certbot/bin/certbot. El temporizador matuya-certbot.timer comprueba la renovación cuatro veces al día. Conserva el acceso al directorio de validación /var/www/matuya-acme por HTTP. Consulta los registros con `sudo journalctl -u matuya-certbot.service`.
 
+### Dominio wps.jairoserrano.dev
+
+La dirección pública es [wps.jairoserrano.dev](https://wps.jairoserrano.dev/campo.html). El registro DNS pasa por el proxy de Cloudflare. El navegador negocia TLS con Cloudflare y Cloudflare vuelve a cifrar hasta Apache con un certificado de Let's Encrypt propio del dominio. Configura Cloudflare en SSL/TLS **Full (strict)** para que verifique ese certificado. El acceso por IP sigue disponible con su propio certificado. SSH y los túneles de [Sociedad.command](../ops/Sociedad.command) usan la IP, porque el proxy de Cloudflare solo transporta HTTP y HTTPS.
+
+[ops/wps.conf](../ops/wps.conf) define dos sitios. El puerto 80 redirige a HTTPS excepto la validación ACME. El puerto 443 sirve /var/www/matuya con la misma autenticación y el mismo proxy al puerto 8772 que el sitio de IP, y añade HSTS de un año. [ops/cloudflare-remoteip.sh](../ops/cloudflare-remoteip.sh) activa mod_remoteip con los rangos publicados por Cloudflare, para que los registros de Apache muestren la IP del visitante. Vuelve a ejecutarlo si Cloudflare anuncia rangos nuevos.
+
+Para reproducir la instalación desde la raíz del proyecto en el servidor:
+
+```bash
+sudo /opt/matuya-certbot/bin/certbot certonly --webroot -w /var/www/matuya-acme \
+  -d wps.jairoserrano.dev --cert-name wps.jairoserrano.dev --key-type ecdsa
+sudo install -m 644 ops/wps.conf /etc/apache2/sites-available/wps.conf
+sudo a2ensite wps
+sudo ops/cloudflare-remoteip.sh
+sudo /opt/matuya-certbot/bin/certbot renew --dry-run --cert-name wps.jairoserrano.dev
+```
+
+El mismo temporizador matuya-certbot.timer renueva ambos certificados y recarga Apache. Para comprobar el certificado que entrega el origen sin pasar por Cloudflare usa `openssl s_client -connect 141.148.183.105:443 -servername wps.jairoserrano.dev`.
+
 ## Medidor de recursos
 
 En el encabezado abre el botón de pulso junto a **Pausar**. La vista compacta muestra CPU y memoria de Ubuntu. El panel indica la capacidad disponible para el contenedor, su uso, el espacio del sistema de archivos de /data, la suma del historial SQLite y sus archivos auxiliares y el avance del reloj en minutos simulados por segundo real. Las consultas a /metrics requieren la misma autenticación de Apache que el resto del sitio.

@@ -1,6 +1,6 @@
 # Movimiento y convivencia en el espacio público
 
-[Seguir una carrera en vivo](https://141.148.183.105/campo.html?seguir=carrera) · [Reproducción de una prueba diurna](https://141.148.183.105/paseo.html)
+[Seguir una carrera en vivo](https://wps.jairoserrano.dev/campo.html?seguir=carrera) · [Reproducción de una prueba diurna](https://wps.jairoserrano.dev/paseo.html)
 
 En el mapa, **Seguir a…** permite elegir niños corriendo, niñas, niños, abuelos, mujeres u hombres. La cámara sigue una identidad exterior y se puede rotar y acercar. **Siguiente** busca otra persona. **Soltar** devuelve el control de la cámara. Cuando no hay carreras disponibles aparece un aviso y se vuelve a consultar en cada actualización. El reloj del mundo nunca cambia al seleccionar una vista. Las escenas archivadas son instantes fijos.
 

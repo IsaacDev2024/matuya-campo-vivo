@@ -1,6 +1,6 @@
 # De una gotera a la economía del pueblo
 
-En [Contratos y obras](https://141.148.183.105/estudio.html?view=work), **Mantenimiento y economía local** reúne pedidos, capacidad, jornales, ventas y subsidios. Selecciona una persona en los movimientos para ver **Decisión de mantenimiento**. Compara la última intención individual con el resultado de la orden y con la demanda del día. En el [mapa](https://141.148.183.105/campo.html) aparecen andamios durante la reparación y una estructura lateral por etapas durante la ampliación.
+En [Contratos y obras](https://wps.jairoserrano.dev/estudio.html?view=work), **Mantenimiento y economía local** reúne pedidos, capacidad, jornales, ventas y subsidios. Selecciona una persona en los movimientos para ver **Decisión de mantenimiento**. Compara la última intención individual con el resultado de la orden y con la demanda del día. En el [mapa](https://wps.jairoserrano.dev/campo.html) aparecen andamios durante la reparación y una estructura lateral por etapas durante la ampliación.
 
 ## Alcance de los diez frentes
 

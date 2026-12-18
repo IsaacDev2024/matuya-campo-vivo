@@ -6,7 +6,7 @@
 
 [Incertidumbre, decisiones BESA y recuperación](INCERTIDUMBRE.md)
 
-[Volver al simulador](https://141.148.183.105/campo.html) · [Abrir el estudio](https://141.148.183.105/estudio.html) · [Contraste territorial](VALIDACION_TERRITORIAL.md) · [Fuentes y supuestos](FUENTES.md)
+[Volver al simulador](https://wps.jairoserrano.dev/campo.html) · [Abrir el estudio](https://wps.jairoserrano.dev/estudio.html) · [Contraste territorial](VALIDACION_TERRITORIAL.md) · [Fuentes y supuestos](FUENTES.md)
 
 ## Recorrido de auditoría
 

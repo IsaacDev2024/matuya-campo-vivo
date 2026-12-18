@@ -2,7 +2,7 @@
 
 ## Cómo auditar una jornada
 
-En [Contratos y obras](https://141.148.183.105/estudio.html?view=work), seleccionar la fecha y revisar **Agenda de jornales**. El horario corresponde al día del trabajo. Seleccionar al trabajador abre su ficha, con la fiabilidad y las transiciones propias y de su hogar. Las escenas anteriores al cambio no contienen reservas. La reserva se formaliza un minuto después del cierre de la tarde. En el histórico conviene consultar la escena de las 21:00 o de la mañana siguiente.
+En [Contratos y obras](https://wps.jairoserrano.dev/estudio.html?view=work), seleccionar la fecha y revisar **Agenda de jornales**. El horario corresponde al día del trabajo. Seleccionar al trabajador abre su ficha, con la fiabilidad y las transiciones propias y de su hogar. Las escenas anteriores al cambio no contienen reservas. La reserva se formaliza un minuto después del cierre de la tarde. En el histórico conviene consultar la escena de las 21:00 o de la mañana siguiente.
 
 El panel de vivienda distingue hogares, inmuebles municipales disponibles, obras ocupadas en terminación y hogares con condición por debajo de 60. Las viviendas libres no se cuentan como familias ni consumen raciones. En la ficha familiar se separan deterioro acumulado, restauración, daño pendiente y valor estimado.
 

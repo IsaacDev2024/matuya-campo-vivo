@@ -4,7 +4,7 @@ En producción, [el archivo de dos niveles](MEMORIA_Y_ARCHIVO.md) reemplaza la c
 
 [Vínculos, memoria y acuerdos BESA](VINCULOS.md) · Desarrollo infantil, círculos, vocaciones, especialidades y formación de hogares.
 
-[Panel privado del laboratorio social](https://141.148.183.105/vida-red.html) · [Observatorio](https://141.148.183.105/analisis.html)
+[Panel privado del laboratorio social](https://wps.jairoserrano.dev/vida-red.html) · [Observatorio](https://wps.jairoserrano.dev/analisis.html)
 
 ## Cómo auditar una conducta
 
@@ -45,6 +45,6 @@ Los módulos están en campo/initiatives.py, separados de la bitácora y del vis
 
 ## Caso de control del despliegue
 
-En el [día 118 a las 17:59](https://141.148.183.105/vida-red.html?id=1&day=118&minute=1079) C1 se desplazaba a P16. BESA evaluó 23 opciones. P16 obtuvo 13.149,24 puntos frente a 12.996,33 de P1. Ambas recibieron 12.000 puntos de tenencia o empleo, 1.000 de prioridad y 8 de localidad. La ventaja de 152,91 se descompone en 50,50 de recencia, 42,41 por menor penalización de distancia y 60 por continuidad. La emoción registrada fue calma. El interés de este caso está en que la tenencia explica buena parte del nivel absoluto de ambas puntuaciones, pero no la diferencia entre ellas.
+En el [día 118 a las 17:59](https://wps.jairoserrano.dev/vida-red.html?id=1&day=118&minute=1079) C1 se desplazaba a P16. BESA evaluó 23 opciones. P16 obtuvo 13.149,24 puntos frente a 12.996,33 de P1. Ambas recibieron 12.000 puntos de tenencia o empleo, 1.000 de prioridad y 8 de localidad. La ventaja de 152,91 se descompone en 50,50 de recencia, 42,41 por menor penalización de distancia y 60 por continuidad. La emoción registrada fue calma. El interés de este caso está en que la tenencia explica buena parte del nivel absoluto de ambas puntuaciones, pero no la diferencia entre ellas.
 
-En la misma jornada se observaron coincidencias de C1 con C3 y con [C299 del hogar H120](https://141.148.183.105/vida-red.html?id=299&day=118&minute=1079) durante formación. La revisión puede comprobar si la ubicación y el horario de la actividad resultan plausibles sin dar por hecho que hubo conversación. Los enlaces muestran los registros mientras permanezcan dentro de la ventana de detalle.
+En la misma jornada se observaron coincidencias de C1 con C3 y con [C299 del hogar H120](https://wps.jairoserrano.dev/vida-red.html?id=299&day=118&minute=1079) durante formación. La revisión puede comprobar si la ubicación y el horario de la actividad resultan plausibles sin dar por hecho que hubo conversación. Los enlaces muestran los registros mientras permanezcan dentro de la ventana de detalle.

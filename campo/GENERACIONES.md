@@ -8,7 +8,7 @@ En producción, [el archivo de dos niveles](MEMORIA_Y_ARCHIVO.md) reemplaza la c
 
 [Modelo social y arquitectura prevista para todos los habitantes](MODELO_SOCIAL.md)
 
-[Explorar el censo](https://141.148.183.105/generaciones.html) · [Red de vida](https://141.148.183.105/vida-red.html)
+[Explorar el censo](https://wps.jairoserrano.dev/generaciones.html) · [Red de vida](https://wps.jairoserrano.dev/vida-red.html)
 
 ## Recorrido de una revisión
 

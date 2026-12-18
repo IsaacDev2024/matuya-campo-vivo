@@ -65,7 +65,7 @@ def physics_checks(page):
 
 
 def verify():
-    url = environ.get("MATUYA_URL", "https://141.148.183.105/").rstrip("/") + "/"
+    url = environ.get("MATUYA_URL", "https://wps.jairoserrano.dev/").rstrip("/") + "/"
     credentials = None
     if environ.get("MATUYA_USER"):
         credentials = dict(

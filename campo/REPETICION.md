@@ -1,6 +1,6 @@
 # Entrega 31 · Cámara lenta, actividades y costumbres
 
-[Última hora simulada](https://141.148.183.105/campo.html?replay=last) · [Ejemplo conservado del día 385](https://141.148.183.105/campo.html?replay=plaza) · [Costumbres por sector](https://141.148.183.105/estudio.html?view=community)
+[Última hora simulada](https://wps.jairoserrano.dev/campo.html?replay=last) · [Ejemplo conservado del día 385](https://wps.jairoserrano.dev/campo.html?replay=plaza) · [Costumbres por sector](https://wps.jairoserrano.dev/estudio.html?view=community)
 
 ## Cómo observar un fenómeno
 

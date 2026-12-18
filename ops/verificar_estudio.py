@@ -3,7 +3,7 @@
 import os
 from playwright.sync_api import sync_playwright
 
-url = os.getenv("STAGE", "https://141.148.183.105/")
+url = os.getenv("STAGE", "https://wps.jairoserrano.dev/")
 with sync_playwright() as web:
     browser = web.chromium.launch(channel="chrome")
     page = browser.new_page(
