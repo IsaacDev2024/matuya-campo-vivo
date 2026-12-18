@@ -1,0 +1,62 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Administración · Matuya</title>
+<style>body{margin:auto;max-width:1000px;padding:3vw;font:15px/1.5 system-ui;color:#233b33;background:#faf9f1}
+h1,h2{font-family:Georgia;color:#174c39}a{color:#126349}
+table{border-collapse:collapse;width:100%;font-size:.92em;background:#fff}td,th{border:1px solid #c9d6c8;padding:6px 8px;text-align:left;vertical-align:top}th{background:#e3ecdf}
+input,select{padding:6px 8px;border:1px solid #b8c8be;border-radius:6px;font:inherit}
+button{padding:5px 11px;border:1px solid #126349;border-radius:6px;background:#fff;color:#126349;font:600 13px system-ui;cursor:pointer;margin:1px}
+button.main{background:#126349;color:#fff}.off{color:#8a8a8a}
+#msg{min-height:1.5em;color:#7a2e1d}form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}label{display:flex;flex-direction:column;font-weight:600;font-size:.9em}
+.scroll{max-height:460px;overflow:auto}</style>
+<a href="campo.html">Volver a Matuya</a><h1>Administración</h1>
+<p>El <b>lector</b> ve el pueblo, el observatorio, las fichas y descarga datos. El <b>admin</b> además cambia el pueblo (pausa, velocidad, laboratorio, banderas) y gestiona cuentas.</p>
+<h2>Cuentas</h2>
+<div id="msg" role="alert"></div>
+<table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Creada</th><th>Último acceso</th><th>Acciones</th></tr></thead><tbody id="users"></tbody></table>
+<h2>Nueva cuenta</h2>
+<form id="create">
+<label>Usuario<input id="nombre" required pattern="[a-z0-9._\-]{3,32}" autocomplete="off"></label>
+<label>Rol<select id="rol"><option value="lector">lector</option><option value="admin">admin</option></select></label>
+<label>Contraseña inicial<input id="clave" type="password" minlength="10" required autocomplete="new-password"></label>
+<button class="main">Crear</button></form>
+<p><small>Entrega la contraseña inicial por un canal privado y pide a la persona que la cambie en "Mi cuenta".</small></p>
+<h2>Registro de actividad</h2>
+<p><button id="reload">Actualizar</button> <small>Últimos 300 eventos: entradas, intentos fallidos, páginas vistas, descargas y cambios al pueblo.</small></p>
+<div class="scroll"><table><thead><tr><th>Momento</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead><tbody id="log"></tbody></table></div>
+<script src="sesion.js"></script>
+<script>
+const H={'X-Campo':'1','Content-Type':'application/json'}
+const when=t=>t?new Date(t*1000).toLocaleString('es-CO'):'—'
+const cell=(tr,text,cls)=>{const td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.append(td);return td}
+const say=t=>{msg.textContent=t||''}
+async function act(body){
+  say()
+  const r=await fetch('admin/usuarios',{method:'POST',headers:H,body:JSON.stringify(body)})
+  const d=await r.json().catch(()=>({}))
+  if(!r.ok){say(d.error||'No se pudo completar');return false}
+  draw(d);loadLog();return true
+}
+function draw(list){
+  users.replaceChildren()
+  for(const u of list){
+    const tr=document.createElement('tr');if(!u.activo)tr.className='off'
+    cell(tr,u.usuario);cell(tr,u.rol);cell(tr,u.activo?'activa':'desactivada');cell(tr,when(u.creado));cell(tr,when(u.ultimo))
+    const td=cell(tr,'')
+    const b=(text,fn)=>{const x=document.createElement('button');x.textContent=text;x.onclick=fn;td.append(x)}
+    b(u.rol==='admin'?'Hacer lector':'Hacer admin',()=>act({accion:'rol',usuario:u.usuario,rol:u.rol==='admin'?'lector':'admin'}))
+    b(u.activo?'Desactivar':'Activar',()=>act({accion:u.activo?'desactivar':'activar',usuario:u.usuario}))
+    b('Nueva contraseña',()=>{const c=prompt(`Nueva contraseña para ${u.usuario} (mínimo 10 caracteres)`);if(c)act({accion:'clave',usuario:u.usuario,clave:c})})
+    users.append(tr)
+  }
+}
+async function loadUsers(){const r=await fetch('admin/usuarios');if(r.ok)draw(await r.json());else say('Sin permiso')}
+async function loadLog(){
+  const r=await fetch('admin/registro?limite=300');if(!r.ok)return
+  log.replaceChildren()
+  for(const e of await r.json()){const tr=document.createElement('tr');cell(tr,when(e.momento));cell(tr,e.usuario||'—');cell(tr,e.accion);cell(tr,e.detalle||'');cell(tr,e.ip||'');log.append(tr)}
+}
+create.onsubmit=async e=>{e.preventDefault();if(await act({accion:'crear',usuario:nombre.value.trim(),rol:rol.value,clave:clave.value}))create.reset()}
+reload.onclick=loadLog
+loadUsers();loadLog()
+</script>

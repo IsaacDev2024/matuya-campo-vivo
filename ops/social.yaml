@@ -19,6 +19,7 @@ services:
       CAMPO_PARQUET: "${CAMPO_PARQUET:-0}"
       CAMPO_HOT_DAYS: "30"
       CAMPO_POPULATION: "50"
+      CAMPO_AUTH: "${CAMPO_AUTH:-0}"
     volumes:
       - social:/data
       - ${SOCIAL_RESULTS:?Indica la carpeta de resultados}:/results:ro
