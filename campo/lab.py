@@ -49,6 +49,7 @@ FLAGS = dict(
     relations=False,
     auxilio=False,
     gobierno=False,
+    redVial=False,
 )
 
 
@@ -281,7 +282,11 @@ def bridge(w, data, engine):
         engine.network = None
         return
     fences = tuple(i for i, z in enumerate(w["plots"]) if z["fenced"])
+    # AX11: clases de vía por medio de transporte y río del mapa ampliado.
+    data.update(half=w.get("town", {}).get("half", 0), modal=bool(flags.get("redVial")))
     signature = (
+        data["half"],
+        data["modal"],
         w.get("townRevision", 0),
         inmuebles.obstacles(w),
         flags["closure"],

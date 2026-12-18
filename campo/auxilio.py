@@ -322,9 +322,20 @@ def near(aid, d):
     return d <= R_CONTACT + 0.01 or bool(aid.get("arrived")) and d <= ACCESS
 
 
+def modal(w):
+    return w["lab"]["flags"].get("redVial", False)
+
+
 def outcome(w, r):
     level = r["severity"]
     elapsed = w["tick"] - r["since"]
+    if level == "grave" and modal(w):
+        # AX11 y CR-1: el caso grave termina en el puesto de salud, tras el traslado.
+        if r.get("transfer") and hypot(r["x"] - POST[0], r["y"] - POST[1]) <= POST_RADIUS:
+            return "Atención completada"
+        if r["care"] >= MEDIC_MINUTES[level] and not r.get("transfer"):
+            r["transfer"] = True
+        return "Sin atención" if elapsed >= DEADLINE[level] else None
     if r["care"] >= MEDIC_MINUTES[level]:
         return "Atención completada"
     if level == "leve":
@@ -461,6 +472,8 @@ def prepare(w, by, s):
             postY=POST[1],
             unconscious=victim and r["unconscious"],
             errand=r["helpers"].get(uid) == "avisar en persona",
+            transfer=bool(r.get("transfer")),
+            carriers=len(r.get("scene", [])),
             age=x["age"],
             selfX=x["x"],
             selfY=x["y"],
@@ -567,3 +580,9 @@ def settle(w, by, s):
                     if callee not in r["known"]:
                         r["known"].append(callee)
                     r["helpers"].setdefault(callee, "acudir")
+    for r in s["alerts"]:
+        medic = by.get(r["medic"]) if r.get("transfer") else None
+        victim = by.get(r["uid"])
+        if medic and victim:
+            # El herido avanza cargado en su propia guarda; el caso sigue su posición.
+            r.update(x=victim["x"], y=victim["y"])

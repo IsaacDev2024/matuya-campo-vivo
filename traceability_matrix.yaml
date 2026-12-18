@@ -244,13 +244,14 @@ matrix:
   open_change_requests: [CR-8, CR-9]
   validation_evidence: TBD
 - row: AX11
-  status: specified, not implemented (stage 3 (mode network))
   objective: [O-AUX]
   requirement: [FR-AUX6]
   data_source: modeller decision 2026-12-18 (modes have routes; some places are inaccessible to some modes)
   behaviour_or_protocol: Mode-specific road network (spec 3.4); medic travel, accident location and evacuation on the network of the mode used
-  parameters: {road_classes: "primary, tertiary, track, path, river ford (D)", mode_access: "table in spec 3.4 (D)", rain_closure_mm: "10 for 4-wheel on tertiary (D)", carriers_for_severe: "2 (D)", segment_class_assignment: TBD}
-  implementation_units: TBD
-  test: TBD
+  parameters: {road_classes: "primary, tertiary, track, path, river ford (D)", mode_access: "table in spec 3.4 (D)", rain_closure_mm: "10 for 4-wheel on tertiary (D)", carriers_for_severe: "2 (D)", segment_class_assignment: "docs/red_vial_propuesta.svg (D, CR-11)"}
+  implementation_units: "[campo/Paths.java: classify, allowed, passable, reachable, rideable, slow, move(mode); campo/Live.java: walk vehicle branch, Travel.kinds, aid transfer; campo/auxilio.py: outcome transfer, settle; campo/lab.py: bridge half/modal; tools/red_vial.py]"
+  test: [test_red.Network, test_red.Transfer]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
+  open_change_requests: [CR-11, CR-12]
   validation_evidence: TBD
 experiments: []

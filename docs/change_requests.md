@@ -7,7 +7,7 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
 - **Filas:** AX2, AX4, AX11.
 - **Implementación provisional:** un caso grave se cierra como "Atención completada" tras 15 minutos de atención médica en el lugar.
 - **Opciones:** (a) mantener lo provisional hasta implementar AX11; (b) exigir desde ya que el personal médico acompañe a pie a la víctima hasta el puesto.
-- **Decisión:** (a) mantener lo provisional hasta implementar AX11 (etapa 3). Decidido por delegación (D), 18 de diciembre de 2026.
+- **Decisión:** (a) se mantuvo lo provisional hasta implementar AX11 (D). **Resuelta en la etapa 3:** con la bandera `redVial`, el caso grave termina al llegar al puesto de salud. Lo cargan a pie el personal médico y al menos otra persona, a medio paso por minuto. Si no llega antes de 180 minutos, el caso queda sin atención.
 
 ## CR-2 (abierta en fase 4, dueña: fase 3) · Secuelas del caso atendido
 - **Evidencia:** la especificación define las secuelas de un caso sin atención. No define las de un caso moderado o grave que sí recibió atención.
@@ -83,3 +83,24 @@ Registro de la fase 4 del módulo de auxilio. Cada solicitud indica la fase due�
 - **Filas:** AX10.
 - **Opciones:** (a) mantener las tarifas D y observar la respuesta del gobierno; (b) revisar la base de industria y comercio, que hoy solo incluye tiendas y empresas, no venues ni comercio de pueblo.py; (c) añadir transferencias nacionales (decisión 6 de la sección 12, aún abierta).
 - **Decisión:** (a) mantener las tarifas. Decidido por el modelador (M), 18 de diciembre de 2026.
+
+## CR-11 (abierta en fase 4, dueña: fase 3) · Clases de vía propuestas
+- **Evidencia:** la sección 3.4 deja la asignación de clases al modelador, con una propuesta sobre el trazado actual. El plano está en `docs/red_vial_propuesta.svg`, generado con `tools/red_vial.py`.
+- **Filas:** AX11.
+- **Propuesta (D):**
+  - vías principales: Vía norte, Vía sur, vía central del colectivo y eje norte-sur del casco;
+  - carreteables: las demás calles del casco y los ejes x = 0 e y = 0 en el campo;
+  - trochas: el resto de la cuadrícula rural;
+  - senderos: patios, plazas e interior de parcelas;
+  - bicicleta y moto: vías principales, carreteables y trochas, a medio paso en trocha;
+  - cuatro ruedas: vías principales y carreteables.
+- **Decisión:** TBD.
+
+## CR-12 (abierta en fase 4, dueña: fase 3) · Elementos de la red que hoy no tienen efecto
+- **Evidencia:**
+  - el río del mapa ampliado pasa por y ≈ −59, fuera de la zona transitable (±57), así que no corta caminos y los vados no actúan;
+  - no hay vehículos privados de cuatro ruedas ni animales de carga, de modo que el cierre de carreteables por lluvia no se ejerce;
+  - el colectivo sigue su línea fija por la vía central.
+- **Filas:** AX11.
+- **Opciones:** (a) dejarlo así y declararlo como límite; (b) llevar el río al interior del mapa con vados y un puente posible como obra; (c) introducir carros o animales de carga.
+- **Decisión:** TBD.

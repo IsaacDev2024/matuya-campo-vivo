@@ -57,6 +57,7 @@ public class Live {
         double px,py,origin,stop;
         boolean shop,driver,volunteer,passenger,ticket;
         double need,skill,reserve,fuel,condition,x,y,distance;
+        int kinds; // AX11: clases de vía recorridas en vehículo este minuto (bit = clase)
         void choose(Mind m,Perception p){
             if(p.absent || ride!=null || rescue)return;
             if(shop && m.stress<80 && need>=8){
@@ -73,7 +74,8 @@ public class Live {
     static class Aid {
         String event,role,severity,choice,call,channel,answer,callee;
         double x,y,distance,tie,firstAid,postX,postY,selfX,selfY;
-        boolean seen,heard,identified,medicComing,called,phone,signal,unconscious,errand,arrived;
+        boolean seen,heard,identified,medicComing,called,phone,signal,unconscious,errand,arrived,transfer;
+        int carriers;
         int witnesses,helpersHere,age;
         Entry[] contacts;
     }
@@ -263,6 +265,7 @@ public class Live {
         Dialogue[] dialogues;
         String[] medics,postStaff;
         Civic[] civic;
+        double half; boolean modal;
     }
     static final BlockingQueue<Mind> replies = new LinkedBlockingQueue<>();
 
@@ -297,15 +300,21 @@ public class Live {
                         }
                         n=1;
                     }
+                    // AX11: solo se monta si la vía del vehículo acerca al destino; si no, a pie.
+                    if(n>1 && !roads.rideable(m,x,y,v.vehicle))n=1;
+                    v.kinds=0;
                     if(n>1){
                         v.mode=v.vehicle;
                         boolean moving=true;
-                        for(int i=0;i<n && moving;i++){
+                        for(double budget=n;budget>0 && moving;){
                             double a=m.x,b=m.y;
-                            moving=roads.move(m,x,y);
+                            moving=roads.move(m,x,y,v.vehicle);
                             if(a==m.x && b==m.y)break;
                             v.distance+=Math.min(.708,Math.hypot(a-m.x,b-m.y));
+                            budget-=roads.slow(m)?2:1;
+                            v.kinds|=1<<roads.kind[Paths.at(m.x,m.y)];
                         }
+                        if(!moving && roads.modal && Math.hypot(x-m.x,y-m.y)>.8)moving=true;
                         if(!moto)m.energy=Math.max(0,m.energy-.025*v.distance);
                         return moving;
                     }
@@ -351,6 +360,11 @@ public class Live {
             boolean grave=g>=.6, contact=a.distance<=R_CONTACT;
             if(a.role.equals("victim")){
                 m.focus=m.goal=-1;m.progress=0;m.rule="Accidente";m.task=m.reason="Accidente";m.indoors=false;
+                if(a.transfer){
+                    // Va cargado: avanza al mismo paso que quienes lo llevan, si son al menos dos.
+                    if(a.carriers>=2 && p.tick%2==0){if(roads!=null)roads.move(m,a.postX,a.postY);else walk(m,a.postX,a.postY);}
+                    a.choice="trasladado";m.action=a.carriers>=2?"Trasladado al puesto de salud":"Esperando traslado";return true;
+                }
                 if(a.unconscious){a.choice="inconsciente";m.action="Inconsciente";return true;}
                 if(!grave){a.choice="esperar";m.action="Recuperándose de una caída";return true;}
                 if(!a.medicComing && !a.called && a.phone && a.signal && a.contacts!=null && a.contacts.length>0){
@@ -364,6 +378,16 @@ public class Live {
                 a.choice="gritar";
                 m.action=a.medicComing?"Esperando al personal de salud":"Pidiendo ayuda a gritos";
                 return true;
+            }
+            if(a.transfer && (a.role.equals("medic") || a.role.equals("helper"))){
+                // Traslado a pie, cargando entre dos o más: medio paso por minuto.
+                m.focus=m.goal=-1;m.progress=0;m.rule="Emergencia vial";m.task=m.reason="Traslado de un herido";
+                a.arrived=true;
+                if(a.carriers<2){a.choice="atender";m.action="Esperando ayuda para cargar";return true;}
+                // Quien carga sigue al herido, que marca el paso hacia el puesto.
+                if(a.distance>R_CONTACT){if(roads!=null)roads.move(m,a.x,a.y);else walk(m,a.x,a.y);}
+                a.choice="trasladar";m.action="Cargando a un herido al puesto";
+                m.energy=Math.max(0,m.energy-.12);return true;
             }
             if(a.role.equals("medic")){
                 m.focus=m.goal=-1;m.progress=0;m.rule="Emergencia vial";m.task=m.reason="Auxilio vial";
@@ -1175,7 +1199,7 @@ public class Live {
             previous=w.plots;sequence=w.plotSequence;
         }
         if(!w.registryOnly&&!w.routing)roads=null;
-        else if(w.walls!=null)roads=new Paths(w.walls);
+        else if(w.walls!=null)roads=new Paths(w.walls,w.half,w.modal);
         register(w);
         if(w.registryOnly){
             System.out.println("LIVE "+output.toJson(agents.keySet()));
