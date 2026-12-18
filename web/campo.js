@@ -644,6 +644,16 @@ canvas.addEventListener('dblclick',e=>{
 const humanRoots=()=>[...Array.from(agents.values(),a=>a.root),...residents.roots()]
 const contextual=interaction(canvas,view,inspect,choose)
 const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
+// Primera entrada de cada cuenta: la visita guiada arranca sola, una vez.
+window.matuyaSesion?.then(s=>{
+ if(!s||s.visita||$('visit').hidden)return
+ const wait=setInterval(()=>{
+  if(!state)return
+  clearInterval(wait)
+  $('visit').click()
+  fetch('cuenta/visita',{method:'POST',headers:{'X-Campo':'1'}})
+ },500)
+})
 let last=0,shadow=0
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(100,now-last);last=now
