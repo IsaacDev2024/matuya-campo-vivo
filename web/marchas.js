@@ -1,27 +1,22 @@
 // Reloj exclusivo del visor. La red trae muestras irregulares y hasta ocho
 // posiciones recientes. Cada tramo conserva el número de paso del servidor.
 let batch
-let smooth=true
 const limit=(n,min,max)=>Math.max(min,Math.min(n,max))
 
-export function setSmoothing(enabled){
- smooth=enabled
- batch=undefined
-}
-
-export function sample(w,now=performance.now()){
+export function sample(w,now=performance.now(),space=null){
+ const revision=space?.revision
  const prev=batch
- if(prev&&w.tick===prev.tick&&!w.paused&&!prev.paused&&w.jumpTo==null&&!prev.jump)return
+ if(prev&&prev.space===space&&prev.revision===revision&&w.tick===prev.tick&&!w.paused&&!prev.paused&&w.jumpTo==null&&!prev.jump)return
  const tick=w.tick, gap=prev?tick-prev.tick:0
  const interval=prev?now-prev.time:0
- const reset=!smooth||!prev||w.paused||prev.paused||prev.jump||w.jumpTo!=null||
+ const reset=!prev||w.paused||prev.paused||prev.jump||w.jumpTo!=null||
    gap<=0||gap>32||interval<0||interval>3500
  // Una reserva breve absorbe la variación de red. Nunca extrapolar después
  // de la última muestra ni acumular una cola de varios segundos.
  const cadence=reset?0:prev.cadence?prev.cadence*.68+interval*.32:interval
  const duration=reset?0:limit(cadence*1.1,100,1800)
  const frames=duration?(w.steps||[]).filter(([t])=>t>prev.tick&&t<=tick):[]
- batch={tick,previous:prev?.tick,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames}
+ batch={tick,space,revision,previous:prev?.tick,paused:w.paused,jump:w.jumpTo!=null,time:now,duration,cadence,frames}
 }
 
 function plausible(a,b,ride){
@@ -34,45 +29,63 @@ function plausible(a,b,ride){
 // tramo. Cuando falta el comienzo de un lote, únicamente unir los extremos
 // cercanos durante el tiempo que falta. Un hueco explícito significa que la
 // persona no estaba en el exterior. No dibujar un trayecto a través de la casa.
-function trajectory(m,person,x,y){
- const {tick,previous,duration,frames}=batch
- if(!duration||m.tick!==previous||!m.ready||person.indoors||
+function trajectory(m,person,raw,goal){
+ const {tick,previous,duration,frames,space,revision}=batch
+ if(!duration||m.tick!==previous||m.packet?.revision!==revision||!m.ready||person.indoors||
     person.uid!==m.person.uid||person.action==='En la huerta'||
     m.person.action==='En la huerta')return null
  const pos=m.root.position
- const points=[[m.cursor??previous,pos.x,pos.y]]
+ const points=[[m.cursor??previous,m.baseX??pos.x,m.baseY??pos.y]]
  if(m.path)for(const p of m.path)if(p[0]>points[0][0])points.push(p)
- if(tick-points[0][0]>40||points.length>24)return null
+ if(tick-points[0][0]>40||points.length>32)return null
+ const riding=person.riding||m.person.riding
+ let last=m.raw
  for(const [t,positions] of frames){
    const p=positions[person.uid]
    if(!p)return null
-   if(t<tick)points.push([t,p[0],p[1]])
+   if(t===tick)continue
+   const next=[t,p[0],p[1]]
+   if(!plausible(last,next,riding))return null
+   if(space){
+     const valid=space.point(...next)
+     if(!valid||!space.append(points,valid))return null
+   }else points.push(next)
+   last=next
  }
- points.push([tick,x,y])
- let moved=false
- for(let i=1;i<points.length;i++){
-   const a=points[i-1],b=points[i]
-   if(!plausible(a,b,person.riding||m.person.riding))return null
-   if(a[1]!==b[1]||a[2]!==b[2])moved=true
- }
- return moved?points:null
+ if(!plausible(last,raw,riding))return null
+ if(space){
+   if(!space.append(points,goal))return null
+ }else points.push(goal)
+ return points.some(p=>p[1]!==goal[1]||p[2]!==goal[2])?points:null
 }
 
 export function trace(model,person,x,y){
- if(model.packet===batch&&model.person?.uid===person.uid&&model.ready===!person.indoors&&model.endX===x&&model.endY===y){
+ if(model.packet===batch&&model.person?.uid===person.uid&&model.ready===!person.indoors&&
+    model.raw[1]===x&&model.raw[2]===y){
    model.person=person
    return
  }
- const path=trajectory(model,person,x,y)
+ const raw=[batch.tick,x,y]
+ const target=batch.space&&(!person.indoors||person.action==='En la huerta')?batch.space.point(...raw):raw
+ const path=target?trajectory(model,person,raw,target):null
+ model.raw=raw
+ model.unplaced=!target
  model.packet=batch
  model.person=person
- model.ready=!person.indoors
- model.endX=x;model.endY=y
+ model.ready=!person.indoors&&!!target
+ model.endX=target?.[1]??x;model.endY=target?.[2]??y
+ model.offset=Math.hypot(x-model.endX,y-model.endY)
  model.path=path
  model.segment=1
  model.tick=batch.tick
  model.cursor=path?path[0][0]:batch.tick
- if(!path)model.root.position.set(x,y,.05)
+ if(!path){
+   if(model.baseX!==model.endX||model.baseY!==model.endY||!batch.space){
+     model.shiftX=model.shiftY=0
+   }
+   model.baseX=model.endX;model.baseY=model.endY
+   model.root.position.set(model.endX,model.endY,.05)
+ }
 }
 
 export function advance(model,now){
@@ -92,6 +105,7 @@ export function advance(model,now){
    g.position.set(model.endX,model.endY,.05)
    model.path=null
  }else g.position.set(a[1]+dx*t,a[2]+dy*t,.05)
+ model.baseX=g.position.x;model.baseY=g.position.y
  const distance=Math.hypot(g.position.x-px,g.position.y-py)
  if(distance<.00001)return false
  // La zancada sigue al suelo a velocidad de paseo. Al acelerar los días,

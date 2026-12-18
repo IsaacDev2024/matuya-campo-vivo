@@ -1,6 +1,6 @@
 import {test,beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
-import {sample,trace,advance,setSmoothing} from '../../web/marchas.js'
+import {sample,trace,advance} from '../../web/marchas.js'
 
 let m
 const person={uid:'C1'}
@@ -11,7 +11,7 @@ function packet(tick,time,x,y=0,steps=[],flags={},who=person){
 function position(){return [m.root.position.x,m.root.position.y]}
 function start(){
  m={root:{position:{set(x,y){this.x=x;this.y=y}},rotation:{z:0}}}
- setSmoothing(true)
+ packet(0,0,0,0,[],{paused:true})
  packet(0,0,0)
 }
 beforeEach(start)
@@ -52,7 +52,7 @@ test('redibujar el mismo intervalo no reinicia el reloj',()=>{
  advance(m,1050)
  assert.deepEqual(position(),[.5,0])
 })
-test('pausa durante el movimiento, modo exacto y salto fijan la muestra',()=>{
+test('pausa durante el movimiento y salto fijan la muestra',()=>{
  for(const flags of [{paused:true},{jumpTo:600},{jumpTo:0}]){
    start()
    packet(1,500,.5)
@@ -61,11 +61,6 @@ test('pausa durante el movimiento, modo exacto y salto fijan la muestra',()=>{
    assert.equal(m.path,null)
    assert.deepEqual(position(),[.5,0])
  }
- setSmoothing(false)
- packet(2,1200,1)
- packet(3,1500,1.5)
- assert.equal(m.path,null)
- assert.deepEqual(position(),[1.5,0])
 })
 test('no conecta interiores, ausencias, personas diferentes ni ubicaciones imposibles',()=>{
  for(const move of [

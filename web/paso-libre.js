@@ -1,0 +1,120 @@
+// Ajustes exclusivamente visuales. Nunca escribe en /live ni modifica una
+// posición recibida. La cuadrícula fina existe solo alrededor de un obstáculo.
+const offsets=[]
+for(let ring=1;ring<=52;ring++){
+ const r=ring<=16?ring*.04:.64+(ring-16)*.09
+ const count=ring<=6?16:32
+ for(let i=0;i<count;i++){
+   const angle=i*2*Math.PI/count
+   offsets.push([r*Math.sin(angle),-r*Math.cos(angle)])
+ }
+}
+const distance=(a,b)=>Math.hypot(b[1]-a[1],b[2]-a[2])
+
+// A* local y acotado. Nunca se usa para elegir destino, tarea o velocidad
+// de la simulación. Las aristas diagonales también pasan el barrido completo.
+function around(world,a,b,step){
+ const goal=(x,y)=>Math.hypot(x-b[1],y-b[2])
+ const max=distance(a,b)+5.5
+ const open=[{i:0,j:0,x:a[1],y:a[2],cost:0,score:0}]
+ const costs=new Map([[0,0]])
+ for(let visit=0;visit<480&&open.length;visit++){
+   let best=0
+   for(let k=1;k<open.length;k++)if(open[k].score<open[best].score)best=k
+   const p=open[best],tail=open.pop()
+   if(best<open.length)open[best]=tail
+   if(costs.get(p.i*512+p.j)<p.cost)continue
+   if(p.parent&&!world.crossing(p.x,p.y,b[1],b[2])){
+     const path=[b]
+     for(let q=p;q;q=q.parent){
+       const end=path[path.length-1]
+       if(q.parent&&!world.crossing(q.parent.x,q.parent.y,end[1],end[2]))continue
+       path.push([0,q.x,q.y])
+     }
+     return path.reverse()
+   }
+   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+     if(!dx&&!dy)continue
+     const i=p.i+dx,j=p.j+dy,key=i*512+j
+     const cost=p.cost+step*(dx&&dy?Math.SQRT2:1)
+     if(cost>=(costs.get(key)??Infinity)-1e-6)continue
+     const x=a[1]+i*step,y=a[2]+j*step,score=cost+goal(x,y)
+     if(score>max||world.crossing(p.x,p.y,x,y))continue
+     costs.set(key,cost)
+     open.push({i,j,x,y,cost,score,parent:p})
+   }
+ }
+ return null
+}
+
+export function walkingSpace(world){
+ const cache=new Map()
+ let revision=-1
+ function point(t,x,y){
+   if(revision!==world.revision){cache.clear();revision=world.revision}
+   // La mayoría de las muestras ya son transitables.
+   if(!world.blocked(x,y))return [t,x,y]
+   const key=x+','+y
+   if(!cache.has(key)){
+     let found=null
+     for(const [dx,dy] of offsets){
+       if(world.blocked(x+dx,y+dy))continue
+       found=[x+dx,y+dy]
+       break
+     }
+     if(cache.size>=2048)cache.clear()
+     cache.set(key,found)
+   }
+   const p=cache.get(key)
+   return p?[t,p[0],p[1]]:null
+ }
+ function append(path,b){
+   const a=path[path.length-1]
+   if(a[1]!==b[1]||a[2]!==b[2]){
+     if(world.crossing(a[1],a[2],b[1],b[2])){
+       // Una segunda pasada más fina resuelve callejones estrechos.
+       const route=around(world,a,b,.25)||around(world,a,b,.08)
+       if(!route)return false
+       // Repartir el intervalo original entre los vértices del rodeo.
+       let length=0
+       for(let i=1;i<route.length;i++)length+=distance(route[i-1],route[i])
+       let done=0
+       for(let i=1;i<route.length-1;i++){
+         const p=route[i]
+         done+=distance(route[i-1],p)
+         p[0]=a[0]+(b[0]-a[0])*done/length
+         path.push(p)
+       }
+     }
+   }
+   path.push(b)
+   return true
+ }
+ return {point,append,get revision(){return world.revision}}
+}
+
+// Elementos temporales que ya se dibujan en obras.js y noche.js.
+export function outdoorFurniture(w){
+ const rows=[]
+ if(w.lab?.flags?.infrastructure&&w.village){
+   for(const {x,y,store,buildPlan} of w.homes){
+     if(store)rows.push({name:'Tienda',x,y:y-.96,a:.79,b:.19,top:.79})
+     if(buildPlan)rows.push({name:'Andamio',x:x+1.14,y,a:.07,b:.56,top:1.12})
+   }
+   for(const s of w.lab.shifts||[]){
+     if(!s.site||s.day!==w.day||s.minutes>=90||w.minute>=720)continue
+     const h=w.homes[s.site-1]
+     rows.push({name:'Taller',x:h.x,y:h.y-.91,a:.76,b:.08,top:1.1})
+   }
+   for(const {x,y} of Object.values(w.village.tasks)){
+     rows.push({name:'Barrera',x,y,a:.57,b:.06,top:.53})
+   }
+ }
+ for(const {x,y,key,staff} of w.night?.places||[]){
+   if(!staff||key==='ronda'||key==='relevo')continue
+   rows.push({name:'Puesto nocturno',x,y:y+1,a:1.04,b:.25,top:.94})
+   const width=key==='mercado'||key==='horno'?1.38:2.23
+   for(const sign of [-1,1])rows.push({name:'Poste',x:x+width*sign,y:y+1,a:.04,b:.04,top:2.24})
+ }
+ return rows
+}

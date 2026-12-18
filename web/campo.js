@@ -4,6 +4,8 @@ import {anchor,crowd,step,hitPerson} from './multitud.js'
 import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
 import {sanitation} from './aseo.js'
+import {separation} from './separacion.js'
+import {walkingSpace,outdoorFurniture} from './paso-libre.js'
 import {sample,trace,sightline} from './marchas.js'
 import {interaction} from './caminata.js'
 import {signature} from './personajes.js'
@@ -81,6 +83,8 @@ if(cut){
  for(const id of ['timebar','pause','speed'])$(id).style.display='none'
 }
 const grid=territory(scene,boot)
+const sidewalks=walkingSpace(grid.physics)
+const passers=separation(grid.physics)
 const drawNight=nightScene(scene,grid.panes,$('destinations'),look)
 const trucks=freight(scene,grid.physics)
 const focusDepth=sightline(scene)
@@ -120,6 +124,7 @@ const fields=parcels(scene,zones,boot,grid)
 const {plots}=fields
 const rand=random(43)
 function tree(x,y,s){
+ grid.physics.piece('Árbol',x,y,.12*s,.12*s,0,1.3*s,0,true)
  const g=new T.Group();scene.add(g);g.position.set(x,y,0);g.scale.setScalar(s)
  cyl(g,0x744527,0,0,.58,.075,.15,1.3)
  for(let j=0;j<9;j++){
@@ -130,6 +135,7 @@ function tree(x,y,s){
 if(!boot.town)for(const [x,y,s] of [[-9.3,4.8,1.15],[-9.5,3.6,.73],[-9.9,-2.9,.8],[9.4,4.45,1.2],[8.4,4.7,.84],[9.55,.5,.74],[8.9,-5.1,.8],[-3.6,5.4,.85]])tree(x,y,s)
 const windows=[]
 function cottage(x,y){
+ grid.physics.piece('Vivienda',x,y,.9,.52,0,1.2)
  const g=new T.Group();scene.add(g);g.position.set(x,y,.01)
  cube(g,0xfbe3ad,0,0,.4,1.8,1.04,.8)
  for(const k of [-1,1]){
@@ -257,8 +263,6 @@ function show(){
  trucks.update(w)
  drawRural(w)
  families.display(w)
- sample(w)
- residents.update(w)
  registry(w)
  renderSociety(w.society,names)
  view.update(w.society)
@@ -300,6 +304,9 @@ function show(){
    b.disabled=op===current.crop||(current.crop==='empty'&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
  })
  fields.update(w,selected,socialView?borders:null)
+ grid.physics.displays(outdoorFurniture(w))
+ sample(w,performance.now(),sidewalks)
+ residents.update(w)
  const activeIds=new Set(w.farmers.map(f=>f.id))
  for(const [id,a] of agents)if(!activeIds.has(id)){
 
@@ -592,10 +599,11 @@ const position=vec()
 let last=0,shadow=0
 renderer.setAnimationLoop(now=>{
  const dt=Math.min(100,now-last);last=now
- for(const a of agents.values())step(a,now)
- for(const m of residents.models())step(m,now)
- if(!$('foot').hidden)grid.physics.people(humanRoots())
  trucks.frame(dt)
+ passers.begin()
+ for(const a of agents.values())step(a,now,passers,dt)
+ for(const m of residents.models())step(m,now,passers,dt)
+ if(!$('foot').hidden)grid.physics.people($('actors').checked?humanRoots():[])
  tourFrame(dt)
  view.frame(now,dt)
  families.frame(camera,view)
@@ -621,7 +629,7 @@ renderer.setAnimationLoop(now=>{
    const {root}=a
    const size=view.pixels(root.position)
    position.copy(root.position);position.z+=.57*root.scale.z
-   root.visible=people&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
+   root.visible=people&&!a.unplaced&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
    if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
    if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
    figures.collect(a,size,tracked)
@@ -639,7 +647,7 @@ renderer.setAnimationLoop(now=>{
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
  figures.draw(state?.paused?0:now)
- lab.frame(camera)
+ lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0
  contextual(camera,state,humanRoots,plots)
  renderer.render(scene,camera)

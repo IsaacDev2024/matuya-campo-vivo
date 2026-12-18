@@ -12,9 +12,11 @@ export function anchor(person){
  return {root,look,signature:signature(person)}
 }
 
-export function step(m,now){
- m.moving=advance(m,now)
+export function step(m,now,space,dt){
  const pos=m.root.position
+ pos.x=m.baseX;pos.y=m.baseY
+ m.moving=advance(m,now)
+ space?.place(m,dt)
  pos.z=ground(pos.x,pos.y)
 }
 
