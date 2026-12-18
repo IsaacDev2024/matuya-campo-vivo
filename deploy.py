@@ -35,6 +35,16 @@ def application(world, clock, monitor=None, cuentas=None):
         # Apache añade la IP real al final de X-Forwarded-For y el dominio en X-Forwarded-Host.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
+        def internal():
+            """Petición directa desde el servidor o Docker: lo que pasa por Apache trae X-Forwarded-For."""
+            import ipaddress
+
+            try:
+                ip = ipaddress.ip_address(request.remote_addr or "")
+            except ValueError:
+                return False
+            return "X-Forwarded-For" not in request.headers and (ip.is_loopback or ip.is_private)
+
         def wants_page():
             p = request.path
             return request.method == "GET" and (p == "/" or p.endswith(".html"))
@@ -43,7 +53,7 @@ def application(world, clock, monitor=None, cuentas=None):
         def guard():
             p = request.path
             g.usuario = None
-            if p == "/healthz" and request.remote_addr == "127.0.0.1":
+            if p == "/healthz" and internal():
                 return None
             if request.method not in ("GET", "HEAD"):
                 # Defensa contra peticiones entre sitios: encabezado propio y mismo origen.

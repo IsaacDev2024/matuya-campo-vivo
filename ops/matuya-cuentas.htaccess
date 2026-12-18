@@ -1,0 +1,8 @@
+# Modo con cuentas propias (CAMPO_AUTH=1): la aplicación decide quién entra.
+# Todo va a la aplicación; nada se sirve desde la carpeta estática.
+RewriteEngine On
+RewriteRule ^(?:social/?)?$ http://127.0.0.1:8772/ [P,END]
+RewriteRule ^(?:social/)?(?:index|ensayo)\.html$ /campo.html [R=302,L]
+RewriteRule ^social/([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*(?:\.[A-Za-z0-9_-]+)?)$ /$1 [R=307,L]
+RewriteRule ^([A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*(?:\.[A-Za-z0-9_-]+)?)$ http://127.0.0.1:8772/$1 [P,END]
+RewriteRule ^ - [F]

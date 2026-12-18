@@ -111,8 +111,15 @@ class Web(TestCase):
         self.assertEqual(self.client.get("/campo.js").status_code, 401)
         self.assertEqual(self.client.get("/login.html").status_code, 200)
 
-    def test_health_only_from_inside_container(self):
+    def test_health_only_from_the_server(self):
+        from types import SimpleNamespace
+
+        self.world.bridge = SimpleNamespace(proc=SimpleNamespace(poll=lambda: None))
+        self.world.history = None
         r = self.client.get("/healthz", environ_base={"REMOTE_ADDR": "172.17.0.1"})
+        self.assertNotEqual(r.status_code, 401)
+        r = self.client.get("/healthz", environ_base={"REMOTE_ADDR": "172.17.0.1"},
+                            headers={"X-Forwarded-For": "203.0.113.9"})
         self.assertEqual(r.status_code, 401)
 
     def test_cookie_flags(self):

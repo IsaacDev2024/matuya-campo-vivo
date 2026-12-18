@@ -9,7 +9,7 @@ Matuya puede exigir una cuenta para todo el sitio. Se activa con la variable de 
 | lector | Ver el pueblo, el observatorio, las fichas y la repetición. Descargar los CSV. Cambiar su propia contraseña. |
 | admin | Lo mismo que el lector, más cambiar el pueblo (pausa, velocidad, laboratorio, banderas, parcelas) y gestionar cuentas en `admin.html`. |
 
-Sin sesión solo se ve `login.html`. Cualquier otra página lleva a la entrada, y cualquier consulta de datos responde 401. `/healthz` solo responde sin sesión dentro del contenedor, para su verificación de salud.
+Sin sesión solo se ve `login.html`. Cualquier otra página lleva a la entrada, y cualquier consulta de datos responde 401. `/healthz` responde sin sesión solo a peticiones directas desde el servidor o Docker, para la verificación de salud y `ops/publicar_social.py`. Lo que llega por Apache trae `X-Forwarded-For` y necesita sesión.
 
 ## Cómo se guarda
 
@@ -46,3 +46,12 @@ Para restablecer una contraseña desde la consola: `python -m campo.cuentas clav
 Con `CAMPO_AUTH=1`, Apache debe enviar todas las rutas a la aplicación, también `campo.html`, y dejar de pedir la clave básica. Si no, se pediría dos veces o se serviría `campo.html` sin control. La aplicación toma la IP real y el dominio de `X-Forwarded-For` y `X-Forwarded-Host`, que Apache añade al reenviar.
 
 Para probar sin HTTPS, por ejemplo por un túnel a `localhost`, se puede usar `CAMPO_COOKIE_SECURE=0`.
+
+## Paso a producción
+
+1. Reconstruir la imagen y recrear el contenedor con `CAMPO_AUTH=1`, usando `ops/social.yaml`. El mundo sigue desde su volumen.
+2. Crear la primera cuenta de administración con `python -m campo.cuentas crear`, como se indica arriba.
+3. Publicar las reglas de Apache del modo con cuentas: `sudo python3 ops/publicar_social.py --cuentas`. El script se niega si la aplicación no exige sesión.
+4. Entrar con la cuenta nueva y crear las demás desde `admin.html`. La clave básica anterior (`matuya.htpasswd`) deja de usarse y se puede retirar.
+
+Para volver atrás: publicar sin `--cuentas` restaura la clave básica y las reglas anteriores, y recrear el contenedor sin `CAMPO_AUTH`.
