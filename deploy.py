@@ -4,6 +4,7 @@ import gzip, json
 from pathlib import Path
 import os
 import signal
+import tempfile
 import uuid
 import time
 from campo.metrics import Monitor
@@ -13,6 +14,7 @@ import threading
 from flask import Flask, g, jsonify, redirect, request, Response
 from waitress import create_server
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.wsgi import wrap_file
 
 from campo.live import World
 from campo.history import History, TABLES
@@ -239,6 +241,45 @@ def application(world, clock, monitor=None, cuentas=None):
             headers={
                 "Content-Disposition": f'attachment; filename="{table}-{start}-{end}.csv"',
                 "Cache-Control": "private, no-store",
+            },
+        )
+
+    @app.get("/history/<table>.parquet")
+    def history_parquet(table):
+        # Copia analítica de días cerrados, leída con DuckDB; el intervalo puede abarcar todo el historial.
+        from campo import analitica
+
+        if table not in TABLES or world.history is None:
+            return jsonify(error="Serie no disponible"), 404
+        base = analitica.carpeta(world.history.path)
+        last = analitica.cobertura(base).get(table)
+        if last is None:
+            return jsonify(error="La copia analítica aún no tiene esta tabla"), 404
+        end = request.args.get("hasta", last, type=int)
+        start = request.args.get("desde", 1, type=int)
+        if not 1 <= start <= end:
+            return jsonify(error="Intervalo inválido"), 400
+        end = min(end, last)
+        fd, tmp = tempfile.mkstemp(suffix=".parquet")
+        os.close(fd)
+        try:
+            con = analitica.conectar(base, memoria="512MB", hilos=1)
+            con.execute(
+                f"COPY (SELECT * FROM {table} WHERE dia BETWEEN ? AND ?) TO '{tmp}' (FORMAT parquet, COMPRESSION zstd)",
+                (start, end),
+            )
+            con.close()
+            data = open(tmp, "rb")
+        finally:
+            os.unlink(tmp)
+        return Response(
+            wrap_file(request.environ, data),
+            content_type="application/vnd.apache.parquet",
+            direct_passthrough=True,
+            headers={
+                "Content-Disposition": f'attachment; filename="{table}-{start}-{end}.parquet"',
+                "Cache-Control": "private, no-store",
+                "X-Hasta-Dia": str(last),
             },
         )
 

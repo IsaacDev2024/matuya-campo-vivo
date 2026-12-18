@@ -21,6 +21,26 @@ Se retiraron los doce contenedores `matuya-prev-*` de los despliegues 16 a 32 y 
 
 Las copias sueltas `pre-*`, los mundos horarios anteriores a la carpeta `campo`, `unificacion` y las plantillas antiguas de `.htaccess` se archivaron en Borg como `sueltos-20261218T022117Z` y `sueltos-20261218T022135Z`. Se extrajeron en una carpeta temporal, se compararon con `sueltos-*.sha256` y después se quitaron los originales. Los 284 MB ocupan 38 MB deduplicados. `pre-ae-587756` sigue suelta como punto de reversión. Sus tres carpetas previas compartían el mismo `history.sqlite` por enlace duro, por lo que solo se archivaron sus otros archivos.
 
+## Copia analítica con DuckDB
+
+`history.sqlite` sigue siendo la base donde el pueblo escribe. Para analizar, [analitica.py](analitica.py) copia las tablas de análisis (las de `TABLES` en history.py, más `hitos` y `jornadas`) a Parquet en `/data/analitica/<tabla>/`. Solo lee el historial: no borra ni cambia filas.
+
+* Copia los días cerrados con un día de margen: nunca el día en curso ni el anterior.
+* Los días se agrupan en tramos de 30. Un tramo completo queda en `t<inicio>.parquet`. Mientras el tramo está abierto, cada día va en su propio `d<dia>.parquet`, y al cerrarse esos archivos se reemplazan por el tramo. Las vistas nunca repiten un día.
+* El tipo de cada columna se fija en `esquema.json`. Si una columna entera recibe un decimal, el tipo se amplía y DuckDB unifica los archivos anteriores.
+* Corre en el mismo servicio `matuya-archivo`, después del traslado a `frio`, con un máximo de 60 archivos por pasada.
+* Si se borra la carpeta `analitica`, se reconstruye sola desde el historial.
+
+Consultas desde el servidor:
+
+```bash
+sudo docker exec matuya-social python -m campo.analitica tablas
+sudo docker exec matuya-social python -m campo.analitica consulta "SELECT tipo, count(*) FROM decisiones GROUP BY tipo ORDER BY 2 DESC"
+sudo docker exec matuya-social python -m campo.analitica consulta --csv "SELECT dia, avg(energia) e FROM personas GROUP BY dia ORDER BY dia" > energia.csv
+```
+
+En el sitio, con sesión, `history/<tabla>.parquet` descarga el historial completo de una tabla, o un intervalo con `?desde=&hasta=`. El observatorio enlaza esas descargas. El CSV por intervalos sigue igual y además incluye los días recientes.
+
 ## Tres tipos de copia
 
 * **Horaria.** El temporizador existente ejecuta [matuya-backup](../ops/matuya-backup). En `/var/backups/matuya/campo` conserva siete días de mundos comprimidos y una copia SQLite independiente. La API de SQLite incorpora las transacciones confirmadas del WAL y se ejecuta quick_check. El reemplazo es atómico por archivo. La base y el JSON pueden diferir unos pasos. El proceso necesita espacio temporal para otra base completa.
