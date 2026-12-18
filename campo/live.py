@@ -766,13 +766,13 @@ class World:
                     delay = 2
             self.clock.changed.wait(delay)
 
-    def request(self, command=None):
+    def request(self, command=None, user=None):
         with self.lock:
             if command is not None:
                 self.edit(command)
                 self.revision += 1
                 if self.history:
-                    self.history.save(self.state, "edicion", command)
+                    self.history.save(self.state, "edicion", dict(command, usuario=user) if user else command)
             return dict(deepcopy(self.state), error=self.error, capacity=self.capacity)
 
     def close(self):
