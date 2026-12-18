@@ -99,6 +99,9 @@ def assess_year(w, tasks):
 def giro(w):
     """Doceava del ciclo: entra al presupuesto y queda marcada por destino hasta el reparto."""
     g = state(w)
+    if "transferYear" not in g:
+        # Bandera encendida a mitad de año: se liquida la base en el primer giro.
+        assess_year(w, [])
     amount = round(g.get("transferYear", 0.0) * CYCLE / 365, 2)
     if amount <= 0:
         return

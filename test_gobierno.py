@@ -360,6 +360,16 @@ class Transfers(TestCase):
         self.assertAlmostEqual(g.state(w)["earmarked"]["salud"], salud - 1.0, places=3)
         self.assertAlmostEqual(g.state(w)["items"]["salud"], salud - 1.0, places=3)
 
+    def test_flag_turned_on_mid_year_still_pays(self):
+        w = world()
+        w["lab"]["flags"]["transferencias"] = True
+        w["land"] = dict(price=100, fencePrice=0)
+        w["plots"] = [dict(owner=1)]
+        w["society"]["state"]["budget"] = 0.0
+        g.giro(w)
+        self.assertGreater(g.state(w)["transferYear"], 0)
+        self.assertGreater(w["society"]["state"]["budget"], 0)
+
     def test_off_changes_nothing(self):
         w = world()
         w["society"]["state"]["budget"] = 70.0
