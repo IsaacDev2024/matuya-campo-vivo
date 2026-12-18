@@ -118,7 +118,7 @@ Desde la raíz ejecuta `.venv/bin/python -m unittest -v` para probar los motores
 
 El proyecto de origen TensioSim contiene la aplicación escolar y un simulador comunitario en Flutter. Su clase lib/features/wellprod/domain/peasant_family_agent.dart representa recursos, emociones y parcelas. Su arquitectura eBDI está documentada en docs/architecture.md. No encontré una dependencia BESA en pubspec.yaml. El archivo incluido web/matuya.json recoge los identificadores y polígonos de assets/terrain/matuya.v1.json. Los 13 polígonos son sectores interpretados de uso desconocido en coordenadas locales. No identifican fincas, cultivos ni brotes reales. Los surcos son decoración.
 
-Refugio aporta el servidor, Three.js, los controles de cámara y el patrón de repetición por semilla. La escala territorial favorece un modelo por visitas. La física MuJoCo y la API de cuatro agentes de Arena siguen disponibles en el experimento original. El registro de Campo tiene un esquema propio. El importador de Blender de Refugio solo lee la escena de la arena original.
+El ensayo reutiliza el servidor local, Three.js, los controles de cámara y el patrón de repetición por semilla. La escala territorial favorece un modelo por visitas. El registro de Campo tiene un esquema propio.
 
 ## Flujo
 

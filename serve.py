@@ -1,18 +1,8 @@
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import json, re
-from functools import lru_cache
+import json
 import threading
 from campo.live import World
-
-
-def run(seed):
-    from experiment import run as simulate
-
-    return simulate(seed)
-
-
-episode = lru_cache(maxsize=8)(lambda seed: json.dumps(run(seed)).encode())
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -53,15 +43,12 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/live":
             return self.api()
-        match = re.fullmatch(r"/episode/([0-9]{1,8})", self.path)
-        if not match:
-            return super().do_GET()
-        body = episode(int(match[1]))
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        if self.path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/campo.html")
+            self.end_headers()
+            return
+        super().do_GET()
 
 
 if __name__ == "__main__":
