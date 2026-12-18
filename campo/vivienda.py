@@ -2,7 +2,7 @@
 
 from collections import Counter
 from math import hypot, floor, ceil
-from . import inmuebles
+from . import inmuebles, gobierno
 from .evidence import event
 
 PUBLIC = "Municipio"
@@ -118,6 +118,7 @@ def sell(w, h, a, people, finance=False):
         not w["lab"]["flags"].get("mortgages")
         or not gov["enabled"]
         or gov["budget"] < principal / 100
+        or not gobierno.can(w, "obras", principal / 100)
         or any(
             x.get("deed", {}).get("loan") and x["deed"]["owner"] == a["uid"]
             for x in inventory(w)
@@ -126,6 +127,7 @@ def sell(w, h, a, people, finance=False):
         return False
     a["cash"] -= down / 100
     gov["budget"] -= principal / 100
+    gobierno.charge(w, "obras", principal / 100)
     credit(w, people, old, cost)
     h["deed"] = dict(owner=a["uid"], since=w["day"], basis=cost)
     if principal:

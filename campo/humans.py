@@ -77,6 +77,8 @@ def perceptions(w):
                 leavingSchool=a.get("action") == "En la escuela" and w["minute"] >= 720,
                 interest=a.get("path") or a.get("interest"),
             )
+            if a.get("aid"):
+                row["aid"] = a["aid"]
             movilidad.rider(w,a,row)
             ritmos.resident(w,a,row)
             pueblo.perceive(w,a,row)
@@ -123,6 +125,8 @@ def receive(w, batch):
             raise RuntimeError("Respuesta de cuidado inconsistente")
         if row.get("board"):
             a["busYes"]=True
+        if row.get("aid"):
+            a["aidChoice"] = row["aid"].get("choice")
         if a.get("action") != row["action"]:
             a["since"] = w["tick"]
         a.update(

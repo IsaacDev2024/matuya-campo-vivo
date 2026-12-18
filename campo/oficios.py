@@ -2,6 +2,7 @@
 
 from math import hypot
 from .evidence import event, profile, stream
+from . import gobierno
 
 # sede, competencia, umbral, centésimas de UM por minuto, resultado
 JOBS = {
@@ -116,14 +117,16 @@ def prepare(w, people):
         v.update(shifts={}, paid=0, pension=0, taxes=0, pensioners=[])
         gov = w["society"]["state"]
         if gov["enabled"]:
-            for a in people.values():
+            # Con gobierno elegido el patrimonio paga predial anual (campo/gobierno.py).
+            for a in [] if gobierno.enabled(w) else people.values():
                 tax = min(0.25, round(max(0, a["cash"] - 40) * 0.001, 2))
                 a["cash"] -= tax
                 gov["budget"] += tax
                 v["taxes"] += tax
             for a in sorted(people.values(), key=lambda a: (a["cash"], a["uid"])):
-                if a["age"] >= 68 and gov["budget"] >= 0.5:
+                if a["age"] >= 68 and gov["budget"] >= 0.5 and gobierno.can(w, "cuidado", 0.5):
                     gov["budget"] -= 0.5
+                    gobierno.charge(w, "cuidado", 0.5)
                     a["cash"] += 0.5
                     v["pension"] += 0.5
                     v["pensioners"].append(a["uid"])
@@ -219,6 +222,7 @@ def assign(w, people):
             if not task["work"] and (
                 not gov["enabled"]
                 or gov["budget"] < (12 if job == "Construcción" else 3)
+                or not gobierno.can(w, gobierno.task_item(task), 12 if job == "Construcción" else 3)
             ):
                 continue
             x, y = task["x"], task["y"]
@@ -286,11 +290,13 @@ def account(w):
             if uid not in by:
                 continue
             a = by[uid]
-            paid = min(int(gov["budget"] * 100), cents)
+            item = gobierno.contract_item(a.get("contract"))
+            paid = min(int(gobierno.available(w, item, gov["budget"]) * 100), cents)
             if paid <= 0:
                 continue
             amount = paid / 100
             gov["budget"] -= amount
+            gobierno.charge(w, item, amount)
             a["cash"] += amount
             a["earnings"] += amount
             v["paid"] = round(v["paid"] + amount, 2)

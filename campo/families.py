@@ -1,6 +1,7 @@
 """Hogares independientes de la afiliación y la titularidad."""
 
 from .society import record
+from . import gobierno
 
 NAMES = (
     "Rojas",
@@ -217,8 +218,9 @@ def count(w):
         a["careTotal"] += 1
         care["minutes"] += 1
         if care["allowance"] and a["careToday"] % 60 == 0:
-            amount = min(care["rate"], gov["budget"])
+            amount = min(care["rate"], gobierno.available(w, "cuidado", gov["budget"]))
             gov["budget"] -= amount
+            gobierno.charge(w, "cuidado", amount)
             gov["spent"] += amount
             care["paid"] += amount
             a["cash"] += amount

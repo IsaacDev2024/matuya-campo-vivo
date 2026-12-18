@@ -164,7 +164,7 @@ def households(w, b, by):
 def assembly(w, b, by):
     flags = w["lab"]["flags"]
     gov = w["society"]["state"]
-    if flags.get("elecciones") and gov["enabled"] and w["day"] >= b.get("nextVote", 0):
+    if flags.get("elecciones") and gov["enabled"] and not flags.get("gobierno") and w["day"] >= b.get("nextVote", 0):
         votes = Counter(p["vote"] for p in b["people"].values() if p.get("vote"))
         if votes:
             platform = max(sorted(votes), key=votes.get)
@@ -194,6 +194,8 @@ def assembly(w, b, by):
                 record(w, b, "Auxilio", f"Caja comunitaria · {value:.2f} UM", a["uid"])
     if not (flags.get("elecciones") and gov["enabled"] and b.get("platform")):
         return
+    if flags.get("gobierno"):
+        return  # El alcalde elegido reparte por partidas (campo/gobierno.py).
     platform = b["platform"]
     if platform == "Cuidados":
         recipients = sorted(adults, key=lambda a: -a.get("careToday", 0))

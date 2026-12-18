@@ -1,6 +1,7 @@
 """Canales compartidos y junta con asistencia física, votación y ejecución."""
 
 from .evidence import event, profile
+from . import gobierno
 
 
 def setup(w):
@@ -80,11 +81,12 @@ def day(w, people):
             b["state"] = "sin quórum"
         elif b["yes"] <= b["no"]:
             b["state"] = "rechazada"
-        elif budget < b["cost"] or not w["society"]["state"]["enabled"]:
+        elif budget < b["cost"] or not w["society"]["state"]["enabled"] or not gobierno.can(w, "obras", b["cost"]):
             b["state"] = "sin financiación"
         else:
             gov = w["society"]["state"]
             gov["budget"] -= b["cost"]
+            gobierno.charge(w, "obras", b["cost"])
             gov["spent"] += b["cost"]
             w["society"]["groups"][b["target"] % 2]["cash"] += b["cost"]
             l["segments"][b["target"]]["condition"] = 1

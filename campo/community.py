@@ -3,6 +3,7 @@
 from random import Random
 from .society import record
 from .evidence import stream
+from . import gobierno
 
 SITES = {
     "free": (0, 0, "Tiempo libre"),
@@ -161,6 +162,7 @@ def prepare(w):
             from .territorio import service
             shifts = w.get("village",{}).get("shifts",{})
             bonus = sum(shifts.get(j,0)>=30 for j in ("Medicina","Enfermería","Auxiliar de cuidado"))
+            bonus += gobierno.slots(w)
             life["remaining"] = round((life["appointments"]+bonus)*min(1,service(w,"Centro de salud")/75)) if life["appointments"] else 0
         free = [
             f

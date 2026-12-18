@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from collections import Counter
-from . import inmuebles
+from . import inmuebles, gobierno
 from .evidence import profile, event
 from .incertidumbre import knob
 
@@ -196,7 +196,7 @@ def finish(w, s, people):
     fraction = min(1, s["minutes"] / 90)
     price = round(PRICE * fraction, 2)
     aid = round(s["aid"] * fraction, 2)
-    if not gov["enabled"] or gov["budget"] < aid:
+    if not gov["enabled"] or gov["budget"] < aid or not gobierno.can(w, "obras", aid):
         aid = 0
     if (
         s["minutes"] <= 0
@@ -211,12 +211,14 @@ def finish(w, s, people):
     wage = round(s["wage"] * fraction, 2)
     a["cash"] -= round(price - aid, 2)
     gov["budget"] -= aid
+    gobierno.charge(w, "obras", aid)
     for person, x in ((worker, wage), (owner, round(price - wage, 2))):
         person["cash"] += x
         person["earnings"] += x
     firm = w["lab"]["shops"][str(owner["id"])]
     firm["lastSale"] = w["day"]
     firm["sales"] += price
+    gobierno.gross(w, f"S{owner['id']}", price)
     firm["wages"] += wage
     firm["tool"] = max(0, firm.get("tool", 100) - 8 * fraction * knob(w, "wear") / 0.3)
     before = h["condition"]

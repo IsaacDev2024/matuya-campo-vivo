@@ -3,7 +3,7 @@
 from .incertidumbre import knob, intensity
 from .evidence import event, stream
 from .dynamics import SITES
-from . import inmuebles
+from . import inmuebles, gobierno
 
 ASSETS = {
     "Acueducto": (2, 8, "Mecánica"),
@@ -152,9 +152,10 @@ def repair(w, job, task, a):
     cost = 12 if job == "Construcción" else 3
     gov = w["society"]["state"]
     if not task["work"]:
-        if not gov["enabled"] or gov["budget"] < cost:
+        if not gov["enabled"] or gov["budget"] < cost or not gobierno.can(w, gobierno.task_item(task), cost):
             return
         gov["budget"] -= cost
+        gobierno.charge(w, gobierno.task_item(task), cost)
         w["society"]["groups"][a["community"]]["cash"] += cost
         event(
             w,

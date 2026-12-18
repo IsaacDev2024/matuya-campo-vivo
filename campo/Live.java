@@ -57,6 +57,7 @@ public class Live {
         double px,py,origin,stop;
         boolean shop,driver,volunteer,passenger,ticket;
         double need,skill,reserve,fuel,condition,x,y,distance;
+        int kinds; // AX11: clases de vía recorridas en vehículo este minuto (bit = clase)
         void choose(Mind m,Perception p){
             if(p.absent || ride!=null || rescue)return;
             if(shop && m.stress<80 && need>=8){
@@ -69,6 +70,16 @@ public class Live {
             ticket=passenger && p.cash>=reserve+(taxi?.38:.12) && wants && !p.careDuty && (p.houseTask==0 || line!=null && returning);
         }
     }
+    /** Percepción de un accidente (AX1) y salida de la decisión (AX3, AX9). Python solo transporta. */
+    static class Aid {
+        String event,role,severity,choice,call,channel,answer,callee;
+        double x,y,distance,tie,firstAid,postX,postY,selfX,selfY;
+        boolean seen,heard,identified,medicComing,called,phone,signal,unconscious,errand,arrived,transfer;
+        int carriers;
+        int witnesses,helpersHere,age;
+        Entry[] contacts;
+    }
+    static class Entry { String uid; double tie; boolean medic; }
     static class StoreBid {
         boolean owner, eligible;
         double gap,ambition,risk,skill,score,ask,margin,offer,previous,remaining,sold;
@@ -127,6 +138,8 @@ public class Live {
         Quote quote;
         transient Resident resident;
         transient Care request;
+        Aid aid;
+        double[] avoid;
         String uid;
         boolean invest; double budget, cash; int proposal=-1;
         int district, id, goal = -1, visits, progress, focus = -1, revision;
@@ -167,6 +180,7 @@ public class Live {
         String effect = "";
     }
     static class Perception extends DataBESA {
+        Aid aid;
         StoreBid storeBid;
         Travel travel;
         Signals signals;
@@ -249,6 +263,9 @@ public class Live {
         Resident[] residents;
         boolean registryOnly;
         Dialogue[] dialogues;
+        String[] medics,postStaff;
+        Civic[] civic;
+        double half; boolean modal;
     }
     static final BlockingQueue<Mind> replies = new LinkedBlockingQueue<>();
 
@@ -283,15 +300,21 @@ public class Live {
                         }
                         n=1;
                     }
+                    // AX11: solo se monta si la vía del vehículo acerca al destino; si no, a pie.
+                    if(n>1 && !roads.rideable(m,x,y,v.vehicle))n=1;
+                    v.kinds=0;
                     if(n>1){
                         v.mode=v.vehicle;
                         boolean moving=true;
-                        for(int i=0;i<n && moving;i++){
+                        for(double budget=n;budget>0 && moving;){
                             double a=m.x,b=m.y;
-                            moving=roads.move(m,x,y);
+                            moving=roads.move(m,x,y,v.vehicle);
                             if(a==m.x && b==m.y)break;
                             v.distance+=Math.min(.708,Math.hypot(a-m.x,b-m.y));
+                            budget-=roads.slow(m)?2:1;
+                            v.kinds|=1<<roads.kind[Paths.at(m.x,m.y)];
                         }
+                        if(!moving && roads.modal && Math.hypot(x-m.x,y-m.y)>.8)moving=true;
                         if(!moto)m.energy=Math.max(0,m.energy-.025*v.distance);
                         return moving;
                     }
@@ -325,6 +348,100 @@ public class Live {
                 m.hunger=Math.max(0,m.hunger-2*m.meal);
         }
 
+        static final double R_CONTACT=.5, R_NOTICE=100/111.0, THETA=.35;
+        static double gravity(String s){return "grave".equals(s)?1:"moderado".equals(s)?.6:.2;}
+        static double noise(long seed,String uid,String event){
+            return new SplittableRandom(seed^((long)uid.hashCode()<<21)^event.hashCode()).nextDouble(-.1,.1);
+        }
+        /** B-Witness, B-Victim y personal médico avisado. Devuelve true si ocupa el minuto. */
+        boolean aid(Mind m,Perception p){
+            Aid a=p.aid;
+            double g=gravity(a.severity);
+            boolean grave=g>=.6, contact=a.distance<=R_CONTACT;
+            if(a.role.equals("victim")){
+                m.focus=m.goal=-1;m.progress=0;m.rule="Accidente";m.task=m.reason="Accidente";m.indoors=false;
+                if(a.transfer){
+                    // Va cargado: avanza al mismo paso que quienes lo llevan, si son al menos dos.
+                    if(a.carriers>=2 && p.tick%2==0){if(roads!=null)roads.move(m,a.postX,a.postY);else walk(m,a.postX,a.postY);}
+                    a.choice="trasladado";m.action=a.carriers>=2?"Trasladado al puesto de salud":"Esperando traslado";return true;
+                }
+                if(a.unconscious){a.choice="inconsciente";m.action="Inconsciente";return true;}
+                if(!grave){a.choice="esperar";m.action="Recuperándose de una caída";return true;}
+                if(!a.medicComing && !a.called && a.phone && a.signal && a.contacts!=null && a.contacts.length>0){
+                    Entry best=null;
+                    for(Entry n:a.contacts){
+                        double score=(n.medic?1:0)+n.tie;
+                        if(best==null || score>(best.medic?1:0)+best.tie)best=n;
+                    }
+                    a.call=best.uid;a.channel="teléfono";a.choice="llamar";m.action="Llamando por ayuda";return true;
+                }
+                a.choice="gritar";
+                m.action=a.medicComing?"Esperando al personal de salud":"Pidiendo ayuda a gritos";
+                return true;
+            }
+            if(a.transfer && (a.role.equals("medic") || a.role.equals("helper"))){
+                // Traslado a pie, cargando entre dos o más: medio paso por minuto.
+                m.focus=m.goal=-1;m.progress=0;m.rule="Emergencia vial";m.task=m.reason="Traslado de un herido";
+                a.arrived=true;
+                if(a.carriers<2){a.choice="atender";m.action="Esperando ayuda para cargar";return true;}
+                // Quien carga sigue al herido, que marca el paso hacia el puesto.
+                if(a.distance>R_CONTACT){if(roads!=null)roads.move(m,a.x,a.y);else walk(m,a.x,a.y);}
+                a.choice="trasladar";m.action="Cargando a un herido al puesto";
+                m.energy=Math.max(0,m.energy-.12);return true;
+            }
+            if(a.role.equals("medic")){
+                m.focus=m.goal=-1;m.progress=0;m.rule="Emergencia vial";m.task=m.reason="Auxilio vial";
+                // Llegar a la celda accesible más cercana cuenta como estar junto al herido.
+                boolean moving=!contact && walk(m,a.x,a.y);
+                a.arrived=!moving;
+                a.choice=moving?"en camino":"atender";
+                m.action=moving?"En camino a un herido":"Atendiendo accidente";
+                m.energy=Math.max(0,m.energy-.07);return true;
+            }
+            boolean committed=a.role.equals("helper");
+            if(committed && m.energy<10){a.choice="seguir";return false;}
+            if(!committed){
+                double cost=(p.careDuty?1:!p.assignment.isEmpty()?1:!p.outing.isEmpty()?.5:0);
+                double diffusion=a.witnesses/(1.0+a.witnesses)*(1-.5*g);
+                double help=.5*g+.4*a.tie+.3*p.solidarity-.2*Math.min(1,a.distance/R_NOTICE)
+                    -.3*cost-.2*m.fatigue/100-.3*diffusion+noise(p.choiceSeed,m.uid,a.event);
+                boolean canCall=a.phone && a.signal && !a.called && !a.medicComing && callable(a)!=null;
+                if(p.careDuty || help<=THETA){
+                    if(grave && canCall && (p.careDuty || help>THETA-.15)){
+                        a.call=callable(a);a.channel="teléfono";a.choice="llamar";return false;
+                    }
+                    a.choice="seguir";return false;
+                }
+            }
+            m.focus=m.goal=-1;m.progress=0;m.rule="Auxilio";m.task=m.reason="Auxilio a un herido";
+            if(a.errand && !a.medicComing && !a.called){
+                if(Math.hypot(m.x-a.postX,m.y-a.postY)<=R_CONTACT+.5 || !walk(m,a.postX,a.postY)){
+                    a.call="PUESTO";a.channel="en persona";a.choice="avisar en persona";m.action="Avisando en el puesto de salud";
+                }else{a.choice="avisar en persona";m.action="Corriendo a avisar al puesto";}
+                return true;
+            }
+            if(!contact && walk(m,a.x,a.y)){
+                a.choice="acudir";m.action="Acudiendo a un herido";m.energy=Math.max(0,m.energy-.07);return true;
+            }
+            a.arrived=true;
+            if(grave && !a.medicComing && !a.called){
+                String number=a.phone && a.signal?callable(a):null;
+                if(number!=null){a.call=number;a.channel="teléfono";a.choice="llamar";m.action="Llamando al personal de salud";return true;}
+                if(a.helpersHere>0 || !a.unconscious){
+                    a.choice="avisar en persona";m.action="Corriendo a avisar al puesto";walk(m,a.postX,a.postY);return true;
+                }
+            }
+            boolean stabilize=!grave || g<1 && a.firstAid>=.3;
+            a.choice=stabilize?"primeros auxilios":"acompañar";
+            m.action=stabilize?"Dando primeros auxilios":"Acompañando a un herido";
+            return true;
+        }
+        static String callable(Aid a){
+            if(a.contacts==null)return null;
+            for(Entry n:a.contacts)if(n.medic)return n.uid;
+            return null;
+        }
+
         void plan(Mind m, Perception p) {
             m.decision=null;m.selectionNs=0;
             m.regional=p.regional;
@@ -349,6 +466,7 @@ public class Live {
                 m.energy=Math.min(100,m.energy+.02);
                 m.hunger=Math.max(0,m.hunger-.05);return;
             }
+            if(p.aid!=null && aid(m,p))return;
             if(m.travel!=null && m.travel.rescue){
                 Travel v=m.travel;
                 m.focus=m.goal=-1;m.progress=0;m.rule="Emergencia vial";m.task=m.reason="Auxilio vial";
@@ -640,6 +758,7 @@ public class Live {
             if(m.signals!=null)m.signals.respond(m.connection,m.hunger);
             m.rhythm=p.rhythm;
             if(m.rhythm!=null && m.rhythm.snack)m.hunger=Math.max(0,m.hunger-15);
+            m.aid=p.aid;
             m.travel=p.travel;
             if(m.travel!=null)m.travel.choose(m,p);
             m.storeBid=p.storeBid;
@@ -687,6 +806,7 @@ public class Live {
         transient double aimX,aimY;
         transient boolean circuit;
         double security=.5;
+        Aid aid;
         transient CountDownLatch ready;
     }
     static class Care extends DataBESA {
@@ -780,12 +900,168 @@ public class Live {
                     if(run)r.aimX=((t+seed)/28%2==0?6.5:-6.5);
                 }
             }
+            if(r.aid!=null){
+                // B-Witness doméstico: desde los 8 años se grita o se avisa; desde los 12, primeros auxilios leves.
+                Aid a=r.aid;a.choice="seguir";
+                if(!sleep && r.age>=8 && (a.seen||a.heard)){
+                    double g=React.gravity(a.severity);
+                    double help=.5*g+.4*a.tie+.15-.3*a.witnesses/(1.0+a.witnesses)*(1-.5*g);
+                    if(help>React.THETA){
+                        if(r.age>=12 && "leve".equals(a.severity) && a.distance<=React.R_CONTACT){
+                            a.choice="primeros auxilios";r.action="Ayudando a un herido";
+                        }else{a.choice="gritar";r.action="Pidiendo ayuda";}
+                        r.reason="Vio un accidente";
+                    }
+                }
+            }
             boolean ask=!r.spontaneous || (r.age<2&&(r.hunger>=45||r.connection<35+10*(.5-r.security)));
             if(ask&&!sleep&&!school&&!r.commuting&&r.caregiver!=null&&r.served<r.target&&
                (r.mapX==null||Math.hypot(r.mapX-r.homeX,r.mapY-r.homeY)<=2.5)){
                 deliver(r.caregiver,new Care(r));
             }else r.ready.countDown();
         }
+    }
+    /** Protocolo P-Aid (AX4, AX9): aviso por teléfono o en persona. El receptor decide en su guarda. */
+    static class Call extends DataBESA {
+        String event,caller,receiver,channel,answer;
+        double tie; boolean medic; long seed,tick;
+        transient CountDownLatch done;
+    }
+    static void ring(String uid,Call c){
+        try {agents.get(uid).sendEvent(new EventBESA(Ring.class.getName(),c));}
+        catch(Exception e){throw new IllegalStateException("Llamada no entregada a "+uid,e);}
+    }
+    public static class Ring extends GuardBESA {
+        public void funcExecGuard(EventBESA event){
+            Call c=(Call)event.getData();
+            Mind m=(Mind)getAgent().getState();
+            if(c.answer==null){
+                if(!m.uid.equals(c.receiver))throw new IllegalStateException("Llamada a destino equivocado");
+                boolean asleep="Durmiendo".equals(m.action)||"Siesta".equals(m.action);
+                boolean engaged=m.aid!=null && ("medic".equals(m.aid.role) || "helper".equals(m.aid.role) && !m.aid.event.equals(c.event));
+                boolean busy=engaged || m.careDuty || m.assignment!=null && !m.assignment.isEmpty();
+                double draw=new SplittableRandom(c.seed^((long)m.uid.hashCode()<<17)^c.tick*31^c.event.hashCode()).nextDouble();
+                double answer=c.channel.equals("en persona")?1:asleep?.1:busy?.3:.8;
+                if(draw>=answer)c.answer="sin respuesta";
+                else if(engaged)c.answer="ocupado";
+                else if(c.medic)c.answer="en camino";
+                else c.answer=m.careDuty||m.energy<15||c.tie<.2&&m.solidarity<.5?"ocupado":"en camino";
+                ring(c.caller,c);
+            }else{
+                if(!m.uid.equals(c.caller)||m.aid==null)throw new IllegalStateException("Respuesta sin llamada");
+                m.aid.answer=c.answer;m.aid.callee=c.receiver;
+                c.done.countDown();
+            }
+        }
+    }
+    static void calls(World w)throws Exception{
+        List<Call> list=new ArrayList<>();
+        Set<String> medics=w.medics==null?Set.of():Set.of(w.medics);
+        for(Mind f:w.farmers){
+            Aid a=f.aid;
+            if(a==null||a.call==null)continue;
+            String receiver=a.call;
+            double tie=0;
+            if(receiver.equals("PUESTO")){
+                receiver=null;
+                if(w.postStaff!=null)for(String u:w.postStaff)if(!u.equals(f.uid)){receiver=u;break;}
+            }else if(a.contacts!=null)for(Entry n:a.contacts)if(n.uid.equals(receiver))tie=n.tie;
+            if(receiver==null||!agents.containsKey(receiver)){a.answer="sin respuesta";a.callee=a.call;continue;}
+            Call c=new Call();
+            c.event=a.event;c.caller=f.uid;c.receiver=receiver;c.channel=a.channel;c.tie=tie;
+            c.medic=medics.contains(receiver);c.seed=w.choiceSeed;c.tick=w.tick;
+            list.add(c);
+        }
+        if(list.isEmpty())return;
+        CountDownLatch done=new CountDownLatch(list.size());
+        for(Call c:list){c.done=done;ring(c.receiver,c);}
+        if(!done.await(3,TimeUnit.SECONDS))throw new IllegalStateException("Llamadas sin respuesta del protocolo");
+    }
+    /** Decisiones cívicas (AX8, AX7, AX10): postularse, votar, repartir y pagar el predial. */
+    static class Option { String uid; double tie,retro; boolean same; int[] agenda; }
+    static class Civic extends DataBESA {
+        String key,uid,kind,vote;
+        long seed;
+        double social,duty,civic,trust,cash,reserve,due,works,pay;
+        boolean affected; int item;
+        double[] salience,own,told,report,petitions,estimate,floor,shares;
+        int[] agenda;
+        Option[] options;
+        boolean run;
+        transient CountDownLatch done;
+    }
+    public static class Deliberate extends GuardBESA {
+        static final double RUN=.75, BALLOT=.55;
+        static double jitter(Civic c,double span){
+            return new SplittableRandom(c.seed^((long)c.uid.hashCode()<<13)^c.key.hashCode()).nextDouble(-span,span);
+        }
+        static int[] top2(double[] s){
+            int a=0;for(int i=1;i<s.length;i++)if(s[i]>s[a])a=i;
+            int b=a==0?1:0;for(int i=0;i<s.length;i++)if(i!=a&&s[i]>s[b])b=i;
+            return new int[]{a,b};
+        }
+        public void funcExecGuard(EventBESA event){
+            Civic c=(Civic)event.getData();
+            Mind m=(Mind)getAgent().getState();
+            if(!m.uid.equals(c.uid))throw new IllegalStateException("Decisión cívica fuera de destino");
+            switch(c.kind){
+                case "candidacy" -> {
+                    double top=0;for(double x:c.salience)top=Math.max(top,x);
+                    c.run=.5*c.social+.5*c.duty+.3*top+jitter(c,.1)>RUN;
+                    c.agenda=top2(c.salience);
+                }
+                case "vote" -> {
+                    // R1: la movilidad reducida (c.due) resta a la disposición de ir a votar.
+                    if(c.civic+.4*c.trust-.3*c.due+jitter(c,.1)<=BALLOT){c.vote=null;break;}
+                    double best=-1e9;
+                    for(Option o:c.options){
+                        double match=(c.salience[o.agenda[0]]+c.salience[o.agenda[1]])/2;
+                        double u=.4*match+.25*o.tie+.15*(o.same?1:0)+.2*o.retro
+                            +new SplittableRandom(c.seed^o.uid.hashCode()^c.uid.hashCode()).nextDouble(0,.05);
+                        if(u>best){best=u;c.vote=o.uid;}
+                    }
+                }
+                case "allocate" -> {
+                    int n=c.own.length;
+                    double[] score=new double[n];double sum=0,fl=0;
+                    for(int i=0;i<n;i++){
+                        double agenda=(i==c.agenda[0]||i==c.agenda[1])?1:0;
+                        double seen=.4*c.own[i]+.3*c.told[i]+.3*c.report[i];
+                        score[i]=(.35*agenda+.25*c.petitions[i]+.4*seen+.02)*(.5+c.estimate[i]);
+                        sum+=score[i];fl+=c.floor[i];
+                    }
+                    c.shares=new double[n];
+                    double rest=Math.max(0,1-fl);
+                    for(int i=0;i<n;i++)c.shares[i]=c.floor[i]+rest*score[i]/sum;
+                }
+                case "tax" -> {
+                    double capacity=Math.max(0,c.cash-c.reserve);
+                    double will=.5*c.civic+.3*c.trust+.2*c.works;
+                    c.pay=capacity>=c.due && will>=.4 ? c.due : will>=.25 ? Math.min(capacity,c.due*will) : 0;
+                }
+                case "assembly" -> {
+                    // Asistir: afectación, civismo, confianza y saliencia, menos la distancia a la plaza.
+                    double s=c.salience[c.item];
+                    c.run=.4*(c.affected?1:0)+.3*c.civic+.2*c.trust+.3*s-.2*c.due+jitter(c,.1)>.45;
+                    c.vote=c.affected||s>.2||c.civic>.6?"sí":"no";
+                }
+                case "course" -> {
+                    c.run=.3*c.salience[c.item]+.3*c.duty+.2*c.social-.4*c.due+jitter(c,.1)>.35;
+                }
+                default -> throw new IllegalArgumentException("Decisión cívica desconocida "+c.kind);
+            }
+            c.done.countDown();
+        }
+    }
+    static void civicBatch(Civic[] tasks)throws Exception{
+        CountDownLatch done=new CountDownLatch(tasks.length);
+        for(Civic t:tasks){
+            if(!agents.containsKey(t.uid))throw new IllegalArgumentException("Persona inexistente "+t.uid);
+            t.done=done;
+            agents.get(t.uid).sendEvent(new EventBESA(Deliberate.class.getName(),t));
+        }
+        if(!done.await(10,TimeUnit.SECONDS))throw new IllegalStateException("Decisión cívica incompleta");
+        System.out.println("LIVE "+output.toJson(tasks));
     }
     /** Intercambio acotado. Solo el emisor evalúa su presupuesto y el receptor su reserva. */
     static class Dialogue extends DataBESA {
@@ -876,6 +1152,8 @@ public class Live {
                 s.bindGuard("Vida",Domestic.class);
                 s.bindGuard("Vida",Contact.class);
                 s.bindGuard("Vida",Converse.class);
+                s.bindGuard("Vida",Ring.class);
+                s.bindGuard("Vida",Deliberate.class);
                 human=new Human(m,s);
                 synchronized(human){human.start();}
                 agents.put(m.uid,human);
@@ -909,6 +1187,7 @@ public class Live {
     }
     static void step(World w) throws Exception {
         if(w.dialogues!=null){dialogueBatch(w.dialogues);return;}
+        if(w.civic!=null){civicBatch(w.civic);return;}
         if(w.changes!=null){
             if(previous==null || w.plotBase!=sequence || w.plotSequence!=sequence+1){
                 System.out.println("LIVE {\"resync\":true}");
@@ -921,7 +1200,7 @@ public class Live {
             previous=w.plots;sequence=w.plotSequence;
         }
         if(!w.registryOnly&&!w.routing)roads=null;
-        else if(w.walls!=null)roads=new Paths(w.walls);
+        else if(w.walls!=null)roads=new Paths(w.walls,w.half,w.modal);
         register(w);
         if(w.registryOnly){
             System.out.println("LIVE "+output.toJson(agents.keySet()));
@@ -981,6 +1260,8 @@ public class Live {
             p.need=m.need;
             p.hasNeighbors=mixed;
             p.candidates=index.forAgent(current,p);
+            p.aid=m.aid;
+            current.avoid=m.avoid;
             agents.get(m.uid).sendEvent(new EventBESA(React.class.getName(),p));
             Mind r=replies.poll(3,TimeUnit.SECONDS);
             if(r==null || r.id!=m.id) throw new IllegalStateException("Sin respuesta BESA");
@@ -989,6 +1270,7 @@ public class Live {
             w.farmers[i]=r;
         }
         if(!finished.await(3,TimeUnit.SECONDS))throw new IllegalStateException("Sin confirmar cuidado");
+        calls(w);
         System.out.println("LIVE "+output.toJson(w.residents==null?w.farmers:new Batch(w)));
     }
     public static void main(String[] args){

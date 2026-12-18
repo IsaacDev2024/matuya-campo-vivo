@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno
 
 FLAGS = dict(
     ebdi=True,
@@ -47,6 +47,10 @@ FLAGS = dict(
     crisis=False,
     demography=False,
     relations=False,
+    auxilio=False,
+    gobierno=False,
+    redVial=False,
+    transferencias=False,
 )
 
 
@@ -273,11 +277,17 @@ def bridge(w, data, engine):
         routing=flags["roads"],
         avoidance=flags["avoidance"] and flags["roads"],
     )
+    if flags.get("auxilio"):
+        transito.auxilio.bridge(w, data, {a["uid"]: a for a in w["farmers"]})
     if not data["routing"]:
         engine.network = None
         return
     fences = tuple(i for i, z in enumerate(w["plots"]) if z["fenced"])
+    # AX11: clases de vía por medio de transporte y río del mapa ampliado.
+    data.update(half=w.get("town", {}).get("half", 0), modal=bool(flags.get("redVial")))
     signature = (
+        data["half"],
+        data["modal"],
         w.get("townRevision", 0),
         inmuebles.obstacles(w),
         flags["closure"],

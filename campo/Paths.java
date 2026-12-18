@@ -11,12 +11,21 @@ final class Paths {
     }
     static double x(int i){return (i%N-C)*.5;}
     static double y(int i){return (i/N-C)*.5;}
-    Paths(double[][] walls){
+    // AX11 · Red por medio de transporte (docs/03_especificacion_auxilio.md, sección 3.4).
+    static final byte PRIMARY=1,TERTIARY=2,TRACK=3,PATH=4,RIVER=5,FORD=6;
+    final byte[] kind=new byte[N*N];
+    final boolean modal;
+    String mode;
+    Paths(double[][] walls){this(walls,0,false);}
+    Paths(double[][] walls,double half,boolean modal){
+        this.modal=modal;
         for(int i=0;i<cost.length;i++){
             double a=Math.abs(x(i)),b=Math.abs(y(i));
             boolean road=Math.max(a,b)>28 ? Math.min(Math.abs(Math.IEEEremainder(a,5.6)),Math.abs(Math.IEEEremainder(b,5.6)))<.45 :
                 a<.6 || Math.abs(a-22)<.6 || Math.abs(a-9.5)<.45 || b<.5 || Math.abs(b-6.5)<.5 || Math.abs(b-3.5)<.5 || Math.abs(b-14.5)<.5 || Math.abs(b-17.5)<.5 || Math.abs(b-20.5)<.5;
             cost[i]=(byte)(a>57||b>57?0:road?10:15);
+            kind[i]=classify(x(i),y(i),road,half);
+            if(modal&&kind[i]==RIVER)cost[i]=0;
         }
         for(double[] r:walls){
             int lo=at(r[0]-r[2],r[1]-r[3]),hi=at(r[0]+r[2],r[1]+r[3]);
@@ -60,8 +69,9 @@ final class Paths {
             for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
                 int b=a+dx+N*dy;
                 if(cost[b]==0||cost[a+dx]==0||cost[a+N*dy]==0)continue;
+                if(mode!=null&&(!passable(b)||!passable(a+dx)||!passable(a+N*dy)))continue;
                 if(bypass>=0&&(occupied(b)||occupied(a+dx)||occupied(a+N*dy)))continue;
-                int g=u.g+cost[b]*(dx*dy==0?10:14);
+                int g=u.g+cost[b]*(dx*dy==0?10:14)*(feared(b)?4:1);
                 if(stamp[b]==id&&best[b]<=g)continue;
                 best[b]=g;prev[b]=a;stamp[b]=id;
                 int ax=Math.abs(b%N-end%N),ay=Math.abs(b/N-end/N);
@@ -135,7 +145,7 @@ final class Paths {
             for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){
                 if(Math.max(Math.abs(j),Math.abs(i))!=r)continue;
                 int cell=origin+j*N+i;
-                if(cell<0||cell>=cost.length||cost[cell]==0||owner[cell]!=null)continue;
+                if(cell<0||cell>=cost.length||cost[cell]==0||owner[cell]!=null||!passable(cell))continue;
                 int s=i*i+j*j;
                 if(s<score){score=s;best=cell;}
             }
@@ -168,13 +178,69 @@ final class Paths {
         }
         return null;
     }
-    static class Route { Paths graph; int end,step; int[] nodes; }
+    // C5: lugares de accidentes recordados por quien planifica (x, y, radio). Se evitan si hay alternativa.
+    double[] danger;
+    boolean feared(int cell){
+        if(danger==null)return false;
+        double cx=x(cell),cy=y(cell);
+        for(int i=0;i+2<danger.length;i+=3)
+            if(Math.hypot(cx-danger[i],cy-danger[i+1])<=danger[i+2])return true;
+        return false;
+    }
+    /** Clase de vía propuesta sobre el trazado actual (D, para confirmar con el modelador). */
+    static byte classify(double x,double y,boolean road,double half){
+        double a=Math.abs(x),b=Math.abs(y);
+        if(half>0 && Math.abs(y-(-half+3.1+.55*Math.cos(x*.31)+.36*Math.sin(x*.72)))<1.0)
+            return road && Math.max(a,b)>28 ? FORD : RIVER;
+        if(!road)return PATH;
+        if(Math.max(a,b)<=28)
+            return Math.abs(b-14.5)<.5||Math.abs(y-6.5)<.5||a<.6 ? PRIMARY : TERTIARY;
+        return a<.45||b<.45 ? TERTIARY : TRACK;
+    }
+    static boolean allowed(String mode,byte k){
+        if(mode==null||mode.equals("A pie"))return k!=RIVER;
+        if(mode.equals("Bicicleta")||mode.equals("Moto"))return k==PRIMARY||k==TERTIARY||k==TRACK;
+        return k==PRIMARY||k==TERTIARY;
+    }
+    boolean passable(int cell){return !modal||allowed(mode,kind[cell]);}
+    /** Celda más cercana al destino por la que puede circular el medio. */
+    int reachable(int cell){
+        if(passable(cell))return cell;
+        for(int r=1;r<=40;r++){
+            int best=-1,score=Integer.MAX_VALUE;
+            for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){
+                if(Math.max(Math.abs(i),Math.abs(j))!=r)continue;
+                int c=cell+i+N*j;
+                if(c<0||c>=cost.length||cost[c]==0||!passable(c))continue;
+                if(i*i+j*j<score){score=i*i+j*j;best=c;}
+            }
+            if(best>=0)return best;
+        }
+        return cell;
+    }
+    /** Si vale la pena ir en el vehículo: se puede montar aquí y la vía acerca al destino. */
+    boolean rideable(Live.Mind m,double tx,double ty,String vehicle){
+        if(!modal)return true;
+        String before=mode;mode=vehicle;
+        try{
+            int here=open(at(m.x,m.y));
+            return passable(here) && reachable(open(at(tx,ty)))!=here;
+        }finally{mode=before;}
+    }
+    boolean slow(Live.Mind m){return modal&&kind[at(m.x,m.y)]==TRACK;}
+    static class Route { Paths graph; int end,step; int[] nodes; String mode; }
     Route plan(int start,int end){
-        Route r=new Route();r.graph=this;r.end=end;r.nodes=path(start,end);
+        Route r=new Route();r.graph=this;r.end=end;r.nodes=path(start,end);r.mode=mode;
         return r;
     }
-    boolean move(Live.Mind m,double tx,double ty){
+    boolean move(Live.Mind m,double tx,double ty){return move(m,tx,ty,null);}
+    boolean move(Live.Mind m,double tx,double ty,String vehicle){
+        String before=mode;mode=modal?vehicle:null;
+        try{return step(m,tx,ty);}finally{mode=before;}
+    }
+    boolean step(Live.Mind m,double tx,double ty){
         int start=open(at(m.x,m.y)),end=open(at(tx,ty));
+        if(mode!=null)end=reachable(end);
         if(traffic&&!m.placed){
             // Alguien ya dentro puede seguir en casa sin usar una plaza de la calle.
             if(start==end){m.route=null;return false;}
@@ -182,7 +248,10 @@ final class Paths {
             place(m,start);m.route=null;
         }
         Route r=m.route;
-        if(r==null||r.graph!=this||r.end!=end)m.route=r=plan(start,end);
+        if(r==null||r.graph!=this||r.end!=end||!java.util.Objects.equals(r.mode,mode)){
+            danger=m.avoid;
+            try{m.route=r=plan(start,end);}finally{danger=null;}
+        }
         if(r.nodes==null){m.stranded=true;return true;}
         if(r.step==r.nodes.length){
             m.x=x(end);m.y=y(end);
@@ -207,7 +276,7 @@ final class Paths {
                     int best=Integer.MAX_VALUE;
                     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                         int b=end+i+N*j;
-                        if(cost[b]==0||cost[end+i]==0||cost[end+j*N]==0||owner[b]!=null)continue;
+                        if(cost[b]==0||cost[end+i]==0||cost[end+j*N]==0||owner[b]!=null||!passable(b))continue;
                         Route alternative;
                         bypass=start;
                         try{alternative=plan(start,b);}finally{bypass=-1;}
@@ -222,7 +291,7 @@ final class Paths {
                     if(m.waiting>=3&&(m.id+m.waiting)%2==0){
                         for(int off:new int[]{1,N,-1,-N}){
                             int b=start+off;
-                            if(cost[b]==0||owner[b]!=null)continue;
+                            if(cost[b]==0||owner[b]!=null||!passable(b))continue;
                             m.route=null;place(m,b);m.passage="cede";return true;
                         }
                     }

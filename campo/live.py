@@ -698,6 +698,7 @@ class World:
             if w["lab"]["flags"]["lifePlans"]:
                 lab.lifecourse.observe(w)
             lab.bonds.finish(w, self.bridge)
+            lab.gobierno.cycle(w, self.bridge)
             lab.ebdi.observe(w)
             lab.memoria.update(w)
             lab.memoria.observe(w)
