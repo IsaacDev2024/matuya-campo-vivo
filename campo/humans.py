@@ -77,6 +77,10 @@ def perceptions(w):
                 leavingSchool=a.get("action") == "En la escuela" and w["minute"] >= 720,
                 interest=a.get("path") or a.get("interest"),
             )
+            if w["lab"]["flags"].get("sinMagia") and h.get("food"):
+                # Sin magia: los niños comen de lo que hay en casa, igual que los adultos.
+                f = h["food"]
+                row["meal"] = max(0.0, 1 - f["missing"] / max(1, f["need"]))
             if a.get("aid"):
                 row["aid"] = a["aid"]
             movilidad.rider(w,a,row)

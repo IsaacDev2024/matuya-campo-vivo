@@ -676,9 +676,13 @@ class World:
                 yields = w["yieldByCrop"]
                 yields[z["crop"]] = yields.get(z["crop"], 0) + kg
                 w["harvests"] += 1
+                if "lab" in w:
+                    lab.fabricas.residues(w, z, kg)
+                    # Sin magia: la semilla de la próxima siembra sale de esta cosecha.
+                    kg = lab.semillas.after_harvest(w, z, kg, self.agro)
             if effect == "inspect":
                 z.update(alert=False, urgent=False)
-                if z["pest"]:
+                if z["pest"] and ("lab" not in w or lab.semillas.control(w, z, a)):
                     z.update(pest=False, protection=30)
                     if lab.ebdi.enabled(w):
                         lab.event(
@@ -701,8 +705,15 @@ class World:
                 visit="revisó",
             )[effect]
             self.note(f"C{a['id']} {msg} P{i + 1}")
+        if w["minute"] == 360 and "lab" in w:
+            lab.circulacion.capital(w)
+            lab.ferreteria.restock(w)
+            lab.semillas.morning(w, self.agro)
         if w["minute"] == 355 and "land" in w:
             estates.settle(w, self.history)
+        if w["minute"] == 1000 and "lab" in w:
+            lab.granja.day(w)
+            lab.fabricas.day(w)
         if w["minute"] == 1020:
             before = [g["cash"] for g in w["society"]["groups"]]
             if "rural" in w:
@@ -716,12 +727,16 @@ class World:
                 if "lab" in w:
                     lab.livelihoods.exchange(w)
                 ledger = trading.Exchange(w).close(demand)
+                if "lab" in w:
+                    lab.banco.attend(w)
                 if self.history:
                     self.history.market(w, ledger)
             else:
                 self.society.close_market(w)
             if "land" in w:
                 land.distribute(w, before)
+            if "lab" in w:
+                lab.circulacion.distribute(w)
         if "homes" in w and w["minute"] == 1080:
             families.share(w)
             if "lab" in w:

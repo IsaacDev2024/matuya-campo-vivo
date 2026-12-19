@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from collections import Counter
-from . import inmuebles, gobierno
+from . import inmuebles, gobierno, ferreteria
 from .evidence import profile, event
 from .incertidumbre import knob
 
@@ -158,8 +158,13 @@ def match(w, people):
         if shop.get("tool", 100) < 20:
             if owner["cash"] < 10:
                 continue
-            owner["cash"] -= 4
-            w["society"]["groups"][w["homes"][owner["home"] - 1]["side"]]["cash"] += 4
+            if ferreteria.enabled(w):
+                # Sin magia: la herramienta nueva se compra en la ferretería.
+                if not ferreteria.buy(w, "herramientas", 1, [owner], "Taller", owner["home"]):
+                    continue
+            else:
+                owner["cash"] -= 4
+                w["society"]["groups"][w["homes"][owner["home"] - 1]["side"]]["cash"] += 4
             shop["tool"] = 100
             note(w, owner, "Reposición de herramienta", paid=4)
         if not queue:
@@ -222,7 +227,7 @@ def finish(w, s, people):
     firm["wages"] += wage
     firm["tool"] = max(0, firm.get("tool", 100) - 8 * fraction * knob(w, "wear") / 0.3)
     before = h["condition"]
-    inmuebles.improve(h, 8 * fraction)
+    inmuebles.improve(h, ferreteria.repair(w, h, 8 * fraction, "Reparación del taller", [owner]))
     row.update(
         done=row["done"] + int(fraction == 1),
         partial=row["partial"] + int(fraction < 1),

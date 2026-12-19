@@ -803,6 +803,8 @@ public class Live {
         transient double aimX,aimY;
         transient boolean circuit;
         double security=.5;
+        /** Cobertura de comida del hogar (sinMagia). Null: sin descuento. */
+        Double meal;
         Aid aid;
         transient CountDownLatch ready;
     }
@@ -874,7 +876,7 @@ public class Live {
                 r.reason="Participación familiar";
             }else{r.action=r.interest==null?"En familia":r.interest;r.reason="Plan personal";}
             boolean rest=sleep||r.action.equals("Siesta")||r.action.equals("Descansando");
-            r.hunger=Math.max(0,Math.min(100,r.hunger+(meal&&r.age>=2?-.9:sleep?.015:.075)));
+            r.hunger=Math.max(0,Math.min(100,r.hunger+(meal&&r.age>=2?-.9*(r.meal==null?1:r.meal):sleep?.015:.075)));
             r.energy=Math.max(0,Math.min(100,r.energy+(rest?.16:(school?-.07:-.055)-.04*r.pressure)));
             boolean company=school||r.action.equals("En familia")||r.action.equals("Juego compartido");
             r.connection=Math.max(0,Math.min(100,r.connection+(company?.09:sleep?0:-.04)));

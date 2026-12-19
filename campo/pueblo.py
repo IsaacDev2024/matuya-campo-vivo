@@ -2,7 +2,7 @@
 
 from statistics import fmean
 
-from . import bienestar, humans, tejido, emergencia
+from . import bienestar, humans, tejido, emergencia, externo
 from .evidence import stream
 
 SWITCHES = (
@@ -176,6 +176,7 @@ def region(w, b, by):
                 trade["revenue"] += 1.2
                 b["visits"] += 1
                 b["external"] += 1.2
+                externo.entrada(w, "hospedaje", 1.2)
                 tejido.record(
                     w, b, "Hospedaje", name + " · 1,20 UM de ingreso externo", a["uid"]
                 )

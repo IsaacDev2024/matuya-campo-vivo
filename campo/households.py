@@ -3,6 +3,7 @@
 from math import hypot
 from .evidence import profile, stream, event
 from .trading import wallet, pay
+from . import externo
 
 JOBS = {"Comercio": (-6, 8), "Transporte": (21.5, 0), "Taller": (-22, -10)}
 FESTS = [
@@ -92,6 +93,7 @@ def day(w, people):
                 a["cash"] += 3
                 a["earnings"] += 3
                 l["remittances"] += 3
+                externo.entrada(w, "remesa", 3)
                 event(
                     w,
                     "remesa",
@@ -127,6 +129,7 @@ def day(w, people):
                     a["cash"] += 2
                     a["earnings"] += 2
                     l["workIncome"] += 2
+                    externo.entrada(w, "oficio de familiar fuera", 2)
                     event(
                         w,
                         "oficio",
@@ -388,7 +391,13 @@ def account(w):
             p["shift"] += 1
             if p["shift"] == 90:
                 amount = round(3 + p["skill"], 2)
-                a["cash"] += amount
-                a["earnings"] += amount
-                l["workIncome"] += amount
-                event(w, "oficio", act + " · pago externo", a["id"], h, amount=amount)
+                if externo.enabled(w):
+                    # Sin magia: paga la tienda con su caja; si no alcanza, queda impago.
+                    amount = externo.pagar(w, w["shop"], "cash", amount, a, act, h)
+                    l["workIncome"] += amount
+                    event(w, "oficio", act + " · pago de la tienda", a["id"], h, amount=amount)
+                else:
+                    a["cash"] += amount
+                    a["earnings"] += amount
+                    l["workIncome"] += amount
+                    event(w, "oficio", act + " · pago externo", a["id"], h, amount=amount)

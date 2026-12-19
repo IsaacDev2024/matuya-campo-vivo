@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas
 
 FLAGS = dict(
     ebdi=True,
@@ -51,6 +51,7 @@ FLAGS = dict(
     gobierno=False,
     redVial=False,
     transferencias=False,
+    sinMagia=False,
 )
 
 

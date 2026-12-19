@@ -70,6 +70,9 @@ def harvest(w, z, kg):
         return kg
     owner = next(a for a in w["farmers"] if a["id"] == (z.get("tenant") or z["owner"]))
     home = w["homes"][owner["home"] - 1]
+    from . import circulacion
+    if circulacion.enabled(w):
+        return circulacion.harvest(w, z, kg, owner, home)
     home["pantry"][z["crop"]] += kg * 0.25
     return kg * 0.75
 
@@ -79,6 +82,8 @@ def own_food(w, h):
     f = h["food"]
     stock = h["pantry"]
     loss = sum(stock[k] * DECAY[k] for k in stock)
+    from .ferreteria import compost
+    compost(w, h, loss)
     for k in stock:
         stock[k] *= 1 - DECAY[k]
     f["own"] = move(stock, max(0, f["need"] * (1 - SHARE) - f["garden"]))
@@ -137,6 +142,11 @@ class Exchange:
             k: round(p * (1 + self.s["markup"]), 4) for k, p in self.cost.items()
         }
 
+    def cash(self):
+        """Caja disponible para comprar mercancía (con sinMagia, por encima de la reserva)."""
+        from .circulacion import spendable
+        return spendable(self.w, self.s["cash"])
+
     def trade(self, kind, party, k, amount, price, incoming):
         if amount <= EPS:
             return 0.0
@@ -180,7 +190,7 @@ class Exchange:
             for k in sorted(stock, key=stock.get, reverse=True):
                 price = self.cost[k]
                 qty = min(
-                    surplus, stock[k], self.s["cash"] / price, 200 - self.stock[k]
+                    surplus, stock[k], self.cash() / price, 200 - self.stock[k]
                 )
                 if qty <= EPS:
                     continue
@@ -199,7 +209,7 @@ class Exchange:
             for k in sorted(stock, key=stock.get, reverse=True):
                 gap = self.gap - sum(self.stock[p] for p in BASE)
                 price = self.cost[k]
-                qty = min(extra, gap, stock[k], self.s["cash"] / price)
+                qty = min(extra, gap, stock[k], self.cash() / price)
                 if qty <= EPS:
                     continue
                 paid = self.trade("village", i, k, qty, price, True)
@@ -231,13 +241,13 @@ class Exchange:
         ratio = min(
             1,
             self.left / max(EPS, sum(cargo.values())),
-            1 if self.stores.all else self.s["cash"] / max(EPS, cost),
+            1 if self.stores.all else self.cash() / max(EPS, cost),
         )
         for k, q in cargo.items():
             price = self.cost[k] * freight
             qty = self.stores.supply(k,q*ratio,price)
             if self.stores.all:
-                qty=min(qty,self.s["cash"]/price)
+                qty=min(qty,self.cash()/price)
             if qty <= EPS:
                 continue
             self.trade("imports", 0, k, qty, price, True)
@@ -269,8 +279,13 @@ class Exchange:
         for k in sorted(BASE, key=self.s["prices"].get):
             available -= buy(k, available)
         receipt["unavailable"] = basic * (1 - staples)
+        from .granja import own_extras
         for k, (share, _) in EXTRAS.items():
             target = f["need"] * share
+            # Sin magia: primero los huevos, la leche o el aceite propios.
+            mine = own_extras(self.w, h, k, target)
+            f["own"] += mine
+            target -= mine
             receipt["unavailable"] += target * (1 - extras[k])
             self.stores.retail(k,h,target*extras[k],self.s["prices"][k],buy,lambda amount:pay(family,amount),lambda:wallet(family))
         f["community"] = f["received"]

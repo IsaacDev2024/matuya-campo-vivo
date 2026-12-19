@@ -3,7 +3,7 @@
 from math import ceil, floor
 from . import aprendizaje as learn
 from .evidence import event
-from . import inmuebles
+from . import inmuebles, ferreteria
 
 KIT, UNITS, WAGE, DAILY = 120, 3, 30, 150
 STEP = 0.15
@@ -127,10 +127,21 @@ def prepare(w):
             if not w["lab"]["flags"]["commerce"]:
                 note(w, p, "Compra pendiente", "Comercio desactivado")
                 continue
+            if ferreteria.enabled(w):
+                # Sin magia: el kit sale de las existencias de la ferretería y lo cobra la tienda.
+                stock = ferreteria.state(w)
+                if stock["materiales"] < UNITS:
+                    note(w, p, "Compra pendiente", "La ferretería no tiene materiales")
+                    event(w, "faltante", f"Obra familiar H{h['id']} · materiales {UNITS} (sin existencias)",
+                          home=h["id"], amount=UNITS)
+                    continue
+                stock["materiales"] -= UNITS
+                w["shop"]["cash"] += KIT / 100
+            else:
+                w["society"]["groups"][h["side"]]["cash"] += KIT / 100
             p["fund"] -= KIT
             p["materials"] += KIT
             p["units"] += UNITS
-            w["society"]["groups"][h["side"]]["cash"] += KIT / 100
             note(w, p, "Compra", "Kit de tres unidades a la cooperativa", amount=KIT)
             event(
                 w,

@@ -1,0 +1,187 @@
+"""Ferretería y agroinsumos de la tienda (bandera `sinMagia`, etapa 4).
+
+Los materiales, las herramientas y el abono no aparecen por magia:
+- La tienda tiene una sección de ferretería con existencias propias. Cada mañana repone según lo
+  que le pidieron la última semana (lo vendido y lo que no pudo vender), comprándolo a un
+  proveedor de fuera con su propia caja (cuenta externa), sin gastar más de una fracción de la
+  caja para no dejar de comprar comida.
+- Quien repara, construye o abona compra aquí con su plata. Si no hay existencias o no le
+  alcanza, la obra no avanza y se anota el faltante.
+- El abono también puede salir del propio hogar: el compost se hace con la comida que se daña
+  en la despensa, sin comprarle nada a nadie.
+
+Escala de materiales: la del kit de obras.py, 3 unidades por 1,20 UM; cada unidad repara
+0,15 puntos de la vivienda (obras.STEP).
+
+Valores marcados (D): propuesta delegada, funcional mientras el modelador no la revise.
+"""
+
+from math import ceil
+from .evidence import event
+from . import externo
+
+EPS = 1e-9
+# precio de venta y costo al proveedor de fuera, en UM por unidad (D)
+# `floor`: existencia mínima que la tienda mantiene aunque nadie haya pedido.
+ITEMS = dict(
+    materiales=dict(price=0.40, cost=0.32, floor=30),  # kit de obras.py: 1,20 UM / 3 unidades
+    herramientas=dict(price=4.0, cost=3.2, floor=1),  # reposición de herramienta de circuito.py
+    abono=dict(price=8.0, cost=6.4, floor=2),  # bulto de 50 kg de fertilizante (D, por verificar)
+    # bulto de 50 kg de compost de la compostera local; no se importa (D)
+    compost=dict(price=2.0, cost=1.5, floor=0, local=True),
+)
+DAILY_SHARE = 0.15  # fracción máxima de la caja de la tienda para reponer cada día (D)
+DEMAND_DAYS = 7  # la tienda mira lo pedido en la última semana (D)
+COVER = 1.5  # y guarda una vez y media lo pedido (D)
+POINTS_PER_UNIT = 0.15  # obras.STEP
+FERTILITY_PER_BAG = 10.0  # puntos de fertilidad por bulto de abono (D, por verificar)
+FERTILITY_PER_COMPOST_KG = 0.05  # 100 kg de compost suben 5 puntos (D, por verificar)
+COMPOST_BAG_KG = 50.0  # kg por bulto de compost de la compostera
+COMPOST_YIELD = 0.5  # kg de compost por kg de comida dañada (D)
+FERTILITY_GOAL = 60.0  # se abona al sembrar si la parcela está por debajo (D)
+FERTILIZER_BUDGET = 0.3  # fracción de su caja que el titular gasta en abono por siembra (D)
+
+
+def enabled(w):
+    return "lab" in w and w["lab"].get("flags", {}).get("sinMagia", False)
+
+
+def state(w):
+    stock = w["shop"].setdefault("hardware", {})
+    for k in ITEMS:
+        stock.setdefault(k, 0.0)
+    return stock
+
+
+def demand(w):
+    """Lo pedido por artículo en los últimos días, vendido o no."""
+    return w["shop"].setdefault("hardwareDemand", [])
+
+
+def target(w, item):
+    since = w["day"] - DEMAND_DAYS
+    asked = sum(r.get(item, 0.0) for r in demand(w) if r["day"] > since)
+    return max(ITEMS[item]["floor"], COVER * asked)
+
+
+def restock(w):
+    """Cada mañana: la tienda compra fuera lo que le van a pedir, con su caja."""
+    if not enabled(w) or "shop" not in w:
+        return
+    s = w["shop"]
+    stock = state(w)
+    rows = demand(w)
+    s["hardwareDemand"] = [r for r in rows if r["day"] > w["day"] - DEMAND_DAYS]
+    from .circulacion import spendable
+    budget = spendable(w, max(0.0, s["cash"])) * DAILY_SHARE
+    from . import fabricas
+    for item, x in ITEMS.items():
+        want = max(0.0, target(w, item) - stock[item])
+        if item == "compost":
+            want = max(want, 10.0)  # la compostera vende lo que tenga hasta 10 bultos en tienda (D)
+        # Primero a las fábricas locales, luego al proveedor de fuera.
+        local, paid = fabricas.supply(w, item, min(want, budget / x["cost"]))
+        if local > EPS:
+            s["cash"] -= paid
+            budget -= paid
+            stock[item] += local
+            want -= local
+        if x.get("local"):
+            continue
+        qty = min(want, budget / x["cost"])
+        if item != "materiales":
+            qty = float(int(qty))
+        if qty <= EPS:
+            continue
+        value = qty * x["cost"]
+        s["cash"] -= value
+        budget -= value
+        stock[item] += qty
+        externo.salida(w, f"compra de {item}", value)
+
+
+def buy(w, item, qty, payers, concept, home=0, plot=-1):
+    """Compra hasta `qty` unidades con la plata de `payers`. Devuelve lo comprado."""
+    if "shop" not in w:
+        return 0.0
+    stock = state(w)
+    rows = demand(w)
+    if not rows or rows[-1]["day"] != w["day"]:
+        rows.append(dict(day=w["day"], **{k: 0.0 for k in ITEMS}))
+    rows[-1][item] = rows[-1].get(item, 0.0) + qty
+    price = ITEMS[item]["price"]
+    wallet = sum(max(0.0, a["cash"]) for a in payers)
+    got = min(qty, stock[item], wallet / price)
+    if item != "materiales":
+        got = float(int(got + EPS))
+    if got > EPS:
+        cost = got * price
+        for a in payers:
+            a["cash"] = max(0.0, a["cash"] - cost * max(0.0, a["cash"]) / wallet)
+        stock[item] -= got
+        w["shop"]["cash"] += cost
+    if got < qty - EPS:
+        why = "sin existencias" if stock[item] <= EPS else "sin dinero"
+        a = payers[0] if payers else {}
+        event(w, "faltante", f"{concept} · {item} {qty - got:.2f} ({why})",
+              a.get("id", 0), home, plot, amount=qty - got)
+    return got
+
+
+def members(w, h):
+    return [a for a in w["farmers"] if a["home"] == h["id"]]
+
+
+def repair(w, h, points, concept, payers=None):
+    """Materiales para subir `points` la vivienda `h`. Paga su hogar, o `payers` (un taller).
+
+    Devuelve los puntos que alcanzan con los materiales conseguidos.
+    """
+    if not enabled(w):
+        return points
+    units = points / POINTS_PER_UNIT
+    day = w["day"]
+    if h.get("lackDay") == day:
+        return 0.0  # hoy ya se buscó y no hubo: no repetir el faltante cada diez minutos
+    got = buy(w, "materiales", units, payers if payers is not None else members(w, h), concept, h["id"])
+    if got < units - EPS:
+        h["lackDay"] = day
+    return got * POINTS_PER_UNIT
+
+
+def compost(w, h, spoiled):
+    """La comida dañada de la despensa se vuelve compost del hogar."""
+    if enabled(w) and spoiled > EPS:
+        h["compost"] = h.get("compost", 0.0) + spoiled * COMPOST_YIELD
+
+
+def fertilize(w, z, holder):
+    """Al sembrar: compost propio primero y luego abono comprado, hasta la meta de fertilidad."""
+    if not enabled(w) or holder is None or z.get("fertility", 100) >= FERTILITY_GOAL:
+        return
+    h = w["homes"][holder["home"] - 1]
+    gap = FERTILITY_GOAL - z["fertility"]
+    kg = min(h.get("compost", 0.0), gap / FERTILITY_PER_COMPOST_KG)
+    if kg > EPS:
+        h["compost"] -= kg
+        z["fertility"] += kg * FERTILITY_PER_COMPOST_KG
+        gap -= kg * FERTILITY_PER_COMPOST_KG
+    bought = 0.0
+    if gap > EPS:
+        # Compost de la compostera local antes que abono de fuera.
+        per_bag = COMPOST_BAG_KG * FERTILITY_PER_COMPOST_KG
+        want = min(ceil(gap / per_bag), int(holder["cash"] * FERTILIZER_BUDGET / ITEMS["compost"]["price"]))
+        if want > 0 and state(w).get("compost", 0) >= 1:
+            bought = buy(w, "compost", min(want, int(state(w)["compost"])), [holder], "Compost",
+                         holder["home"], w["plots"].index(z))
+            z["fertility"] = min(100.0, z["fertility"] + bought * per_bag)
+            gap -= bought * per_bag
+    bags = 0.0
+    if gap > EPS:
+        want = min(ceil(gap / FERTILITY_PER_BAG), int(holder["cash"] * FERTILIZER_BUDGET / ITEMS["abono"]["price"]))
+        if want > 0:
+            bags = buy(w, "abono", want, [holder], "Abono", holder["home"], w["plots"].index(z))
+            z["fertility"] = min(100.0, z["fertility"] + bags * FERTILITY_PER_BAG)
+    if kg > EPS or bags or bought:
+        event(w, "abono", f"P{w['plots'].index(z) + 1} abonada · compost propio {kg:.0f} kg · {bought:.0f} bultos de compost · {bags:.0f} bultos de abono",
+              holder["id"], holder["home"], w["plots"].index(z), amount=bags * ITEMS["abono"]["price"])

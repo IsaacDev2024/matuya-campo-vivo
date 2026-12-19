@@ -168,7 +168,7 @@ def verify():
         page.wait_for_timeout(700)
         print("Enfoque", uid, page.inner_text("#use"))
         page.select_option("#cameraMode", "plan")
-        page.wait_for_selector("#timebar")
+        page.wait_for_selector("#timebar", state="attached")
         assert not errors, errors
         browser.close()
 

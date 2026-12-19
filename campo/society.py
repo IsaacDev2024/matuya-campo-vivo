@@ -2,7 +2,7 @@
 
 from itertools import combinations
 from .agro import PROFILES
-from . import gobierno
+from . import gobierno, externo
 
 BASE = dict(corn=2, banana=1, beans=4, yam=3, rice=2.5)
 RATION = 3
@@ -237,6 +237,7 @@ class Society:
             gov["bought"] += public
             market["sold"] += private
             market["paid"] += price * private
+            externo.entrada(w, "venta de cosecha fuera", price * private)
             # Con gobierno elegido, las entidades pagan industria y comercio cada 28 días.
             tax = 0.05 * price * private if gov["enabled"] and not gobierno.enabled(w) else 0.0
             gov["tax"] += tax

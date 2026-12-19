@@ -88,7 +88,7 @@ if(boot.lab){
 if(cut){
  $('observerLink').href='campo.html'
  $('observerLink').textContent='Volver al vivo'
- for(const id of ['timebar','pause','speed'])$(id).style.display='none'
+ for(const id of ['timebar','timeButton','pause','speed'])$(id).style.display='none'
 }
 const floor=footing()
 const drawWaste=sanitation(scene,floor)
@@ -422,6 +422,7 @@ function displayRate(rate){
  $('duration').value=rates.indexOf(nearest)
  $('duration').setAttribute('aria-valuetext',label+' por día')
  $('rate').textContent=label+' por día'+(boot.regions&&rate>16?' · objetivo':'')
+ $('timeBrief').textContent=label
  $('equiv').textContent=rate===1440?'7 s = 1 semana':rate>=48?'1 s = '+Number((rate/60).toFixed(2))+' h simuladas':'1 s = '+Number(rate.toFixed(2))+' min simulados'
  $('speed').value=rates.includes(rate)?String(rate):'custom'
 }

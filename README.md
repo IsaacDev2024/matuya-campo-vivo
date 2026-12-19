@@ -28,6 +28,8 @@
 
 [Almacenamiento, deduplicación y recuperación](campo/ALMACENAMIENTO.md)
 
+[Sin magia: banco de alimentos, faltantes, cuenta externa, ferretería, granja y fábricas campesinas](campo/SIN_MAGIA.md)
+
 [Diez frentes de la simulación · mantenimiento, empleo y decisiones públicas](campo/CIRCUITO.md)
 
 [Motor adaptativo · implementación, controles y límites](campo/MOTOR_ADAPTATIVO.md)

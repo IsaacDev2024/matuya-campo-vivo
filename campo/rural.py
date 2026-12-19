@@ -1,6 +1,7 @@
 """Escenario exploratorio de María la Baja. Parámetros hipotéticos, no censales."""
 
 from .society import RATION, record
+from . import externo
 
 ROUTES = ("assembly", "farm", "fair", "association")
 CHANNELS = {
@@ -233,6 +234,7 @@ def settle(w, needs, before):
         fees = g["privateNet"] * share
         g["cash"] -= fees
         ch["fees"] += fees
+        externo.salida(w, "comercialización", fees)
         ch["net"] += gross - fees
         ch["householdKg"] += needs[i] - g["missing"]
         if gross:

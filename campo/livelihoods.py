@@ -3,6 +3,7 @@
 from .evidence import profile, event, SERIES, month
 from .trading import wallet, pay
 from .society import BASE
+from . import externo
 
 
 def setup(w):
@@ -107,6 +108,7 @@ def day(w, people):
         value = b["cargo"] * (0.88 if l["flags"]["crisis"] else 1.06)
         b.update(cash=b["cash"] + value, cargo=0)
         economy["exports"] += value
+        externo.entrada(w, "reventa de compradores", value)
     for x in l["pending"][:]:
         if x["due"] > day:
             continue
