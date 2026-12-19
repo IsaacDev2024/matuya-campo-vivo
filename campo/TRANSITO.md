@@ -65,7 +65,7 @@ El personal debe completar cinco minutos de atención a 1,5 unidades o menos. La
 
 ## Evidencia y reproducción
 
-[test_rescate.py](../test_rescate.py) comprueba la calzada, los tramos a pie, las obstrucciones y la interrupción de una ruta al cambiar el mapa. [El ensayo del navegador](../tests/visor/auxilio.py) verifica que se pueda abrir la ficha de la persona atendida. [El barrido](../tests/visor/trafico.py) contrasta la red de Java con los obstáculos y los cuerpos del visor. La [guía del fork](../MEJORAS_VISOR.md) detalla las condiciones y los límites de los ensayos.
+[test_rescate.py](../test_rescate.py) comprueba la calzada, los tramos a pie, las obstrucciones y la interrupción de una ruta al cambiar el mapa. [El ensayo del navegador](../tests/visor/auxilio.py) verifica que se pueda abrir la ficha de la persona atendida. [El barrido](../tests/visor/trafico.py) contrasta la red de Java con los obstáculos y los cuerpos del visor. La [guía del visor](../MEJORAS_VISOR.md) detalla las condiciones y los límites de los ensayos.
 
 Ejecuta `bash ops/pruebas.sh` en un servidor Docker de pruebas. [test_transito.py](../test_transito.py) verifica tarifas, cierre de vía, semáforo, estacionamiento, descarga de combustible, atención y falta de personal. [verificar_recorrido.py](../ops/verificar_recorrido.py) comprueba en Chrome la presencia y retirada de las colisiones. Para los ensayos usa BESA y una copia privada de la mañana del día 366 anterior a las 05:48.
 

@@ -1,6 +1,6 @@
 # Matuya · Revisión del visor 3D
 
-Este fork de [Matuya, de Jairo Serrano](https://github.com/jairoserrano/matuya-campo-vivo) conserva las tres cámaras existentes. La [primera revisión gráfica](https://github.com/IsaacDev2024/matuya-campo-vivo/compare/ad9ab3e...682205e) se hizo sobre `ad9ab3e`. Esta actualización integra las ramas del autor hasta `e14f224` (principal y análisis del historial), `f5a0f9a` (auxilio) y `dceb004` (cuentas).
+La revisión del visor desarrollada en el [fork de Matuya](https://github.com/IsaacDev2024/matuya-campo-vivo) conserva las tres cámaras existentes. La [primera revisión gráfica](https://github.com/IsaacDev2024/matuya-campo-vivo/compare/ad9ab3e...682205e) se hizo sobre `ad9ab3e`. Esta actualización integra las ramas del autor hasta `e14f224` (principal y análisis del historial), `f5a0f9a` (auxilio) y `dceb004` (cuentas).
 
 Hay dos cambios en las reglas de movimiento que pueden afectar un experimento. Un paso de evasión de un familiar cuenta para la marcha y la energía. Una ambulancia del despacho clásico usa la calzada y el personal termina a pie. Además se corrigió la pérdida del distrito al cumplir 18 años, que podía interrumpir la contratación. Al comparar resultados se debe registrar la revisión, la semilla, el estado inicial, cualquier reparación de datos y las opciones activas. Se mantienen las reglas de selección del personal, salud, salarios y adjudicación de comercios.
 
@@ -135,13 +135,14 @@ En [la corrección del motor](campo/Paths.java) una evasión ocupa el paso del m
 
 ## Cómo reproducir la revisión
 
-Para abrir la aplicación con Docker, desde una copia de este fork se puede usar `docker compose -p matuya-visor up -d --build --wait` y visitar [el visor local](http://127.0.0.1:8770/campo.html). El nombre de proyecto mantiene un volumen propio. Para detener esa instancia se usa `docker compose -p matuya-visor down`.
+Con `bash ops/pruebas.sh` se puede verificar en Docker el conjunto del motor y la API seleccionado para el contenedor. Incluye las pruebas de auxilio, gobierno, red vial, rescate y respuesta compacta de `/live`. El contenedor de prueba se ejecuta sin red y usa datos temporales.
 
-Las pruebas se realizaron con Python 3.12, JDK 21, Node 24, Playwright, Chromium y WebKit. Para repetirlas en macOS o Linux se necesita el historial de Git que incluye `b88a012`. Los guiones de `tests/visor` usan partidas temporales y sirven los datos al navegador de forma local.
+Para abrir la aplicación con Docker, desde la raíz de esta revisión se puede usar `docker compose -p matuya-visor up -d --build --wait` y visitar [el visor local](http://127.0.0.1:8770/campo.html). El nombre de proyecto mantiene un volumen propio. Para detener esa instancia se usa `docker compose -p matuya-visor down`.
+
+Las pruebas se realizaron con Python 3.12, JDK 21, Node 24, Playwright, Chromium y WebKit. Para comparar versiones en macOS o Linux se necesita un historial de Git que incluya `e14f224`. Los guiones de `tests/visor` usan partidas temporales y sirven los datos al navegador de forma local.
 
 ```bash
-git clone https://github.com/IsaacDev2024/matuya-campo-vivo.git
-cd matuya-campo-vivo
+# Ejecutar desde la raíz de la revisión que se desea probar.
 bash campo/install.sh
 uv venv --python 3.12
 source .venv/bin/activate
@@ -153,7 +154,7 @@ python -m unittest -v
 python tests/visor/controles.py
 python tests/visor/controles.py --webkit
 python tests/visor/fachadas.py
-python tests/visor/medir.py --base b88a012
+python tests/visor/medir.py --base e14f224
 python tests/visor/auxilio.py
 python tests/visor/auxilio.py --webkit
 python tests/visor/paneles.py
@@ -164,10 +165,10 @@ python tests/visor/animacion.py
 python tests/visor/animacion.py --webkit
 python tests/visor/archivos.py
 python tests/visor/archivos.py --webkit
-python tests/visor/fluidez.py --base b88a012
+python tests/visor/fluidez.py --base e14f224
 python tests/visor/costos.py --visor --chromium
 python tests/visor/recorrer.py --irregular
 python tests/visor/observaciones.py > pasos-observados.csv
 ```
 
-En la actualización pasaron 307 pruebas de Python, 72 de JavaScript, 32 combinaciones de controles por navegador y 360 combinaciones de fachada y producto. Se comprobaron la ficha de la persona atendida, el trackpad, los gestos táctiles, el recorrido, la repetición y las obras en instancias locales. Los comandos anteriores generan sus propias partidas. Las cifras de series privadas no se reproducen sin sus estados originales. No se incluyen partidas, cuentas ni respaldos en Git.
+Con el ajuste de velocidad del visitante pasaron 307 pruebas de Python, 73 de JavaScript, 32 combinaciones de controles por navegador y 360 combinaciones de fachada y producto. Se comprobaron la ficha de la persona atendida, el trackpad, los gestos táctiles, el recorrido, la repetición y las obras en instancias locales. Los comandos anteriores generan sus propias partidas. Las cifras de series privadas no se reproducen sin sus estados originales. No se incluyen partidas, cuentas ni respaldos en Git.

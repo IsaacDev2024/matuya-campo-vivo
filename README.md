@@ -1,12 +1,10 @@
 # Matuya · Campo vivo
 
-> **Fork de IsaacDev2024.** [Comparar el original y el fork en 16 escenas](COMPARACION.md) · [Escala y animaciones](ESCALA_VISOR.md) · [Movilidad y pruebas](MEJORAS_VISOR.md)
->
-> La comparación incluye las mediciones de rendimiento y los cambios del motor que pueden afectar un experimento. La instancia pública y los enlaces de las entregas corresponden al [proyecto original de Jairo Serrano](https://github.com/jairoserrano/matuya-campo-vivo).
-
 **Instancia pública:** [wps.jairoserrano.dev](https://wps.jairoserrano.dev/campo.html), con [cuentas propias de lector y administrador](campo/CUENTAS.md) · [Dominio, HTTPS y Cloudflare](campo/DOCKER.md#dominio-wpsjairoserranodev)
 
 [Qué aporta Matuya frente a BESA y WellProdSim](https://wps.jairoserrano.dev/novedades.html) ([fuente](web/novedades.html)) · [Historial completo para análisis con DuckDB y Parquet](campo/ALMACENAMIENTO.md#copia-analítica-con-duckdb)
+
+[Visor 3D en 16 escenas](COMPARACION.md) · [Escala y animaciones](ESCALA_VISOR.md) · [Movilidad, efectos en el modelo y pruebas](MEJORAS_VISOR.md)
 
 [Entrega 33 · redes, mingas, crédito y territorio](campo/EMERGENCIA.md)
 
