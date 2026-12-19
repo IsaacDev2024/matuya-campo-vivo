@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {metresPerUnit,observer,roads,walkCycle,cycleSize,cycleScale,
         takeoff,flightTime,arcHeight,fall} from '../../web/medidas.js'
 import {pace} from '../../web/pisada.js'
+import {collisionWorld} from '../../web/colisiones.js'
 
 const near=(a,b,eps=1e-9)=>assert.ok(Math.abs(a-b)<eps,a+' ≠ '+b)
 const rates=[15,30,60,120]
@@ -13,6 +14,19 @@ test('la calle admite peatones lado a lado y una moto a escala de la fachada',()
  near(2*observer.radius*metresPerUnit,.64)
  assert.ok(4*observer.radius+cycleScale('Moto')*.424<roads.street)
  assert.ok(roads.main>roads.street&&roads.path<roads.street)
+})
+test('el visitante recorre la misma distancia a distintas cadencias y se detiene ante una fachada',()=>{
+ const world=collisionWorld()
+ world.piece('Fachada',2,0,.01,1,0,1)
+ for(const hz of rates)for(const [speed,metres] of [[observer.walk,2.4],[observer.run,5.6]]){
+   const p={x:0,y:0}
+   for(let i=0;i<hz;i++)world.move(p,speed/hz,0,0)
+   near(p.x*metresPerUnit,metres)
+   for(let i=0;i<3*hz;i++)world.move(p,speed/hz,0,0)
+   const gap=2-.01-observer.radius-p.x
+   assert.ok(gap>=0&&gap<=speed/hz)
+   assert.equal(world.move(p,speed/hz,0,0),'Fachada')
+ }
 })
 test('salto en A pie desde el suelo, el camino y el andén en cualquier cadencia',()=>{
  for(const hz of rates)for(const z of [-.217,-.039,0,.0325,.056,.0785,.096,.113]){

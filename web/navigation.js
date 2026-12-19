@@ -189,7 +189,13 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
        indicator.textContent='Paso bloqueado · '+obstacle
        indicator.hidden=false;until=performance.now()+600
      }
-     if(t.x!==x||t.y!==y){phase+=Math.hypot(t.x-x,t.y-y)*(running?16:28);moved=true}
+     if(t.x!==x||t.y!==y){
+       // Mantener el vaivén en 2 o 3 pasos por segundo a velocidad plena.
+       // Al rozar un obstáculo solo cuenta la distancia que se pudo avanzar.
+       const secondsMoved=Math.hypot(t.x-x,t.y-y)/velocity
+       phase+=secondsMoved*(running?3:2)*2*Math.PI
+       moved=true
+     }
    }else{t.add(delta);cam.position.add(delta)}
  }
  const directions={w:[0,1],s:[0,-1],a:[-1,0],d:[1,0]}

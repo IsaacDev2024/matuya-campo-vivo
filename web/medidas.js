@@ -4,7 +4,8 @@ export const metresPerUnit=3.2
 export const units=metres=>metres/metresPerUnit
 export const observer=Object.freeze({
  radius:units(.32),body:units(1.76),eye:units(1.60),
- walk:units(1.4),run:units(3.8),gravity:units(9.80665),jump:units(.39)
+ // Velocidades de exploración del visitante en A pie, por segundo real.
+ walk:units(2.4),run:units(5.6),gravity:units(9.80665),jump:units(.39)
 })
 // Se conserva la variedad por edad y constitución. Los retratos usan el
 // encuadre original. En la calle la suela y la coronilla distan cerca de 1

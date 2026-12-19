@@ -22,12 +22,23 @@ Para las fachadas y las figuras elegí **3,2 metros por unidad de escena**. Así
 | Altura de referencia del cuerpo articulado adulto | 1,71 m |
 | Visitante a pie, altura y diámetro | 1,76 m y 0,64 m |
 | Altura de los ojos | 1,60 m |
-| Velocidades del visitante al caminar y al correr | 1,4 y 3,8 m/s |
+| Velocidades del visitante al caminar y al correr | 2,4 y 5,6 m/s |
 | Elevación del salto sobre el apoyo | 0,39 m |
 
 Las dimensiones se reúnen en [medidas.js](web/medidas.js). La calle local deja margen para una moto y dos peatones en paralelo. Es un ensayo de cabida geométrica sin mobiliario. La anchura útil depende del lugar, de la orientación y del resto del tráfico.
 
-Para elegir la marcha y la anchura del visitante tomé como referencias las velocidades cómodas del estudio de [Bohannon, 1997](https://pubmed.ncbi.nlm.nih.gov/9143432/) y la envolvente de una persona descrita en el [capítulo 2 de la FHWA](https://www.fhwa.dot.gov/publications/research/safety/04091/02.cfm). El salto usa la [gravedad convencional de NIST](https://physics.nist.gov/cgi-bin/cuu/Value?gn=) y un impulso inicial de √(2gh). Los anchos de las calles, el ritmo de carrera y la elevación del salto son supuestos de diseño del fork.
+La anchura del visitante toma como referencia la envolvente de una persona descrita en el [capítulo 2 de la FHWA](https://www.fhwa.dot.gov/publications/research/safety/04091/02.cfm). El salto usa la [gravedad convencional de NIST](https://physics.nist.gov/cgi-bin/cuu/Value?gn=) y un impulso inicial de √(2gh). Los anchos de las calles, las velocidades de exploración y la elevación del salto son supuestos de diseño del fork.
+
+### Velocidad del visitante en A pie
+
+La marcha inicial de 1,4 m/s tomaba como referencia el [estudio de Bohannon](https://pubmed.ncbi.nlm.nih.gov/9143432/). Para recorrer el pueblo con más agilidad se aceleró solo el desplazamiento del visitante. En una calle libre de 8 metros de escena, con el mismo estado en pausa, se midieron estos tiempos en Chromium y WebKit.
+
+| Teclas | Antes (`4218bd7`) | Ahora |
+| --- | ---: | ---: |
+| W | 1,4 m/s · 5,7 s | 2,4 m/s · 3,3 s |
+| Mayús + W | 3,8 m/s · 2,1 s | 5,6 m/s · 1,4 s |
+
+El [vaivén de la cámara](web/navigation.js) sigue la distancia recorrida y equivale a dos pasos por segundo al caminar y tres al correr a velocidad plena. El cambio conserva la altura del salto y las colisiones. Los habitantes mantienen sus velocidades, animaciones y gasto de energía. El reloj de la partida sigue siendo independiente del tiempo que tarda el visitante en cruzar la calle.
 
 ## Cómo mirar los cambios
 

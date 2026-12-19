@@ -65,8 +65,10 @@ El [diseño original](docs/03_especificacion_auxilio.md) agrandaba a los habitan
 | Calle residencial | 3,20 m |
 | Vía principal | 5,25 m |
 | Sendero peatonal | 1,35 m |
-| Marcha y carrera del visitante | 1,4 y 3,8 m/s |
+| Marcha y carrera del visitante en el corte `a6f34e1` | 1,4 y 3,8 m/s |
 | Elevación del salto sobre el suelo | 39 cm |
+
+**Ajuste posterior al corte.** En A pie, el visitante ahora camina a 2,4 m/s y corre a 5,6 m/s con Mayús. [La prueba en la misma calle](ESCALA_VISOR.md#velocidad-del-visitante-en-a-pie) muestra cuánto cambia el recorrido. Los habitantes conservan su ritmo.
 
 Los [3,20 metros por unidad de escena](web/medidas.js) son un supuesto visual del fork. Se conserva la referencia regional de 111 metros por unidad para la percepción en auxilio. Las distancias y velocidades de investigación deben calcularse con el historial del motor. Desde lejos cuesta más distinguir a cada persona, por lo que conviene usar **Seguir a…** para observarla.
 
