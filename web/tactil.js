@@ -7,11 +7,13 @@ export function mapTouch(canvas,camera,controls,cancel,zoom){
  const ground=new T.Plane(new T.Vector3(0,0,1),0)
  const active=()=>controls.enabled&&controls.object===camera
  const overMap=e=>e.target===canvas||e.target.closest('.pin,.familyPin')
- let origin,dragged=false,pinching=false
+ let origin,dragged=false,pinching=false,zoomDrag=null
  function point({x,y}){
    const rect=canvas.getBoundingClientRect()
-   camera.updateMatrixWorld()
-   ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera)
+   const view=controls.object
+   view.updateMatrixWorld()
+   ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},view)
+   if(ray.ray.direction.z>-.08)return null
    return ray.ray.intersectPlane(ground,new T.Vector3())
  }
  function anchor(before,after,factor=1,angle=0){
@@ -26,7 +28,7 @@ export function mapTouch(canvas,camera,controls,cancel,zoom){
    const end=point(after)
    if(!start||!end)return
    const shift=start.sub(end)
-   camera.position.add(shift);controls.target.add(shift)
+   controls.object.position.add(shift);controls.target.add(shift)
  }
  function gesture(){
    const [a,b]=fingers.values()
@@ -34,14 +36,28 @@ export function mapTouch(canvas,camera,controls,cancel,zoom){
    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.max(16,a.distanceTo(b)),angle:Math.atan2(b.y-a.y,b.x-a.x)}
  }
  function down(e){
-   if(!active()||!overMap(e)||e.button!==0||e.ctrlKey||e.shiftKey||e.metaKey)return
+   if(!active()||!overMap(e)||e.button!==0||e.shiftKey||zoomDrag)return
    cancel()
    e.target.setPointerCapture(e.pointerId)
+   // El arrastre con tecla permite usar también un ratón sin rueda. Mantener
+   // fijo el punto inicial y consumir el clic para no abrir una parcela.
+   if((e.metaKey||e.ctrlKey)&&e.pointerType==='mouse'&&!fingers.size){
+     zoomDrag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientY}
+     dragged=true
+     e.preventDefault();e.stopPropagation()
+     return
+   }
    dragged=fingers.size>0
    fingers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
    origin=gesture();pinching=false
  }
  function drag(e){
+   if(zoomDrag?.id===e.pointerId){
+     anchor(zoomDrag,zoomDrag,Math.exp((zoomDrag.last-e.clientY)*.006))
+     zoomDrag.last=e.clientY
+     e.stopPropagation()
+     return
+   }
    const p=fingers.get(e.pointerId)
    if(!p)return
    const before=gesture()
@@ -58,6 +74,11 @@ export function mapTouch(canvas,camera,controls,cancel,zoom){
    anchor(from,after,factor,e.pointerType==='touch'?after.angle-before.angle:0)
  }
  function end(e){
+   if(zoomDrag?.id===e.pointerId){
+     zoomDrag=null
+     e.stopPropagation()
+     return
+   }
    if(!fingers.delete(e.pointerId))return
    if(fingers.size)origin=gesture()
    pinching=false
@@ -81,12 +102,15 @@ export function mapTouch(canvas,camera,controls,cancel,zoom){
  const capture={capture:true,passive:false}
  let scale=null
  surface.addEventListener('wheel',e=>{
-   if(!active()||!overMap(e))return
+   // Reservar ⌘/Ctrl para zoom sobre el mapa. Fuera del lienzo se
+   // mantienen los atajos del navegador y el desplazamiento de los paneles.
+   const modifier=e.metaKey||e.ctrlKey
+   if(!controls.enabled||!overMap(e)||!active()&&!modifier)return
    e.preventDefault();e.stopPropagation();cancel()
    if(scale!==null)return
    const pos={x:e.clientX,y:e.clientY}
    const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1
-   if(e.ctrlKey||input.value==='wheel'||e.deltaMode!==0){
+   if(modifier||input.value==='wheel'||e.deltaMode!==0){
      anchor(pos,pos,Math.exp(T.MathUtils.clamp(-e.deltaY*unit*(e.ctrlKey?.01:.002),-.5,.5)))
    }else{
      const sign=input.value==='reverse'?1:-1
@@ -106,7 +130,7 @@ export function mapTouch(canvas,camera,controls,cancel,zoom){
      scale=e.scale||1
    },capture)
  }
- return ()=>{fingers.clear();dragged=false;scale=null}
+ return ()=>{fingers.clear();zoomDrag=null;dragged=false;scale=null}
 }
 
 export function walkStick(el,move){

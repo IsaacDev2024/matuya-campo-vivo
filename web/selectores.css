@@ -1,0 +1,25 @@
+/* Solo el control cerrado. El menú, el teclado, la selección múltiple
+   y las flechas en modo de contraste forzado siguen a cargo del navegador. */
+@media not (forced-colors:active){
+ :root{
+  --arrow-inset:11px;
+  --arrow-width:12px;
+  --arrow-gap:9px;
+  --arrow-ink:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1.5 1.75 4.5 4.5 4.5-4.5' fill='none' stroke='%23245344' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --arrow-light:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1.5 1.75 4.5 4.5 4.5-4.5' fill='none' stroke='%23f2fff6' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+ }
+ #speed,#cameraMode,#until,#mode{--arrow:var(--arrow-light)}
+ :is(header,main,section,aside,footer,#navigation,#tools,#labPanel,#portraits) select:not([multiple]):is(:not([size]),[size="1"]){
+  -webkit-appearance:none;
+  appearance:none;
+  padding-right:calc(var(--arrow-inset) + var(--arrow-width) + var(--arrow-gap));
+  background-image:var(--arrow,var(--arrow-ink));
+  background-repeat:no-repeat;
+  background-position:right var(--arrow-inset) center;
+  background-size:var(--arrow-width) auto;
+  text-overflow:ellipsis
+ }
+ @media (max-width:810px){
+  :root{--arrow-inset:8px;--arrow-width:10px;--arrow-gap:8px}
+ }
+}

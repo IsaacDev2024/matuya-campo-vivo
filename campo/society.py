@@ -2,6 +2,7 @@
 
 from itertools import combinations
 from .agro import PROFILES
+from . import gobierno
 
 BASE = dict(corn=2, banana=1, beans=4, yam=3, rice=2.5)
 RATION = 3
@@ -221,7 +222,7 @@ class Society:
             public = (
                 min(
                     supply * 0.3,
-                    gov["budget"] / price,
+                    gobierno.available(w, "alimentación", gov["budget"]) / price,
                     max(0.0, 60 - sum(gov["stock"].values())),
                 )
                 if gov["enabled"]
@@ -230,12 +231,14 @@ class Society:
             private = min(demand, supply - public)
             cost = price * public
             gov["budget"] = max(0.0, gov["budget"] - cost)
+            gobierno.charge(w, "alimentación", cost)
             gov["spent"] += cost
             gov["stock"][crop] += public
             gov["bought"] += public
             market["sold"] += private
             market["paid"] += price * private
-            tax = 0.05 * price * private if gov["enabled"] else 0.0
+            # Con gobierno elegido, las entidades pagan industria y comercio cada 28 días.
+            tax = 0.05 * price * private if gov["enabled"] and not gobierno.enabled(w) else 0.0
             gov["tax"] += tax
             gov["budget"] += tax
             for g, o in zip(groups, offers):

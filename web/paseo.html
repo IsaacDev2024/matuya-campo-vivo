@@ -20,6 +20,32 @@ button[aria-pressed=true],#play{background:#186253;color:white;border-color:#186
 <main><canvas></canvas><aside><small id="minute">Cargando recorrido…</small><b id="who"></b><span id="activity"></span></aside></main>
 <footer><nav></nav><small>Arrastra para girar · Rueda o pellizco para acercar</small>
 <div class="bar"><button id="play">Pausar</button><input type="range" aria-label="Posición del recorrido" min="0" step=".01" value="0"><button id="repeat">Reiniciar</button></div></footer>
-<script type="importmap">{"imports":{"three":"./vendor/three.js","./personajes.js":"./personajes.js?v=senderos3","./territory.js":"./territory.js?v=senderos3"}}</script>
-<script type="module" src="paseo.js"></script>
+<script type="importmap">{
+  "imports": {
+    "three": "./vendor/three.js",
+    "./personajes.js": "./personajes.js?v=calle2",
+    "./territory.js": "./territory.js?v=calle2",
+    "./ambiente.js": "./ambiente.js?v=calle2",
+    "./archivo-3d.js": "./archivo-3d.js?v=calle2",
+    "./colisiones.js": "./colisiones.js?v=calle2",
+    "./escala.js": "./escala.js?v=calle2",
+    "./gestos.js": "./gestos.js?v=calle2",
+    "./marchas.js": "./marchas.js?v=calle2",
+    "./materiales.js": "./materiales.js?v=calle2",
+    "./medidas.js": "./medidas.js?v=calle2",
+    "./movilidad.js": "./movilidad.js?v=calle2",
+    "./multitud.js": "./multitud.js?v=calle2",
+    "./noche.js": "./noche.js?v=calle2",
+    "./oficios.js": "./oficios.js?v=calle2",
+    "./parcelas.js": "./parcelas.js?v=calle2",
+    "./paso-libre.js": "./paso-libre.js?v=calle2",
+    "./pisada.js": "./pisada.js?v=calle2",
+    "./plantas.js": "./plantas.js?v=calle2",
+    "./plaza.js": "./plaza.js?v=calle2",
+    "./rodaje.js": "./rodaje.js?v=calle2",
+    "./separacion.js": "./separacion.js?v=calle2",
+    "./suelo.js": "./suelo.js?v=calle2"
+  }
+}</script>
+<script type="module" src="paseo.js?v=calle2"></script>
 <script src="sesion.js" defer></script></html>

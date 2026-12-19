@@ -4,6 +4,8 @@
 
 [Qué aporta Matuya frente a BESA y WellProdSim](https://wps.jairoserrano.dev/novedades.html) ([fuente](web/novedades.html)) · [Historial completo para análisis con DuckDB y Parquet](campo/ALMACENAMIENTO.md#copia-analítica-con-duckdb)
 
+[Visor 3D en 16 escenas](COMPARACION.md) · [Escala y animaciones](ESCALA_VISOR.md) · [Movilidad, efectos en el modelo y pruebas](MEJORAS_VISOR.md)
+
 [Entrega 33 · redes, mingas, crédito y territorio](campo/EMERGENCIA.md)
 
 [Entrega 32 · visita guiada en 3D y despensas vecinales](campo/VISITA.md)

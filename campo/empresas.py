@@ -4,6 +4,7 @@ from collections import Counter
 from . import turnos
 from math import hypot
 from .evidence import event, profile
+from . import gobierno
 
 GOODS = ("eggs", "milk", "oil")
 ACTION = "Atendiendo tienda"
@@ -377,6 +378,7 @@ class Shops:
             f["basis"] *= 1 - q / f["stock"]
             f["cash"] += amount
             f["sales"] += amount
+            gobierno.gross(self.w, f"E{f['id']}", amount)
             f["sold"] += q
             f["stock"] -= q
             remaining -= q

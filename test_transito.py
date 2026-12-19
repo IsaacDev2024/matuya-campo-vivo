@@ -1,3 +1,4 @@
+from copy import deepcopy
 from unittest import TestCase
 from campo import movilidad as m, transito as t
 
@@ -93,6 +94,28 @@ class Transit(TestCase):
         self.send("Bus")
         self.assertFalse(self.s["cars"])
 
+    def test_anticipation_is_read_only_and_respects_lights(self):
+        self.send("Bus")
+        self.s["cars"][0]["x"] = -10
+        for tick in [481, 483]:
+            self.w["tick"] = tick - 1
+            prior = deepcopy(self.w)
+            future = t.obstacles(self.w, upcoming=True)
+            self.assertEqual(prior, self.w)
+            self.w["tick"] = tick
+            t.advance(self.w, self.by, self.b, self.s)
+            self.assertEqual(future, t.obstacles(self.w))
+
+    def test_school_pickup_space_before_passengers_board(self):
+        self.w["minute"] = 720
+        self.b["offers"] = ["R9"]
+        self.assertFalse(t.obstacles(self.w))
+        footprint = t.obstacles(self.w, upcoming=True)
+        self.assertEqual(footprint[0], [m.EAST, m.LANE, 1.4, .5])
+        self.assertEqual(len(footprint), 3)
+        self.assertLess(footprint[-1][0], footprint[0][0])
+        self.assertNotIn("bus", self.w)
+
     def test_red_light(self):
         self.send("Bus")
         self.s["cars"][0]["x"] = -10
@@ -116,6 +139,35 @@ class Transit(TestCase):
         t.rescue(self.w, self.by, self.s)
         self.assertFalse(self.s["alerts"])
         self.assertEqual(self.b["trafficLog"][0]["kind"], "Atención completada")
+
+    def test_emergency_retains_trip_and_releases_it_on_reassignment(self):
+        t.incident(self.w, self.by["C2"], {"kind": "Moto", "condition": 70}, 1, 0)
+        t.rescue(self.w, self.by, self.s)
+        alert = self.s["alerts"][0]
+        trip = dict(phase="driving", index=1, route=[
+            [-10.5, 6.5], [-10, 6.5], [-9.5, 6.5], [-9.5, 6], [-9.5, 5.5], [-9.5, 5],
+        ])
+        t.settle(self.w, self.by, {"C3": {"ambulance": trip}})
+        t.rescue(self.w, self.by, self.s)
+        self.assertEqual(self.by["C3"]["travel"]["ambulance"], trip)
+        self.assertEqual(t.obstacles(self.w, upcoming=True), [
+            [-9.5, 6.5, .6, .32], [-9.5, 6, .32, .6], [-9.5, 5.5, .32, .6],
+        ])
+        trip["phase"] = "parked"
+        self.assertFalse(t.obstacles(self.w, upcoming=True))
+        self.by["C3"]["absent"] = True
+        t.rescue(self.w, self.by, self.s)
+        self.assertNotIn("ambulance", alert)
+        self.assertIsNone(alert["medic"])
+
+    def test_fence_precedes_the_first_minute_of_building(self):
+        task = dict(x=20, y=-3.5, work=0)
+        self.w["village"]["tasks"] = {"Construcción": task}
+        self.assertFalse(t.rescue_barriers(self.w))
+        self.w["lab"]["flags"]["infrastructure"] = True
+        self.assertEqual(t.rescue_barriers(self.w), [[20, -3.5, .64, .1], [20, -2, 1, .85]])
+        task["work"] = 1
+        self.assertEqual(t.rescue_barriers(self.w), [[20, -3.5, .64, .1]])
 
     def test_unserved(self):
         self.w["village"]["contracts"] = {}

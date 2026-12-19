@@ -4,6 +4,8 @@
 
 [Entrar a pie](https://wps.jairoserrano.dev/campo.html?camera=walk) · [Comparar generaciones](https://wps.jairoserrano.dev/generaciones.html)
 
+Para probar la [escala de calle](../ESCALA_VISOR.md) con [Docker](DOCKER.md), abre [el campo local](http://127.0.0.1:8770/campo.html) o [el paseo local](http://127.0.0.1:8770/paseo.html).
+
 ## Cómo recorrer el pueblo
 
 En el selector de cámara elige **A pie · FPS**. Se toma el punto de interés de la cámara anterior y se busca un punto de inicio libre en sus proximidades. En Explorar puedes saltar a un lugar conocido. La cámara estratégica conserva la vista cenital y 3D libre permite orbitar.
@@ -21,7 +23,7 @@ En **Enfoque y capas** se pueden invertir por separado el desplazamiento y el gi
 
 ### Trackpad del portátil
 
-En Estratégica el arrastre con clic mantiene el terreno bajo el puntero, independientemente de la inversión de teclado o ratón en 3D. Deslizar dos dedos mueve el mapa y pellizcar acerca o aleja alrededor del puntero. El botón derecho conserva el giro.
+En Estratégica el arrastre con clic mantiene el terreno bajo el puntero, independientemente de la inversión de teclado o ratón en 3D. Deslizar dos dedos mueve el mapa y pellizcar acerca o aleja alrededor del puntero. El botón derecho conserva el giro. Para acercar o alejar el mapa alrededor del puntero, mantén pulsada ⌘ en Mac o Ctrl y gira la rueda o arrastra el ratón en vertical.
 
 En **Enfoque y capas → Estratégica** elige Trackpad natural, Trackpad inverso o Ratón · zoom. La opción inversa afecta al deslizamiento de dos dedos. La opción Ratón utiliza la rueda para acercar o alejar. El navegador conserva la preferencia. El valor inicial es Trackpad natural en Mac y Ratón en otros sistemas, porque los eventos de rueda por sí solos no permiten identificar el dispositivo con certeza.
 
@@ -45,16 +47,16 @@ Los trabajadores se muestran en sus coordenadas simuladas cuando están en el ex
 
 ## Implementación y límites
 
-- [personajes.js](../web/personajes.js) crea el cuerpo articulado y su silueta simplificada. [household-models.js](../web/household-models.js) sitúa a la población doméstica y [campo.js](../web/campo.js) interpola el movimiento laboral. Por debajo de 6 píxeles por unidad se ocultan las personas, desde 24 se dibujan los detalles completos. Los bebés conservan su geometría siempre que sean visibles.
+- [personajes.js](../web/personajes.js) crea el cuerpo articulado y su silueta simplificada. [household-models.js](../web/household-models.js) sitúa a la población doméstica y [campo.js](../web/campo.js) interpola el movimiento laboral. [multitud.js](../web/multitud.js) agrupa las figuras por geometría y usa la altura proyectada para asignar hasta 32 esqueletos detallados. El seguimiento y las bicicletas tienen prioridad. Desde lejos se dibujan formas más sencillas.
 - [retratos.js](../web/retratos.js) comparte los mismos modelos entre el mapa y Generaciones. Usa un visor independiente con renderizado al cambiar la selección, el tamaño o el ángulo.
 - [territory.js](../web/territory.js) agrupa por sectores los detalles de vegetación, ventanas, puertas y mercado. Se activan al superar 27 píxeles por unidad en el centro de cada grupo. Las plantas de parcelas mantienen su propio control de distancia y crecimiento.
-- [navigation.js](../web/navigation.js) controla mirada, salto y desplazamiento. El salto emplea impulso inicial de 4,6 y gravedad 12 en unidades del mapa y segundos reales. La marcha se calcula independientemente del reloj agrícola. [caminata.js](../web/caminata.js) resuelve las interacciones cercanas por dirección y distancia. No reconstruye todas las oclusiones.
+- [navigation.js](../web/navigation.js) controla mirada, salto y desplazamiento. En la [escala de calle](../web/medidas.js) el visitante camina a 2,4 m/s y corre a 5,6 m/s. Estas velocidades solo afectan a la cámara A pie. El impulso del salto se calcula para subir 39 cm con una aceleración de 9,80665 m/s². La marcha se calcula independientemente del reloj agrícola. [caminata.js](../web/caminata.js) resuelve las interacciones cercanas por dirección y distancia. Para elegir personas y hogares se comprueba también la línea de visión. Los grandes puntos de interés y las parcelas se siguen eligiendo por dirección y proximidad.
 
 ## Colisiones y formas
 
-En A pie, cuando un paso se bloquea, aparece el nombre del obstáculo junto a la mira. [colisiones.js](../web/colisiones.js) representa al visitante como un cilindro de radio 0,215 y altura 1,15. Utiliza una cuadrícula espacial de dos unidades, desplazamientos parciales de máximo 0,045 y resolución por eje para deslizarse por una pared. El salto comprueba tanto superficies de aterrizaje como techos. Se mantiene un margen exterior de seis unidades. Las cámaras de inspección libre y estratégica pueden atravesar el escenario.
+En A pie, cuando un paso se bloquea, aparece el nombre del obstáculo junto a la mira. [colisiones.js](../web/colisiones.js) representa al visitante como un cilindro de radio 0,10 y altura 0,55 en el mapa, equivalentes a 32 cm y 1,76 m a escala de calle. Utiliza una cuadrícula espacial de dos unidades, desplazamientos parciales de máximo 0,045 y resolución por eje para deslizarse por una pared. El salto comprueba tanto superficies de aterrizaje como techos. Se mantiene un margen exterior de seis unidades. Las cámaras de inspección libre y estratégica pueden atravesar el escenario.
 
-Las cajas y los postes se registran durante la construcción del pueblo, con volúmenes rectangulares y circulares. Las superficies inclinadas se aproximan por su caja envolvente. Las cercas utilizan las matrices de postes y travesaños de [estates.js](../web/estates.js). Si se retira una cerca se libera el paso. La abertura entre postes permite entrar caminando y el salto permite salvar obstáculos bajos. Se actualiza la posición de las personas exteriores antes de mover la cámara. Si un agente se acerca hasta ocupar el espacio del visitante, se permite retroceder para salir. Este control no cambia la movilidad BESA ni evita choques entre agentes. Las hojas, los cultivos y las decoraciones pequeñas no son obstáculos sólidos.
+Las cajas y los postes se registran durante la construcción del pueblo, con volúmenes rectangulares y circulares. Las superficies inclinadas se aproximan por su caja envolvente. Las cercas utilizan las matrices de postes y travesaños de [estates.js](../web/estates.js). Si se retira una cerca se libera el paso. La abertura entre postes permite entrar caminando y el salto permite salvar obstáculos bajos. Se actualiza la posición de las personas exteriores antes de mover la cámara. Si un agente se acerca hasta ocupar el espacio del visitante, se permite retroceder para salir. La [separación entre habitantes](../web/separacion.js) se calcula aparte. Ninguna corrección de la cámara modifica la movilidad de BESA. Las hojas, los cultivos y las decoraciones pequeñas no son obstáculos sólidos.
 
 Los hogares tienen cinco variantes de construcción. Se distinguen la casa con chimenea, el corredor con postes, el balcón de dos pisos, la azotea con tanque y la fachada de tablas con buhardilla. La escuela tiene pórtico a dos aguas y el puesto de salud una terraza y marquesina. Las variantes se asignan con el identificador y el entorno rural o urbano. Son decisiones visuales sin efecto en los indicadores de patrimonio. Se puede enfocar un hogar con el parámetro home, por ejemplo [H3 en un corte diurno](https://wps.jairoserrano.dev/campo.html?home=3&tick=270960) mientras ese corte esté disponible. El enlace [H3 en vivo](https://wps.jairoserrano.dev/campo.html?home=3) usa el reloj actual.
 

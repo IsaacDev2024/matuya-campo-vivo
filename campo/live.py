@@ -472,6 +472,53 @@ class World:
             },
         )
 
+    def record_steps(self, w):
+        """Ventanas efímeras para /live. Ninguna se guarda en la partida."""
+        flags = w["lab"]["flags"]
+        if not (flags["avoidance"] and flags["roads"]):
+            self.steps = []
+            self.walks = []
+            self.mounts = []
+            return
+        outside, aboard, riding = {}, {}, {}
+        for a in w["farmers"]:
+            if not a["indoors"]:
+                frame = aboard if a.get("action") == "Ambulancia en camino" else outside
+                frame[a["uid"]] = (a["x"], a["y"])
+                if frame is outside and a.get("riding"):
+                    riding[a["uid"]] = a["riding"]
+        for h in w["homes"]:
+            for r in h["relatives"]:
+                if r.get("mapX") is not None:
+                    frame = aboard if r.get("action") == "En ruta escolar" else outside
+                    frame[r["uid"]] = (r["mapX"], r["mapY"])
+        # Compartir las coordenadas. La respuesta general conserva ocho
+        # minutos con pasajeros. El peatón desaparece al subir al vehículo.
+        tick = w["tick"]
+        full = outside | aboard if aboard else outside
+        self.steps = [*getattr(self, "steps", [])[-7:], (tick, full)]
+        # Aproximadamente 1,33 s al acelerar. El visor descarta lotes de más
+        # de 32 minutos. Guardar más no le permitiría interpolar esos lotes.
+        size = min(32, max(8, round(w["speed"] * 4 / 3)))
+        self.walks = [*getattr(self, "walks", [])[1 - size :], (tick, outside)]
+        # El modo del último minuto puede ser distinto del que se usó
+        # en ruta. Conservar solo los cambios, fuera del estado persistente.
+        rides = getattr(self, "mounts", [])
+        if not rides or rides[-1][1] != riding:
+            # Puede haber varias bajadas en un mismo envío. Guardar la
+            # plaza que se asignó en ese minuto, incluso si vuelve a salir.
+            previous = rides[-1][1] if rides else {}
+            off = previous.keys() - riding.keys()
+            stops = [dict(row) for row in w.get("traffic", {}).get("parked", ())
+                     if row["uid"] in off] if off else []
+            rides.append((tick, riding, stops))
+        first = self.walks[0][0]
+        while len(rides) > 1 and rides[1][0] <= first:
+            rides.pop(0)
+        if rides[0][0] < first:
+            rides[0] = (first, rides[0][1], [])
+        self.mounts = rides
+
     def advance(self, checkpoint=True):
         started = perf_counter()
         cpu = process_time()
@@ -607,22 +654,7 @@ class World:
                     if k in old:
                         f[k] = old[k]
             lab.after(w, accounts)
-            # Ventana efímera para interpolar pasos saltados por la consulta HTTP.
-            if w["lab"]["flags"]["avoidance"] and w["lab"]["flags"]["roads"]:
-                frame = {
-                    a["uid"]: (a["x"], a["y"]) for a in w["farmers"] if not a["indoors"]
-                }
-                frame.update(
-                    {
-                        r["uid"]: (r["mapX"], r["mapY"])
-                        for h in w["homes"]
-                        for r in h["relatives"]
-                        if r.get("mapX") is not None
-                    }
-                )
-                self.steps = [*getattr(self, "steps", [])[-7:], (w["tick"], frame)]
-            else:
-                self.steps = []
+            self.record_steps(w)
         if "care" in w:
             families.count(w)
             rural.account(w)
@@ -698,6 +730,7 @@ class World:
             if w["lab"]["flags"]["lifePlans"]:
                 lab.lifecourse.observe(w)
             lab.bonds.finish(w, self.bridge)
+            lab.gobierno.cycle(w, self.bridge)
             lab.ebdi.observe(w)
             lab.memoria.update(w)
             lab.memoria.observe(w)

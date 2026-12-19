@@ -34,7 +34,7 @@ with (
             t.select_option("#demand", "2")
             t.uncheck("#public")
             t.uncheck("#mutual")
-            t.click("#socialPanel summary")
+            t.get_by_text("Vínculos y afiliación", exact=True).click()
             t.select_option("[data-member='2']", "0")
             t.wait_for_function(
                 "document.querySelector('#exchanges').textContent.includes('Incorpora')"
@@ -45,7 +45,7 @@ with (
             t.select_option("[data-member='2']", "1")
             t.check("#public")
             t.check("#mutual")
-            t.click("#socialPanel summary")
+            t.get_by_text("Vínculos y afiliación", exact=True).click()
             t.click("#farmTab")
             t.screenshot(path="/tmp/matuya-region.png")
             # Los pines abren el panel correspondiente y el mapa admite navegación libre.

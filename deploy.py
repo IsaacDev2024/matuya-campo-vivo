@@ -7,7 +7,7 @@ import signal
 import tempfile
 import uuid
 import time
-from campo.metrics import Monitor
+from campo.metrics import monitor_for
 from campo import chronicle
 import threading
 
@@ -24,6 +24,24 @@ COOKIE = "matuya_sesion"
 # Sin sesión solo se sirve la página de entrada y lo que necesita para dibujarse.
 OPEN = {"/login.html", "/login", "/favicon.ico"}
 ADMIN_PAGES = {"/admin.html"}
+CLOCK_STOPPED = "Reloj detenido"
+
+
+def live_lab(lab, viewer=False):
+    """Solo el campo 3D pide la versión breve. No modificar el laboratorio."""
+    data = {k: v for k, v in lab.items() if k != "socialBook"}
+    if viewer:
+        # El análisis de vínculos usa la respuesta completa. El panel del
+        # campo solo consulta el viaje, las horas, los contactos y la salud.
+        data.pop("trust", None)
+        data.pop("favors", None)
+        if "people" in data:
+            fields = ("travel", "hours", "contacts", "ill")
+            data["people"] = {
+                uid: {k: p[k] for k in fields if k in p}
+                for uid, p in data["people"].items()
+            }
+    return data
 
 
 def application(world, clock, monitor=None, cuentas=None):
@@ -204,10 +222,17 @@ def application(world, clock, monitor=None, cuentas=None):
             {"Cache-Control": "private, no-store"},
         )
 
+    def live_error():
+        # Las pruebas y las reproducciones pueden servir un mundo sin hilo.
+        if not world.error and clock is not None and not clock.is_alive():
+            return CLOCK_STOPPED
+        return world.error
+
     @app.get("/healthz")
     def health():
         w = world.state
-        ok = clock.is_alive() and world.bridge.proc.poll() is None and not world.error
+        error = live_error()
+        ok = clock is not None and world.bridge.proc.poll() is None and not error
         return jsonify(
             ok=ok,
             farmers=len(w["farmers"]),
@@ -221,11 +246,13 @@ def application(world, clock, monitor=None, cuentas=None):
             )
             if world.history
             else None,
-            error=world.error,
+            error=error,
         ), 200 if ok else 503
 
     instance = uuid.uuid4().hex
-    cache = {}
+    # Una sola versión por representación, compartida por todos los lectores.
+    # Solo se construye la que se solicita y nunca se indexa por usuario.
+    live_cache = {False: {}, True: {}}
 
     @app.get("/history/<table>.csv")
     def history(table):
@@ -469,7 +496,15 @@ def application(world, clock, monitor=None, cuentas=None):
             with world.lock:
                 if command is not None:
                     world.request(command, user=g.usuario["usuario"] if cuentas is not None else None)
-                tag = f"{instance}-{world.state['tick']}-{world.revision}-{int(bool(world.error))}"
+                # Si termina el reloj, el último paso no cambia. Invalidar el
+                # 204 para que el visor pueda mostrar el fallo de inmediato.
+                error = live_error()
+                status = 2 if error == CLOCK_STOPPED else int(bool(error))
+                tag = f"{instance}-{world.state['tick']}-{world.revision}-{status}"
+                viewer = request.headers.get("X-Matuya-Visor") == "campo-v1"
+                cache = live_cache[viewer]
+                if viewer:
+                    tag += "-campo-v1"
                 if command is None and request.headers.get("X-Matuya-Version") == tag:
                     return Response(
                         status=204, headers={"Cache-Control": "private, no-store"}
@@ -478,19 +513,20 @@ def application(world, clock, monitor=None, cuentas=None):
                     # La memoria individual se consulta bajo demanda en /census.
                     state = world.state
                     if "lab" in state:
+                        steps = getattr(world, "walks" if viewer else "steps", [])
                         state = dict(
                             state,
-                            steps=getattr(world, "steps", []),
-                            lab={
-                                k: v
-                                for k, v in state["lab"].items()
-                                if k != "socialBook"
-                            },
+                            steps=steps,
+                            lab=live_lab(state["lab"], viewer),
                         )
+                        if viewer and steps:
+                            rides = getattr(world, "mounts", [])
+                            if len(rides) > 1 or (rides and any(rides[0][1:])):
+                                state["mounts"] = rides
                     data = jsonify(
                         dict(
                             state,
-                            error=world.error,
+                            error=error,
                             capacity=world.capacity,
                             farmers=[
                                 {
@@ -510,6 +546,7 @@ def application(world, clock, monitor=None, cuentas=None):
                     cache["gz" if compressed else "raw"], mimetype="application/json"
                 )
             response.headers["X-Matuya-Version"] = tag
+            response.vary.add("X-Matuya-Visor")
             response.headers["Cache-Control"] = "private, no-store"
             response.vary.add("Accept-Encoding")
             if compressed:
@@ -532,7 +569,7 @@ def main():
         world.history = History(world.path.with_name("history.sqlite"))
         world.history.save(world.state, "inicio", world.state)
     clock = threading.Thread(target=world.run, daemon=True)
-    monitor = Monitor(world)
+    monitor = monitor_for(world)
     cuentas = None
     if os.getenv("CAMPO_AUTH") == "1":
         from campo.cuentas import Cuentas
@@ -563,7 +600,8 @@ def main():
     try:
         world.save()
         clock.start()
-        monitor.start()
+        if monitor is not None:
+            monitor.start()
         threading.Thread(target=supervise, daemon=True).start()
         server.run()
     finally:

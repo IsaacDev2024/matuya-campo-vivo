@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno
 
 FLAGS = dict(
     ebdi=True,
@@ -47,6 +47,10 @@ FLAGS = dict(
     crisis=False,
     demography=False,
     relations=False,
+    auxilio=False,
+    gobierno=False,
+    redVial=False,
+    transferencias=False,
 )
 
 
@@ -273,11 +277,19 @@ def bridge(w, data, engine):
         routing=flags["roads"],
         avoidance=flags["avoidance"] and flags["roads"],
     )
+    if data["avoidance"] and data.get("residents") and transito.active(w):
+        data["incoming"] = transito.obstacles(w, upcoming=True)
+    if flags.get("auxilio"):
+        transito.auxilio.bridge(w, data, {a["uid"]: a for a in w["farmers"]})
     if not data["routing"]:
         engine.network = None
         return
     fences = tuple(i for i, z in enumerate(w["plots"]) if z["fenced"])
+    # AX11: clases de vía por medio de transporte y río del mapa ampliado.
+    data.update(half=w.get("town", {}).get("half", 0), modal=bool(flags.get("redVial")))
     signature = (
+        data["half"],
+        data["modal"],
         w.get("townRevision", 0),
         inmuebles.obstacles(w),
         flags["closure"],
@@ -287,6 +299,11 @@ def bridge(w, data, engine):
     if getattr(engine, "network", None) == signature:
         return
     engine.network = signature
+    data["walls"] = road_walls(w, fences)
+
+
+def road_walls(w, fences):
+    """Geometría compartida por BESA y las pruebas del plano del visor."""
     walls = [[h["x"], h["y"], 0.86, 0.52] for h in w["homes"]]
     walls.extend([x,y,1,.85] for x,y in inmuebles.obstacles(w))
     walls.extend(
@@ -305,6 +322,6 @@ def bridge(w, data, engine):
     for i in fences:
         z = w["plots"][i]
         walls.append([z["x"], z["y"], 1.91, 1.85, 1])
-    if flags["closure"]:
+    if w["lab"]["flags"]["closure"]:
         walls.append([0, 28, 5, 0.25])
-    data["walls"] = walls
+    return walls

@@ -55,15 +55,28 @@ export function households(boot,focus,edit){
    $('familyMembers').textContent=[...adults.map(f=>'C'+f.id+' · '+[f.category,f.role,f.stage].filter(Boolean).join(' · ')+' · '+age(f.age)+'\n'+f.action+' · '+f.careToday+' min de cuidado · '+(f.domesticToday||0)+' min de cocina y huerta'),...h.relatives.map(r=>[r.uid,r.category,r.role,r.stage,age(r.age),r.action|| (r.attended?'Con cupo escolar':'')].filter(Boolean).join(' · '))].join('\n')
    w.homes.forEach((family,i)=>{
      const inside=family.members.filter(id=>people.get(id).indoors).length
-     pins[i].pin.textContent=family.name+' · '+inside+'/'+family.members.length
+     const name=family.name+' · '+inside+'/'+family.members.length
+     if(pins[i].pin.textContent!==name)pins[i].pin.textContent=name
      pins[i].pin.classList.toggle('occupied',inside>0)
    })
  }
+ const point=new T.Vector3()
  function frame(camera,view){
-   for(const {pin,position} of pins){
-     const p=position.clone().project(camera)
-     pin.hidden=!view.textVisible(p)||view.pixels(position)<42||Math.abs(p.x)>.96||Math.abs(p.y)>.95||Math.abs(p.z)>1
-     if(!pin.hidden){pin.style.left=(1+p.x)*50+'%';pin.style.top=(1-p.y)*50+'%'}
+   for(const row of pins){
+     const {pin,position}=row
+     const p=point.copy(position).project(camera)
+     let hidden=!view.textVisible(p)||view.pixels(position)<42||Math.abs(p.x)>.96||Math.abs(p.y)>.95||Math.abs(p.z)>1
+     if(!hidden){
+       const x=(1+p.x)*view.width/2,y=(1-p.y)*view.height/2
+       const w=22+pin.textContent.length*6.7
+       const offset=[0,28,56,84,-28].find(d=>view.space.reserve(x,y+d,w,25))
+       hidden=offset==null
+       if(!hidden&&(x!==row.x||y+offset!==row.y)){
+         row.x=x;row.y=y+offset
+         pin.style.left=row.x+'px';pin.style.top=row.y+'px'
+       }
+     }
+     if(pin.hidden!==hidden)pin.hidden=hidden
    }
  }
  return {display,frame}

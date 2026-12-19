@@ -62,6 +62,7 @@ export function laboratory(boot,edit,show,look,canvas){
  let w,i,f,byId,keys='',individual=false
  const send=(key,value,extra={})=>edit({op:'lab',key,value,...extra})
  btn.onclick=$('labExit').onclick=()=>{
+   if(box.hidden&&document.body.classList.contains('expanded'))$('expand').click()
    box.hidden=!box.hidden;sheet.hidden=box.hidden
    btn.setAttribute('aria-expanded',String(!box.hidden))
    document.querySelector('main').classList.toggle('studying',!box.hidden)
@@ -149,7 +150,7 @@ export function laboratory(boot,edit,show,look,canvas){
    txt('labLog',l.events.slice(0,12).map(e=>'D'+e.day+' · '+Math.floor(e.minute/60)+'h'+String(e.minute%60).padStart(2,0)+' · '+e.text).join('\n'))
  }
  let last=-Infinity
- function frame(camera){
+ function frame(camera,agents){
    if(box.hidden||!f||performance.now()-last<55)return
    last=performance.now()
    const W=canvas.clientWidth,H=canvas.clientHeight
@@ -157,7 +158,9 @@ export function laboratory(boot,edit,show,look,canvas){
    const ctx=context
    ctx.clearRect(0,0,W,H)
    const project=a=>{
-     const q=new Vector3(a.x,a.y,.9).project(camera)
+     const model=byId.get(a.id)===a?agents.get(a.id):null
+     const p=model&&!model.indoor?model.root.position:a
+     const q=new Vector3(p.x,p.y,.9).project(camera)
      return Math.abs(q.z)>1?null:[(1+q.x)*W/2,(1-q.y)*H/2]
    }
    const dot=(a,color,r=4)=>{
