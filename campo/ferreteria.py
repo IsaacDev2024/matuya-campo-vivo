@@ -77,15 +77,9 @@ def restock(w):
     from . import fabricas
     for item, x in ITEMS.items():
         want = max(0.0, target(w, item) - stock[item])
-        if item == "compost":
-            want = max(want, 10.0)  # la compostera vende lo que tenga hasta 10 bultos en tienda (D)
-        # Primero a las fábricas locales, luego al proveedor de fuera.
-        local, paid = fabricas.supply(w, item, min(want, budget / x["cost"]))
-        if local > EPS:
-            s["cash"] -= paid
-            budget -= paid
-            stock[item] += local
-            want -= local
+        # Lo que las fábricas del pueblo ya tienen hecho llega en sus entregas de la tarde:
+        # solo se importa lo que falte además de eso.
+        want -= fabricas.local_stock(w, item)
         if x.get("local"):
             continue
         qty = min(want, budget / x["cost"])
@@ -156,15 +150,24 @@ def compost(w, h, spoiled):
 
 
 def fertilize(w, z, holder):
-    """Al sembrar: compost propio primero y luego abono comprado, hasta la meta de fertilidad."""
-    if not enabled(w) or holder is None or z.get("fertility", 100) >= FERTILITY_GOAL:
+    """Al sembrar: compost propio primero y luego compost o abono comprados, hasta la meta.
+
+    Lo comprado o sacado de la casa no llega solo a la parcela: queda como faena (`faenas.carry`)
+    y la fertilidad sube cuando alguien del hogar lo lleva."""
+    from . import faenas
+    if not enabled(w) or holder is None:
+        return
+    i = w["plots"].index(z)
+    pending = sum(j["points"] for j in faenas.state(w)["compost"] if j["plot"] == i)
+    if z.get("fertility", 100) + pending >= FERTILITY_GOAL:
         return
     h = w["homes"][holder["home"] - 1]
-    gap = FERTILITY_GOAL - z["fertility"]
+    gap = FERTILITY_GOAL - z["fertility"] - pending
     kg = min(h.get("compost", 0.0), gap / FERTILITY_PER_COMPOST_KG)
+    points = 0.0
     if kg > EPS:
         h["compost"] -= kg
-        z["fertility"] += kg * FERTILITY_PER_COMPOST_KG
+        points += kg * FERTILITY_PER_COMPOST_KG
         gap -= kg * FERTILITY_PER_COMPOST_KG
     bought = 0.0
     if gap > EPS:
@@ -172,16 +175,16 @@ def fertilize(w, z, holder):
         per_bag = COMPOST_BAG_KG * FERTILITY_PER_COMPOST_KG
         want = min(ceil(gap / per_bag), int(holder["cash"] * FERTILIZER_BUDGET / ITEMS["compost"]["price"]))
         if want > 0 and state(w).get("compost", 0) >= 1:
-            bought = buy(w, "compost", min(want, int(state(w)["compost"])), [holder], "Compost",
-                         holder["home"], w["plots"].index(z))
-            z["fertility"] = min(100.0, z["fertility"] + bought * per_bag)
+            bought = buy(w, "compost", min(want, int(state(w)["compost"])), [holder], "Compost", holder["home"], i)
+            points += bought * per_bag
             gap -= bought * per_bag
     bags = 0.0
     if gap > EPS:
         want = min(ceil(gap / FERTILITY_PER_BAG), int(holder["cash"] * FERTILIZER_BUDGET / ITEMS["abono"]["price"]))
         if want > 0:
-            bags = buy(w, "abono", want, [holder], "Abono", holder["home"], w["plots"].index(z))
-            z["fertility"] = min(100.0, z["fertility"] + bags * FERTILITY_PER_BAG)
-    if kg > EPS or bags or bought:
-        event(w, "abono", f"P{w['plots'].index(z) + 1} abonada · compost propio {kg:.0f} kg · {bought:.0f} bultos de compost · {bags:.0f} bultos de abono",
-              holder["id"], holder["home"], w["plots"].index(z), amount=bags * ITEMS["abono"]["price"])
+            bags = buy(w, "abono", want, [holder], "Abono", holder["home"], i)
+            points += bags * FERTILITY_PER_BAG
+    if points > EPS:
+        faenas.carry(w, z, holder["home"], points, "abono" if bags else "compost")
+        event(w, "abono", f"P{i + 1} por abonar · compost propio {kg:.0f} kg · {bought:.0f} bultos de compost · {bags:.0f} bultos de abono",
+              holder["id"], holder["home"], i, amount=bags * ITEMS["abono"]["price"])

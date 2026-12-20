@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from campo import ferreteria as f
+from campo import ferreteria as f, faenas
 
 
 def world(flag=True):
@@ -88,14 +88,24 @@ class Fertilizer(TestCase):
         h["compost"] = 100.0  # +5 puntos
         f.fertilize(w, z, a)
         self.assertEqual(h["compost"], 0.0)
-        # 20 + 5 de compost; con 20 UM y 30 % de presupuesto alcanza 0 bultos de 8 UM… 6 UM → 0.
-        self.assertAlmostEqual(z["fertility"], 25.0)
+        # El compost sale de la casa pero no llega solo: la parcela sigue en 20 y quedan 5 por llevar.
+        # Con 20 UM y 30 % de presupuesto alcanza 0 bultos de 8 UM.
+        self.assertAlmostEqual(z["fertility"], 20.0)
+        jobs = faenas.state(w)["compost"]
+        self.assertEqual([j["points"] for j in jobs], [5.0])
         a["cash"] = 100.0
         f.fertilize(w, z, a)
-        # 30 UM de presupuesto → 3 bultos, que son los que faltan para 55 y llegan a 55.
-        self.assertAlmostEqual(z["fertility"], 55.0)
+        # 30 UM de presupuesto → 3 bultos; se suman a la misma carga pendiente.
         self.assertEqual(f.state(w)["abono"], 7)
         self.assertAlmostEqual(a["cash"], 76.0)
+        self.assertEqual(len(jobs), 1)
+        self.assertAlmostEqual(jobs[0]["points"], 35.0)
+        self.assertAlmostEqual(z["fertility"], 20.0)
+        # Alguien del hogar llega a la parcela con la carga: ahora sí sube a 55.
+        a.update(assignment=jobs[0]["action"], action=jobs[0]["action"])
+        faenas.observe(w)
+        self.assertAlmostEqual(z["fertility"], 55.0)
+        self.assertEqual(faenas.state(w)["compost"], [])
 
     def test_no_fertilizer_above_goal(self):
         w = world()

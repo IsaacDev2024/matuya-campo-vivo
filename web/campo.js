@@ -31,6 +31,8 @@ import {OrbitControls} from './vendor/OrbitControls.js'
 import {inside,random} from './plantas.js'
 import {footing,trailSurface} from './suelo.js'
 import {parcels,hitPlot} from './parcelas.js'
+import {serverUpdates} from './actualizacion.js'
+import {farmyard} from './granja.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
 const drawWorks=publicWorks(scene)
@@ -100,6 +102,7 @@ const passers=separation(grid.physics)
 let readyCounters
 const drawNight=nightScene(scene,grid.panes,$('destinations'),look)
 const trucks=freight(scene,grid.physics,floor)
+const yard=farmyard(scene,floor)
 const focusDepth=sightline(scene)
 // Enfoque en coordenadas de cámara, con el suelo continuo como referencia.
 const cuts=Array.from({length:4},()=>new T.Plane())
@@ -286,6 +289,7 @@ function show(){
  drawLife(w)
  drawWaste(w.municipal)
  drawWorks(w,grid.physics,grid.panes,grid.fronts)
+ yard.draw(w)
  drawRural(w)
  families.display(w)
  registry(w)
@@ -429,6 +433,7 @@ function displayRate(rate){
 // La primera respuesta ya contiene la escena y su versión. Reutilizarla
 // evita descargar el pueblo dos veces al abrir el visor.
 let version=startResponse.headers.get('X-Matuya-Version')||'',failures=0
+const update=serverUpdates(startResponse.headers.get('X-Matuya-Build')||'',boot)
 function request(command){
  if(cut){
    if(command){
@@ -442,11 +447,13 @@ function request(command){
    const r=await fetch('live',command?
      {method:'POST',headers:{...liveHeaders,'X-Campo':'1','Content-Type':'application/json'},body:JSON.stringify(command)}:
      {headers:version?{...liveHeaders,'X-Matuya-Version':version}:liveHeaders,signal:AbortSignal.timeout?.(15000)})
+   update.build(r.headers.get('X-Matuya-Build'))
    if(r.status===204){failures=0;return}
    version=r.headers.get('X-Matuya-Version')||""
    const w=await r.json()
    if(!r.ok)throw Error(w.error)
-   if((w.townRevision||0)!==(boot.townRevision||0)){location.reload();return}
+   if((w.townRevision||0)!==(boot.townRevision||0)){update.reload('Cambió el trazado del pueblo');return}
+   update.state(w)
    failures=0;state=w;show();focusLink()
  }).catch(e=>{
    $('message').hidden=false;$('message').textContent=e.message
@@ -731,6 +738,7 @@ renderer.setAnimationLoop(now=>{
  trucks.detail(view,frustum,changed)
  fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation)
  residents.frame(view,camera,visible,people,tracked)
+ yard.frame(people?roots:[],state)
  view.space.people(changed)
  // A poca distancia los nombres de las familias del primer plano pueden
  // tapar la cara de un vecino. Desplazar el rótulo, no a la persona.

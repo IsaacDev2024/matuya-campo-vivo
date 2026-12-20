@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from campo import circulacion, granja, fabricas, ferreteria
+from campo import circulacion, granja, fabricas, ferreteria, faenas
 from campo.trading import harvest
 
 
@@ -17,9 +17,9 @@ def world(flag=True, homes=4):
     return dict(
         day=7, minute=1000, tick=1,
         farmers=farmers,
-        homes=[dict(id=i, side=(i - 1) % 2, pantry=dict(corn=0.0, yam=0.0, banana=0.0, rice=0.0, beans=0.0),
+        homes=[dict(id=i, side=(i - 1) % 2, x=10.0 * i, y=0.0, pantry=dict(corn=0.0, yam=0.0, banana=0.0, rice=0.0, beans=0.0),
                     food=dict(need=6.0)) for i in range(1, homes + 1)],
-        plots=[dict(crop="corn", owner=1, tenant=0, community=0)],
+        plots=[dict(crop="corn", owner=1, tenant=0, community=0, x=-50.0, y=-3.0, fertility=40.0, version=1)],
         society=dict(groups=[dict(name="La Loma", cash=1150.0, stock={}), dict(name="La Vega", cash=100.0, stock={})],
                      market=dict(prices=dict(corn=2.0))),
         shop=dict(cash=200.0, stock=dict(corn=0.0, oil=0.0), prices=dict(corn=2.3)),
@@ -70,6 +70,12 @@ class Shop(TestCase):
         self.assertEqual(circulacion.spendable(world(False), 250.0), 250.0)
 
 
+def chores(w, home):
+    """Alguien del hogar ordeñó y dio de comer a las gallinas hoy."""
+    for kind in ("ordeño", "gallinas"):
+        faenas.state(w)["done"][f"{w['day']}:{kind}:{home}"] = faenas.MIN_CHORE
+
+
 class Farm(TestCase):
     def test_endowment_is_declared_once(self):
         w = world(homes=40)
@@ -86,7 +92,11 @@ class Farm(TestCase):
         h["animals"] = dict(gallinas=10, vacas=1)
         h["pantry"]["corn"] = 3.0
         w["day"] = 8
+        chores(w, 1)
         granja.day(w)
+        # La vaca necesita potrero: la parcela de C1 se volvió potrero.
+        self.assertEqual(w["plots"][0]["use"], "potrero")
+        self.assertEqual(h["pasture"], 0)
         self.assertAlmostEqual(h["pantry"]["corn"], 0.0)
         self.assertAlmostEqual(h["pantry"]["eggs"], 10 * 0.7 * 0.055)
         self.assertAlmostEqual(h["pantry"]["milk"], 4.0)
@@ -99,8 +109,32 @@ class Farm(TestCase):
         h["animals"] = dict(gallinas=0, vacas=1)
         h["pantry"]["corn"] = 1.0
         w["day"] = 8
+        chores(w, 1)
         granja.day(w)
         self.assertAlmostEqual(h["pantry"]["milk"], 2.0)
+
+    def test_no_milk_without_milking_and_hens_forage(self):
+        w = world()
+        w["granja"] = dict(endowed=1, bought={"gallinas": 0, "vacas": 0}, produced={}, fed=1.0)
+        h = w["homes"][0]
+        h["animals"] = dict(gallinas=10, vacas=1)
+        h["pantry"]["corn"] = 3.0
+        w["day"] = 8
+        granja.day(w)
+        self.assertNotIn("milk", h["pantry"])
+        # Las gallinas no recibieron maíz: buscan solas y ponen menos.
+        self.assertAlmostEqual(h["pantry"]["corn"], 1.0)
+        self.assertAlmostEqual(h["pantry"]["eggs"], 10 * 0.7 * 0.055 * granja.FORAGE)
+
+    def test_cows_without_land_are_sold(self):
+        w = world()
+        w["granja"] = dict(endowed=1, bought={"gallinas": 0, "vacas": 0}, produced={}, fed=1.0)
+        h = w["homes"][1]  # C2 no tiene parcela
+        h["animals"] = dict(gallinas=0, vacas=1)
+        granja.day(w)
+        self.assertEqual(h["animals"]["vacas"], 0)
+        self.assertAlmostEqual(w["farmers"][1]["cash"], 20.0 + granja.COW_SALE)
+        self.assertAlmostEqual(w["externo"]["entradas"]["venta de ganado"], granja.COW_SALE)
 
     def test_fair_buys_outside_with_household_cash(self):
         w = world()
@@ -138,6 +172,43 @@ class Factories(TestCase):
         self.w = world(homes=12)
         fabricas.setup(self.w)
         self.plants = self.w["fabricas"]["plants"]
+        for p in self.plants.values():
+            p.update(worked=fabricas.WORK_FULL, workDay=self.w["day"])
+
+    def deliver(self, kind):
+        for side in (0, 1):
+            p = self.plants[f"{kind}-{side}"]
+            fabricas.deliver(self.w, p, self.owner(kind, side))
+
+    def test_each_plant_has_a_place(self):
+        p = self.plants["bloquera-0"]
+        self.assertIn("x", p)
+        # C1 es dueño de la parcela: si su fábrica está ahí, queda en una esquina de ella.
+        for p in self.plants.values():
+            if p["owner"] == 1:
+                self.assertEqual(p["plot"], 0)
+
+    def test_no_work_no_production(self):
+        for p in self.plants.values():
+            p["worked"] = 0
+        fabricas.day(self.w)
+        self.assertTrue(all(p["made"] == 0 for p in self.plants.values()))
+
+    def test_half_shift_half_blocks(self):
+        for p in self.plants.values():
+            p["worked"] = fabricas.WORK_FULL / 2
+        fabricas.day(self.w)
+        self.assertAlmostEqual(self.plants["bloquera-0"]["stock"], fabricas.BLOCKS_PER_DAY / 2)
+
+    def test_goods_reach_shop_only_when_delivered(self):
+        w = self.w
+        w["shop"]["cash"] = 1000.0
+        fabricas.day(w)
+        self.assertEqual(w["shop"]["stock"]["oil"], 0.0)
+        self.assertGreater(self.plants["trapiche-0"]["ready"], 0)
+        self.deliver("trapiche")
+        self.assertGreater(w["shop"]["stock"]["oil"], 0.0)
+        self.assertEqual(self.plants["trapiche-0"]["ready"], 0.0)
 
     def owner(self, kind, side=0):
         p = self.plants[f"{kind}-{side}"]
@@ -153,6 +224,7 @@ class Factories(TestCase):
         fabricas.day(w)
         made = sum(p["stock"] for p in self.plants.values() if p["kind"] == "bloquera")
         self.assertEqual(made, 2 * fabricas.BLOCKS_PER_DAY)
+        self.deliver("bloquera")
         ferreteria.restock(w)
         self.assertEqual(ferreteria.state(w)["materiales"], ferreteria.ITEMS["materiales"]["floor"])
         # Las 30 unidades salieron de las bloqueras; no hubo compra externa de materiales.
@@ -182,6 +254,7 @@ class Factories(TestCase):
         seller = next(h for h in w["homes"] if h["side"] == 1 and h["id"] != self.owner("molino", 1)["home"])
         seller["pantry"]["corn"] = 100.0
         fabricas.day(w)
+        self.deliver("molino")
         self.assertGreater(w["shop"]["stock"]["corn"], 0)
         self.assertLess(w["shop"]["cash"], 1000.0 - 0)
 
@@ -189,12 +262,7 @@ class Factories(TestCase):
         w = self.w
         w["shop"]["cash"] = 1000.0
         fabricas.day(w)
+        self.deliver("trapiche")
         need = 12 * 6.0 * 0.01 * fabricas.OIL_DAYS
         self.assertAlmostEqual(w["shop"]["stock"]["oil"], need)
 
-    def test_unable_owner_does_not_produce(self):
-        w = self.w
-        for a in w["farmers"]:
-            a["absent"] = True
-        fabricas.day(w)
-        self.assertTrue(all(p["made"] == 0 for p in self.plants.values()))

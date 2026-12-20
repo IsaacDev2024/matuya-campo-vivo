@@ -381,6 +381,8 @@ class World:
                     growth=0 if op == "empty" else 28,
                     water=85,
                 )
+                if op != "empty":
+                    z.pop("use", None)
                 self.agro.plant(z)
                 label = dict(
                     yam="Ñame",
@@ -711,9 +713,11 @@ class World:
             lab.semillas.morning(w, self.agro)
         if w["minute"] == 355 and "land" in w:
             estates.settle(w, self.history)
-        if w["minute"] == 1000 and "lab" in w:
-            lab.granja.day(w)
+        if w["minute"] == 960 and "lab" in w:
             lab.fabricas.day(w)
+        if w["minute"] == 1080 and "lab" in w:
+            # Al cerrar la ventana de las gallinas (faenas.HENS): ya se sabe quién les dio de comer.
+            lab.granja.day(w)
         if w["minute"] == 1020:
             before = [g["cash"] for g in w["society"]["groups"]]
             if "rural" in w:

@@ -29,6 +29,9 @@ BUY_DAY = 0  # día de la semana de la feria (w["day"] % 7)
 HENS_MAX, HENS_LOT, HENS_CASH = 12, 4, 30.0  # compra de gallinas (D)
 COWS_MAX, COWS_CASH = 2, 200.0  # compra de vacas (D)
 FEED_DAYS = 7  # solo se compran animales si hay comida para alimentarlos una semana (D)
+COWS_PER_PASTURE = 2  # vacas por parcela de potrero, cerca de 1 ha (M: entre 1 y 2 por ha)
+COW_SALE = 60.0  # UM por vaca vendida fuera cuando no hay potrero (D)
+FORAGE = 0.3  # gallinas sin atender: producen esta fracción buscando comida solas (D)
 
 
 def enabled(w):
@@ -61,27 +64,83 @@ def feed(pantry, kg):
     return got
 
 
+def held(w, h):
+    """Parcelas que trabaja el hogar: de su titular o arrendadas por alguien de la casa."""
+    ids = {a["id"] for a in w["farmers"] if a["home"] == h["id"]}
+    return [i for i, z in enumerate(w["plots"]) if (z.get("tenant") or z.get("owner")) in ids]
+
+
+def pastures(w, h):
+    return [i for i in held(w, h) if w["plots"][i].get("use") == "potrero"]
+
+
+def convert(w, h, i):
+    """El hogar vuelve potrero una parcela suya. Si tenía cultivo, se pierde (decisión del hogar)."""
+    z = w["plots"][i]
+    lost = z.get("biomass", 0.0)
+    z.update(use="potrero", crop="empty", cycle=0, age=0, biomass=0.0, growth=0, stage="Potrero",
+             pest=False, alert=False, urgent=False, dry=False, version=z.get("version", 0) + 1)
+    z.pop("waitingSeed", None)
+    event(w, "potrero", f"H{h['id']} convirtió P{i + 1} en potrero" + (f" · perdió {lost:.0f} kg en pie" if lost > 1 else ""),
+          home=h["id"], plot=i, amount=lost)
+
+
+def settle(w, h, animals):
+    """Las vacas necesitan potrero. Sin parcela que convertir, se venden las que sobran."""
+    cows = animals.get("vacas", 0)
+    room = COWS_PER_PASTURE * len(pastures(w, h))
+    if cows > room:
+        options = [i for i in held(w, h) if w["plots"][i].get("use") != "potrero"]
+        options.sort(key=lambda i: (w["plots"][i]["crop"] != "empty", w["plots"][i].get("growth", 0), i))
+        while cows > room and options:
+            convert(w, h, options.pop(0))
+            room += COWS_PER_PASTURE
+    if cows > room:
+        extra = cows - room
+        animals["vacas"] = room
+        family = [a for a in w["farmers"] if a["home"] == h["id"]]
+        value = extra * COW_SALE
+        if family:
+            for a in family:
+                a["cash"] += value / len(family)
+        externo.entrada(w, "venta de ganado", value)
+        event(w, "granja", f"H{h['id']} vendió {extra} vaca(s): no tiene potrero", home=h["id"], amount=value)
+    own = pastures(w, h)
+    h["pasture"] = own[0] if own and animals.get("vacas") else None
+
+
 def day(w):
-    """Cada tarde, antes del mercado: comer, producir y abonar."""
+    """Cada tarde a las 18:00: comer, producir y abonar. Lo producido se vende desde el día siguiente."""
     if not enabled(w):
         return
     endow(w)
+    from . import faenas
     g = w["granja"]
     want = got = 0.0
     for h in w["homes"]:
         animals = h.get("animals")
         if not animals or not any(animals.values()):
             continue
+        settle(w, h, animals)
         pantry = h["pantry"]
         for k, x in SPECIES.items():
             n = animals.get(k, 0)
             if not n:
                 continue
             need = n * x["feed"]
-            eaten = feed(pantry, need)
-            want += need
-            got += eaten
-            share = eaten / need if need > EPS else 1.0
+            if k == "gallinas" and not faenas.done(w, "gallinas", h["id"]):
+                # Nadie les dio de comer: buscan solas en el patio.
+                want += need
+                share = FORAGE
+            else:
+                eaten = feed(pantry, need)
+                want += need
+                got += eaten
+                share = eaten / need if need > EPS else 1.0
+            if k == "vacas" and not faenas.done(w, "ordeño", h["id"]):
+                # Sin ordeño no hay leche ese día; el estiércol sí queda en el potrero.
+                h["compost"] = h.get("compost", 0.0) + n * x["manure"] * share * COMPOST_FROM_MANURE
+                continue
             out = n * x["output"] * share
             pantry[x["product"]] = pantry.get(x["product"], 0.0) + out
             g["produced"][x["product"]] = g["produced"].get(x["product"], 0.0) + out
@@ -111,7 +170,8 @@ def fair(w):
         def fed(extra):
             return feed_kg >= FEED_DAYS * (herd + extra)
 
-        if animals["vacas"] < COWS_MAX and cash >= COWS_CASH and fed(SPECIES["vacas"]["feed"]):
+        room = COWS_PER_PASTURE * len(pastures(w, h))
+        if animals["vacas"] < min(COWS_MAX, room) and cash >= COWS_CASH and fed(SPECIES["vacas"]["feed"]):
             cost = SPECIES["vacas"]["price"]
             pay(family, cost)
             animals["vacas"] += 1

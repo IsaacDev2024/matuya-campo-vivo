@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas
 
 FLAGS = dict(
     ebdi=True,
@@ -197,6 +197,7 @@ def schedule(w):
     transito.prepare(w,people)
     pueblo.prepare(w)
     ritmos.prepare(w,people)
+    faenas.schedule(w, people)
 
 
 def after(w, accounts):
@@ -242,6 +243,7 @@ def after(w, accounts):
         totals["running"] = sum(a.get("gait") == "Corriendo" for a in outside)
         totals["waiting"] = sum(a.get("passage") == "espera" for a in outside)
     ritmos.observe(w)
+    faenas.observe(w)
     pueblo.after(w)
     movilidad.settle(w)
     oficios.account(w)

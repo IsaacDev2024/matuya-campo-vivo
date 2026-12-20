@@ -158,6 +158,40 @@ Al abonar, el orden es: compost propio, luego bultos de compost de la compostera
 - El trabajo en las fábricas y en la granja todavía no se descuenta de la agenda BESA de cada persona.
 - Las compras en la feria y el abono son reglas en Python. Deberían ser decisiones BESA.
 
+## Etapa 5b: el trabajo y el transporte también los hace alguien
+
+Antes, la granja y las fábricas producían solas y lo vendido aparecía en la tienda. Ahora cada
+tarea es un **compromiso programado**, ofrecido desde el inicio de su ventana hasta que alguien
+llega y la hace (caminar cuenta), que se ofrece al agente BESA (`assignment` con destino); el
+agente decide en `Live.java` si va (una emergencia, el cansancio o una enfermedad mandan), camina
+hasta el lugar, y `campo/faenas.py` solo anota lo que hizo. Nadie sabe lo que no percibió.
+
+| Faena | Horario | Lugar | Si se hizo | Si no se hizo |
+|---|---|---|---|---|
+| Ordeño | 05:30–08:00 | potrero del hogar | hay leche ese día | sin leche; el estiércol queda |
+| Gallinas | 15:00–18:00 | patio de la casa | comen de la despensa | buscan solas: 30 % de los huevos (D) |
+| Fábrica | 14:00–16:00 | la fábrica | produce según minutos trabajados (90 en la fábrica = jornada; la ventana incluye el camino, D) | no produce |
+| Entrega | 16:00–18:00 | la tienda | la tienda compra lo que puede recibir | el producto espera en la fábrica |
+| Abono | 07:00–10:00 | la parcela | sube la fertilidad | el abono o compost espera en casa |
+
+**Potreros (decisión del modelador: «solo parcelas convertidas»).** Una vaca necesita potrero:
+2 vacas por parcela (cerca de 1 ha; M: entre 1 y 2 por ha en la costa). Si el hogar tiene más
+vacas que cupo, convierte una parcela suya (primero las vacías o recién sembradas; el cultivo en pie
+se pierde y queda anotado). Sin parcela que convertir, vende las vacas que sobran fuera
+(60 UM, D) y queda anotado. La feria no compra vacas sin cupo. Un potrero no se siembra y recupera
+fertilidad como el barbecho. Si el usuario siembra a mano una parcela de potrero, deja de serlo.
+
+**Fábricas.** Cada una está en una esquina de una parcela de su dueño (o detrás de su casa si no
+tiene). La ferretería ya no compra de la fábrica a distancia: descuenta lo que las fábricas tienen
+hecho, porque llegará con la entrega de la tarde, y solo importa lo que falte además de eso. El
+queso y el aceite que no caben en la tienda los recoge el camión de fuera (frontera del modelo).
+
+**Visor.** Con la bandera encendida, el campo 3D muestra los potreros (pasto y cerca) con sus vacas,
+las gallinas en el patio, las fábricas con su rótulo y una carretilla con la carga delante de quien
+lleva algo («Llevando harina a la tienda», «Llevando abono a P12»). Además, el visor avisa cuando
+el servidor publica una versión nueva y recarga tras una cuenta atrás, y avisa cuando cambia una
+bandera del escenario en vivo.
+
 ## Lo que sigue: otras cosas que hoy aparecen sin que nadie las provea
 
 Auditoría del 19 de diciembre de 2026, ordenada por impacto. Cada etapa entra detrás de la misma bandera.

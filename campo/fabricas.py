@@ -70,16 +70,9 @@ def setup(w):
             taken.add(owner["id"])
             st["plants"][f"{kind}-{side}"] = dict(kind=kind, side=side, owner=owner["id"], stock=0.0,
                                                   made=0.0, sold=0.0, income=0.0, days=0)
+            place(w, st["plants"][f"{kind}-{side}"])
             event(w, "fábrica", f"C{owner['id']} tiene una {kind} en la vereda {side + 1}",
                   owner["id"], owner["home"])
-
-
-def able(w, a):
-    if a is None or a.get("absent"):
-        return False
-    if w["lab"].get("people", {}).get(str(a["id"]), {}).get("ill", 0) > w["day"]:
-        return False
-    return a.get("energy", 90) >= 20
 
 
 def residues(w, z, kg):
@@ -120,108 +113,144 @@ def buy_from_homes(w, side, k, qty, price, buyer):
     return got
 
 
+WORK_FULL = 90  # minutos en la fábrica para una jornada completa; la ventana de 2 h incluye el camino (D)
+
+
+def place(w, p):
+    """La fábrica está en una esquina de una parcela de su dueño, o detrás de su casa."""
+    owner = next((a for a in w["farmers"] if a["id"] == p["owner"]), None)
+    plots = [z for z in w["plots"] if owner and (z.get("tenant") or z.get("owner")) == owner["id"]]
+    if plots:
+        z = plots[0]
+        p.update(x=round(z["x"] - 1.7, 2), y=round(z["y"] - 1.7, 2), plot=w["plots"].index(z))
+    elif owner:
+        h = w["homes"][owner["home"] - 1]
+        p.update(x=round(h["x"] + 1.6, 2), y=round(h["y"] + 1.8, 2), plot=None)
+
+
+def worked(w, p):
+    return p.get("worked", 0) if p.get("workDay") == w["day"] else 0
+
+
+def room(w, p):
+    """Lo que la tienda puede recibir hoy de esta fábrica."""
+    from .circulacion import spendable
+    shop = w.get("shop")
+    if not shop:
+        return 0.0
+    kind = p["kind"]
+    if kind == "molino":
+        price = w["society"]["market"]["prices"].get("corn", 2.0) * MILL_MARGIN
+        return min(p["stock"], max(0.0, 200 - shop["stock"].get("corn", 0.0)), spendable(w, shop["cash"]) / price)
+    if kind == "trapiche":
+        need = sum((h.get("food") or {}).get("need", 0.0) for h in w["homes"]) * 0.01
+        return min(p["stock"], max(0.0, OIL_DAYS * need - shop["stock"].get("oil", 0.0)),
+                   spendable(w, shop["cash"]) / OIL_PRICE)
+    from . import ferreteria
+    item = "materiales" if kind == "bloquera" else "compost"
+    stock = ferreteria.state(w)[item]
+    want = max(0.0, ferreteria.target(w, item) - stock) if item == "materiales" else max(0.0, 10.0 - stock)
+    price = BLOCK_PRICE if item == "materiales" else COMPOST_BAG_PRICE
+    qty = min(p["stock"], want, spendable(w, shop["cash"]) / price)
+    return float(int(qty)) if item == "compost" else qty
+
+
 def day(w):
-    """Antes del mercado: cada fábrica trabaja si su dueño puede."""
+    """A las 16:30: cada fábrica produce según lo que su dueño trabajó en ella hoy."""
     if not enabled(w):
         return
     setup(w)
     st = state(w)
     people = {a["id"]: a for a in w["farmers"]}
-    shop = w.get("shop")
     for key, p in st["plants"].items():
+        if "x" not in p:
+            place(w, p)
         a = people.get(p["owner"])
-        if not able(w, a):
+        share = min(1.0, worked(w, p) / WORK_FULL)
+        p["ready"] = 0.0
+        if a is None or share <= EPS:
             continue
         p["days"] += 1
         kind, side = p["kind"], p["side"]
         if kind == "bloquera":
-            if p["stock"] >= BLOCKS_MAX:
-                p["days"] -= 1
-                continue
-            p["stock"] += BLOCKS_PER_DAY
-            p["made"] += BLOCKS_PER_DAY
+            if p["stock"] < BLOCKS_MAX:
+                made = BLOCKS_PER_DAY * share
+                p["stock"] += made
+                p["made"] += made
         elif kind == "compostera":
-            kg = min(st["residues"][side], COMPOST_PER_DAY)
+            kg = min(st["residues"][side], COMPOST_PER_DAY * share)
             st["residues"][side] -= kg
             made = kg * COMPOST_FROM_RESIDUE / COMPOST_BAG
             p["stock"] += made
             p["made"] += made
         elif kind == "quesera":
-            milk = buy_from_homes(w, side, "milk", MILK_PER_DAY, MILK_PRICE, a)
+            milk = buy_from_homes(w, side, "milk", MILK_PER_DAY * share, MILK_PRICE, a)
             pantry = w["homes"][a["home"] - 1]["pantry"]
-            own = min(pantry.get("milk", 0.0), MILK_PER_DAY - milk)
+            own = min(pantry.get("milk", 0.0), MILK_PER_DAY * share - milk)
             pantry["milk"] = pantry.get("milk", 0.0) - own
             cheese = (milk + own) * CHEESE_YIELD
             p["made"] += cheese
             if cheese > EPS:
+                # El queso lo recoge el camión de fuera en la vía (frontera del modelo).
                 value = cheese * CHEESE_PRICE
                 a["cash"] += value
                 p["sold"] += cheese
                 p["income"] += value
                 externo.entrada(w, "venta de queso", value)
-        elif kind == "molino" and shop:
-            from .circulacion import spendable
-            # Compra al precio del productor; la tienda le paga ese precio más la molienda.
+        elif kind == "molino" and w.get("shop"):
             price = w["society"]["market"]["prices"].get("corn", 2.0)
-            room = max(0.0, 200 - shop["stock"].get("corn", 0.0))
-            can_sell = spendable(w, shop["cash"]) / (price * MILL_MARGIN)
-            want = min(MILL_PER_DAY, room / (1 - MILL_LOSS), can_sell / (1 - MILL_LOSS))
+            want = min(MILL_PER_DAY * share, max(0.0, 200 - w["shop"]["stock"].get("corn", 0.0) - p["stock"]))
             corn = buy_from_homes(w, side, "corn", want, price, a) if want > EPS else 0.0
             flour = corn * (1 - MILL_LOSS)
-            if flour > EPS:
-                value = flour * price * MILL_MARGIN
-                shop["stock"]["corn"] = shop["stock"].get("corn", 0.0) + flour
-                shop["cash"] -= value
-                a["cash"] += value
-                p["made"] += flour
-                p["sold"] += flour
-                p["income"] += value
+            p["stock"] += flour
+            p["made"] += flour
         elif kind == "trapiche":
-            oil = PALM_FRUIT_PER_DAY * OIL_YIELD
+            oil = PALM_FRUIT_PER_DAY * OIL_YIELD * share
             p["made"] += oil
             p["stock"] += oil
-            if shop:
-                from .circulacion import spendable
-                need = sum((h.get("food") or {}).get("need", 0.0) for h in w["homes"]) * 0.01
-                room = max(0.0, OIL_DAYS * need - shop["stock"].get("oil", 0.0))
-                qty = min(p["stock"], room, spendable(w, shop["cash"]) / OIL_PRICE)
-                if qty > EPS:
-                    shop["stock"]["oil"] = shop["stock"].get("oil", 0.0) + qty
-                    shop["cash"] -= qty * OIL_PRICE
-                    a["cash"] += qty * OIL_PRICE
-                    p["stock"] -= qty
-                    p["sold"] += qty
-                    p["income"] += qty * OIL_PRICE
-            if p["stock"] > 3 * oil:
-                extra = p["stock"] - 3 * oil
+            if p["stock"] > 3 * PALM_FRUIT_PER_DAY * OIL_YIELD:
+                # Lo que no cabe en la tienda lo recoge el camión de fuera (frontera del modelo).
+                extra = p["stock"] - 3 * PALM_FRUIT_PER_DAY * OIL_YIELD
                 p["stock"] -= extra
                 a["cash"] += extra * OIL_PRICE
                 p["sold"] += extra
                 p["income"] += extra * OIL_PRICE
                 externo.entrada(w, "venta de aceite", extra * OIL_PRICE)
+        p["ready"] = room(w, p)
 
 
-def supply(w, item, qty):
-    """La ferretería compra primero a las fábricas locales. Devuelve (cantidad, costo)."""
-    if not enabled(w):
-        return 0.0, 0.0
-    kind, price = {"materiales": ("bloquera", BLOCK_PRICE), "compost": ("compostera", COMPOST_BAG_PRICE)}.get(item, (None, 0))
-    if kind is None:
-        return 0.0, 0.0
-    people = {a["id"]: a for a in w["farmers"]}
-    got = cost = 0.0
-    for p in state(w)["plants"].values():
-        if p["kind"] != kind or got >= qty - EPS:
-            continue
-        take = min(qty - got, p["stock"])
-        if item == "compost":
-            take = float(int(take))
-        if take <= EPS:
-            continue
-        p["stock"] -= take
-        p["sold"] += take
-        p["income"] += take * price
-        people[p["owner"]]["cash"] += take * price
-        got += take
-        cost += take * price
-    return got, cost
+def deliver(w, p, a):
+    """El dueño llegó a la tienda con la carga: la tienda le compra lo que puede recibir."""
+    qty = room(w, p)
+    p["ready"] = 0.0
+    if qty <= EPS:
+        return 0.0
+    shop = w["shop"]
+    kind = p["kind"]
+    if kind == "molino":
+        price = w["society"]["market"]["prices"].get("corn", 2.0) * MILL_MARGIN
+        shop["stock"]["corn"] = shop["stock"].get("corn", 0.0) + qty
+    elif kind == "trapiche":
+        price = OIL_PRICE
+        shop["stock"]["oil"] = shop["stock"].get("oil", 0.0) + qty
+    else:
+        from . import ferreteria
+        item = "materiales" if kind == "bloquera" else "compost"
+        price = BLOCK_PRICE if item == "materiales" else COMPOST_BAG_PRICE
+        ferreteria.state(w)[item] += qty
+    value = qty * price
+    shop["cash"] -= value
+    a["cash"] += value
+    p["stock"] -= qty
+    p["sold"] += qty
+    p["income"] += value
+    event(w, "fábrica", f"C{a['id']} entregó {qty:.1f} de {p['kind']} en la tienda", a["id"], a["home"], amount=value)
+    return qty
+
+
+def local_stock(w, item):
+    """Lo que las fábricas del pueblo tienen listo de `item` (para no importarlo)."""
+    kind = {"materiales": "bloquera", "compost": "compostera"}.get(item)
+    if not enabled(w) or kind is None:
+        return 0.0
+    return sum(p["stock"] for p in state(w)["plants"].values() if p["kind"] == kind)
