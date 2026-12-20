@@ -39,6 +39,7 @@ final class Rescue {
             double rx=ew?.62:.34,ry=ns?.62:.34;
             boolean free=true;
             for(double[] wall:walls){
+                if(wall.length==6)continue;  // selva abierta, no es obstáculo
                 // En las viviendas la huella peatonal interior omite el
                 // alero de la ampliación y los peldaños de la fachada.
                 boolean home=wall[2]==.86&&wall[3]==.52;

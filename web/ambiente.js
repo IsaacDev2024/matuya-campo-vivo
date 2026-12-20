@@ -9,7 +9,7 @@ const C=hex=>new T.Color(hex)
 
 // Sombra de contacto y manchas de hierba. Se pintan una vez en el espacio
 // del terreno, no por fotograma. Al acercarse se añade grano a escala fina.
-function meadow({ground,trees},w){
+function meadow({ground,trees,lots=[]},w){
  const {width,height}=ground.geometry.parameters
  const rng=random(87)
  return texture(1024,1024,ctx=>{
@@ -31,6 +31,8 @@ function meadow({ground,trees},w){
    for(const {x,y,s} of trees)patch(x,y,1.21*s,1.05*s,'#1b3526d2')
    for(const h of w.homes||[])patch(h.x,h.y,2.15,1.65,'#302a23cd')
    for(const z of w.plots)patch(z.x,z.y,3.26,3.24,'#36251696')
+   // Monte tumbado (campo/selva.py): hojarasca y palos secos.
+   for(const l of lots)if(l.stage!=='abierto')for(let k=0;k<3;k++)patch(l.x,l.y,3.2,3.2,'#7a4f22c0')
  })
 }
 

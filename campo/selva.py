@@ -1,0 +1,214 @@
+"""Selva cerrada. Alrededor del pueblo hay bosque tropical denso que nadie cruza
+por ahora. La única salida es la carretera del oeste, por donde entran los camiones.
+
+Con la opción encendida, quien viaja (trabajo fuera, aprendizaje regional) no
+desaparece en su casa: camina hasta la boca de la carretera y desde ahí sale.
+Los días fuera cuentan desde que llega a la salida. Al volver aparece en la
+carretera y camina a su casa.
+"""
+
+from .evidence import event, profile
+
+ACTION = "Saliendo por la carretera"
+LATE = 1200  # después de esta hora nadie emprende el camino; sigue al otro día
+
+
+def enabled(w):
+    return w.get("lab", {}).get("flags", {}).get("selva", False)
+
+
+def exit_point(w):
+    """Boca de la carretera: el anillo exterior a la altura de y = 0, lado oeste."""
+    town = w.get("town") or {}
+    return -town.get("pitch", 5.6) * town.get("rings", 10), 0.0
+
+
+def leave(w, a, days, text, **extra):
+    """Deja pendiente el viaje: la persona sigue en el pueblo hasta llegar a la salida."""
+    p = profile(w, a)
+    if p.get("leaving"):
+        return
+    p.update(extra)
+    p["leaving"] = dict(days=days, text=text, since=w["day"])
+    event(w, "viaje", f"{text} · camina hacia la carretera", a["id"], a["home"])
+
+
+def schedule(w, people):
+    frontier_schedule(w, people)
+    if not enabled(w) or w["minute"] >= LATE:
+        return
+    x, y = exit_point(w)
+    for a in people.values():
+        p = profile(w, a)
+        if p.get("leaving") and not p.get("away", 0) > w["day"]:
+            a.update(assignment=ACTION, destX=x, destY=y)
+
+
+def observe(w):
+    frontier_observe(w)
+    on = enabled(w)
+    for a in w["farmers"]:
+        p = profile(w, a)
+        go = p.get("leaving")
+        if not go or (on and a.get("action") != ACTION):
+            continue
+        p.pop("leaving")
+        p["away"] = w["day"] + go["days"]
+        a["absent"] = True
+        if on:
+            event(w, "viaje", f"{go['text']} · salió por la carretera", a["id"], a["home"])
+
+
+# ---------------------------------------------------------------------------
+# Frontera: tumbar monte para abrir tierra. Lento y peligroso; pocos lo hacen.
+# Valores propuestos por delegación (D), pendientes de fuente del modelador.
+# ---------------------------------------------------------------------------
+CLEARING = "Tumbando monte"
+WINDOW = (390, 690)  # 06:30 a 11:30, antes del calor fuerte (D)
+LOT_WORK = 9600  # minutos de tumba y roza por lote, unos 20 jornales de 8 h (D)
+DRY_DAYS = 15  # secado del monte tumbado antes de sembrar (D)
+DECIDE = 3  # día de la semana en que el hogar lo piensa
+BASE_FEAR = 0.72  # respeto a la selva aunque no se haya visto ningún accidente (D)
+STOP_FEAR = 0.25  # si el miedo pasa la ganas por esto, abandona el lote (D)
+HALF = 2.8  # medio lado del lote (mitad del paso de parcela)
+
+
+def frontier(w):
+    """Lotes del primer anillo de selva, justo afuera del último camino de fincas."""
+    from .town import ring
+
+    town = w.get("town") or {}
+    return [(x, y) for x, y in ring(town.get("rings", 10) + 1)]
+
+
+def land(w):
+    return w.setdefault("selva", dict(lots={}, declined=0, decided=0))
+
+
+def key(x, y):
+    return f"{x:.2f},{y:.2f}"
+
+
+def need(w, h):
+    """Cuánta tierra le falta al hogar (0 a 1). Lo sabe el propio hogar."""
+    from . import granja
+
+    adults = [a for a in w["farmers"] if a["home"] == h["id"] and a.get("age", 30) >= 18]
+    held = granja.held(w, h)
+    cows = h.get("animals", {}).get("vacas", 0)
+    if not held:
+        return 1.0
+    if cows > granja.COWS_PER_PASTURE * len(held):
+        return 0.8
+    if len(held) < len(adults):
+        return 0.5
+    return 0.0
+
+
+def willing(w, a, n):
+    """Ganas menos miedo. Lo decide la familia: cuenta la tolerancia al riesgo promedio
+    de los adultos del hogar, por la necesidad, contra el miedo de quien iría."""
+    from . import peligros
+
+    adults = [b for b in w["farmers"] if b["home"] == a["home"] and b.get("age", 30) >= 18] or [a]
+    risk = sum(profile(w, b).get("risk", 0.5) for b in adults) / len(adults)
+    return risk * n - (BASE_FEAR + peligros.fear(w, a["uid"]))
+
+
+def opening(w):
+    """Lotes en tala, secado o abiertos: BESA puede caminar por ellos."""
+    return [[l["x"], l["y"], HALF, HALF, 0, 0] for l in land(w)["lots"].values() if l.get("home")]
+
+
+def nearest_free(w, h):
+    taken = land(w)["lots"]
+    free = [(x, y) for x, y in frontier(w) if key(x, y) not in taken or not taken[key(x, y)].get("home")]
+    if not free:
+        return None
+    return min(free, key=lambda s: (s[0] - h["x"]) ** 2 + (s[1] - h["y"]) ** 2)
+
+
+def decide(w, people):
+    """Una vez por semana, cada hogar con falta de tierra lo piensa."""
+    s = land(w)
+    by_home = {l["home"]: l for l in s["lots"].values() if l.get("home") and l["stage"] == "tala"}
+    for h in w["homes"]:
+        lot = by_home.get(h["id"])
+        if lot:
+            a = people.get(lot["worker"])
+            if a and willing(w, a, max(need(w, h), 0.5)) < -STOP_FEAR:
+                lot.update(home=None, worker=None, left=w["day"])
+                w["townRevision"] = w.get("townRevision", 0) + 1
+                event(w, "selva", f"H{h['id']} abandonó el monte a medio tumbar: miedo", a["id"], h["id"])
+            continue
+        n = need(w, h)
+        if not n:
+            continue
+        adults = [a for a in people.values() if a["home"] == h["id"] and 18 <= a.get("age", 30) < 60
+                  and not a.get("absent") and profile(w, a).get("ill", 0) <= w["day"]]
+        if not adults:
+            continue
+        a = max(adults, key=lambda x: profile(w, x).get("risk", 0.5))
+        s["decided"] += 1
+        if willing(w, a, n) <= 0:
+            s["declined"] += 1
+            continue
+        site = nearest_free(w, h)
+        if not site:
+            continue
+        k = key(*site)
+        lot = s["lots"].setdefault(k, dict(x=site[0], y=site[1], work=0, stage="tala"))
+        lot.update(home=h["id"], worker=a["id"], since=w["day"])
+        w["townRevision"] = w.get("townRevision", 0) + 1
+        event(w, "selva", f"C{a['id']} decidió tumbar monte para abrir tierra", a["id"], h["id"])
+
+
+def plot_from(w, lot):
+    """Parcela nueva en tierra recién abierta: copia la organización del vecino más cercano."""
+    near = min(w["plots"], key=lambda z: (z["x"] - lot["x"]) ** 2 + (z["y"] - lot["y"]) ** 2)
+    owner = lot["worker"]
+    z = {k: near[k] for k in ("district", "segment", "community", "priceIndex") if k in near}
+    z.update(
+        x=lot["x"], y=lot["y"], owner=owner, ownerHome=lot["home"], tenant=0, crop="empty",
+        growth=0, biomass=0.0, age=0, cycle=0, stage="Rastrojo", fertility=65.0, water=40.0,
+        blocked=False, fenced=False, listed=False, leaseEnd=0, alert=False, urgent=False,
+        dry=False, pest=False, loss=0, checks=0, protection=0, version=1, frontier=True,
+    )
+    w["plots"].append(z)
+    return len(w["plots"]) - 1
+
+
+def frontier_schedule(w, people):
+    if not enabled(w):
+        return
+    t = w["minute"]
+    if t == 360 and w["day"] % 7 == DECIDE:
+        decide(w, people)
+    if not WINDOW[0] <= t < WINDOW[1]:
+        return
+    from . import faenas
+
+    for lot in land(w)["lots"].values():
+        a = people.get(lot.get("worker"))
+        if lot["stage"] == "tala" and a and faenas.free(w, a):
+            a.update(assignment=CLEARING, destX=lot["x"], destY=lot["y"])
+
+
+def frontier_observe(w):
+    if not enabled(w):
+        return
+    s = land(w)
+    by = {a["id"]: a for a in w["farmers"]}
+    for lot in s["lots"].values():
+        if lot["stage"] == "tala" and lot.get("worker"):
+            a = by.get(lot["worker"])
+            if a and a.get("action") == CLEARING:
+                lot["work"] += 1
+                if lot["work"] >= LOT_WORK:
+                    lot.update(stage="secado", since=w["day"])
+                    w["townRevision"] = w.get("townRevision", 0) + 1
+                    event(w, "selva", "Monte tumbado: queda secando", a["id"], lot["home"])
+        elif lot["stage"] == "secado" and w["day"] >= lot["since"] + DRY_DAYS and w["minute"] == 0:
+            lot.update(stage="abierto", plot=plot_from(w, lot), opened=w["day"])
+            w["townRevision"] = w.get("townRevision", 0) + 1
+            event(w, "selva", f"Tierra nueva abierta: P{lot['plot'] + 1}", lot["worker"], lot["home"])

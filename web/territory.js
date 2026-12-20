@@ -93,6 +93,12 @@ export function territory(scene,world,floor=null){
  const clad=(material,c,x,y,z,w,d,h,rx=0,ry=0,rz=0)=>shape(box,c,x,y,z,w,d,h,rx,ry,rz,material)
  function post(c,x,y,z,r,h){shape(pole,c,x,y,z,r,r,h)}
  function lump(c,x,y,z,w,d,h){shape(rock,c,x,y,z,w,d,h,0,0,rng()*6)}
+ // Monte en tala o ya abierto (campo/selva.py). cut: fracción tumbada, 0 a 1.
+ const lots=Object.values(world.selva?.lots||{}).filter(l=>l.home||l.work>0||l.stage!=='tala')
+   .map(l=>({...l,cut:l.stage==='tala'?Math.min(1,l.work/9600):1}))
+ const clearing=(x,y)=>lots.find(l=>Math.abs(x-l.x)<=2.8&&Math.abs(y-l.y)<=2.8)
+ const felled=(x,y)=>{const l=clearing(x,y);if(!l)return false
+   const h=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;return h<l.cut}
  const base=town?new T.PlaneGeometry(town.half*2,town.half*2,160,160):new T.PlaneGeometry(130,110,180,150)
  const channel=x=>town?-town.half+3.1+.55*Math.cos(x*.31)+.36*Math.sin(x*.72):river(x)
  const vertex=base.attributes.position,colors=[]
@@ -102,10 +108,15 @@ export function territory(scene,world,floor=null){
    const wave=Math.sin(x*.38)+Math.cos(y*.47)+Math.sin((x+y)*.2)
    // Abrir un valle en los bordes para que el cauce no desaparezca en la ladera.
    const valley=T.MathUtils.smoothstep(Math.abs(y-channel(x)),2.75,7.5)
-   const height=edge*(3.4+wave)*valley
+   // La carretera del oeste sale entre la selva por un corte llano.
+   const lane=town&&x<0?1-T.MathUtils.smoothstep(Math.abs(y),1.4,4.8):0
+   const height=edge*(3.4+wave)*valley*(1-lane)*(clearing(x,y)?0:1)
    vertex.setZ(i,-.13+height+(town ? .049*valley : 0))
    const col=new T.Color(0x91ad56).lerp(new T.Color(0x4c844e),edge*.85)
    col.multiplyScalar(.95+.042*wave+rng()*.09)
+   // Monte tumbado: hojarasca seca mientras se tumba y se seca.
+   const lot=clearing(x,y)
+   if(lot&&lot.stage!=='abierto')col.lerp(new T.Color(0x8a6f45),.25+.55*lot.cut)
    colors.push(col.r,col.g,col.b)
  }
  floor?.terrain(base,town)
@@ -377,6 +388,8 @@ export function territory(scene,world,floor=null){
        clad(n%core?surface.path:surface.road,sand,(a+b)/2,k,-.08,b-a,w,.036)
      }
    }
+   // Única salida del pueblo: la carretera sigue al oeste hasta el borde del terreno.
+   clad(surface.road,sand,-(edge+town.half)/2,0,-.08,town.half-edge+.2,roads.rural,.036)
    for(const y of [-23.5,-20.5,-13,-9,-6.5,-3.5,0,3.5,6.5,14.5,17.5,20.5]){
      const end=Math.abs(y)<7?c:22
      clad(surface.road,y===0?soil:sand,0,y,-.07,2*end,y===0?roads.main:roads.street,.035)
@@ -412,7 +425,8 @@ export function territory(scene,world,floor=null){
    for(let i=0;i<410;i++){
      const x=(rng()-.5)*(2*edge+5), y=(rng()-.5)*(2*edge+5)
      if(Math.abs(y-channel(x))<1.62)continue
-     if(Math.max(Math.abs(x),Math.abs(y))>edge)tree(x,y,.85+rng()*1.25)
+     // El corte de la carretera del oeste queda libre: el árbol se corre al lado.
+     if(Math.max(Math.abs(x),Math.abs(y))>edge&&!felled(x,y))tree(x,x<0&&Math.abs(y)<4.5?y+(y<0?-5:5):y,.85+rng()*1.25)
      else if(Math.max(Math.abs(x),Math.abs(y))<c-1&&Math.abs(x)>23&&Math.abs(y)>8){
        // En la ampliación lateral hay lotes a x = ±25. Conservar la arboleda
        // en el borde exterior, lejos de las fachadas actuales y futuras.
@@ -633,7 +647,7 @@ export function territory(scene,world,floor=null){
    o.computeBoundingSphere();o.userData.detail=true
    grid.closeups.push(o);scene.add(o)
  }
- grid.land={ground,trees,paths,channel}
+ grid.land={ground,trees,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled}
  grid.structures=structures
  grid.lamps=lamps
  grid.panes=panes

@@ -34,7 +34,14 @@ final class Paths {
             kind[i]=classify(x(i),y(i),road,half);
             if(modal&&kind[i]==RIVER)cost[i]=0;
         }
+        // Selva abierta a mano (campo/selva.py): entradas de 6 valores abren celdas fuera del anillo.
         for(double[] r:walls){
+            if(r.length!=6)continue;
+            int lo=at(r[0]-r[2],r[1]-r[3]),hi=at(r[0]+r[2],r[1]+r[3]);
+            for(int j=lo/N;j<=hi/N;j++)for(int k=lo%N;k<=hi%N;k++)if(cost[j*N+k]==0)cost[j*N+k]=15;
+        }
+        for(double[] r:walls){
+            if(r.length==6)continue;
             int lo=at(r[0]-r[2],r[1]-r[3]),hi=at(r[0]+r[2],r[1]+r[3]);
             for(int j=lo/N;j<=hi/N;j++)for(int k=lo%N;k<=hi%N;k++){
                 if(r.length>4){

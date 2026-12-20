@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros
 
 FLAGS = dict(
     ebdi=True,
@@ -52,6 +52,8 @@ FLAGS = dict(
     redVial=False,
     transferencias=False,
     sinMagia=False,
+    selva=False,
+    peligros=False,
 )
 
 
@@ -197,6 +199,7 @@ def schedule(w):
     transito.prepare(w,people)
     pueblo.prepare(w)
     ritmos.prepare(w,people)
+    selva.schedule(w, people)
     faenas.schedule(w, people)
 
 
@@ -243,7 +246,9 @@ def after(w, accounts):
         totals["running"] = sum(a.get("gait") == "Corriendo" for a in outside)
         totals["waiting"] = sum(a.get("passage") == "espera" for a in outside)
     ritmos.observe(w)
+    selva.observe(w)
     faenas.observe(w)
+    peligros.observe(w)
     pueblo.after(w)
     movilidad.settle(w)
     oficios.account(w)
@@ -327,4 +332,6 @@ def road_walls(w, fences):
         walls.append([z["x"], z["y"], 1.91, 1.85, 1])
     if w["lab"]["flags"]["closure"]:
         walls.append([0, 28, 5, 0.25])
+    # Monte en tala o ya abierto: se puede caminar por él (Paths.java, entradas de 6 valores).
+    walls.extend(selva.opening(w))
     return walls

@@ -27,6 +27,14 @@ SLEEP = ("Durmiendo", "Siesta")
 # AX2 · Gravedad (sección 11.2, D)
 LEVELS = ("leve", "moderado", "grave")
 P_SEVERITY = (0.75, 0.20, 0.05)
+# Accidentes de trabajo y naturaleza (campo/peligros.py), propuesta por delegación (D).
+CAUSE_SEVERITY = {
+    "caída de árbol": (0.45, 0.35, 0.20),
+    "mordedura de serpiente": (0.50, 0.35, 0.15),
+    "machetazo": (0.70, 0.25, 0.05),
+    "patada de vaca": (0.80, 0.18, 0.02),
+    "atrapamiento en el molino": (0.60, 0.30, 0.10),
+}
 EFFECTS = {"leve": (5, 8), "moderado": (15, 15), "grave": (30, 25)}  # energía, estrés
 DEADLINE = {"leve": 15, "moderado": 120, "grave": 180}  # minutos
 MEDIC_MINUTES = {"leve": 5, "moderado": 5, "grave": 15}
@@ -119,7 +127,7 @@ def first_aid(age, uid, health_home, staff, trained=0.0):
 def severity(w, uid, kind):
     """Sorteo reproducible por semilla, persona y paso (AX2)."""
     r = stream(w, "gravedad", uid, w["tick"])
-    weights = list(P_SEVERITY)
+    weights = list(CAUSE_SEVERITY.get(kind, P_SEVERITY))
     rain = w["weather"]["rain"] > 10
     for i in (1, 2):
         weights[i] *= (1.5 if kind == "Moto" else 1) * (1.2 if rain else 1)
@@ -177,7 +185,7 @@ def accident(w, a, v, s, chance, draw, record):
     event(
         w,
         "auxilio",
-        f"Accidente {level} de {a['uid']} en {v['kind']}"
+        f"Accidente {level} de {a['uid']} " + (f"por {v['kind']}" if v.get("hazard") else f"en {v['kind']}")
         + (" · inconsciente" if unconscious else ""),
         a.get("id", 0),
         a.get("home", 0),

@@ -257,7 +257,7 @@ export function collisionWorld(half){
    }
  }
  function hit(x,y,z,from,subject){
-   if(Math.abs(x)>limit||Math.abs(y)>limit)return 'Límite del mapa'
+   if(Math.abs(x)>limit||Math.abs(y)>limit)return 'Selva cerrada · solo se sale por la carretera'
    let name=''
    contacts(x,y,(s,d)=>{
      if(subject&&s.actor===subject)return

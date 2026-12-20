@@ -3,7 +3,7 @@
 from math import hypot
 from .evidence import profile, stream, event
 from .trading import wallet, pay
-from . import externo
+from . import externo, selva
 
 JOBS = {"Comercio": (-6, 8), "Transporte": (21.5, 0), "Taller": (-22, -10)}
 FESTS = [
@@ -160,6 +160,9 @@ def day(w, people):
             ]
             if eligible:
                 a = eligible[0]
+                if selva.enabled(w):
+                    selva.leave(w, a, 7, "Trabajo temporal durante 7 días")
+                    continue
                 profile(w, a)["away"] = d + 7
                 a["absent"] = True
                 event(w, "viaje", "Trabajo temporal durante 7 días", a["id"], h["id"])
@@ -199,9 +202,12 @@ def day(w, people):
                 options,
                 key=lambda x: profile(w, x)["curiosity"] - profile(w, x)["skill"],
             )
-            profile(w, a).update(away=d + 4, apprenticeship=True, nextTrip=d + 56)
-            a["absent"] = True
-            event(w, "viaje", "Aprendizaje regional de cuatro días", a["id"], a["home"])
+            if selva.enabled(w):
+                selva.leave(w, a, 4, "Aprendizaje regional de cuatro días", apprenticeship=True, nextTrip=d + 56)
+            else:
+                profile(w, a).update(away=d + 4, apprenticeship=True, nextTrip=d + 56)
+                a["absent"] = True
+                event(w, "viaje", "Aprendizaje regional de cuatro días", a["id"], a["home"])
     if t == 361 and flags["households"]:
         for a in people.values():
             p = profile(w, a)

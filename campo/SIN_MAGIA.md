@@ -192,6 +192,21 @@ lleva algo («Llevando harina a la tienda», «Llevando abono a P12»). Además,
 el servidor publica una versión nueva y recarga tras una cuenta atrás, y avisa cuando cambia una
 bandera del escenario en vivo.
 
+## Selva cerrada: una sola salida (opción `selva`)
+
+Alrededor del pueblo hay selva tropical densa que por ahora nadie cruza. La única
+comunicación con el mundo exterior es la carretera del oeste (y = 0), la misma por
+la que llegan los camiones.
+
+- La rejilla de caminos de BESA ya no deja pasar más allá del anillo exterior; el
+  visor dibuja la selva cerrada alrededor y el corte llano de la carretera.
+- Con la opción encendida, quien sale a trabajar fuera o al aprendizaje regional
+  camina hasta la boca de la carretera (`campo/selva.py`, compromiso
+  «Saliendo por la carretera»). Los días fuera cuentan desde que llega. Al volver
+  aparece en la carretera y camina a su casa. Nadie emprende el camino después de
+  las 20:00; sigue al día siguiente.
+- Apagada, los viajes se comportan como antes, y un viaje pendiente sale de inmediato.
+
 ## Lo que sigue: otras cosas que hoy aparecen sin que nadie las provea
 
 Auditoría del 19 de diciembre de 2026, ordenada por impacto. Cada etapa entra detrás de la misma bandera.
