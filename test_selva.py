@@ -85,7 +85,7 @@ class Frontier(TestCase):
 
     def test_landless_risk_taker_claims_the_nearest_lot(self):
         w = frontier_world()
-        profile(w, w["farmers"][0])["risk"] = 0.9
+        profile(w, w["farmers"][0])["temperament"] = 0.9
         people = {a["id"]: a for a in w["farmers"]}
         selva.decide(w, people)
         lots = [l for l in selva.land(w)["lots"].values() if l.get("home")]
@@ -96,7 +96,7 @@ class Frontier(TestCase):
 
     def test_cautious_person_does_not_go_into_the_forest(self):
         w = frontier_world()
-        profile(w, w["farmers"][0])["risk"] = 0.3
+        profile(w, w["farmers"][0])["temperament"] = 0.3
         selva.decide(w, {a["id"]: a for a in w["farmers"]})
         self.assertFalse(selva.land(w)["lots"])
         self.assertEqual(selva.land(w)["declined"], 1)
@@ -105,7 +105,7 @@ class Frontier(TestCase):
         from campo import peligros
         w = frontier_world()
         a = w["farmers"][0]
-        profile(w, a)["risk"] = 0.9
+        profile(w, a)["temperament"] = 0.9
         people = {x["id"]: x for x in w["farmers"]}
         selva.decide(w, people)
         for _ in range(2):
@@ -117,7 +117,7 @@ class Frontier(TestCase):
 
     def test_clearing_is_slow_then_dries_then_becomes_a_plot(self):
         w = frontier_world()
-        profile(w, w["farmers"][0])["risk"] = 0.9
+        profile(w, w["farmers"][0])["temperament"] = 0.9
         people = {a["id"]: a for a in w["farmers"]}
         selva.decide(w, people)
         a = people[1]
@@ -136,3 +136,12 @@ class Frontier(TestCase):
         self.assertEqual(lot["stage"], "abierto")
         z = w["plots"][lot["plot"]]
         self.assertEqual((z["owner"], z["ownerHome"], z["crop"], z["frontier"]), (1, 1, "empty", True))
+
+
+class Temperament(TestCase):
+    def test_learned_risk_does_not_change_fear_of_the_forest(self):
+        w = frontier_world()
+        a = w["farmers"][0]
+        first = selva.temperament(w, a)
+        profile(w, a)["risk"] = 0.95
+        self.assertEqual(selva.temperament(w, a), first)

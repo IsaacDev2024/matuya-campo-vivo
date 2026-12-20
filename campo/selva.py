@@ -7,7 +7,7 @@ Los días fuera cuentan desde que llega a la salida. Al volver aparece en la
 carretera y camina a su casa.
 """
 
-from .evidence import event, profile
+from .evidence import event, profile, stream
 
 ACTION = "Saliendo por la carretera"
 LATE = 1200  # después de esta hora nadie emprende el camino; sigue al otro día
@@ -105,13 +105,22 @@ def need(w, h):
     return 0.0
 
 
+def temperament(w, a):
+    """Temperamento ante el peligro físico: el primer sorteo de la personalidad
+    (evidence.profile). No cambia con talleres ni logros, que sí mueven `risk`."""
+    p = profile(w, a)
+    if "temperament" not in p:
+        p["temperament"] = round(stream(w, "person", str(a["id"])).uniform(0.08, 0.92), 2)
+    return p["temperament"]
+
+
 def willing(w, a, n):
     """Ganas menos miedo. Lo decide la familia: cuenta la tolerancia al riesgo promedio
     de los adultos del hogar, por la necesidad, contra el miedo de quien iría."""
     from . import peligros
 
     adults = [b for b in w["farmers"] if b["home"] == a["home"] and b.get("age", 30) >= 18] or [a]
-    risk = sum(profile(w, b).get("risk", 0.5) for b in adults) / len(adults)
+    risk = sum(temperament(w, b) for b in adults) / len(adults)
     return risk * n - (BASE_FEAR + peligros.fear(w, a["uid"]))
 
 
@@ -148,7 +157,7 @@ def decide(w, people):
                   and not a.get("absent") and profile(w, a).get("ill", 0) <= w["day"]]
         if not adults:
             continue
-        a = max(adults, key=lambda x: profile(w, x).get("risk", 0.5))
+        a = max(adults, key=lambda x: temperament(w, x))
         s["decided"] += 1
         if willing(w, a, n) <= 0:
             s["declined"] += 1
