@@ -187,9 +187,34 @@ def plot_from(w, lot):
     return len(w["plots"]) - 1
 
 
+def review(w, people):
+    """Revisión única (150fd3e → siguiente): entre los días 908 y 955 la decisión usó
+    `risk` saturado. Se sueltan los lotes de hogares que con el temperamento no
+    habrían empezado. Lo tumbado queda; otro hogar puede retomarlo."""
+    s = land(w)
+    if s.get("reviewed"):
+        return
+    s["reviewed"] = w["day"]
+    homes = {h["id"]: h for h in w.get("homes", [])}
+    released = 0
+    for lot in s["lots"].values():
+        a = people.get(lot.get("worker"))
+        h = homes.get(lot.get("home"))
+        if lot["stage"] != "tala" or not a or not h:
+            continue
+        if willing(w, a, need(w, h)) <= 0:
+            lot.update(home=None, worker=None, left=w["day"])
+            released += 1
+            event(w, "selva", f"H{h['id']} dejó el monte tras revisar la decisión", a["id"], h["id"])
+    s["released"] = released
+    if released:
+        w["townRevision"] = w.get("townRevision", 0) + 1
+
+
 def frontier_schedule(w, people):
     if not enabled(w):
         return
+    review(w, people)
     t = w["minute"]
     if t == 360 and w["day"] % 7 == DECIDE:
         decide(w, people)

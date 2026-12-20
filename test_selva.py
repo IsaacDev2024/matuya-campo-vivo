@@ -145,3 +145,22 @@ class Temperament(TestCase):
         first = selva.temperament(w, a)
         profile(w, a)["risk"] = 0.95
         self.assertEqual(selva.temperament(w, a), first)
+
+
+class Review(TestCase):
+    def test_one_time_review_releases_lots_the_family_would_not_take(self):
+        w = frontier_world()
+        people = {a["id"]: a for a in w["farmers"]}
+        lots = selva.land(w)["lots"]
+        lots["a"] = dict(x=-58.8, y=-14.0, work=500, stage="tala", home=1, worker=1)
+        lots["b"] = dict(x=-58.8, y=-8.4, work=900, stage="tala", home=2, worker=2)
+        profile(w, people[1])["temperament"] = 0.95
+        profile(w, people[2])["temperament"] = 0.2
+        w["plots"][0]["owner"] = 0  # el hogar 2 tampoco tiene tierra
+        selva.review(w, people)
+        self.assertEqual(lots["a"]["home"], 1)
+        self.assertIsNone(lots["b"]["home"])
+        self.assertEqual(lots["b"]["work"], 900)
+        lots["a"]["home"] = None
+        selva.review(w, people)  # solo una vez
+        self.assertEqual(selva.land(w)["released"], 1)
