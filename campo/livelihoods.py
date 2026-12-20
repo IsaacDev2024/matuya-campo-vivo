@@ -160,6 +160,8 @@ def day(w, people):
             h.update(debt=0, overdue=0)
 
 
+INFORMAL_WEEK = 0.025  # interés semanal de un préstamo entre vecinos (D); la tienda fía sin interés
+
 def credit(w, h, people):
     members = [people[i] for i in h["members"]]
     if h["debt"] or not members or wallet(members) >= 3:
@@ -185,10 +187,12 @@ def credit(w, h, people):
             return
         w["shop"]["cash"] -= need
     deposit(w, h, people, need)
-    h["debt"] = need
     l = w["lab"]
+    # Con `interesInformal`, quien presta cobra "al diez" mensual (D): 2,5 % por la semana.
+    owed = need * (1 + (INFORMAL_WEEK if l["flags"].get("interesInformal") and src else 0))
+    h["debt"] = owed
     l["economics"]["loans"] += need
-    l["debts"].append(dict(home=h["id"], source=src, amount=need, due=w["day"] + 7))
+    l["debts"].append(dict(home=h["id"], source=src, amount=owed, due=w["day"] + 7))
     event(
         w,
         "préstamo" if src else "fiado",

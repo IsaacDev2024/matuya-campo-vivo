@@ -14,7 +14,7 @@ Valores marcados (D): propuesta delegada, funcional mientras el modelador no la 
 """
 
 from .evidence import event
-from . import externo, ferreteria
+from . import externo, ferreteria, choques
 
 EPS = 1e-9
 # Semilla por parcela como fracción del rendimiento de referencia de crops.json (D, por verificar):
@@ -61,7 +61,7 @@ def obtain(w, z, kg):
             got += take
     s = w.get("shop")
     if got < kg - EPS and s and a is not None:
-        price = s.get("prices", {}).get(crop, 0.0)
+        price = s.get("prices", {}).get(crop, 0.0) * choques.factor(w, "seeds")
         take = min(kg - got, s["stock"].get(crop, 0.0), a["cash"] / price if price > 0 else 0.0)
         if take > EPS:
             s["stock"][crop] -= take

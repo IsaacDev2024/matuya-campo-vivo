@@ -58,6 +58,12 @@ def demand(w):
     return w["shop"].setdefault("hardwareDemand", [])
 
 
+def price(w, item, key="price"):
+    """Precio vigente; las herramientas siguen los choques de precios (choques.py)."""
+    from . import choques
+    return ITEMS[item][key] * (choques.factor(w, "tools") if item == "herramientas" else 1.0)
+
+
 def target(w, item):
     since = w["day"] - DEMAND_DAYS
     asked = sum(r.get(item, 0.0) for r in demand(w) if r["day"] > since)
@@ -82,12 +88,13 @@ def restock(w):
         want -= fabricas.local_stock(w, item)
         if x.get("local"):
             continue
-        qty = min(want, budget / x["cost"])
+        cost = price(w, item, "cost")
+        qty = min(want, budget / cost)
         if item != "materiales":
             qty = float(int(qty))
         if qty <= EPS:
             continue
-        value = qty * x["cost"]
+        value = qty * cost
         s["cash"] -= value
         budget -= value
         stock[item] += qty
@@ -103,13 +110,13 @@ def buy(w, item, qty, payers, concept, home=0, plot=-1):
     if not rows or rows[-1]["day"] != w["day"]:
         rows.append(dict(day=w["day"], **{k: 0.0 for k in ITEMS}))
     rows[-1][item] = rows[-1].get(item, 0.0) + qty
-    price = ITEMS[item]["price"]
+    unit = price(w, item)
     wallet = sum(max(0.0, a["cash"]) for a in payers)
-    got = min(qty, stock[item], wallet / price)
+    got = min(qty, stock[item], wallet / unit)
     if item != "materiales":
         got = float(int(got + EPS))
     if got > EPS:
-        cost = got * price
+        cost = got * unit
         for a in payers:
             a["cash"] = max(0.0, a["cash"] - cost * max(0.0, a["cash"]) / wallet)
         stock[item] -= got

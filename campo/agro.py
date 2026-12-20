@@ -24,6 +24,14 @@ FAO = {
 FIT_SOILS = ("franco arenoso", "franco", "franco limoso", "limo", "franco arcillo-limoso")
 DEFAULT_SOIL = "franco"
 MEAN_TEMP = 27.6  # media anual de María La Baja (clima.TEMP)
+RAD_MEAN = 5.64  # media anual de la radiación de María La Baja (clima.RAD)
+PREP_STAGE = "Preparando terreno"
+FLOOD_MM = 40.0  # mm de exceso en un día que encharcan (D)
+FLOOD_LOSS = 0.03  # fracción de biomasa perdida por día encharcado; ×1,5 en suelos que retienen (D)
+
+
+def kc_mean(f):
+    return sum(kc_phase(f, g + 0.5) for g in range(100)) / 100
 
 
 def assign_soils(w, stream):
@@ -119,6 +127,10 @@ class Agronomy:
     def day(self, z, climate):
         if not z["cycle"]:
             return
+        if z.get("prep", 0) > 0:
+            # Sin preparar no se siembra (preparacion.py): el cultivo aún no corre.
+            z["stage"] = PREP_STAGE
+            return
         profile = PROFILES[z["crop"]]
         f = FAO.get(z["crop"])
         if climate.get("gdd") and f and "temp" in climate:
@@ -154,8 +166,19 @@ class Agronomy:
             * (max(0.1, ks) if ks is not None else clamp(z["water"] / 30, 0.1, 1))
             * clamp(z["fertility"] / 100, 0.4, 1.2)
         )
+        if climate.get("radiacion") and f and "rad" in climate:
+            # WellProdSim (CropLayer): biomasa ∝ RUE · (ETc/ET0) · radiación. Relativo a la
+            # media del ciclo, para conservar el rendimiento de referencia de crops.json.
+            gain *= climate["rad"] / RAD_MEAN * kc_phase(f, z.get("growth", 0)) / kc_mean(f)
         if soil and not soil["fit"]:
             gain *= UNFIT  # el cultivo casi no prospera: arena seca o arcilla encharcada
+        if climate.get("anegamiento") and z.get("drained", 0) > FLOOD_MM and z["crop"] != "rice":
+            # Exceso que no cabe en la raíz: suelo encharcado, raíces sin aire (D).
+            # El arroz se cultiva inundado y no sufre.
+            hit = z["biomass"] * FLOOD_LOSS * (1.5 if soil and soil["ret"] >= 0.2 else 1)
+            z["biomass"] -= hit
+            z["loss"] += hit
+            z["flooded"] = z.get("flooded", 0) + 1
         z["biomass"] += gain * (0.7 if z["pest"] else 1)
         z["loss"] += gain * 0.3 if z["pest"] else 0
         z["fertility"] = clamp(z["fertility"] - 0.05, 20, 100)

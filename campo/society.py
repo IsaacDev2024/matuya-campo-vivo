@@ -1,5 +1,6 @@
 """Economía experimental en kg y unidades monetarias ficticias (UM)."""
 
+from . import choques
 from itertools import combinations
 from .agro import PROFILES
 from . import gobierno, externo
@@ -215,6 +216,7 @@ class Society:
             supply = sum(o[crop] for o in offers)
             demand = 80 * market["demand"]
             base *= w.get("lab", {}).get("prices", {}).get(crop, 1)
+            base *= choques.factor(w, "crop", crop)
             price = round(base * max(0.5, min(1.8, 2 * demand / (demand + supply))), 2)
             market["prices"][crop] = price
             if supply < EPS:

@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via
 
 FLAGS = dict(
     ebdi=True,
@@ -59,6 +59,13 @@ FLAGS = dict(
     gradosDia=False,
     contagio=False,
     creditoFormal=False,
+    radiacion=False,
+    preparacion=False,
+    choques=False,
+    adjudicacion=False,
+    viaLluvia=False,
+    anegamiento=False,
+    interesInformal=False,
 )
 
 
@@ -145,13 +152,17 @@ def before(w):
     if w["minute"] == 0 and flags["climate"]:
         w["weather"] = clima.weather(w) if flags.get("clima") else climate(w)
         w["weather"].update(fao56=bool(flags.get("fao56")), gdd=bool(flags.get("gradosDia")),
-                            contagio=bool(flags.get("contagio")))
+                            contagio=bool(flags.get("contagio")), radiacion=bool(flags.get("radiacion")),
+                            anegamiento=bool(flags.get("anegamiento")))
+        choques.day(w)
+        via.day(w)
         if flags.get("fao56"):
             from .agro import assign_soils
             from .evidence import stream as _stream
             assign_soils(w, _stream)
     if w["minute"] == 540:
         credito.day(w)  # horario del banco: cuotas y solicitudes
+        adjudicacion.day(w)
     if flags["relations"] and w["minute"] % 60 == 0:
         dynamics.reconcile(w)
     tension = {}
@@ -214,6 +225,7 @@ def schedule(w):
     ritmos.prepare(w,people)
     selva.schedule(w, people)
     faenas.schedule(w, people)
+    preparacion.schedule(w, people)
 
 
 def after(w, accounts):
@@ -261,6 +273,7 @@ def after(w, accounts):
     ritmos.observe(w)
     selva.observe(w)
     faenas.observe(w)
+    preparacion.observe(w)
     peligros.observe(w)
     pueblo.after(w)
     movilidad.settle(w)

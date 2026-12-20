@@ -22,6 +22,7 @@ from .evidence import event, profile, stream
 # acción: (accidentes por hora de exposición, causas con su peso) (D)
 HAZARDS = {
     "Tumbando monte": (0.0025, (("caída de árbol", 0.35), ("machetazo", 0.35), ("mordedura de serpiente", 0.30))),
+    "Preparando terreno": (0.00015, (("machetazo", 0.6), ("mordedura de serpiente", 0.25), ("caída", 0.15))),
     "Cosechando": (0.00015, (("machetazo", 0.6), ("mordedura de serpiente", 0.25), ("caída", 0.15))),
     "Regando": (0.00008, (("caída", 0.5), ("mordedura de serpiente", 0.5))),
     "Revisando": (0.00006, (("mordedura de serpiente", 0.6), ("caída", 0.4))),

@@ -52,6 +52,9 @@ def observe(w):
         go = p.get("leaving")
         if not go or (on and a.get("action") != ACTION):
             continue
+        from . import via
+        if via.closed(w):
+            continue  # carretera cortada: espera en la salida
         p.pop("leaving")
         p["away"] = w["day"] + go["days"]
         a["absent"] = True
