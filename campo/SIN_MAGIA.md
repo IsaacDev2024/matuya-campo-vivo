@@ -207,6 +207,23 @@ la que llegan los camiones.
   las 20:00; sigue al día siguiente.
 - Apagada, los viajes se comportan como antes, y un viaje pendiente sale de inmediato.
 
+### Tala de monte (misma opción) y peligros (opción `peligros`)
+
+- La frontera son los 84 lotes del anillo justo afuera del último camino de fincas.
+- Una vez por semana, cada hogar con falta de tierra lo piensa. Decide la familia con
+  el temperamento promedio de sus adultos (primer sorteo de la personalidad, que no
+  cambia), contra un respeto base a la selva y el miedo aprendido de quien iría.
+- Cada lote sortea su trabajo: 20 jornales como mínimo (M) más un extra exponencial,
+  media 30 y tope 60 jornales (D). Luego 15 días de secado.
+- Cada lote sortea su textura de suelo entre las nueve de WellProdSim
+  (`AgroEcosystem/Helper/Soil.java`). Nadie la conoce hasta abrir la tierra; la
+  saben quien tumbó, su hogar y quien pasa cerca. Arena, arena franca, arcilla y
+  arcillo-limoso no sirven para cultivo (rendimiento al 25 %); si el hogar tiene vacas,
+  la vuelve potrero. La textura cambia cuánto de la lluvia retiene la parcela.
+- Peligros por hora de exposición según la acción (tala, cosecha, riego, ordeño,
+  fábricas); serpientes más frecuentes cerca del monte. El accidente entra a la cadena
+  de auxilio y deja memoria y miedo en quien lo vivió, lo vio o se lo contaron.
+
 ## Lo que sigue: otras cosas que hoy aparecen sin que nadie las provea
 
 Auditoría del 19 de diciembre de 2026, ordenada por impacto. Cada etapa entra detrás de la misma bandera.

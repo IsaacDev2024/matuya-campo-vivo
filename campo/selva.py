@@ -65,7 +65,10 @@ def observe(w):
 # ---------------------------------------------------------------------------
 CLEARING = "Tumbando monte"
 WINDOW = (390, 690)  # 06:30 a 11:30, antes del calor fuerte (D)
-LOT_WORK = 9600  # minutos de tumba y roza por lote, unos 20 jornales de 8 h (D)
+JORNAL = 480  # minutos de un jornal
+LOT_WORK = 20 * JORNAL  # mínimo de tumba y roza por lote: 20 jornales (M)
+EXTRA_MEAN = 0.5  # trabajo adicional sorteado, exponencial: media +50 % (30 jornales) (D)
+EXTRA_MAX = 2.0  # tope: 60 jornales (D)
 DRY_DAYS = 15  # secado del monte tumbado antes de sembrar (D)
 DECIDE = 3  # día de la semana en que el hogar lo piensa
 BASE_FEAR = 0.72  # respeto a la selva aunque no se haya visto ningún accidente (D)
@@ -87,6 +90,43 @@ def land(w):
 
 def key(x, y):
     return f"{x:.2f},{y:.2f}"
+
+
+# Texturas de suelo de WellProdSim (AgroEcosystem/Helper/Soil.java, FAO 56):
+# capacidad de campo, punto de marchitez y tercer coeficiente de esa tabla, que aquí
+# se usa como índice de retención. Pesos del sorteo y aptitud: propuesta (D).
+SOILS = {
+    "arena": dict(fc=0.17, wp=0.07, ret=0.11, weight=0.05, fit=False, why="retiene muy poca agua"),
+    "arena franca": dict(fc=0.19, wp=0.10, ret=0.12, weight=0.07, fit=False, why="retiene muy poca agua"),
+    "franco arenoso": dict(fc=0.28, wp=0.16, ret=0.15, weight=0.14, fit=True, why=""),
+    "franco": dict(fc=0.30, wp=0.17, ret=0.18, weight=0.20, fit=True, why=""),
+    "franco limoso": dict(fc=0.36, wp=0.21, ret=0.19, weight=0.14, fit=True, why=""),
+    "limo": dict(fc=0.36, wp=0.22, ret=0.20, weight=0.05, fit=True, why=""),
+    "franco arcillo-limoso": dict(fc=0.37, wp=0.24, ret=0.18, weight=0.12, fit=True, why=""),
+    "arcillo-limoso": dict(fc=0.42, wp=0.29, ret=0.19, weight=0.10, fit=False, why="se encharca"),
+    "arcilla": dict(fc=0.40, wp=0.24, ret=0.20, weight=0.13, fit=False, why="se encharca"),
+}
+
+
+def soil(w, lot):
+    """Textura real del lote. Nadie la conoce hasta tumbarlo: solo la guarda el mundo."""
+    if "soil" not in lot:
+        u = stream(w, "suelo", key(lot["x"], lot["y"])).random() * sum(s["weight"] for s in SOILS.values())
+        for name, s in SOILS.items():
+            u -= s["weight"]
+            if u <= 0:
+                break
+        lot["soil"] = name
+    return lot["soil"]
+
+
+def effort(w, lot):
+    """Minutos que exige este lote: 20 jornales como mínimo y un extra sorteado
+    (árboles grandes, pendiente, rastrojo). Se sortea una vez por lote."""
+    if "need" not in lot:
+        extra = stream(w, "monte", key(lot["x"], lot["y"])).expovariate(1 / EXTRA_MEAN)
+        lot["need"] = round(LOT_WORK * (1 + min(EXTRA_MAX, extra)))
+    return lot["need"]
 
 
 def need(w, h):
@@ -167,6 +207,8 @@ def decide(w, people):
             continue
         k = key(*site)
         lot = s["lots"].setdefault(k, dict(x=site[0], y=site[1], work=0, stage="tala"))
+        effort(w, lot)
+        soil(w, lot)
         lot.update(home=h["id"], worker=a["id"], since=w["day"])
         w["townRevision"] = w.get("townRevision", 0) + 1
         event(w, "selva", f"C{a['id']} decidió tumbar monte para abrir tierra", a["id"], h["id"])
@@ -182,9 +224,31 @@ def plot_from(w, lot):
         growth=0, biomass=0.0, age=0, cycle=0, stage="Rastrojo", fertility=65.0, water=40.0,
         blocked=False, fenced=False, listed=False, leaseEnd=0, alert=False, urgent=False,
         dry=False, pest=False, loss=0, checks=0, protection=0, version=1, frontier=True,
+        soil=soil(w, lot), soilFit=SOILS[soil(w, lot)]["fit"],
     )
     w["plots"].append(z)
     return len(w["plots"]) - 1
+
+
+def discover(w, lot, i):
+    """Al abrir la tierra se ve el suelo. Lo saben quien tumbó, su hogar y quien pase cerca."""
+    from . import granja
+
+    z = w["plots"][i]
+    s = SOILS[z["soil"]]
+    lot["knownBy"] = sorted({lot["home"]} | {
+        b["home"] for b in w["farmers"]
+        if not b.get("absent") and abs(b["x"] - lot["x"]) <= 2 * HALF and abs(b["y"] - lot["y"]) <= 2 * HALF
+    })
+    if s["fit"]:
+        event(w, "selva", f"Tierra nueva abierta: P{i + 1} · suelo {z['soil']}", lot["worker"], lot["home"])
+        return
+    z["stage"] = "Rastrojo · suelo no apto"
+    h = next((h for h in w["homes"] if h["id"] == lot["home"]), None)
+    event(w, "selva", f"P{i + 1} quedó abierta pero no sirve para cultivo: suelo {z['soil']}, {s['why']}",
+          lot["worker"], lot["home"])
+    if h and h.get("animals", {}).get("vacas", 0):
+        granja.convert(w, h, i)
 
 
 def review(w, people):
@@ -238,11 +302,11 @@ def frontier_observe(w):
             a = by.get(lot["worker"])
             if a and a.get("action") == CLEARING:
                 lot["work"] += 1
-                if lot["work"] >= LOT_WORK:
+                if lot["work"] >= effort(w, lot):
                     lot.update(stage="secado", since=w["day"])
                     w["townRevision"] = w.get("townRevision", 0) + 1
                     event(w, "selva", "Monte tumbado: queda secando", a["id"], lot["home"])
         elif lot["stage"] == "secado" and w["day"] >= lot["since"] + DRY_DAYS and w["minute"] == 0:
             lot.update(stage="abierto", plot=plot_from(w, lot), opened=w["day"])
             w["townRevision"] = w.get("townRevision", 0) + 1
-            event(w, "selva", f"Tierra nueva abierta: P{lot['plot'] + 1}", lot["worker"], lot["home"])
+            discover(w, lot, lot["plot"])

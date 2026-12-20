@@ -4,7 +4,12 @@ import json
 from pathlib import Path
 from random import Random
 
+from .selva import SOILS
+
 PROFILES = json.loads(Path(__file__).with_name("crops.json").read_text())
+
+
+UNFIT = 0.25  # rendimiento en suelo no apto (D)
 
 
 def clamp(x, low=0, high=100):
@@ -63,8 +68,12 @@ class Agronomy:
             return
         profile = PROFILES[z["crop"]]
         z["age"] += 1
+        # Textura (solo parcelas abiertas en la selva, campo/selva.py): la arena drena
+        # rápido y la arcilla retiene. Índice relativo al suelo franco (0.18).
+        soil = SOILS.get(z.get("soil"))
+        keep = soil["ret"] / 0.18 if soil else 1
         z["water"] = clamp(
-            z["water"] + 1.5 * (climate["rain"] - climate["et"] * profile["kc"])
+            z["water"] + 1.5 * (climate["rain"] * keep - climate["et"] * profile["kc"])
         )
         z["protection"] = max(0, z["protection"] - 1)
         if (
@@ -80,6 +89,8 @@ class Agronomy:
             * clamp(z["water"] / 30, 0.1, 1)
             * clamp(z["fertility"] / 100, 0.4, 1.2)
         )
+        if soil and not soil["fit"]:
+            gain *= UNFIT  # el cultivo casi no prospera: arena seca o arcilla encharcada
         z["biomass"] += gain * (0.7 if z["pest"] else 1)
         z["loss"] += gain * 0.3 if z["pest"] else 0
         z["fertility"] = clamp(z["fertility"] - 0.05, 20, 100)

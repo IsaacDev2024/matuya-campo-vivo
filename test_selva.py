@@ -125,7 +125,9 @@ class Frontier(TestCase):
         selva.frontier_schedule(w, people)
         self.assertEqual(a["assignment"], selva.CLEARING)
         a["action"] = selva.CLEARING
-        for _ in range(selva.LOT_WORK - 1):
+        need = selva.effort(w, next(iter(selva.land(w)["lots"].values())))
+        self.assertGreaterEqual(need, selva.LOT_WORK)
+        for _ in range(need - 1):
             selva.frontier_observe(w)
         lot = next(iter(selva.land(w)["lots"].values()))
         self.assertEqual(lot["stage"], "tala")
@@ -164,3 +166,48 @@ class Review(TestCase):
         lots["a"]["home"] = None
         selva.review(w, people)  # solo una vez
         self.assertEqual(selva.land(w)["released"], 1)
+
+
+class Effort(TestCase):
+    def test_each_lot_draws_its_work_with_twenty_jornales_minimum(self):
+        w = world()
+        needs = [selva.effort(w, dict(x=x, y=y)) for x, y in selva.frontier(w)]
+        self.assertGreaterEqual(min(needs), 20 * 480)
+        self.assertLessEqual(max(needs), 60 * 480)
+        self.assertGreater(len(set(needs)), 40)
+        self.assertTrue(25 * 480 < sum(needs) / len(needs) < 35 * 480)
+        lot = dict(x=-58.8, y=2.8)
+        self.assertEqual(selva.effort(w, lot), selva.effort(w, dict(lot)))
+
+
+class Soil(TestCase):
+    def test_each_lot_has_a_texture_and_some_will_not_serve(self):
+        w = world()
+        names = [selva.soil(w, dict(x=x, y=y)) for x, y in selva.frontier(w)]
+        self.assertTrue(set(names) <= set(selva.SOILS))
+        unfit = sum(not selva.SOILS[n]["fit"] for n in names)
+        self.assertTrue(10 < unfit < 50)
+
+    def test_soil_is_found_out_only_when_the_land_is_opened(self):
+        w = frontier_world()
+        w["homes"][0]["animals"] = dict(vacas=0)
+        lot = dict(x=-58.8, y=-14.0, work=1, stage="secado", home=1, worker=1, since=0, soil="arena")
+        selva.land(w)["lots"]["a"] = lot
+        self.assertNotIn("knownBy", lot)
+        i = selva.plot_from(w, lot)
+        selva.discover(w, lot, i)
+        z = w["plots"][i]
+        self.assertFalse(z["soilFit"])
+        self.assertEqual(z["stage"], "Rastrojo · suelo no apto")
+        self.assertIn(1, lot["knownBy"])
+        self.assertIn("no sirve", w["lab"]["events"][0]["text"])
+
+    def test_unfit_soil_barely_grows_a_crop(self):
+        from campo.agro import Agronomy as Agro
+        good = dict(crop="corn", cycle=120, age=0, water=60, fertility=70, protection=5, pest=False,
+                    biomass=0.0, loss=0, growth=0, soil="franco")
+        bad = dict(good, soil="arcilla")
+        for z in (good, bad):
+            for _ in range(10):
+                Agro().day(z, dict(rain=4, et=4))
+        self.assertLess(bad["biomass"], good["biomass"] * 0.5)

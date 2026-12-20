@@ -328,7 +328,7 @@ function show(){
  $('title').textContent='Parcela '+(selected+1)
  const parish=w.society?.groups[current.community]?.name
  setText($('cropTitle'),names[current.crop])
- setText($('community'),parish||'')
+ setText($('community'),[parish,current.soil?'Selva abierta · suelo '+current.soil+(current.soilFit===false?' (no apto)':''):''].filter(Boolean).join(' · '))
  const empty=current.crop==='empty'
  $('growing').hidden=empty
  setText($('stage'),empty?'':current.stage+' · Día '+current.age+'/'+current.cycle)

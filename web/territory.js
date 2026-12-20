@@ -95,7 +95,7 @@ export function territory(scene,world,floor=null){
  function lump(c,x,y,z,w,d,h){shape(rock,c,x,y,z,w,d,h,0,0,rng()*6)}
  // Monte en tala o ya abierto (campo/selva.py). cut: fracción tumbada, 0 a 1.
  const lots=Object.values(world.selva?.lots||{}).filter(l=>l.home||l.work>0||l.stage!=='tala')
-   .map(l=>({...l,cut:l.stage==='tala'?Math.min(1,l.work/9600):1}))
+   .map(l=>({...l,cut:l.stage==='tala'?Math.min(1,l.work/(l.need||9600)):1}))
  const clearing=(x,y)=>lots.find(l=>Math.abs(x-l.x)<=2.8&&Math.abs(y-l.y)<=2.8)
  const felled=(x,y)=>{const l=clearing(x,y);if(!l)return false
    const h=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;return h<l.cut}
