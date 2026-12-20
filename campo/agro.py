@@ -11,6 +11,59 @@ PROFILES = json.loads(Path(__file__).with_name("crops.json").read_text())
 
 UNFIT = 0.25  # rendimiento en suelo no apto (D)
 
+# FAO-56 (Allen et al., 1998), tablas 12 y 22, como en WellProdSim (CropCell, CropLayer).
+# zr: profundidad de raíz (m); p: fracción de agotamiento sin estrés; kc por fase.
+# El ñame no está en FAO-56: valores de raíces y tubérculos tropicales (D).
+FAO = {
+    "corn": dict(zr=1.0, p=0.55, kc=(0.30, 1.20, 0.35), base=10),
+    "rice": dict(zr=0.5, p=0.20, kc=(1.05, 1.20, 0.90), base=10),
+    "beans": dict(zr=0.6, p=0.45, kc=(0.40, 1.15, 0.35), base=10),
+    "banana": dict(zr=0.5, p=0.35, kc=(0.50, 1.10, 1.00), base=14),
+    "yam": dict(zr=0.6, p=0.50, kc=(0.50, 1.10, 0.95), base=10),
+}
+FIT_SOILS = ("franco arenoso", "franco", "franco limoso", "limo", "franco arcillo-limoso")
+DEFAULT_SOIL = "franco"
+MEAN_TEMP = 27.6  # media anual de María La Baja (clima.TEMP)
+
+
+def assign_soils(w, stream):
+    """Parcelas del pueblo sin textura: se sortea una apta (ya se cultivan). Una sola vez."""
+    for i, z in enumerate(w["plots"]):
+        if "soil" not in z:
+            z["soil"] = stream(w, "suelo-parcela", i).choice(FIT_SOILS)
+            z["soilFit"] = True
+
+
+def kc_phase(f, growth):
+    """Kc por fase FAO-56: inicial hasta 15 %, sube hasta 40 %, medio hasta 80 %, baja al final."""
+    ini, mid, end = f["kc"]
+    g = growth / 100
+    if g < 0.15:
+        return ini
+    if g < 0.40:
+        return ini + (mid - ini) * (g - 0.15) / 0.25
+    if g < 0.80:
+        return mid
+    return mid + (end - mid) * min(1, (g - 0.80) / 0.20)
+
+
+def fao_balance(z, profile, climate, soil):
+    """Agotamiento de la zona de raíces (Dr) con TAW y RAW de la textura. Devuelve Ks.
+    z["water"] sigue siendo el porcentaje de agua disponible: 100 · (1 − Dr/TAW)."""
+    f = FAO[z["crop"]]
+    s = soil or SOILS[DEFAULT_SOIL]
+    taw = 1000 * (s["fc"] - s["wp"]) * f["zr"]
+    raw = f["p"] * taw
+    dr = taw * (1 - z["water"] / 100)
+    ks = 1.0 if dr <= raw else max(0.0, (taw - dr) / (taw - raw))
+    etc = kc_phase(f, z.get("growth", 0)) * climate["et"] * ks
+    dr = dr - climate["rain"] + etc
+    z["drained"] = round(max(0.0, -dr), 2)  # lo que sobra percola fuera de la raíz
+    dr = min(taw, max(0.0, dr))
+    z["water"] = round(100 * (1 - dr / taw), 3)
+    z["taw"] = round(taw, 1)
+    return 1.0 if dr <= raw else max(0.0, (taw - dr) / (taw - raw))
+
 
 def clamp(x, low=0, high=100):
     return min(high, max(low, x))
@@ -67,17 +120,29 @@ class Agronomy:
         if not z["cycle"]:
             return
         profile = PROFILES[z["crop"]]
-        z["age"] += 1
-        # Textura (solo parcelas abiertas en la selva, campo/selva.py): la arena drena
-        # rápido y la arcilla retiene. Índice relativo al suelo franco (0.18).
+        f = FAO.get(z["crop"])
+        if climate.get("gdd") and f and "temp" in climate:
+            # Grados-día: un día a la temperatura media de la zona vale un día de edad.
+            z["thermal"] = z.get("thermal", z["age"]) + max(0, climate["temp"] - f["base"]) / (MEAN_TEMP - f["base"])
+            z["age"] = int(z["thermal"])
+        else:
+            z.pop("thermal", None)
+            z["age"] += 1
         soil = SOILS.get(z.get("soil"))
-        keep = soil["ret"] / 0.18 if soil else 1
-        z["water"] = clamp(
-            z["water"] + 1.5 * (climate["rain"] * keep - climate["et"] * profile["kc"])
-        )
+        ks = None
+        if climate.get("fao56") and f:
+            ks = fao_balance(z, profile, climate, soil)
+        else:
+            # Textura (solo parcelas abiertas en la selva, campo/selva.py): la arena drena
+            # rápido y la arcilla retiene. Índice relativo al suelo franco (0.18).
+            keep = soil["ret"] / 0.18 if soil else 1
+            z["water"] = clamp(
+                z["water"] + 1.5 * (climate["rain"] * keep - climate["et"] * profile["kc"])
+            )
         z["protection"] = max(0, z["protection"] - 1)
         if (
-            not z["protection"]
+            not climate.get("contagio")
+            and not z["protection"]
             and not z["pest"]
             and z["water"] > 85
             and z["age"] % 15 == 0
@@ -86,7 +151,7 @@ class Agronomy:
         potential = profile["yieldKg"] / z["cycle"]
         gain = (
             potential
-            * clamp(z["water"] / 30, 0.1, 1)
+            * (max(0.1, ks) if ks is not None else clamp(z["water"] / 30, 0.1, 1))
             * clamp(z["fertility"] / 100, 0.4, 1.2)
         )
         if soil and not soil["fit"]:

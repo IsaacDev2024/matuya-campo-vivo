@@ -588,6 +588,8 @@ class World:
                         ),
                         *w["log"][:11],
                     ]
+            if "lab" in w:
+                lab.plagas.day(w)
             if "rural" in w:
                 r = w["rural"]
                 r["stored"] = min(
