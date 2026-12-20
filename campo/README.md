@@ -10,7 +10,7 @@
 
 [Laboratorio de realismo](REALISMO.md) · Acceso al ensayo aislado, módulos, fuentes, configuración y mediciones.
 
-[Entrar al mundo compartido](http://127.0.0.1:8765/campo.html) · [Abrir la comparación histórica](http://127.0.0.1:8765/ensayo.html)
+[Entrar al mundo compartido](http://127.0.0.1:8765/campo.html)
 
 En la pestaña **Sociedad** puedes experimentar con el mercado, las compras públicas y la ayuda entre comunidades. Consulta el [modelo económico y los resultados de cuatro escenarios](SOCIEDAD.md).
 
@@ -108,47 +108,6 @@ Desde la raíz ejecuta `.venv/bin/python -m unittest -v` para probar los motores
 
 ---
 
-# Matuya · Búsqueda cooperativa de focos
+# Ensayo retirado: búsqueda cooperativa de focos
 
-**Pregunta experimental**. Con diez inspecciones disponibles, ¿cuántos focos adicionales se confirman si dos familias comparten las zonas que ya visitaron?
-
-![Semilla 1](Matuya.png)
-
-## Qué se reutilizó
-
-El proyecto de origen TensioSim contiene la aplicación escolar y un simulador comunitario en Flutter. Su clase lib/features/wellprod/domain/peasant_family_agent.dart representa recursos, emociones y parcelas. Su arquitectura eBDI está documentada en docs/architecture.md. No encontré una dependencia BESA en pubspec.yaml. El archivo incluido web/matuya.json recoge los identificadores y polígonos de assets/terrain/matuya.v1.json. Los 13 polígonos son sectores interpretados de uso desconocido en coordenadas locales. No identifican fincas, cultivos ni brotes reales. Los surcos son decoración.
-
-El ensayo reutiliza el servidor local, Three.js, los controles de cámara y el patrón de repetición por semilla. La escala territorial favorece un modelo por visitas. El registro de Campo tiene un esquema propio.
-
-## Flujo
-
-1. Python genera tres focos ocultos fijos entre 13 zonas y una señal binaria por zona. Las probabilidades elegidas para probar el sistema son 0,75 con foco y 0,20 sin él. Una visita revela el estado con certeza. No se modelan especies, propagación ni errores durante la confirmación.
-2. Cada familia comienza en un extremo del índice de zonas (0 y 12). Alternan cinco decisiones por familia, siempre A antes de B. Una visita a la zona inicial también consume turno. La puntuación por zona es señal menos distancia en metros dividida entre 3000. Las posiciones son promedios de vértices. Las distancias son segmentos rectos sin red vial.
-3. campo/sim.py envía una línea JSON por decisión con id, turn, score y reported. La lista de zonas visitadas por el equipo solo se transmite en el modo coordinado. No se envía la verdad oculta. Campo.java entrega un EventBESA al Farmer correspondiente. Choose, una GuardBESA, consulta la memoria StateBESA, excluye zonas conocidas y devuelve el índice de mayor puntuación. Los empates favorecen el menor índice. La memoria se limpia en el turno cero. El puente procesa una petición a la vez y espera una línea ZONE seguida del índice. La coordinación está mediada por Python.
-4. Python registra la inspección y escribe web/campo.json con zones y runs. Cada par de runs contiene primero el recorrido independiente y luego el coordinado. path guarda agente, zona, confirmación y acumulados. El visor reproduce las decisiones ya calculadas. Cambia la estrategia en cualquier paso para comparar. Los diamantes amarillos son alertas pendientes.
-
-## Reproducir
-
-Desde la raíz de Agents usa los siguientes comandos. El primero regenera el JSON de demostración, por lo que conviene guardar aparte cualquier variante que desees conservar.
-
-```sh
-.venv/bin/python campo/sim.py
-.venv/bin/python -m unittest -v
-.venv/bin/python serve.py
-```
-
-Si el servidor está activo basta con recargar [Matuya](http://127.0.0.1:8765/ensayo.html). También funciona con el servidor estático indicado en el README principal. El visor no necesita Java. Para regenerar las decisiones, besa.sh compila Campo.java en campo/build y utiliza .deps/bin/besa.jar y .deps/lib. confbesa.xml selecciona ejecución local. Para usar dependencias alternativas configura CAMPO_JDK, BESA_HOME y MATUYA con rutas absolutas al JDK, la distribución y el JSON territorial. El ensayo usa web/matuya.json por defecto.
-
-Para cambiar el motor de decisión, pasa a play una función decide(id, turn, score, reported) que devuelva un índice entero válido. Para cambiar la estrategia BESA modifica Choose. Para cambiar la distribución sintética sustituye scenario. test_campo.py incluye un ejemplo sin Java y comprueba las 200 trayectorias guardadas.
-
-## Resultado de referencia
-
-| Media de 100 semillas pareadas (0–99) | Independiente | Coordinada |
-|---|---:|---:|
-| Focos únicos confirmados sobre 3 | 2,39 | 2,71 |
-| Zonas únicas sobre 13 | 6,07 | 10 |
-| Recorrido agregado en metros simulados | 4872,17 | 4407,44 |
-
-La coordinación mejora 28 escenarios, empata 71 y empeora uno. La cobertura de diez zonas se garantiza por construcción en el modo coordinado. El efecto observado depende de la política, la fiabilidad de las señales y la confirmación perfecta. El presupuesto limita visitas, sin limitar distancia ni cobrar por comunicar. Dos ejecuciones produjeron el mismo SHA-256 de campo.json, 777905e69ac6f5f5ba1d9eae89feef01af63a1b4ad8b4dcdc187cb559b41b643.
-
-Como siguiente experimento conviene comparar también una división previa del terreno sin mensajería, alternar la familia que inicia y dar a ambas estrategias el mismo presupuesto de tiempo de desplazamiento. La incorporación de datos de campo requeriría validar parcelas, señales y visitas con observaciones independientes.
+El ensayo de 15 de diciembre de 2026 (dos familias BESA buscando tres focos ocultos entre 13 zonas, recorridos independientes contra coordinados) se retiró del árbol el 20 de diciembre de 2026. Su código, su visor y su prueba (`campo/sim.py`, `campo/Campo.java`, `web/ensayo.html`, `web/ensayo.js`, `test_campo.py`) siguen en el historial de Git, en la revisión `61a8a1a`. `web/campo.json` se conserva porque el mundo vivo toma de ahí los polígonos de las parcelas iniciales.

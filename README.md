@@ -106,7 +106,6 @@ Para usar solo Campo vivo puedes omitir los comandos de uv y ejecutar `python3 s
 | Experimento | Cómo abrirlo con el servidor activo |
 |---|---|
 | Campo vivo | [Editor agrícola y simulación continua](http://127.0.0.1:8765/campo.html) |
-| Matuya A/B | [100 escenarios pareados con y sin coordinación](http://127.0.0.1:8765/ensayo.html) |
 
 Para probar el proyecto ejecuta `.venv/bin/python -m unittest -v`. Las pruebas visuales opcionales usan Chrome. Las partidas de trabajo se guardan fuera del control de versiones. Los resultados agrícolas son exploratorios y no están validados para uso en campo.
 
