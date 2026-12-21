@@ -1289,6 +1289,75 @@
       "triangles": 2503,
       "bytes": 74822,
       "sha256": "b191251af5d6d7ba9ea44d854d3b8f866f6b6d2ebb3a0bd8ba2aeaa7a6653f3b"
+    },
+    {
+      "id": "arquitectura/puesto/horno/tanda-4",
+      "source": "panaderia.js",
+      "lod": "común",
+      "materials": [
+        "ladrillo",
+        "baldosa",
+        "madera",
+        "metal"
+      ],
+      "textures": [
+        "arquitectura/horno",
+        "arquitectura/cartel/horno"
+      ],
+      "dimensionsM": [
+        5.2288,
+        1.7568,
+        2.9152
+      ],
+      "triangles": 3527,
+      "bytes": 81574,
+      "sha256": "20ddf9860d974a0e5b8ed1869e2df7e0ef8468ae3c57e83fe73caa3d5a84402b"
+    },
+    {
+      "id": "arquitectura/puesto/horno/mostrador-15",
+      "source": "panaderia.js",
+      "lod": "común",
+      "materials": [
+        "ladrillo",
+        "baldosa",
+        "madera",
+        "metal"
+      ],
+      "textures": [
+        "arquitectura/horno",
+        "arquitectura/cartel/horno"
+      ],
+      "dimensionsM": [
+        5.2288,
+        1.7568,
+        2.9152
+      ],
+      "triangles": 6341,
+      "bytes": 82234,
+      "sha256": "ac2c63587d9f6c8a0ae7f9c39d952b58f09cd37486f865fed366509247d5b934"
+    },
+    {
+      "id": "arquitectura/puesto/horno/tanda-4-mostrador-11",
+      "source": "panaderia.js",
+      "lod": "común",
+      "materials": [
+        "ladrillo",
+        "baldosa",
+        "madera",
+        "metal"
+      ],
+      "textures": [
+        "arquitectura/horno",
+        "arquitectura/cartel/horno"
+      ],
+      "dimensionsM": [
+        5.2288,
+        1.7568,
+        2.9152
+      ],
+      "triangles": 6343,
+      "bytes": 82454,
+      "sha256": "172ab5e43bf2bd1a45906f2fc156b5445a1e73dad519e96789b8830fd162d83c"
     }
   ],
   "textures": [
@@ -1386,7 +1455,7 @@
       ],
       "bytes": 524288,
       "generator": "surfaces",
-      "sha256": "049986e725a447823aca2d291582084f27a0c59561152339c5cd666436504feb"
+      "sha256": "2c556af3774711bbaf84717a0b8776a4a0a174d2a09fcc82b76a24b28e8bcd1d"
     },
     {
       "id": "arquitectura/cartel/horno",

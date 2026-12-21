@@ -1,5 +1,6 @@
 import {counter} from './paso-libre.js'
 import {supply} from './existencias.js'
+import {units} from './medidas.js'
 
 // Las manos y las miradas consultan los mismos anclajes que la geometría.
 // El eje local Y crece hacia el fondo del primer toldo.
@@ -257,8 +258,13 @@ function loaves({T,profile,warm}){
  const bread=loafGeometry(T,profile)
  const material=warm()
  material.vertexColors=true
- const sample=new T.InstancedMesh(bread,material,8)
- sample.name='Muestra de pan'
+ function rack(name,capacity,finish=material){
+   const mesh=new T.InstancedMesh(bread,finish,capacity)
+   mesh.name=name
+   return mesh
+ }
+ // Las muestras grandes pertenecen a cortes sin recuento de horno.
+ const sample=rack('Muestra de pan',8)
  const m=new T.Matrix4(),rotation=new T.Matrix4(),size=new T.Vector3(.046,.026,.026)
  for(let i=0;i<8;i++){
    const x=trays[i>>2]+(i%2?.055:-.055),y=i%4<2?.055:.146
@@ -266,13 +272,41 @@ function loaves({T,profile,warm}){
    sample.setMatrixAt(i,m.setPosition(...tray(x,y,.48*size.z)))
    sample.setColorAt(i,new T.Color(i%3?0xfff5e1:0xdeba9a))
  }
- return sample
+ // La misma pieza de 13,8 por 8,2 cm viaja en la pala y reposa después
+ // en las bandejas. Se ordenan desde el centro hacia los lados.
+ size.set(units(.069),units(.041),units(.041))
+ const ready=rack('Pan disponible',15)
+ for(let i=0;i<ready.count;i++){
+   const side=i%2,slot=i>>1
+   const x=trays[side]+(side?1:-1)*(slot%4-1.5)*.054,y=slot<4?.05:.126
+   m.makeRotationX(slope).multiply(rotation.makeRotationZ(.052*Math.sin(i*3.4))).scale(size)
+   ready.setMatrixAt(i,m.setPosition(...tray(x,y,.48*size.z)))
+   ready.setColorAt(i,new T.Color(i%3?0xfff1d7:0xf3d8b9))
+ }
+ // Al descargar sobre la solera, la fila del fondo queda más abierta
+ // para separar las piezas. El umbral se conserva libre para la pala.
+ const crust=warm()
+ crust.vertexColors=true
+ const inside=rack('Tanda en el horno',4,crust)
+ for(let i=0;i<inside.count;i++){
+   const side=i%2?1:-1,u=i<2?.079:.251,v=i<2?.118:.168
+   m.makeRotationZ(-side*.058).scale(size)
+   inside.setMatrixAt(i,m.setPosition(mouth.x+side*units(u),mouth.y+v,bakeryMouth.z+.48*size.z))
+ }
+ // Un primer turno con una unidad no debe recortar las siguientes.
+ ready.computeBoundingSphere()
+ inside.computeBoundingSphere()
+ return {sample,ready,inside}
 }
 
+const phases=new Set(['empty','preparing','baking','cooling','ready'])
+const between=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max
+
 export function bakery(group,box,{T,texture,profile,lettering,warm}){
- const bread=loaves({T,profile,warm})
+ const {sample,ready,inside}=loaves({T,profile,warm})
+ const light=new T.Color(0xffefd0),toasted=new T.Color(0xe89859)
  const map=surfaces(texture),kiln=oven(T,map,warm()),fire=coals(T,map)
- group.add(kiln,fire,bread)
+ group.add(kiln,fire,sample,ready,inside)
  box(0x160f0d,mouth.x,embers+.0075,.57,.236,.009,.2)
  box(0x514843,mouth.x,mouth.y-.008,bakeryMouth.z-.003,.396,.016,.006)
  for(const z of [.122,.364])box(0x98572f,0,.091,z,1.097,.035,.016)
@@ -300,11 +334,23 @@ export function bakery(group,box,{T,texture,profile,lettering,warm}){
  }
  const empty=notice('Sin insumos'),unknown=notice('Sin datos')
  group.userData.serve=(available,w)=>{
-   fire.visible=bread.visible=available
-   // Las repeticiones sin inventario no demuestran que falten alimentos.
-   // Si el comercio está desactivado se deja el mostrador sin avisos.
-   const state=available?'ready':supply(w)
-   empty.visible=state==='empty'
-   unknown.visible=state==='unknown'
+   const batch=w.night?.places?.find(site=>site.key==='horno')?.service?.oven
+   // Los cortes antiguos solo conocen la disponibilidad de una ración.
+   // Una vez recibido un recuento, ni los demás cultivos ni el stock
+   // de harina sustituyen el saldo de pan frío después de las ventas.
+   const legacy=batch==null
+   const valid=!legacy&&phases.has(batch.phase)&&between(batch.ready,15)&&
+     between(batch.count,4)&&between(batch.elapsed,20)
+   const baking=valid&&batch.phase==='baking'&&batch.count>0
+   sample.visible=legacy&&available
+   ready.count=valid?batch.ready:0
+   ready.visible=ready.count>0
+   fire.visible=sample.visible||baking
+   inside.count=baking&&batch.elapsed>=6&&batch.elapsed<=15?batch.count:0
+   inside.visible=inside.count>0
+   if(inside.visible)inside.material.color.lerpColors(light,toasted,(batch.elapsed-6)/9)
+   const state=legacy&&!available?supply(w):null
+   empty.visible=legacy?state==='empty':valid&&batch.phase==='empty'&&!batch.ready&&!batch.count&&batch.flour===0
+   unknown.visible=legacy?state==='unknown':!valid
  }
 }

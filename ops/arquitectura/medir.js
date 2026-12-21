@@ -149,10 +149,14 @@ async () => {
  map('ventanas','noche.js',scene.getObjectByName('Ventanas encendidas').material.map)
  const labels=new Map([['Sin insumos','sin-insumos'],['Sin datos','sin-datos']])
  const maps=new Map()
- for(const [key,mode] of [['cafe'],['plaza'],['mercado'],['horno','con-insumos'],
-                           ['horno','sin-insumos'],['horno','sin-datos']]){
+ for(const [key,mode,oven] of [['cafe'],['plaza'],['mercado'],['horno','con-insumos'],
+   ['horno','sin-insumos'],['horno','sin-datos'],
+   ['horno','tanda-4',{phase:'baking',count:4,elapsed:15,ready:0,flour:0}],
+   ['horno','mostrador-15',{phase:'ready',count:0,elapsed:20,ready:15,flour:0}],
+   ['horno','tanda-4-mostrador-11',{phase:'baking',count:4,elapsed:11,ready:11,flour:0}]]){
    const shop=mode==='sin-insumos'?{stock:{corn:0,rice:0,banana:0,beans:0,yam:0}}:mode==='sin-datos'?null:w.shop
-   night({...w,shop,minute:240,night:{places:[{key,x:0,y:0,staff:1,visitors:0}]}})
+   const site={key,x:0,y:0,staff:1,visitors:0,service:oven?{oven}:undefined}
+   night({...w,shop,minute:240,night:{places:[site]}})
    const tiles=[],name=mode?key+'/'+mode:key
    const sample=model('puesto/'+name,mode?'panaderia.js':'noche.js',
      mode?['ladrillo','baldosa','madera','metal']:['madera','lona','metal','vidrio'],'común',tiles)

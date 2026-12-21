@@ -22,6 +22,10 @@ window.checkBakery=async frames=>{
    return {minute,day:boot.day,night:{places:[place]},farmers:[],
      lab:{flags:{commerce}},shop:{stock,prices:{corn:price}}}
  }
+ const shift=(phase,count,elapsed,ready,flour=0,staff=2)=>{
+   const service={oven:{phase,count,elapsed,ready,flour}}
+   return {...stage(113,0),night:{places:[{...place,staff,service}]}}
+ }
  const examples={corte:boot}
  for(const [title,minute] of [['dia',810],['noche',108]]){
    examples[title+'-sin']=stage(minute,0)
@@ -90,12 +94,22 @@ window.checkBakery=async frames=>{
      check(!hit||hit.distance>.10,'El panadero choca con un soporte frontal')
    }
  }
- function status(w,expected){
+ function cost(group){
+   let draws=0,triangles=0
+   group.traverseVisible(m=>{
+     if(!m.isMesh)return
+     draws++
+     triangles+=(m.geometry.index||m.geometry.attributes.position).count*(m.count??1)/3
+   })
+   return [draws,triangles]
+ }
+ function status(w,expected,report=true){
    drawNight(w)
    const group=stall(),label='turno '+w.minute+' '+expected
    check(group?.visible,'Falta el '+label)
    const visible=name=>group.getObjectByName(name)?.visible
    check(visible('Horno y bandejas')&&visible('Panadería'),'Falta mobiliario en '+label)
+   check(!visible('Tanda en el horno')&&!visible('Pan disponible'),'Se mezclaron la muestra y el recuento')
    for(const [name,state] of [['Muestra de pan','ready'],['Brasas','ready'],
                               ['Sin insumos','empty'],['Sin datos','unknown']])
      check(visible(name)===(state===expected),name+' contradice el '+label)
@@ -116,14 +130,9 @@ window.checkBakery=async frames=>{
          'Quedó oculta la placa '+notice)
      }
    }
-   let draws=0,triangles=0
-   group.traverseVisible(m=>{
-     if(!m.isMesh)return
-     draws++
-     triangles+=(m.geometry.index||m.geometry.attributes.position).count*(m.count??1)/3
-   })
+   const [draws,triangles]=cost(group)
    check(draws<=7&&triangles<5700,'Presupuesto de geometría excedido en '+label)
-   record.push([w.minute,expected,draws,triangles])
+   if(report)record.push([w.minute,expected,draws,triangles])
  }
  status(examples['noche-con'],'ready')
  const booth=stall(),kiln=booth.getObjectByName('Horno y bandejas'),bread=booth.getObjectByName('Muestra de pan')
@@ -150,22 +159,59 @@ window.checkBakery=async frames=>{
      last=rear.uv
    }
  }
- const vertices=bread.geometry.attributes.position
- for(let i=0;i<bread.count;i++){
-   bread.getMatrixAt(i,m)
-   m.premultiply(bread.matrixWorld)
-   let gap=1
-   for(let j=0;j<vertices.count;j++){
-     p.fromBufferAttribute(vertices,j).applyMatrix4(m);p.z+=.001
-     ray.set(p,new T.Vector3(0,0,-1))
-     const hit=ray.intersectObject(kiln)[0]
-     check(hit&&hit.point.z>.55,'Un pan se sale de la bandeja')
-     gap=Math.min(gap,hit.distance-.001)
+ function support(loaves,inside=false){
+   const vertices=loaves.geometry.attributes.position,boxes=[]
+   for(let i=0;i<loaves.count;i++){
+     loaves.getMatrixAt(i,m)
+     m.premultiply(loaves.matrixWorld)
+     const bounds=new T.Box3()
+     let gap=1
+     for(let j=0;j<vertices.count;j++){
+       p.fromBufferAttribute(vertices,j).applyMatrix4(m)
+       bounds.expandByPoint(p)
+       if(inside)check(p.y>mouth.y+.10&&p.y<mouth.y+mouth.depth-.05&&
+         Math.abs(p.x-mouth.x)<mouth.halfWidth&&p.z<.55,'La tanda invade la boca o las brasas')
+       p.z+=.001
+       ray.set(p,new T.Vector3(0,0,-1))
+       const hit=ray.intersectObject(kiln)[0]
+       check(hit&&(inside?Math.abs(hit.point.z-mouth.z)<1e-5:hit.point.z>.55),'Pan sin base')
+       gap=Math.min(gap,hit.distance-.001)
+     }
+     check(Math.abs(gap)<1e-5,'Un pan flota o atraviesa su apoyo')
+     check(boxes.every(b=>!b.intersectsBox(bounds)),'Se solapan dos panes')
+     if(loaves!==bread){
+       const eye=inside?new T.Vector3(mouth.x,8.48,.596):new T.Vector3(bakeryTargets.trays.x,8.53,.596)
+       ray.set(eye,bounds.getCenter(p).sub(eye).normalize())
+       const first=ray.intersectObjects([kiln,loaves],false)[0]
+       check(first?.object===loaves&&first.instanceId===i,'Pieza oculta en '+loaves.name+' '+i)
+     }
+     boxes.push(bounds)
    }
-   check(Math.abs(gap)<1e-5,'La muestra de pan flota o atraviesa la bandeja')
+ }
+ support(bread)
+ const inside=booth.getObjectByName('Tanda en el horno'),ready=booth.getObjectByName('Pan disponible')
+ const versions=()=>[bread,inside,ready].map(m=>m.instanceMatrix.version).join(',')
+ const initial=versions()
+ function counted(w,oven){
+   drawNight(w)
+   const {ready:n,phase,count,elapsed,flour}=oven
+   const hot=phase==='baking'&&count>0
+   const baking=hot&&elapsed>=6&&elapsed<=15?count:0
+   check(booth.visible&&!bread.visible,'Apareció la muestra de un corte antiguo')
+   check(ready.count===n&&ready.visible===!!n,'Saldo incorrecto tras la venta')
+   check(inside.count===baking&&inside.visible===!!baking,'La tanda coincide con la pala')
+   check(booth.getObjectByName('Brasas').visible===hot,'El fuego no corresponde al horneado')
+   check(!booth.getObjectByName('Sin datos').visible,'Se ignoró el recuento del motor')
+   check(booth.getObjectByName('Sin insumos').visible===(phase==='empty'&&!n&&flour===0),
+     'Se confundió la falta de demanda con la de harina')
+   const [draws,triangles]=cost(booth)
+   check(draws<=8&&triangles<=7400,'Se superó el coste máximo con las dos bandejas y la tanda')
+   return [phase,elapsed,n,baking,draws,triangles]
  }
  for(const [name,w] of Object.entries(examples)){
-   if(!w.night?.places.some(p=>p.key==='horno'&&p.staff))continue
+   const place=w.night?.places.find(p=>p.key==='horno'&&p.staff)
+   if(!place)continue
+   if(place.service?.oven){record.push(counted(w,place.service.oven));continue}
    status(w,name.startsWith('rep-')?'unknown':name==='corte'?supply(w):name.endsWith('-con')?'ready':'empty')
  }
  status(stage(111,.079),'empty')
@@ -173,6 +219,46 @@ window.checkBakery=async frames=>{
  status(stage(112,.08,0),'empty')
  status(stage(113,.08,1,false),'disabled')
  status({...stage(114,.08),shop:{}},'unknown')
+ const sample=w=>counted(w,w.night.places[0].service.oven)
+ // Comprobar cada saldo posible al cargar, hornear y retirar. El saldo
+ // no depende de que siga quedando maíz en el inventario de la plaza.
+ for(let n=0;n<=15;n++){
+   sample(shift(n?'ready':'empty',0,20,n))
+   for(let count=1;count<=4;count++){
+     for(const minute of [0,3])sample(shift('preparing',count,minute,n))
+     for(let minute=4;minute<=17;minute++)sample(shift('baking',count,minute,n))
+     for(const minute of [18,19])sample(shift('cooling',count,minute,n))
+   }
+ }
+ for(const minute of [4,5,16,17]){
+   sample(shift('baking',4,minute,2))
+   clearance(booth,true)
+ }
+ sample(shift('baking',4,6,15))
+ const rawColor=inside.material.color.clone()
+ support(ready)
+ support(inside,true)
+ record.push(sample(shift('baking',4,15,15)))
+ check(inside.material.color.g<rawColor.g,'Falta el tostado gradual')
+ record.push(sample(shift('baking',4,11,11)))
+ const active=shift('ready',0,20,6)
+ sample(active)
+ drawNight(shift('ready',0,20,6,0,0))
+ check(!booth.visible,'El puesto siguió abierto sin personal')
+ sample(shift('ready',0,20,4))
+ sample(shift('ready',0,20,1))
+ const out=shift('empty',0,20,0)
+ out.shop.stock.rice=40
+ out.shop.prices.rice=1
+ sample(out)
+ sample(shift('empty',0,20,0,8))
+ for(const bad of [{ready:16},{ready:-1},{count:5},{count:1.25},{elapsed:21},{phase:'otro'}]){
+   const w=shift('baking',1,9,0)
+   Object.assign(w.night.places[0].service.oven,bad)
+   status(w,'unknown',false)
+ }
+ check(versions()===initial,'Se volvieron a enviar matrices al cambiar las cantidades')
+ status(examples['noche-con'],'ready')
  const stamp=bread.instanceMatrix.version
  // El turno retira cajas, lienzos y frutos del primer toldo. El resto
  // debe conservar exactamente sus índices, también al cerrar y reabrir.
@@ -213,8 +299,6 @@ window.checkBakery=async frames=>{
  drawNight({farmers:[],minute:0})
  check(!booth.visible,'Quedó un horno sin turno')
  check(original===JSON.stringify(boot),'El dibujo cambió el estado del mundo')
- drawShops(boot)
- drawNight(boot)
  window.bakeryShot=(name,camera)=>{
    const sample=examples[name]
    const commerce=sample.lab?.flags?.commerce
@@ -231,6 +315,18 @@ window.checkBakery=async frames=>{
    w.night.places=['horno','mercado','cafe','plaza'].map(key=>({...place,key}))
    return w
  }).concat(Object.values(examples)))
+ for(const [name,w] of Object.entries({
+   'sin-harina':shift('empty',0,0,0),'sin-pedido':shift('empty',0,0,0,8),
+   amasado:shift('preparing',4,3,0),carga:shift('baking',4,5,0),
+   horno:shift('baking',4,15,2),salida:shift('baking',4,16,2),
+   enfriado:shift('cooling',4,18,2),listos:shift('ready',0,20,15),
+   ultimo:shift('ready',0,20,1)
+ })){
+   examples[name]=w
+   record.push(sample(w))
+ }
+ drawShops(boot)
+ drawNight(boot)
  examples['sin-turno']={...examples['dia-con'],night:{places:[]},
    shop:{stock:{corn:70,rice:70,beans:70,banana:70,yam:70}}}
  return {record,checks,names:Object.keys(examples)}
@@ -256,6 +352,7 @@ def run(browser, data, frames, out):
             "perfil": [-8.959, 9.656, 2.014, .046, 67],
             "trasera": [-7.762, 10.816, -3.109, .035, 64],
             "umbral": [-7.998, 8.48, 0, .105, 63],
+            "bandejas": [-7.51, 8.53, 0, .087, 64],
         }
         for name in report["names"]:
             for title, camera in views.items():
