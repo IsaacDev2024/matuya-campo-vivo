@@ -1,3 +1,4 @@
+import {curlyHair,cutHair,threads,placket,pocket,bib,ruana,wovenBand,waistband,face,neck,shirtBody,sleeve,shoe,sole,clothSkirt,armSkin,legSkin,boot,fitLimb,drape} from './cuerpo.js'
 import {stature} from './medidas.js'
 import {fieldPose} from './pisada.js'
 import {gestures,usesHands} from './gestos.js'
@@ -5,17 +6,15 @@ import * as T from 'three'
 
 // Geometrías compartidas. El uid mantiene la paleta al cambiar de hogar u ocupación.
 const ball=new T.SphereGeometry(1,16,12),box=new T.BoxGeometry()
-const bead=new T.SphereGeometry(1,9,6)
-const curve=(points,segments=24)=>new T.LatheGeometry(points.map(([x,z])=>new T.Vector2(x,z)),segments).rotateX(Math.PI/2)
+const bead=new T.SphereGeometry(1,9,5)
+const curve=(points,segments=16)=>new T.LatheGeometry(points.map(([x,z])=>new T.Vector2(x,z)),segments).rotateX(Math.PI/2)
 const tube=curve([[0,-.5],[.92,-.5],[1,-.44],[1,.44],[.92,.5],[0,.5]])
-const dress=curve([[0,-.5],[1,-.5],[.98,-.44],[.87,-.21],[.68,.2],[.58,.46],[.54,.5],[0,.5]],32)
 const crown=curve([[0,-.5],[1,-.5],[.94,-.16],[.8,.4],[.71,.49],[.22,.4],[0,.37]])
-const jacket=curve([[0,-.5],[.94,-.5],[1,-.43],[.93,-.19],[.99,.17],[1,.31],[.94,.39],[.74,.47],[.5,.5],[0,.5]])
 const brim=curve([[0,-.35],[.44,-.37],[.76,-.29],[.97,.17],[1,.4],[.96,.47],[.75,.04],[.44,-.02],[0,0]],40)
-for(const g of [jacket,dress,crown,brim])g.userData.woven=true
+for(const g of [crown,brim])g.userData.woven=true
 const visor=curve([[0,.055],[.88,.03],[1,.09],[.96,.51],[.74,.83],[.44,1],[0,1.06]])
 const smile=new T.TubeGeometry(new T.QuadraticBezierCurve3(
- new T.Vector3(-.042,-.135,-.064),new T.Vector3(0,-.156,-.089),new T.Vector3(.042,-.135,-.064)),12,.005,6,false)
+ new T.Vector3(-.043,-.148,-.075),new T.Vector3(0,-.161,-.091),new T.Vector3(.043,-.148,-.075)),10,.0047,5,false)
 const shade=new T.MeshBasicMaterial({color:0x28201b,transparent:true,opacity:.19,depthWrite:false})
 const circle=new T.CircleGeometry(1,22)
 const glasses=new T.TorusGeometry(.048,.005,6,24).rotateX(Math.PI/2)
@@ -45,36 +44,35 @@ export function appearance(r){
  }
  return {n,id,age,baby,child,teen,elder,f,skin,hair,shirt,trim,pants,style,hat,curls,build,weave,skirt,scale}
 }
-export function character(r,portrait=false,field=false){
+export function character(r,portrait=false,field=false,batched=false){
+ const flex=[]
  const {n,id,age,baby,child,teen,elder,f,skin,hair,shirt,trim,pants,style,hat,curls,build,weave,skirt,scale}=appearance(r)
  const root=new T.Group(),body=new T.Group(),legs=[],arms=[],knees=[],elbows=[],feet=[]
  const shadow=new T.Mesh(circle,shade)
  shadow.scale.set(.285,.162,1);shadow.position.z=.006;root.add(shadow)
  root.add(body);root.userData.uid=r.uid
  const part=(parent,g,c,x,y,z,w,d,h)=>{
-   if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,flatShading:false,roughness:.9}))
-   const o=new T.Mesh(g,materials.get(c))
+   const key=c+(g.userData.woven?0x1000000:g.userData.hair?0x2000000:0)
+   if(!materials.has(key)){
+     const m=new T.MeshStandardMaterial({color:c,roughness:g.userData.hair?.67:.9})
+     if(g.userData.woven||g.userData.hair)threads(m,!!g.userData.hair)
+     materials.set(key,m)
+   }
+   const o=new T.Mesh(g,materials.get(key))
    o.position.set(x,y,z);o.scale.set(w,d,h);parent.add(o);return o
  }
  const globe=(parent,c,x,y,z,s,w=s,h=s)=>part(parent,field&&s<=.079?bead:ball,c,x,y,z,s,w,h)
  let caneStick,helmet
- const hems=[]
+ let hem,throat
+ const shawl=!teen&&style===1
  const head=new T.Group()
  head.position.set(0,-.013,.873)
  head.scale.setScalar(baby?1.46:age<6?1.19:child?1.04:teen?.93:.885)
  body.add(head)
- globe(head,skin,0,0,0,.164,.156,.184)
+ part(head,face,skin,0,0,0,1,1,1).name='rostro'
  const hairStart=head.children.length
- globe(head,hair,0,.022,baby?.126:.079,.18,.158,baby?.086:.145)
- if(curls){
-   for(let i=0;i<10;i++){
-     const a=i*.628
-     globe(head,hair,.142*Math.sin(a),.129*Math.cos(a)+.018,.111+.025*Math.cos(3*a),.074)
-   }
-   globe(head,hair,0,.025,.158,.157,.153,.108)
- }else if(!baby&&!hat&&!elder){
-   globe(head,hair,-.063,-.073,.121,.132,.079,.065).rotation.y=-.24
- }
+ if(baby)globe(head,hair,0,.027,.135,.145,.137,.067)
+ else part(head,curls?curlyHair:cutHair,hair,0,0,0,1,1,1)
  if(f&&!baby){
    globe(head,hair,0,.12,.008,.165,.085,.18)
    if(!child&&id%3===0)globe(head,hair,0,.187,.111,.103)
@@ -83,33 +81,37 @@ export function character(r,portrait=false,field=false){
    else globe(head,hair,0,.116,-.056,.18,.105,.172)
  }
  const hairdo=head.children.slice(hairStart)
- const eyes=new T.Group()
+ const eyes=new T.Group(),iris=new T.Group()
+ eyes.add(iris)
  head.add(eyes)
  for(const k of [-1,1]){
-   globe(head,skin,k*.154,0,-.012,.035,.034,.047)
-   globe(eyes,0xfff3e5,k*.061,-.144,.002,.029,.011,.022)
-   globe(eyes,0x38211a,k*.061,-.153,.002,.014,.007,.018)
-   globe(eyes,0xfffaf6,k*.061-.004,-.161,.009,.004)
+   globe(head,skin,k*.145,.001,-.012,.024,.031,.044)
+   if(portrait)globe(head,0x974b36,k*.159,-.014,-.011,.009,.014,.028)
+   globe(eyes,0xfff0df,k*.059,-.135,.002,.031,.011,.016)
+   globe(iris,0x37221b,k*.059,-.145,.002,.013,.006,.015)
+   globe(iris,0xfffaf6,k*.059-.004,-.151,.008,.004)
    if(f&&!baby)globe(head,0xecbb5e,k*.167,-.022,-.045,.012,.013,.021)
    if(f&&child&&!baby){
      globe(head,hair,k*.161,.06,.035,.077)
      globe(head,trim,k*.136,.029,.081,.039)
    }
    if(portrait){
-     globe(head,hair,k*.063,-.144,.044,.036,.009,.008).rotation.y=k*.12
+     globe(head,hair,k*.06,-.143,.042,.038,.011,.0075).rotation.y=k*.11
      if(elder){
        for(const z of [.072,.085])globe(head,0x885536,k*.041,-.137,z,.044,.003,.002)
      }
    }
  }
  if(portrait){
-   globe(head,skin,0,-.155,-.025,.025,.022,.028)
+   globe(head,skin,0,-.151,-.006,.017,.016,.045).rotation.x=-.16
+   globe(head,skin,0,-.165,-.034,.022,.025,.019)
+   globe(head,skin,0,-.146,-.092,.028,.008,.007)
    part(head,smile,0x753b2d,0,0,0,1,1,1)
    if(elder&&!f)globe(head,hair,0,-.153,-.054,.07,.014,.015)
  }
  if(!teen&&!f&&style%3===0){
-   globe(head,elder?0xb1a99e:hair,0,-.066,-.109,.139,.103,.099)
-   globe(head,skin,0,-.133,-.057,.074,.025,.039)
+   globe(head,elder?0xb1a99e:hair,0,-.052,-.119,.125,.106,.077)
+   globe(head,skin,0,-.132,-.067,.072,.022,.036)
  }
  if((elder&&id%2===0)||style===5&&!child){
    for(const k of [-1,1]){
@@ -164,28 +166,34 @@ export function character(r,portrait=false,field=false){
    body.rotation.x=-.55;body.position.set(0,-.27,.002)
    part(root,tube,trim,0,0,.038,.31,.63,.074)
  }else{
-   part(body,tube,skin,0,0,.735,.077,.075,.13)
-   part(body,jacket,shirt,0,0,.54,.172,.132,.374)
-   for(const k of [-1,1])globe(body,shirt,k*.149,0,.661,.088,.103,.057)
-   part(body,tube,0xf8ebce,0,0,.709,.123,.14,.048)
-   if(field)globe(body,skirt?trim:pants,0,.003,.371,.174,.122,.058)
-   if(skirt)hems.push(part(body,dress,trim,0,0,.334,.256,.191,.263))
-   else part(body,tube,0x654432,0,0,.375,.184,.138,.046)
-   if(!teen&&style===1){
+   throat=part(body,neck,skin,0,0,0,1,1,1)
+   part(body,shirtBody,shirt,0,0,0,1,1,1)
+   part(body,tube,0xeadcc0,0,.001,.703,.085,.079,.023)
+   for(const k of [-1,1]){
+     part(body,box,0xf4e8ce,k*.037,-.086,.687,.077,.022,.034).rotation.y=-k*.51
+   }
+   if(field)globe(body,skirt?trim:pants,0,.003,.368,.165,.116,.044)
+   if(skirt){
+     hem=part(field?root:body,clothSkirt,trim,0,0,field?.52:.387,field?.187:.269,field?.144:.183,.236)
+     hem.name='falda'
+     part(body,waistband,trim,0,0,0,1,1,1)
+   }
+   else{
+     part(body,waistband,0x573a28,0,0,0,1,1,1)
+     part(body,box,0xc19958,0,-.143,.37,.046,.012,.028)
+   }
+   if(shawl){
      // Ruana de lana con caída sobre los hombros y franjas tejidas.
-     part(body,dress,0x66483d,0,0,.556,.332,.217,.346)
-     for(const z of [.402,.435]){
-       const factor=1-(z-.383)*1.16
-       part(body,tube,weave,0,0,z,.335*factor,.219*factor,.015)
-     }
-     part(body,crown,0xbf9d6a,0,0,.711,.153,.146,.08)
+     part(body,ruana,0x704737,0,0,0,1,1,1)
+     part(body,wovenBand,weave,0,0,0,1,1,1)
+     part(body,crown,0xbf9d6a,0,0,.703,.112,.101,.047)
    }else if(!teen&&(style===3||style===6)){
      // Delantal o peto con tirantas y bolsillo frontal.
      const fabric=style===3?0x325779:weave
-     part(body,box,fabric,0,-.14,.521,.235,.038,.238)
-     for(const k of [-1,1])part(body,box,fabric,k*.095,-.119,.656,.042,.044,.119)
-     part(body,box,trim,0,-.168,.491,.141,.026,.089)
-     if(style===6)hems.push(part(body,dress,fabric,0,0,.316,.241,.191,.241))
+     part(body,bib,fabric,0,-.009,0,1,1,1)
+     for(const k of [-1,1])part(body,box,fabric,k*.09,-.108,.65,.033,.025,.106).rotation.x=-.38
+     part(body,pocket,trim,0,-.029,-.072,1.49,1,1)
+     for(const k of [-1,1])globe(body,0xe0b469,k*.089,-.138,.625,.009)
    }else if(!teen&&style===4){
      part(body,box,0x6e4027,.188,-.035,.397,.161,.19,.166)
      part(body,box,weave,0,-.151,.549,.045,.026,.454).rotation.y=-.737
@@ -200,7 +208,10 @@ export function character(r,portrait=false,field=false){
      part(body,crown,trim,0,0,.64,.244,.184,.143)
      part(body,tube,0xffe4a2,0,0,.576,.246,.186,.022)
    }else if(portrait){
-     for(const z of [.48,.55,.62])globe(body,0xffeac4,0,-.135,z,.012)
+     part(body,placket,shirt,0,-.001,0,1,1,1)
+     for(const [z,y] of [[.441,.122],[.51,.116],[.585,.131],[.646,.123]])globe(body,0xffeac4,0,-y,z,.008,.006,.008)
+     part(body,pocket,shirt,.08,.013,.005,1,1,1).rotation.z=.36
+     part(body,box,trim,.081,-.118,.60,.09,.008,.007).rotation.z=.36
    }
    for(const k of [-1,1]){
      const leg=new T.Group(),arm=new T.Group()
@@ -212,12 +223,16 @@ export function character(r,portrait=false,field=false){
      if(field){
        const foot=new T.Group()
        foot.position.z=-.227;knee.add(foot);feet.push(foot)
-       globe(leg,skirt?trim:cloth,0,0,-.099,.056,.060,.161)
-       globe(knee,cloth,0,0,0,.047,.049,.059)
-       globe(knee,boots?0x324638:cloth,0,0,-.111,.041,.045,.134)
-       if(boots)part(knee,tube,0xac8c53,0,0,-.061,.047,.049,.016)
-       globe(foot,boots?0x3c4b3b:0x614634,0,-.026,-.005,.049,.084,.032)
-       globe(foot,0x2c2521,0,-.027,-.032,.05,.087,.011).userData.sole=true
+       const trousers=part(leg,legSkin,cloth,0,0,0,1,1,1)
+       trousers.name='pierna'
+       if(skirt)trousers.scale.x=.912
+       flex.push(fitLimb(trousers,knee,batched))
+       if(boots){
+         part(knee,boot,0x364b3e,0,0,0,1,1,1)
+         part(knee,tube,0x967140,0,.005,-.058,.05,.054,.014)
+       }
+       part(foot,shoe,boots?0x394b3a:0x654733,0,0,0,1,1,1)
+       part(foot,sole,0x29231f,0,0,0,1,1,1).userData.sole=true
        if(!boots)for(let j=0;j<2;j++)
          part(foot,box,0xb19a77,0,-.053+j*.022,.021+j*.002,.05,.009,.009)
      }else{
@@ -228,21 +243,22 @@ export function character(r,portrait=false,field=false){
        globe(knee,0x503427,0,-.031,-.155,.071,.111,.056)
        globe(knee,0x2c201b,0,-.031,-.196,.072,.112,.018)
      }
-     arm.position.set(k*.185,0,.654);body.add(arm);arms.push(arm)
+     arm.position.set(k*.18,0,.654);body.add(arm);arms.push(arm)
      arm.rotation.y=-k*.105
-     globe(arm,shirt,0,0,-.057,.064,.077,.119)
-     part(arm,tube,shirt,0,0,-.115,.062,.066,.051)
-     globe(elbow,skin,0,0,0,.048)
-     globe(elbow,skin,0,0,-.063,.044,.048,.096)
+     part(arm,sleeve,shawl?0x704737:shirt,0,0,0,1,1,1)
      if(field){
+       const armSurface=part(arm,armSkin,skin,0,0,0,1,1,1)
+       armSurface.name='antebrazo'
+       flex.push(fitLimb(armSurface,elbow,batched))
        globe(elbow,skin,0,0,-.139,.033,.048,.042)
        for(let j=0;j<4;j++){
          const y=(j-1.5)*.021
          globe(elbow,skin,-k*.007,y,-.174,.022,.014,.034-.004*Math.abs(j-1.2)).rotation.y=k*.36
        }
        globe(elbow,skin,-k*.029,-.033,-.141,.019,.018,.033).rotation.y=k*.42
-       part(arm,tube,trim,0,0,-.135,.063,.069,.01)
+       part(arm,tube,shawl?weave:trim,0,0,-.135,.063,.069,.01)
      }else{
+       globe(elbow,skin,0,0,-.053,.043,.047,.105)
        globe(elbow,skin,0,-.006,-.151,.047,.052,.061)
        globe(elbow,skin,-k*.033,-.034,-.14,.02,.019,.031)
      }
@@ -259,12 +275,23 @@ export function character(r,portrait=false,field=false){
    }
  }
  if(field&&!baby){
-   body.scale.set(.705,.706,.938)
-   head.position.z=.818
+   body.scale.set(1,1,.938)
+   head.position.set(0,-.025,.818)
    const size=age<6?1.42:child?1.19:teen?1.07:1
-   head.scale.set(.603*size,.66*size,.423*size)
+   head.scale.set(.574*size,.604*size,.415*size)
+   // El ancho de la camisa se aplica a la tela y a las inserciones de
+   // los hombros. No debe acortar los brazos al extenderlos al frente.
+   const fit=new T.Vector3(.705,.706,1)
+   for(const o of body.children){
+     o.position.multiply(fit)
+     if(arms.includes(o)){
+       for(const child of o.children)if(child.isMesh)child.scale.multiply(fit)
+       for(const child of elbows[arms.indexOf(o)].children){
+         child.position.multiply(fit);child.scale.multiply(fit)
+       }
+     }else o.scale.multiply(fit)
+   }
  }
- for(const hem of hems)hem.userData.restZ=hem.position.z
  root.scale.copy(field?stature(scale):scale)
  if(!baby){
    head.scale.x*=1.04-.015*build
@@ -289,15 +316,14 @@ export function character(r,portrait=false,field=false){
    if(stance){
      protection(riding)
      const blink=(clock+n*191)%(3150+id%7*237)
+     const look=clock*.00089+n
+     iris.position.x=.006*Math.sin(look*2+.6*Math.sin(look*4))*(riding?.38:1)
+     iris.position.z=working?-.003:.0014*Math.sin(look)
      eyes.scale.z=blink<152?.08+.92*Math.abs(1-blink/76):1
-     for(const hem of hems){
-       const rest=seated&&!riding
-       // La falda se abre al andar. En sillín se recoge sobre la cadera.
-       hem.rotation.x=rest?-1.36:riding?-.95:-.09*strength
-       hem.scale.y=riding?.143:rest?.178:.191+.061*strength
-       hem.scale.z=riding?.143:hem.userData.restZ>.33?.263:.241
-       hem.position.set(0,rest?-.121:riding?-.079:-.014*strength,rest?.397:riding?.415:hem.userData.restZ)
-     }
+     const lean=action==='Ordeñando'&&!moving&&!riding?-.31:0
+     throat.rotation.x=lean
+     throat.position.set(0,.705*Math.sin(lean),.705*(1-Math.cos(lean)))
+     head.position.y=-.025*.706-.126*Math.sin(lean)
      stance.pose(clock,running,seated,working,riding,action,step??0,strength,crank,floor)
    }
    else{
@@ -321,6 +347,8 @@ export function character(r,portrait=false,field=false){
    }
    if(action&&!pose)pose=gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance})
    pose?.(clock,moving,riding?null:action)
+   if(stance&&hem)drape(hem,legs,riding)
+   if(!batched)for(const update of flex)update()
  }
  return {root,body,legs,arms,feet,detail,animate,signature:signature(r)}
 }

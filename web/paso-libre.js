@@ -161,8 +161,9 @@ export function availableCounters(w,roots,visitor,previous){
 }
 
 // Geometría activa de transito.js, obras.js y noche.js.
-export function outdoorFurniture(w,ready){
+export function outdoorFurniture(w,ready,herds){
  const rows=[]
+ if(herds)for(const herd of herds.values())for(const animal of herd)rows.push(animal.bounds)
  if(w.lab?.flags?.sinMagia)for(const p of Object.values(w.fabricas?.plants||{})){
    if(p.x!=null)rows.push({name:'Fábrica · '+p.kind,x:p.x,y:p.y,a:p.halfWidth??.56,b:p.halfDepth??.44,top:1.05})
  }

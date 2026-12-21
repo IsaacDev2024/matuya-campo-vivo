@@ -2,6 +2,20 @@
 // regional de percepción (111 m por unidad) son independientes de este dibujo.
 export const metresPerUnit=3.2
 export const units=metres=>metres/metresPerUnit
+// El ancho de los huecos se mide entre jambas y la altura desde el
+// pavimento terminado, sin contar el dintel.
+export const doorSize=Object.freeze({
+ width:units(1),height:units(2.12),handle:units(1.02),workWidth:units(1.12)
+})
+export const wheelbarrow=Object.freeze({
+ radius:units(.185),halfGrip:units(.238),gripReach:.137,gripHeight:.533
+})
+// Del centro de la res al puesto del cuidador y del flanco al balde.
+// Las cuatro tetillas y la postura comparten la misma referencia del suelo.
+export const milking=Object.freeze({
+ distance:units(.72),back:units(.42),side:units(.176),
+ halfGrip:units(.069),height:units(.48),ground:.01
+})
 export const observer=Object.freeze({
  radius:units(.32),body:units(1.76),eye:units(1.60),
  // Velocidades de exploración del visitante en A pie, por segundo real.

@@ -8,6 +8,7 @@ import {mount,wheelSupport} from './movilidad.js'
 import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
 import {instances} from './instancias.js'
+import {jointMaterial,threads} from './cuerpo.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -42,27 +43,13 @@ export function step(m,now,space,dt,floor,stopped){
 // mantienen en el árbol de Three los esqueletos de toda la población.
 function batches(scene,lights){
  const cloth=new T.MeshStandardMaterial({roughness:.92})
- // Las cuatro superficies de tela ya forman lotes independientes.
- // El entramado se atenúa antes de ser más fino que un píxel.
- const weave=new T.MeshStandardMaterial({roughness:.98})
- weave.onBeforeCompile=shader=>{
-   shader.vertexShader='varying vec2 thread;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-     '#include <begin_vertex>\n thread=vec2(uv.x*38.,position.z*23.);')
-   shader.fragmentShader='varying vec2 thread;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-     #include <color_fragment>
-     vec2 area=fwidth(thread);
-     float show=1.-smoothstep(.29,.73,max(area.x,area.y));
-     vec2 line=cos(thread*6.283185);
-     diffuseColor.rgb*=1.+show*(.043*line.x+.056*line.y+.026*line.x*line.y);
-     float stripe=1.-smoothstep(.27,.48,abs(fract(thread.x*.1)-.5));
-     diffuseColor.rgb*=1.+.04*(stripe-.67)*(1.-smoothstep(1.1,4.,area.x));
-   `)
- }
+ const weave=threads(new T.MeshStandardMaterial({roughness:.98}))
+ const hair=threads(new T.MeshStandardMaterial({roughness:.67}),true)
  // Sumamos la luz tenue de las guirnaldas solo en los personajes. Se
  // calcula por vértice y se reutilizan los lotes tanto de día como de noche.
- if(lights)for(const m of [cloth,weave]){
+ if(lights)for(const m of [cloth,weave,hair]){
    const before=m.onBeforeCompile
-   m.customProgramCacheKey=()=>m===weave?'calle:tejido':'calle:base'
+   m.customProgramCacheKey=()=>m===weave?'calle:tejido':m===hair?'calle:flequillo':'calle:base'
    m.onBeforeCompile=(shader,renderer)=>{
      before.call(m,shader,renderer)
      shader.uniforms.booths=lights
@@ -83,8 +70,9 @@ function batches(scene,lights){
    }
  }
  const {add,begin,finish}=instances(scene)
- return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:cloth){
-   add(geo,matrix,color,material)
+ const skin=jointMaterial(cloth)
+ return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:geo.userData.hair?hair:cloth,joint){
+   add(geo,matrix,color,joint?skin:material,joint)
  }}
 }
 
@@ -171,7 +159,7 @@ export function crowd(scene,sun,floor,lights){
  }
  function copyPart(o){
    if(!o.isMesh||o.material.transparent)return
-   add(o.geometry,o.matrixWorld,o.material.color)
+   add(o.geometry,o.matrixWorld,o.material.color,undefined,o.userData.joint)
    if(!floor||!(o.userData.sole||o.userData.ball))return
    const {x,y,z}=contact.setFromMatrixPosition(o.matrixWorld)
    const ball=!!o.userData.ball
@@ -182,7 +170,7 @@ export function crowd(scene,sun,floor,lights){
  }
  function detailed(m,clock){
    if(!m.rig){
-     m.rig=character({...m.person,uid:m.root.userData.uid},true,true)
+     m.rig=character({...m.person,uid:m.root.userData.uid},true,true,true)
      full.add(m)
    }
    const rig=m.rig
@@ -197,8 +185,9 @@ export function crowd(scene,sun,floor,lights){
    }
    if(riding)rig.kind=riding
    mount(rig,riding,m.roll||0,m.crank||0)
+   const carry=p.action==='En camino'&&p.assignment?.startsWith('Llevando ')&&!riding
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
-     p.effect==='harvest'?'Sembrando':p.action,m.phase||0,m.strength,m.crank||0,floor)
+     carry?p.assignment:p.effect==='harvest'?'Sembrando':p.action,m.phase||0,m.strength,m.crank||0,floor)
    rig.root.updateMatrixWorld()
    rig.root.traverseVisible(copyPart)
  }

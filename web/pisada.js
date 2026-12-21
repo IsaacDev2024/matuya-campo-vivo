@@ -130,13 +130,14 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    const step=((cycle*2)%1*2-1)*stride
    const calm=Math.sin(clock*.0029+n)
    const crouch=action==='Atendiendo accidente'&&strength<.1
+   const pushing=action?.startsWith('Llevando ')
    const factor=riding?cycleScale(riding):0
    const seat=riding?factor*hipOnBike(riding,root.scale.z)/root.scale.z:seated?.057:crouch?.307:0
    const hip=seat||ankle+Math.sqrt(.46**2-step*step)
    const swing=Math.cos(cycle*TAU)*strength
    body.scale.z=.938+(!riding&&!work&&!crouch?.006*calm*(1-strength):0)
-   body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):seated?.19:crouch?.43:work?.28:elder?.092:.015+strength*(running?.15:.046)
-   body.rotation.z=seat?0:.102*swing
+   body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):seated?.19:crouch?.43:pushing?.209:work?.28:elder?.092:.015+strength*(running?.15:.046)
+   body.rotation.z=seat?0:(pushing?.038:.102)*swing
    body.rotation.y=seat?0:.024*Math.sin(cycle*TAU)*strength+.006*calm*(1-strength)
    if(riding)pelvis(body,hip)
    head.rotation.z=clock?Math.sin(clock*.0014+n)*.087-.56*body.rotation.z:0

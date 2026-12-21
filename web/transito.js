@@ -294,7 +294,10 @@ export function transit(scene,physics,floor){
      scene.remove(g);pool.delete(id)
      if(id.startsWith('rescue'))spares.push(g)
      else if(id.startsWith('warning'))cones.push(g)
-     else g.traverse(mesh=>{if(mesh.isInstancedMesh)mesh.dispose()})
+     else g.traverse(mesh=>{
+       if(mesh.geometry?.userData.privatePose)mesh.geometry.dispose()
+       if(mesh.isInstancedMesh)mesh.dispose()
+     })
    }
  }
  function frame(dt,positions,now){

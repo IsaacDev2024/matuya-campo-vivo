@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {units} from './medidas.js'
 import {character} from './personajes.js'
 
 export function portraits(el,onPick,locate){
@@ -49,9 +50,13 @@ export function portraits(el,onPick,locate){
    shown=mode==='sample'?bands.map(([lo,hi,sex])=>[person,...list].find(p=>p.age>=lo&&p.age<=hi&&(!sex||p.sex===sex))).filter(Boolean)
      :mode==='home'?list.filter(r=>r.home===person.home).sort((a,b)=>b.age-a.age):[person]
    stage.style.minWidth=shown.length*112+'px'
+   lineup.traverse(o=>{if(o.geometry?.userData.privatePose)o.geometry.dispose()})
    lineup.clear();strip.replaceChildren()
    for(const p of shown){
-     const {root}=character(p,true)
+     const actor=character(p,true,true)
+     actor.animate(0,false)
+     const {root}=actor
+     root.scale.divideScalar(units(1.71))
      const selected=p.uid===person.uid
      const group=new T.Group(),base=new T.Mesh(disk,colors[+selected])
      base.position.z=-.014;base.scale.set(.37,.33,1)

@@ -32,6 +32,7 @@ import {inside,random} from './plantas.js'
 import {footing,trailSurface} from './suelo.js'
 import {parcels,hitPlot} from './parcelas.js'
 import {serverUpdates} from './actualizacion.js'
+import {herds} from './ganado.js'
 import {farmyard} from './granja.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
@@ -376,8 +377,9 @@ function show(){
    b.disabled=reader||op===current.crop||(!current.cycle&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
  })
  fields.update(w,selected,socialView?borders:null)
- grid.physics.displays(outdoorFurniture(w,readyCounters))
- yard.draw(w)
+ const herd=herds(w)
+ grid.physics.displays(outdoorFurniture(w,readyCounters,herd))
+ yard.draw(w,herd)
  trucks.update(w)
  sample(w,performance.now(),sidewalks)
  residents.update(w)
@@ -413,6 +415,8 @@ function show(){
    a.resting=!!waiting||f.reason==='Pausa de mediodía'
    a.gathering=boot.town&&f.action==='En encuentro vecinal'
    a.eating=f.action==='Almorzando'
+   const cow=f.action==='Ordeñando'&&herd.get(w.homes?.[f.home-1]?.pasture)?.[0]
+   a.milking=cow?cow.udder:null
    a.atCounter=f.action==='Atendiendo el café'||f.action==='Sirviendo comidas'
    const label=waiting?f.action:a.resting?f.action+' · hasta las 14:00':f.action==='En espera'?'En espera':f.action==='Recuperándose'?'Recuperando energía':''
    setText(a.tag,'C'+f.id+(label?' · '+label:f.reason==='Alerta urgente'?' !':''))
@@ -818,6 +822,7 @@ renderer.setAnimationLoop(now=>{
    position.copy(root.position);position.z+=.57*root.scale.z
    root.visible=people&&!a.unplaced&&!a.absent&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
    if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
+   if(!a.moving&&a.milking)root.rotation.z=Math.atan2(a.milking.x-root.position.x,root.position.y-a.milking.y)
    if(!a.moving&&a.atCounter)root.rotation.z=0
    if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
    if(a.helping!=null&&!a.moving){

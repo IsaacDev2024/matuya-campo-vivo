@@ -1,6 +1,7 @@
 // Posiciones de reposo deterministas, independientes del reloj de BESA.
 // En primer plano se articulan cabeza, patas y cola dentro de cada espacio.
 import * as T from 'three'
+import {milking} from './medidas.js'
 import {ball,rough,rod,tip,contact,profile} from './piezas-rurales.js'
 
 const bovine=profile([
@@ -82,8 +83,10 @@ export function cow(part,id,level,time){
  }
  if(level<2)return
  part(ball,spot,x+.024,0,z+.037,.059,.061,.032,0,nod*.56)
- part(ball,0xdca78c,-.155,0,.164,.106,.106,.066)
- for(const side of [-1,1])part(rod,0xc78a76,-.161,side*.026,.126,.012,.012,.035)
+ part(ball,0xdca78c,-milking.back,0,.179,.134,.152,.076)
+ for(const side of [-1,1])for(const s of [-1,1])
+   part(rod,0xc78a76,-milking.back+s*milking.halfGrip,side*milking.side,
+     milking.height-milking.ground,.013,.013,.042)
  const swing=.30*sin(phase*2.1)+.10*sin(phase*4.2)
  part(rod,skin,-.28,.12*sin(swing),.262,.019,.019,.243,0,.15,swing)
  part(ball,foot,-.30,.24*sin(swing),.262-.127*cos(swing),.035,.034,.101,0,.17,swing)

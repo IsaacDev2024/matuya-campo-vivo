@@ -3,12 +3,15 @@
 import {Vector3} from 'three'
 import {character} from '../../web/personajes.js'
 import {mount,wheelSupport} from '../../web/movilidad.js'
-import {metresPerUnit,cycleScale,cycleSize} from '../../web/medidas.js'
+import {metresPerUnit,cycleScale,cycleSize,wheelbarrow,doorSize,milking} from '../../web/medidas.js'
+import {barrow} from '../../web/talleres.js'
 
 const local=(mesh,x=0,y=0,z=0)=>new Vector3(x,y,z).applyMatrix4(mesh.matrixWorld)
 const check=(ok,text)=>{if(!ok)throw Error(text)}
 const error={pedal:0,grip:0,step:0,hoe:0,peg:0,broom:0,cane:0,cup:0,spoon:0,book:0,crate:0,wheel:0,curb:0,tip:0,shoe:0,tray:0,coffee:0,kit:0,stream:0}
 let poses=0
+Object.assign(error,{barrow:0,bucket:0,milk:0})
+const heights=[]
 for(let n=1;n<=72;n++){
  const age=[18,32,57,73][n%4]
  const actor=character({uid:'C'+n,age,sex:n%3?'F':'M'},true,true)
@@ -16,6 +19,11 @@ for(let n=1;n<=72;n++){
  const sole=i=>local(feet[i],0,-.026,-.043)
  const palm=i=>local(arms[i].children[0],0,0,-.151)
  const stride=(a,b)=>metresPerUnit*a.distanceTo(b)
+ // Medir del suelo a la coronilla real, sin peinados ni sombreros.
+ actor.animate(0,false);root.updateMatrixWorld()
+ const top=local(root.getObjectByName('rostro'),0,0,.19).z
+ heights.push(top*metresPerUnit)
+ check(top<doorSize.height&&top*metresPerUnit>1.4,'Altura adulta inesperada')
  function animate(t,motion,kind,action){
    actor.animate(t*285,motion>0,motion===2,!!kind,!!action&&Math.round(t*18/Math.PI)%2===0,kind,action,t,motion?1:0,t)
    root.updateMatrixWorld()
@@ -111,6 +119,28 @@ for(let n=1;n<=72;n++){
    animate(t,1,null,'Transportando mercancía')
    const crate=root.getObjectByName('caja')
    for(let i=0;i<2;i++)error.crate=Math.max(error.crate,stride(palm(i),local(crate,i?.157:-.157)))
+   animate(t,1,null,'Llevando harina a la tienda')
+   const scale=root.scale
+   const grips=[]
+   barrow((mesh,color,x,y,z,w,d,h)=>{
+     if(Math.abs(w-.068)<1e-5&&Math.abs(d-.022)<1e-5)
+       grips.push(new Vector3(y,-x,z))
+   },'harina',t,wheelbarrow.gripReach*scale.y,wheelbarrow.gripHeight*scale.z,true)
+   check(grips.length===2,'Faltan asas de la carretilla')
+   for(let i=0;i<2;i++)error.barrow=Math.max(error.barrow,stride(palm(i),grips[i]))
+   animate(t,0,null,'Alimentando gallinas')
+   const bucket=root.getObjectByName('corral')
+   error.bucket=Math.max(error.bucket,stride(palm(0),local(bucket,0,0,.132)))
+   animate(t,0,null,'Ordeñando')
+   const milk=root.getObjectByName('ordeño')
+   check(milk.visible&&!bucket.visible,'El balde anterior sigue en pantalla')
+   for(let i=0;i<2;i++){
+     const p=palm(i)
+     const target=new Vector3((i?1:-1)*milking.halfGrip,milking.side-milking.distance,
+       milking.height+.008*Math.sin(t*1.14+n*148+i*Math.PI))
+     error.milk=Math.max(error.milk,stride(p,target))
+     check(p.z>local(milk,0,0,.14).z&&Math.abs(p.y-local(milk).y)*metresPerUnit<.03,'La mano debe permanecer sobre el balde')
+   }
    animate(t,0,null,'Sirviendo comidas')
    const tray=root.getObjectByName('bandeja')
    for(let i=0;i<2;i++)error.tray=Math.max(error.tray,stride(palm(i),local(tray,i?.169:-.169)))
@@ -129,7 +159,7 @@ for(let n=1;n<=72;n++){
    const help=root.getObjectByName('ayuda')
    for(let i=0;i<2;i++)error.kit=Math.max(error.kit,stride(palm(i),local(help.children[i+2])))
    animate(t,0,null,null)
-   check([shaft,broom,cup,meal,book,crate,tray,coffee,help].every(o=>!o.visible),'Objeto sin tarea visible')
+   check([shaft,broom,cup,meal,book,crate,tray,coffee,help,milk,bucket].every(o=>!o.visible),'Objeto sin tarea visible')
  }
 }
-window.anatomy={poses,error}
+window.anatomy={poses,error,adultHeight:[Math.min(...heights),Math.max(...heights)]}

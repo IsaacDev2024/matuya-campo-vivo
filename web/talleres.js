@@ -1,5 +1,7 @@
 import {ball,block,rod,tip,wheel,halfTurn,contact,plaster,clay,timber} from './piezas-rurales.js'
 
+import {doorSize,wheelbarrow} from './medidas.js'
+
 export const workshops={
  bloquera:{name:'Bloquera',wall:0xdbccb0,roof:0x4c6564,trim:0x9e4b2e},
  compostera:{name:'Compostera',wall:0xb68451,roof:0x496448,trim:0x464c31},
@@ -13,32 +15,33 @@ const wood=0x784325,iron=0x354343,steel=0xb2c5c6,linen=0xf4e5ba
 // construcción se orienta hacia workX. El alero queda por encima del paso.
 export function workshop(p,kind,detail){
  const {wall,roof,trim}=workshops[kind]||workshops.bloquera
+ const base=.076,h=doorSize.height,w=doorSize.workWidth,center=base+h/2,top=base+h+.11
  p(block,0x968168,0,0,.038,1.24,1,.076)
- p(plaster,wall,-.105,0,.405,1.03,1,.69)
+ p(plaster,wall,-.105,0,(top+base)/2,1.03,1,top-base)
  p(block,trim,-.105,0,.137,1.04,1.01,.135)
- p(block,0x382b1b,.413,0,.356,.016,.40,.56)
+ p(block,0x382b1b,.413,0,center,.016,w+.03,h)
  for(const s of [-1,1]){
-   p(timber,wood,.581,s*.459,.412,.069,.069,.72)
-   p(clay,roof,0,s*.273,.838,1.355,.594,.054,0,0,-s*.337)
+   p(timber,wood,.581,s*.459,(top+base)/2,.069,.069,top-base)
+   p(clay,roof,0,s*.273,top+.088,1.355,.594,.054,0,0,-s*.337)
  }
- if(kind==='trapiche')p(rod,iron,-.396,.273,1.028,.128,.128,.665)
+ if(kind==='trapiche')p(rod,iron,-.396,.273,top+.278,.128,.128,.665)
  if(!detail)return
  p(contact,0xffffff,.075,0,.014,2.32,1.74,1)
  p(plaster,0xcdaf87,.926,0,.011,.604,.545,.018)
  p(block,0xad9071,.699,0,.036,.16,.506,.049)
- for(let j=0;j<6;j++)p(timber,wall,-.104,0,.76+j*.029,1.024,1-j*.157,.031)
- p(block,trim,0,0,.946,1.39,.097,.05)
- p(block,trim,.58,0,.698,.063,.97,.116)
- p(block,0x543821,.423,0,.332,.023,.372,.507)
- for(let j=-3;j<=3;j++)p(timber,wood,.44,j*.052,.328,.018,.047,.50)
- p(ball,0xecaf49,.457,.122,.35,.03,.03,.03)
+ for(let j=0;j<6;j++)p(timber,wall,-.104,0,top+.01+j*.029,1.024,1-j*.157,.031)
+ p(block,trim,0,0,top+.196,1.39,.097,.05)
+ p(block,trim,.58,0,top-.05,.063,.97,.10)
+ p(block,0x543821,.423,0,center,.023,w,h)
+ for(let j=-3;j<=3;j++)p(timber,wood,.44,j*w/7,center,.018,w/7-.004,h)
+ p(ball,0xecaf49,.457,.122,base+doorSize.handle,.03,.03,.03)
  for(const side of [-1,1]){
    // Correas del techo, tablas de fachada y ventanas con dintel y alféizar.
-   p(block,wood,0,side*.481,.725,1.28,.043,.076)
-   p(block,trim,.419,side*.214,.36,.071,.054,.56)
-   for(let j=0;j<16;j++)p(block,roof,-.644+j*.086,side*.273,.868,.018,.59,.016,0,0,-side*.337)
-   p(block,trim,.409,side*.463,.412,.042,.073,.72)
-   p(block,trim,-.597,side*.48,.412,.055,.066,.72)
+   p(block,wood,0,side*.481,top-.025,1.28,.043,.076)
+   p(block,trim,.419,side*(w/2+.027),center,.071,.054,h)
+   for(let j=0;j<16;j++)p(block,roof,-.644+j*.086,side*.273,top+.118,.018,.59,.016,0,0,-side*.337)
+   p(block,trim,.409,side*.463,(top+base)/2,.042,.073,top-base)
+   p(block,trim,-.597,side*.48,(top+base)/2,.055,.066,top-base)
    p(block,trim,-.11,side*.507,.459,.494,.032,.352)
    p(block,0x294746,-.11,side*.528,.46,.436,.021,.285)
    p(block,linen,-.11,side*.545,.46,.021,.021,.29)
@@ -72,7 +75,7 @@ export function workshop(p,kind,detail){
    p(tip,iron,.515,.315,.475,.191,.191,.218,0,Math.PI)
    p(rod,0xeab45c,.515,.315,.585,.183,.183,.01)
  }else if(kind==='trapiche'){
-   p(rod,steel,-.396,.273,1.35,.148,.148,.045)
+   p(rod,steel,-.396,.273,top+.6,.148,.148,.045)
    p(wheel,trim,.499,-.315,.378,.31,.31,.31,0,halfTurn)
    p(rod,iron,.519,-.315,.378,.056,.056,.167,0,halfTurn)
    for(let i=0;i<3;i++)p(block,wood,.503,-.315,.378,.02,.025,.259,0,0,i*Math.PI/3)
@@ -82,22 +85,22 @@ export function workshop(p,kind,detail){
 }
 
 const loads={bloques:0x969082,compost:0x553a24,harina:linen,aceite:0xe69e22,abono:0x676335}
-export const tyreRadius=.058
+export const tyreRadius=wheelbarrow.radius
 // Desplazamiento desde los pies del porteador. El centro del eje y el
 // ángulo de la rueda se calculan a partir del avance real de la persona.
 export function barrow(p,item,angle,grip,height,detail){
  const color=loads[item]||0x97836c
  p(contact,0xffffff,.31,0,.004,.54,.32,1)
  p(block,iron,.32,0,.177,.241,.173,.031)
- p(wheel,0x2a2621,.463,0,tyreRadius,.116,.116,.17,0,0,halfTurn)
+ p(wheel,0x2a2621,.463,0,tyreRadius,tyreRadius*2,tyreRadius*2,.17,0,0,halfTurn)
  p(rod,steel,.463,0,tyreRadius,.044,.044,.065,0,0,halfTurn)
  p(block,0x527d82,.312,0,.211,.263,.186,.063)
  if(!detail){p(block,color,.312,0,.252,.214,.164,.048);return}
  for(let i=0;i<4;i++)p(block,steel,.463,0,tyreRadius,.092,.008,.007,0,angle+i*Math.PI/4)
  for(const s of [-1,1]){
    const reach=.39-grip
-   p(block,wood,.39-reach*.5,s*.085,(height+.169)/2,Math.hypot(reach,height-.169),.019,.022,0,Math.atan2(height-.169,reach))
-   p(block,iron,grip,s*.085,height,.068,.022,.021,0,.14)
+   p(block,wood,.39-reach*.5,s*wheelbarrow.halfGrip,(height+.169)/2,Math.hypot(reach,height-.169),.019,.022,0,Math.atan2(height-.169,reach))
+   p(block,iron,grip,s*wheelbarrow.halfGrip,height,.068,.022,.021,0,.14)
    p(block,iron,.421,s*.032,.107,.154,.013,.016,0,.834)
    p(block,0x366672,.326,s*.094,.231,.292,.018,.082,0,0,-s*.22)
    p(block,steel,.326,s*.103,.272,.301,.016,.014)

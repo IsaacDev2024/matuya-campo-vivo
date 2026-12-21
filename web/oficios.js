@@ -1,9 +1,13 @@
 // Gestos decorativos de acciones que ya constan en la muestra. No se
 // generan trabajos, insumos, encuentros ni cantidades en la simulación.
 import * as T from 'three'
+import {wheelbarrow,milking} from './medidas.js'
 
 const activity=new Map()
 for(const [name,actions] of [
+ ['ordeño',['Ordeñando']],
+ ['corral',['Alimentando gallinas']],
+ ['taller',['Trabajando en la bloquera','Prensando palma','Haciendo queso','Moliendo maíz']],
  ['mesa',['Comiendo','Almorzando']],
  ['vaso',['Bebiendo agua']],
  ['clase',['Estudios']],
@@ -17,7 +21,7 @@ for(const [name,actions] of [
  ['caja',['Transportando mercancía','Abasteciendo tienda']]
 ])for(const action of actions)activity.set(action,name)
 
-export const usesHands=action=>activity.has(action)&&action!=='Escuchando música'
+export const usesHands=action=>activity.has(action)&&action!=='Escuchando música'||!!action?.startsWith('Llevando ')
 
 export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}){
  const props=new Map()
@@ -27,7 +31,14 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    const g=new T.Group()
    g.name=name
    const small=(c,x,y,z,w,d,h)=>part(g,box,c,x,y,z,w,d,h)
-   if(name==='mesa'){
+   if(name==='ordeño'||name==='corral'){
+     part(g,tube,0x7595a0,0,0,.069,.081,.081,.134)
+     for(const z of [.013,.131])part(g,tube,0xc4d1d0,0,0,z,.087,.087,.013)
+     part(g,tube,name==='ordeño'?0x2f494c:0xdea93c,0,0,.139,.076,.076,.006)
+     if(name==='corral'){
+       for(let i=0;i<7;i++)globe(g,0xffcf57,0,0,0,.009,.006,.006)
+     }
+   }else if(name==='mesa'){
      globe(g,0x397979,0,0,.024,.103,.098,.044)
      part(g,tube,0xffecd0,0,0,.047,.103,.099,.014)
      globe(g,0xf1b458,0,0,.061,.086,.088,.014)
@@ -123,6 +134,12 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
  }
  return (clock,moving,action)=>{
    if(showing)showing.visible=false
+   if(action?.startsWith('Llevando ')){
+     for(let i=0;i<2;i++)stance.grasp(i,(i?1:-1)*wheelbarrow.halfGrip/root.scale.x,
+       -wheelbarrow.gripReach,wheelbarrow.gripHeight)
+     head.rotation.x=.033
+     return
+   }
    const job=activity.get(action)
    const name=job==='café'&&n%4>1?'pocillos':job
    if(!name||moving&&name!=='caja')return
@@ -131,7 +148,42 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    const h=legs[0].position.z,t=clock*.001+n
    const service=job==='café'||job==='bandeja'
    const lift=(1-Math.cos(t*(service?1.59+.137*(n%5):2.23)))*.5
-   if(name==='mesa'){
+   if(name==='ordeño'){
+     const {distance,side,halfGrip,height}=milking
+     const y=(side-distance)/root.scale.y
+     body.rotation.set(Math.asin(.177/root.scale.y),0,0)
+     stance.plant(.089/root.scale.z)
+     // El cuello vuelve sobre los hombros para despejar el flanco.
+     head.rotation.x=-body.rotation.x+.165
+     g.position.set(0,y,milking.ground/root.scale.z)
+     for(let i=0;i<2;i++){
+       const lift=.008*Math.sin(t*4+i*Math.PI)
+       stance.grasp(i,(i?1:-1)*halfGrip/root.scale.x,y,(height+lift)/root.scale.z)
+     }
+   }else if(name==='corral'){
+     const scatter=(t*.58%1+1)%1
+     const toss=Math.sin(Math.PI*scatter)
+     g.position.copy(hand(0,-.137,-.157,h+.078));g.position.z-=.132
+     const palm=hand(1,.011+.185*toss,-.167-.104*toss,h+.103+.118*toss)
+     for(let j=0;j<7;j++){
+       const seed=g.children[4+j],u=(scatter-.28-j*.026)*1.9
+       seed.visible=u>0&&u<1
+       if(!seed.visible)continue
+       seed.position.copy(palm)
+       seed.position.x+=(j-3)*.079*u
+       seed.position.y-=(.343+(j%4)*.117)*u
+       seed.position.z=seed.position.z*(1-u*u)+.19*u*(1-u)+.011*u
+       seed.position.sub(g.position)
+     }
+     head.rotation.x=.165+.098*toss
+     head.rotation.z=.21*toss
+   }else if(name==='taller'){
+     for(let i=0;i<2;i++){
+       const k=i?1:-1,u=Math.sin(t*2.71+i)
+       stance.grasp(i,k*.134,-.212-.041*u,h+.105+.06*u)
+     }
+     head.rotation.x=.216
+   }else if(name==='mesa'){
      const u=lift*lift*(3-2*lift)
      g.position.copy(hand(0,-.099,-.201,h+.123))
      const spoon=g.children[3]

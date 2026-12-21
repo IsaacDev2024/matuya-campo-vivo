@@ -3,7 +3,9 @@
 import * as T from 'three'
 import {instances} from './instancias.js'
 import {drawing,ruralMaterials,lawn,earth,tuft} from './piezas-rurales.js'
+import {wheelbarrow,milking} from './medidas.js'
 import {random} from './plantas.js'
+import {herds} from './ganado.js'
 import {cow,hen,coats} from './corral.js'
 import {workshops,workshop,barrow,tyreRadius} from './talleres.js'
 
@@ -35,20 +37,6 @@ function hens(h,n,floor,physics){
    }
  }
  return flock
-}
-function cattle(p,id,n,floor,plants){
- const herd=[]
- for(let i=0;i<n;i++){
-   for(let j=0;j<12;j++){
-     const a=(i+j/6)*Math.PI+.63
-     const x=p.x+.93*Math.cos(a),y=p.y+.93*Math.sin(a)
-     if(plants.some(t=>Math.abs(x-t.x)<t.halfWidth+.49&&Math.abs(y-t.y)<t.halfDepth+.49))continue
-     if(herd.some(t=>Math.hypot(t.x-x,t.y-y)<1.01))continue
-     herd.push({x,y,z:floor.height(x,y)+.01,id:id*3+i,a:id*1.493+i*3.9})
-     break
-   }
- }
- return herd
 }
 function decorate({part,origin},r){
  const {type,x,y,z,level}=r
@@ -90,7 +78,7 @@ export function farmyard(scene,floor,{physics,coating}){
  function put(key,type,x,y,stamp,make){
    const old=records.get(key)
    if(old&&old.x===x&&old.y===y&&old.stamp===stamp&&
-      (layout===physics.revision||!old.animals.some(a=>physics.blocked(a.x,a.y)))){
+      (type!=='patio'||layout===physics.revision||!old.animals.some(a=>physics.blocked(a.x,a.y)))){
      old.seen=revision;return
    }
    old?.sign?.removeFromParent()
@@ -108,7 +96,7 @@ export function farmyard(scene,floor,{physics,coating}){
    }
    records.set(key,row);changed=true
  }
- function draw(w){
+ function draw(w,groups=herds(w)){
    revision++
    root.visible=!!w.lab?.flags?.sinMagia
    loads.clear()
@@ -124,18 +112,18 @@ export function farmyard(scene,floor,{physics,coating}){
        byField.get(p.plot).push(p)
      }
    }
-   const owners=new Map()
    for(const h of w.homes||[]){
      const n=h.animals?.gallinas
      if(n)put('h'+h.id,'patio',h.x+.9,h.y+1.1,n,()=>({animals:hens(h,n,floor,physics),pose:hen}))
-     if(h.pasture!=null&&h.animals?.vacas)owners.set(h.pasture,h)
    }
    for(let i=0;i<w.plots.length;i++){
      const p=w.plots[i]
      if(p.use!=='potrero')continue
-     const h=owners.get(i),n=h?.animals.vacas||0,buildings=byField.get(i)||[]
-     const stamp=[h?.id,n,...buildings.map(b=>b.x+','+b.y)].join('/')
-     put('p'+i,'potrero',p.x,p.y,stamp,()=>({animals:cattle(p,h?.id,n,floor,buildings),pose:cow,buildings}))
+     const group=groups.get(i)||[],buildings=byField.get(i)||[]
+     const stamp=[...group.map(a=>a.id+','+a.x+','+a.y),...buildings.map(b=>b.x+','+b.y)].join('/')
+     put('p'+i,'potrero',p.x,p.y,stamp,()=>({
+       animals:group.map(a=>({...a,z:floor.height(a.x,a.y)+milking.ground})),pose:cow,buildings
+     }))
    }
    for(const [key,r] of records)if(r.seen!==revision){
      r.sign?.removeFromParent();records.delete(key);changed=true
@@ -178,12 +166,24 @@ export function farmyard(scene,floor,{physics,coating}){
    for(const actor of roots){
      const item=loads.get(actor.userData.uid)
      if(!item||!actor.visible||actor.userData.indoors)continue
-     const {x,y,z}=actor.position,a=actor.rotation.z
+     const {x,y,z}=actor.position
+     const original=actor.rotation.z
+     let a=original
+     // El ancho barrido por una persona ya incluye 0,10 u de radio.
+     // Si el morro no cabe, girar juntos el porteador y la carretilla.
+     for(const offset of [0,.28,-.28,.55,-.55,.89,-.89,1.32,-1.32,1.65,-1.65,2.24,-2.24,Math.PI]){
+       const test=original+offset
+       if(!physics.routes.crossing(x,y,x+.49*Math.sin(test),y-.49*Math.cos(test))){
+         a=test;break
+       }
+     }
+     actor.rotation.z=a
      const wheel=actor.userData.barrow??={x,y,angle:0}
      if(!freeze)wheel.angle+=((x-wheel.x)*Math.sin(a)-(y-wheel.y)*Math.cos(a))/tyreRadius
      wheel.x=x;wheel.y=y
-     cart.origin(x,y,z,a-Math.PI/2)
-     barrow(cart.part,item,wheel.angle,.163*actor.scale.y,.486*actor.scale.z,view.pixels(actor.position)>54)
+     const ground=floor.height(x+.463*Math.sin(a),y-.463*Math.cos(a))
+     cart.origin(x,y,ground,a-Math.PI/2)
+     barrow(cart.part,item,wheel.angle,wheelbarrow.gripReach*actor.scale.y,wheelbarrow.gripHeight*actor.scale.z+z-ground,view.pixels(actor.position)>54)
    }
    carts.finish();previousCarts=!!loads.size
  }

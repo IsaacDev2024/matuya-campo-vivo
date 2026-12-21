@@ -34,7 +34,7 @@ window.inspectFarm=async()=>{
   const house=state.homes.find(h=>h.animals?.gallinas>1)
   const n=house.animals.gallinas
   const bad=Array.from(yard.records.values()).flatMap(r=>r.animals)
-    .filter(a=>grid.physics.blocked(a.x,a.y)).length
+    .filter(a=>grid.physics.blocked(a.x,a.y)!==(a.bounds?'Vaca':'')).length
   const matrices=()=>yard.root.children.filter(o=>o.visible&&o.isInstancedMesh)
     .map(o=>Array.from(o.instanceMatrix.array.subarray(0,o.count*16)))
   await viewAt(cow)

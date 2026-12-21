@@ -7,6 +7,7 @@ const hoop=new T.TorusGeometry(.085,.012,6,20)
 const up=new T.Vector3(0,0,1)
 const kinds=new Map([
  ['Regando','agua'],['Inspeccionando','lupa'],['Revisando','lupa'],
+ ['Preparando terreno','azada'],['Volteando compost','azada'],['Tumbando monte','azada'],
  ['Cosechando','cosecha'],['En la huerta','azada'],['Sembrando','siembra'],
  ['Juego compartido','pelota'],['En la cancha','pelota'],['Explorando','salto']
 ])
