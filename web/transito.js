@@ -123,9 +123,9 @@ export function transit(scene,physics,floor){
    last=key
    changed=true
    standing=physics.parking(rows)
-   for(const [i,p] of standing.entries()){
+   for(const p of standing){
      const angle=p.turn?Math.PI/2:0
-     Object.assign(p,cycleBody(p.kind),{angle,enamel:cycleTint(p.kind,rows[i]?.uid)})
+     Object.assign(p,cycleBody(p.kind),{angle,enamel:cycleTint(p.kind,p.uid)})
      wheelSupport(floor,p.x,p.y,angle,p.kind,p)
      p.base=new T.Matrix4().makeRotationZ(angle).multiply(
        new T.Matrix4().makeRotationX(p.pitch)).setPosition(p.x,p.y,p.height)

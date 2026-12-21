@@ -58,7 +58,10 @@ window.cycleTrial=async()=>{
  window.cycleCamera=async ([id,angle,d,pitch,hour,crouched])=>{
    const actor=Array.from(agents.values()).find(o=>o.person.uid===id&&o.person.riding)
    const parked=state.traffic.parked.findIndex(p=>p.uid===id)
-   let center=actor?{...actor.root.position,angle:actor.root.rotation.z}:parkingCheck()[parked]
+   const places=parkingCheck()
+   // La revisión anterior solo conservaba el índice de la fila.
+   const stop=places.find(p=>p.uid===id)??(places.length===state.traffic.parked.length?places[parked]:null)
+   let center=actor?{...actor.root.position,angle:actor.root.rotation.z}:stop
    if(id==='taxi'){
      // Caso de ensayo en la vía norte. Los dos identificadores se
      // resuelven por el flujo habitual de transito.js.

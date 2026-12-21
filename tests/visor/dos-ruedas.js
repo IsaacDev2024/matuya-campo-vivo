@@ -1,7 +1,9 @@
 // Ensayos sobre mallas y matrices ya ensambladas. Se sirven desde
 // dos_ruedas.py en una página aislada con el mismo importmap de campo.
 import * as T from 'three'
-import {cycleScale,cycleSize as dim,metresPerUnit} from '../../web/medidas.js'
+import {cycleScale,cycleBody,cycleSize as dim,metresPerUnit} from '../../web/medidas.js'
+import {collisionWorld,onBody} from '../../web/colisiones.js'
+import {wasteSites} from '../../web/residuos.js'
 import {vehiculo,spin,mount,wheelSupport} from '../../web/movilidad.js'
 import {parked,prop} from '../../web/ciclos-rurales.js'
 import {cycleFinish,cycleTint} from '../../web/perfiles-ciclos.js'
@@ -94,7 +96,7 @@ function contacts(kind,compact){
 
 function parking(){
  const scene=new T.Scene()
- const physics={revision:0,parking:rows=>rows.map(({x,y,kind,turn})=>({x,y,kind,turn}))}
+ const physics={revision:0,parking:rows=>rows.map(p=>({...p}))}
  const traffic=transit(scene,physics,floor)
  const rows=[{uid:'C3',x:-1,y:1,kind:'Moto',turn:true},{uid:'C5',x:2,y:-3,kind:'Bicicleta'}]
  const old=JSON.stringify(rows)
@@ -133,6 +135,30 @@ function parking(){
  for(let i=0;i<5;i++){level(10,1);level(60,3);level(400,4)}
  check(scene.children.length===total,'Se retienen copias al volver al aparcamiento')
  return {gap,groups:active.length}
+}
+
+function sanitation(){
+ const flat={height:()=>0},physics=collisionWorld(62,[],flat)
+ const traffic=transit(new T.Scene(),physics,flat)
+ const bags=wasteSites({Mercado:{x:-6,y:8,bags:4}},flat)
+ const {x,y}=bags[0]
+ // La primera fila no cabe. La segunda sí, en el centro de recogida.
+ physics.piece('Casa',-40,0,3,3,0,3)
+ for(const kind of ['Moto','Bicicleta']){
+   const rows=[{kind,uid:'C3',x:-40,y:0,bay:null},{kind,uid:'C5',x,y}]
+   const old=JSON.stringify(rows)
+   const {a,b}=cycleBody(kind)
+   for(const items of [[],bags,[]]){
+     physics.displays(items)
+     traffic.update({traffic:{parked:rows,cars:[],alerts:[]}})
+     const [p]=traffic.standing
+     check(traffic.standing.length===1&&p.uid==='C5'&&p.enamel===cycleTint(kind,'C5'),
+       'Una fila descartada cambió la identidad de la siguiente')
+     check(items.length?!items.some(o=>onBody(p.x,p.y,p.turn?0:1,p.turn?1:0,a,b,o)):
+       p.x===x&&p.y===y,'No se respetó la llegada o la retirada de las bolsas')
+     check(old===JSON.stringify(rows),'Se modificó el estacionamiento recibido')
+   }
+ }
 }
 
 function shadows(){
@@ -179,5 +205,6 @@ export function twoWheels(){
    models[kind+(compact?' media':' cerca')]=contacts(kind,compact)
  shadows()
  taxiRoll()
+ sanitation()
  return {...models,parking:parking()}
 }

@@ -6,7 +6,7 @@ import * as T from 'three'
 import {appearance,character,signature} from './personajes.js'
 import {anatomyReady,anatomyMaterial} from './rostros.js'
 import {mount,wheelSupport} from './movilidad.js'
-import {cycleFinish} from './perfiles-ciclos.js'
+import {cycleFinish,cycleTint} from './perfiles-ciclos.js'
 import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
 import {instances} from './instancias.js'
@@ -162,7 +162,11 @@ export function crowd(scene,sun,floor,lights,physics,passers){
      // También se distingue al conductor cuando el mapa usa siluetas.
      const y=ratio/m.root.scale.y,z=ratio/m.root.scale.z
      for(const sign of [-1,1])piece(ball,0x252e34,0,sign*.38*y,.19*z,.065,.19*y,.19*z)
-     piece(low,m.person.riding==='Moto'?0xb53829:0x258799,0,0,.315*z,.12,.385*y,.145*z)
+     if(m.enamelKind!==riding){
+       m.enamelKind=riding
+       m.enamel=cycleTint(riding,m.root.userData.uid).getHex()
+     }
+     piece(low,m.enamel,0,0,.315*z,.12,.385*y,.145*z)
    }
    if(size<8){
      // Silueta de dos piezas. Solo bajo seis píxeles se refuerza el color
