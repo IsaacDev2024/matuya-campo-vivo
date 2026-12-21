@@ -182,7 +182,9 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      tip.z=Math.sqrt(1-tip.lengthSq())
      const arc=4*rest*spread
      tip.lerp(end.set(-.109,.038,.9933),rest)
-     tip.y-=arc*(.08+.24*T.MathUtils.smoothstep(spread,.3,.62))
+     // El extremo alto debe librar también el ala del sombrero cuando
+     // se recoge el mango desde el punto superior de la trayectoria.
+     tip.y-=arc*(.08+.24*T.MathUtils.smoothstep(spread,.3,.62)+.26*T.MathUtils.smoothstep(spread,.68,.92))
      tip.normalize()
      // Mantener el filo horizontal y a la altura de la tierra en el
      // impacto. La empuñadura pasa delante del torso durante todo el giro.
