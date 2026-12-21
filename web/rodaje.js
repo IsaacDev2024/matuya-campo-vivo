@@ -42,6 +42,57 @@ export function rigid(group){
  return group
 }
 
+// Los dos pasajeros conservan la misma postura durante el trayecto. Sus
+// codos, rodillas, manos y caras ya están deformados en la CPU. Unirlos una
+// sola vez evita una llamada de dibujo por cada malla anatómica distinta.
+// Sólo se aplica a figuras estáticas opacas, nunca a las ruedas ni al suelo.
+export function passengers(group){
+ let vertices=0,indices=0
+ const parts=[]
+ group.updateMatrixWorld()
+ group.traverseVisible(part=>{
+   if(!part.isMesh||part.material.transparent)return
+   const {index,attributes:{position}}=part.geometry
+   parts.push(part)
+   vertices+=position.count
+   indices+=index?index.count:position.count
+ })
+ const geom=new T.BufferGeometry()
+ const buffer=()=>new T.BufferAttribute(new Float32Array(vertices*3),3)
+ const position=buffer(),normal=buffer(),color=buffer()
+ const order=vertices>65535?new Uint32Array(indices):new Uint16Array(indices)
+ const v=new T.Vector3(),normals=new T.Matrix3(),tint=new T.Color()
+ let base=0,next=0
+ for(const {geometry,material,matrixWorld:m} of parts){
+   const {index,attributes:{position:p,normal:n,color:c}}=geometry
+   const mirror=m.determinant()<0
+   normals.getNormalMatrix(m)
+   for(let j=0;j<p.count;j++){
+     v.fromBufferAttribute(p,j).applyMatrix4(m)
+     position.setXYZ(base+j,v.x,v.y,v.z)
+     v.fromBufferAttribute(n,j).applyNormalMatrix(normals)
+     normal.setXYZ(base+j,v.x,v.y,v.z)
+     if(c)tint.fromBufferAttribute(c,j).multiply(material.color)
+     else tint.copy(material.color)
+     color.setXYZ(base+j,tint.r,tint.g,tint.b)
+   }
+   const count=index?index.count:p.count
+   for(let j=0;j<count;j+=3){
+     const a=index?index.getX(j):j,b=index?index.getX(j+1):j+1,c=index?index.getX(j+2):j+2
+     order[next++]=base+a
+     order[next++]=base+(mirror?c:b)
+     order[next++]=base+(mirror?b:c)
+   }
+   base+=p.count
+ }
+ geom.setAttribute('position',position)
+ geom.setAttribute('normal',normal)
+ geom.setAttribute('color',color)
+ geom.setIndex(new T.BufferAttribute(order,1))
+ geom.userData.privatePose=true
+ return new T.Mesh(geom,painted)
+}
+
 // Sombra de contacto compartida. No se recalcula el mapa solar al circular.
 // El suelo es el mismo que para los peatones, incluidas las plazoletas.
 export function vehicleShadows(scene,floor){

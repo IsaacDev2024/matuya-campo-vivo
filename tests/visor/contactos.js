@@ -21,7 +21,7 @@ const walking=new Set(['Corriendo','Caminando','Transportando mercancía','Recog
 const resting=new Set(['Descansando','Comiendo','En la escuela'])
 const names=['azada','agua','lupa','cosecha','siembra']
 
-function shirtEnvelope(body){
+export function shirtEnvelope(body){
  const panel=body.children.find(o=>o.name==='camisa'&&o.position.x>0)
  const {position:p,influence}=panel.geometry.attributes
  const rows=[]
