@@ -6,7 +6,7 @@ import {units} from './medidas.js'
 import {shape} from './cuerpo.js'
 
 export const implementsFor=new Set(['planilla','docencia','despacho','consulta','cultivos',
- 'radio','aseo','vigilancia','bloquera','prensa','quesera','molino','lijado','semillas','despensa'])
+ 'radio','aseo','vigilancia','bloquera','prensa','quesera','molino','lijado','semillas','despensa','pedido','retiro'])
 const forms=new Set(['planilla','docencia','despacho','consulta','cultivos'])
 const gold=0xe2a341,steel=0x9aaeb0,iron=0x293c3f,wood=0xc48642
 const globe=new T.SphereGeometry(1,8,5)
@@ -68,7 +68,13 @@ export function utensils({root,part,tube,box,n,stance,hand,head,legs,body,arms,e
        grips[j]=board(0xedead9,j?.071:-.071,0,0,.034,.023,.031)
        board(0x4499a2,0,-.012,-.124-j*.014,.129,.004,.007)
      }
-   }else if(forms.has(name)){
+   }else if(name==='retiro'){
+     // Resguardo de 18 × 10 cm presentado por ambos extremos.
+     board(0xffefc3,0,0,0,.18,.10,.002)
+     board(0x287264,0,-.033,.002,.146,.015,.001)
+     for(let i=0;i<3;i++)board(iron,-.007,i*.015-.008,.002,.11-i*.016,.002,.001)
+     for(const k of [-1,1])grips[k>0?1:0]=board(0xe8d19d,k*.082,0,0,.016,.056,.003)
+   }else if(forms.has(name)||name==='pedido'){
      // Carpeta, hoja y lápiz. La punta recorre la cara superior del papel.
      board(name==='consulta'?0x19645e:0x814d2b,0,0,-.009,.239,.285,.013)
      board(0xf7f1d7,0,0,0,.219,.261,.005)
@@ -80,7 +86,7 @@ export function utensils({root,part,tube,box,n,stance,hand,head,legs,body,arms,e
      }else{
        const clinic=name==='consulta'
        if(clinic)for(const k of [0,1])board(0x277366,.063,-.081,.005,k?.041:.013,k?.013:.041,.004)
-       else board(name==='docencia'?0x497060:0x62696f,0,-.085,.005,.15,.026,.003)
+       else board(name==='docencia'?0x497060:name==='pedido'?0xb56926:0x62696f,0,-.085,.005,.15,.026,.003)
        for(let j=0;j<5;j++)board(0xafad94,-.004+.005*j,-.033+.029*j,.005,.173-.012*j,.003,.002)
      }
      const marker=new T.Group()
@@ -190,6 +196,20 @@ export function utensils({root,part,tube,box,n,stance,hand,head,legs,body,arms,e
    if(name==='aseo'){
      g.position.set(.037*beat,-.205,h+.162+.031*lift)
      model.rotation.set(-.087,-.207*beat,.268*Math.cos(t*4.35))
+   }else if(name==='retiro'){
+     // Comprobar el vale y acercarlo al proveedor. No anticipar el bulto
+     // ni suponer que se alzan 50 kg con las manos.
+     g.position.set(0,-.196-.084*lift,h+.135+.034*lift)
+     model.rotation.x=-.66+.55*lift
+     head.rotation.x=.307-.264*lift
+   }else if(name==='pedido'){
+     // Alternar la mirada y presentar la lista señalando un renglón.
+     const show=lift*lift*(3-2*lift)
+     g.position.set(0,-.213-.036*show,h+.149+.014*show)
+     model.rotation.x=-.51+.412*show
+     state.marker.position.set(-.06+.047*show,.025+.029*beat*(1-show),.009)
+     head.rotation.x=.278-.263*show
+     head.rotation.z=.126*beat*(1-show)
    }else if(forms.has(name)){
      const explain=name==='docencia'||name==='cultivos'
      const stroke=t*(.64+.023*(n%5)),u=stroke%1,row=Math.floor(stroke)%5

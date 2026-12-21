@@ -206,7 +206,7 @@ export function workshop(p,kind,detail,stock=0){
  spares(p,kind,trim,top,stock)
 }
 
-const loads={bloques:0x969082,compost:0x553a24,harina:linen,aceite:0xe69e22,abono:0x676335}
+const loads={bloques:0x969082,compost:0x553a24,harina:linen,aceite:0xe69e22,abono:0x676335,herramientas:0xba522c}
 export const tyreRadius=wheelbarrow.radius
 // Desplazamiento desde los pies del porteador. El centro del eje y el
 // ángulo de la rueda se calculan a partir del avance real de la persona.
@@ -232,11 +232,20 @@ export function barrow(p,item,angle,grip,height,detail){
  }
  if(item==='bloques'){
    for(const s of [-1,0,1])cinder(p,color,.317,s*.052,.243)
+ }else if(item==='herramientas'){
+   // Caja de 51 × 26 × 23 cm apoyada en la cubeta. Asa y dos cierres.
+   p(block,color,.314,0,.273,.16,.082,.06)
+   p(block,iron,.314,0,.309,.16,.082,.012)
+   for(const s of [-1,1]){
+     p(block,steel,.314+s*.049,-.042,.302,.014,.004,.019)
+     p(block,iron,.314+s*.023,0,.325,.006,.009,.02)
+   }
+   p(block,iron,.314,0,.336,.052,.009,.006)
  }else if(item==='aceite'){
    for(const s of [-1,1]){
      p(rod,color,.321+s*.051,0,.289,.098,.098,.101)
      p(rod,iron,.321+s*.051,0,.347,.049,.049,.026)
    }
- }else if(item==='harina')p(sack,color,.314,0,.276,.218,.159,.079)
+ }else if(item==='harina'||item==='abono'||item==='compost')p(sack,color,.314,0,.276,.218,.159,.079)
  else p(ball,color,.314,0,.255,.25,.176,.114)
 }

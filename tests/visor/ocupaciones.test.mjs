@@ -1,6 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
 import {activity,occupation,speaking,openHands,usesHands} from '../../web/ocupaciones.js'
+
+test('El inventario incluye las metas opcionales y los encargos de abasto del motor',()=>{
+ const inventory=execFileSync(process.env.PYTHON||'python3',['tests/visor/acciones.py','--detalle'],{
+   cwd:new URL('../../',import.meta.url),encoding:'utf8'
+ })
+ const found=new Map(inventory.trim().split('\n').map(line=>line.split('\t')))
+ for(const label of ['Comprando herramienta','Pagando agua de riego','Comprando semilla',
+   'Comprando insumo fitosanitario','Comprando abono','Apartando animales para la feria','Gastando en la tienda']){
+   assert.equal(found.get(label),'pedido',label)
+   assert.equal(speaking(label),false)
+ }
+ assert.equal(found.get('Preparando terreno'),'azada')
+ assert.equal(found.get('Sembrando'),'siembra')
+ assert.equal(found.get('Pidiendo ayuda a un vecino'),'diálogo')
+ assert.equal(found.get('Convocando minga'),'asamblea')
+ for(const [item,place] of [['compost','compostera'],['bloques','bloquera'],['bloques','tienda'],
+   ['herramientas','tienda'],['abono','tienda']]){
+   assert.equal(found.get('Recogiendo '+item+' en la '+place),'retiro')
+   assert.equal(found.get('Llevando '+item+' a la casa'),'carretilla')
+ }
+ assert.equal(found.has('Recogiendo compost en la tienda'),false)
+ assert.equal(found.get('Recogiendo residuos'),'reciclaje')
+})
 
 test('Un destino o una profesión no ejecutan la actividad al caminar',()=>{
  assert.equal(occupation('En camino'),'marcha')

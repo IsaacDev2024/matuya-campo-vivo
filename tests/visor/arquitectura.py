@@ -33,7 +33,7 @@ window.checkBuildings=async()=>{
    }
  }
  const grip=wheelbarrow.gripReach*.5,height=wheelbarrow.gripHeight*.534
- for(const item of ['bloques','harina','aceite','compost','abono']){
+ for(const item of ['bloques','harina','aceite','compost','abono','herramientas']){
    shapes.length=0
    barrow(part,item,Math.PI*.25,grip,height,true)
    const tyre=shapes.find(v=>v.geo===wheel)

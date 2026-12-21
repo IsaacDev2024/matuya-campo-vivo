@@ -5,9 +5,30 @@ import {collisionWorld} from '../../web/colisiones.js'
 import {outdoorFurniture} from '../../web/paso-libre.js'
 
 register('../../ops/agricultura/three.mjs',import.meta.url)
-const {workshops,workshop,stockLevel}=await import('../../web/talleres.js')
+const {workshops,workshop,stockLevel,barrow}=await import('../../web/talleres.js')
 const {drawing}=await import('../../web/piezas-rurales.js')
 const {workshopMenu,hover}=await import('../../web/tooltip.js')
+
+test('La carretilla distingue la caja de herramientas, los bultos y los bloques al regresar',()=>{
+ const parts=(item,detail)=>{
+   const pieces=[]
+   barrow((...part)=>pieces.push(part),item,0,.07,.29,detail)
+   return pieces
+ }
+ const sack=parts('harina',true).at(-1)[0]
+ for(const item of ['abono','compost']){
+   assert.equal(parts(item,true).at(-1)[0],sack)
+   assert.notEqual(parts(item,false).at(-1)[0],sack)
+ }
+ const kit=parts('herramientas',true)
+ assert.equal(kit.length,parts('abono',true).length+6)
+ assert.notEqual(kit.at(-1)[0],sack)
+ assert.ok(parts('bloques',true).length>kit.length)
+ for(const item of ['abono','compost','bloques','herramientas']){
+   assert.equal(parts(item,false).length,parts('harina',false).length)
+   assert.ok(parts(item,true).every(([, ...rest])=>rest.every(Number.isFinite)))
+ }
+})
 
 test('cada taller representa cinco niveles de existencias con geometría acotada',()=>{
  assert.deepEqual([undefined,NaN,-1,0,.1,3,4,16,64,1e12].map(stockLevel),[0,0,0,0,1,1,2,3,4,4])

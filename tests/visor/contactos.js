@@ -23,7 +23,8 @@ const adults=[...portable,'Barriendo','Ordeñando','Alimentando gallinas','Traba
  'Transporte','En junta','Buscando compañía','Esperando al personal de salud',
  'Acompañando a un herido','Cargando a un herido al puesto','Trasladado al puesto de salud','Feria de semillas',
  'Taller','En taller vecinal','Prensando palma','Moliendo maíz','Haciendo queso',
- 'Organizando la despensa',...children]
+ 'Organizando la despensa','Comprando herramienta','Recogiendo compost en la compostera',
+ 'Pidiendo ayuda a un vecino','Convocando minga',...children]
 const walking=new Set(['Corriendo','Caminando','Transportando mercancía','Recogiendo residuos','Llevando maíz',
  'Cargando a un herido al puesto','Trasladado al puesto de salud'])
 const resting=new Set(['Descansando','Comiendo','En la escuela'])
@@ -177,6 +178,10 @@ export function contacts(records=fixtures,samples=16){
          if(ordinal>=0){
            saved??=root.getObjectByName(names[ordinal])
            verify(saved?.visible&&saved.parent===root,'herramienta interrumpida')
+         }
+         if(action==='Comprando herramienta'||action==='Recogiendo compost en la compostera'){
+           const kind=action==='Comprando herramienta'?'pedido':'retiro'
+           verify(root.getObjectByName(kind)?.visible,'falta el documento de '+kind)
          }
          for(const o of root.children)if(o.visible&&o.name&&o.name!=='falda'&&o.name!=='apoyo')tool(o,transfer)
        }

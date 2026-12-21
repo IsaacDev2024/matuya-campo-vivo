@@ -97,6 +97,8 @@ El modelo de aseo evalúa cinco lugares cada quince minutos entre las 06:00 y la
 | Cambios posteriores del profesor | Baldíos y adjudicación, reserva comunal, consulta del historial, corrección de despensas, parámetros, emociones, productividad, índices, recursos, metas de BESA, perturbaciones, capacitación, población, clima, biomasa y yuca. La revisión `3bf107d` añade abasto, consignación, pedidos pagados, rótulos de objetos y acceso a las fábricas. Se mantienen las opciones del laboratorio. |
 | Adaptaciones del fork | Se conserva el panel de Parámetros en la cuenta y se añade a Investigación para que también esté disponible en la partida local sin inicio de sesión. Las decisiones BESA usan la reserva de la siembra vigente. El editor reconoce la yuca cuando se habilita y el visor representa su tallo y sus hojas palmeadas. Desde lejos usa la celda de textura del ñame. La cantidad de producto en cada taller se representa por niveles dentro de la fachada y el rótulo permite consultar la cifra. Explorar sigue una fábrica que cambia de sitio y elimina su destino cuando deja de estar disponible. |
 
+El [inventario de acciones](docs/GESTOS.md) incluye los encargos de abasto y las metas opcionales. Al pedir insumos, el habitante señala su lista. Al recoger un encargo, presenta un vale. La carretilla cargada aparece en la vuelta. Solo el motor registra los pagos y las entregas.
+
 Los supuestos del profesor se pueden consultar en [La tesis dentro de Matuya](campo/TESIS.md), [Abastecimiento](campo/SIN_MAGIA.md) y [Lector del historial](docs/LECTOR.md).
 
 ## Rendimiento y límites
@@ -156,6 +158,7 @@ Las siguientes cifras provienen de ensayos independientes durante el desarrollo 
 ```sh
 python -m unittest discover
 node --test tests/visor/*.test.mjs
+python tests/visor/acciones.py --detalle
 python tests/visor/cabecera.py --roles admin lector --anchos 320 390 800 1024 1440 1920
 python tests/visor/actualizacion.py
 python tests/visor/actualizacion.py --webkit

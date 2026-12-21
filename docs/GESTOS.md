@@ -31,9 +31,11 @@ Hay tres niveles de información.
 | Reparando equipos, Reparando red | Llave giratoria sobre la unión metálica o destornillador sobre la caja de conexiones. |
 | Barriendo, Recogiendo residuos, Clasificando residuos | Escoba articulada, bolsa al costado o clasificación con envase y bolsa. |
 | Transportando mercancía, Abasteciendo tienda | Caja, manos en los extremos y paso con la carga. |
+| Recogiendo bloques en la bloquera o en la tienda, compost en la compostera, herramientas o abono en la tienda | Revisar y extender un vale de 18 × 10 cm. La identificación del pedido es ilustrativa. |
+| Llevando bloques, compost, herramientas o abono a la casa | En la vuelta se ve la carretilla con bloques huecos, un bulto o una caja de herramientas con asa y cierres según el encargo. |
 | Llevando bloques, compost, harina o aceite a la tienda. Llevando abono o compost a una parcela | Carretilla de dos puños. Durante «En camino» solo se acepta esta variante si el compromiso de transporte consta expresamente y la persona va a pie. |
 
-Las acciones de fábrica proceden de [faenas.py](../campo/faenas.py). Se muestran fases manuales reconocibles. Los objetos portátiles carecen de inventario propio. La preparación del terreno y el trabajo agrícola proceden de [preparacion.py](../campo/preparacion.py) y del ciclo de parcela de BESA. El visor conserva una pose compatible con la etiqueta explícita «Sembrando», ausente en el inventario ordinario de este corte. No deduce esa acción de `effect`.
+Las acciones de fábrica proceden de [faenas.py](../campo/faenas.py) y los encargos de [abasto.py](../campo/abasto.py). Los objetos portátiles carecen de inventario propio. La preparación del terreno y el trabajo agrícola proceden de [preparacion.py](../campo/preparacion.py) y del ciclo de parcela de BESA. Con las [metas opcionales](../campo/metasbdi.py) la etiqueta explícita «Sembrando» activa la siembra. El visor evita deducirla de `effect`.
 
 ## Servicios, turnos y vida comunitaria
 
@@ -44,6 +46,8 @@ Las acciones de fábrica proceden de [faenas.py](../campo/faenas.py). Se muestra
 | Enseñando, Asesorando cultivos, Aprendizaje agrícola | Señalar una lámina de trabajo, con una ilustración botánica cuando corresponde. |
 | Estudios, En la escuela, Estudio campesino, En formación, Formación práctica, Oficio | Lectura con ambas manos. Una preferencia formativa de un familiar no implica un contrato de trabajo. |
 | Coordinando clases, Gestionando solicitudes, Revisando cuentas del hogar, Consultando precios | Carpeta y lápiz. El lápiz se levanta al pasar al renglón siguiente. |
+| Comprando herramienta, semilla, insumo fitosanitario o abono, Pagando agua de riego, Apartando animales para la feria, Gastando en la tienda | Revisar la lista, señalar el renglón y levantar la mirada para presentar el pedido. El gesto deja abierta la posibilidad de que falte dinero o producto. Apartar animales expresa la intención de ir a la feria. |
+| Pidiendo ayuda a un vecino, Convocando minga | Diálogo con el vecino o gesto de convocatoria. La solicitud de apoyo vecinal se distingue del pedido de auxilio médico. |
 | Transporte | Planilla de despacho y mirada a la vía. El turno genérico no acredita que exista un vehículo en ese instante. |
 | Atendiendo consulta, Orientando en salud | Hoja de consulta y anotaciones. |
 | En consulta | Escucha y atención al antebrazo. |
@@ -91,8 +95,10 @@ python tests/visor/personas.py --poses --contacts
 python tests/visor/personas.py --webkit --poses --contacts
 ```
 
-El inventario extrae las asignaciones literales de Java y los catálogos de Python sin importar el servidor. Incluye ejemplos de transportes con nombres variables. En esta revisión clasificó 144 rótulos de código en 61 tratamientos, incluyendo estados de marcha, interior, tránsito y reposo. Los tratamientos pueden compartir gestos.
+El inventario extrae las asignaciones literales de Java y los catálogos de Python sin importar el servidor. Incluye los catálogos anidados de metas, los trayectos de abasto y ejemplos de transportes con nombres variables. Clasificó 163 rótulos de código en 64 grupos, incluidos los estados de marcha, interior, tránsito y reposo. Los grupos pueden compartir gestos. La prueba de ocupaciones también ejecuta el inventario y falla si quedan acciones sin clasificar.
 
-Con un historial experimental accesible puede añadirse `--historial /ruta/history.sqlite` a la primera orden. Abre SQLite en modo de solo lectura y acumula observaciones por rótulo. En una ventana de 4.325 minutos se clasificaron las 1.937.600 observaciones y sus 90 rótulos sin huecos. Cada minuto vuelve a contar a cada habitante. En esa ventana participaron 448 habitantes. Los números variarán cuando cambie la ventana.
+Con un historial experimental accesible puede añadirse `--historial /ruta/history.sqlite` a la primera orden. Abre SQLite en modo de solo lectura y acumula observaciones por rótulo. En la copia del paso 1.500.015 se clasificaron 1.946.415 observaciones en 4.335 minutos, con 101 rótulos distintos. Cuatro rótulos añadían identificadores de parcela al transporte de compost. La unión con el inventario de código dio 167 rótulos en los mismos 64 grupos. Cada minuto vuelve a contar a cada habitante. El total varía con la ventana.
+
+El barrido de 60.000 posturas en Chromium y otras tantas en WebKit incluye los gestos de pedido, retiro, solicitud vecinal y convocatoria. Comprueba los agarres y el espacio frente a la camisa en dos niveles de detalle. Las metas opcionales y el abasto se ejercitan con casos de prueba independientes de la configuración de la partida.
 
 Se puede sustituir `--contacts` por `--censo /ruta/estado.gz` en la prueba de navegador. Con 448 habitantes, de los cuales seis eran bebés sin faenas, la prueba evaluó 1.341.936 posturas de adultos y menores en dos niveles articulados. El barrido recorre poses de prueba por edad, sin asignarlas a nadie en la partida. Comprueba los centros de agarre, la envolvente de la camisa y los vértices de antebrazos, manos y útiles, así como la distancia del mango de azada y escoba al rostro y sombrero. La prueba de traslado cubrió otras 2.304 posturas, alternando asistencia y espera. Los resultados se refieren a una muestra finita de poses y contactos. No constituyen una simulación de contacto físico continuo de todo el pueblo.

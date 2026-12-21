@@ -30,15 +30,47 @@ def java():
         yield from re.findall(r'\bString task = "[^"]+", action = "([^"]+)"', text)
 
 
+def task_labels(catalogs, name, parents=()):
+    """Expande los catálogos de metas, incluidos los de opciones apagadas."""
+    if name in parents or not isinstance(catalogs.get(name), ast.Dict):
+        raise ValueError(f"Catálogo de acciones inválido o circular: {name}")
+    tasks = catalogs[name]
+    for key, action in zip(tasks.keys, tasks.values):
+        if key is not None and isinstance(action, ast.Constant) and isinstance(action.value, str):
+            yield action.value
+        elif key is None and isinstance(action, ast.Attribute) and isinstance(action.value, ast.Name):
+            yield from task_labels(catalogs, (action.value.id, action.attr), (*parents, name))
+        else:
+            raise ValueError(f"{name[0]}.py:{action.lineno}: acción desconocida {ast.dump(action)}")
+
+
+def errands(catalogs):
+    # abasto.schedule forma los rótulos a partir del artículo y el proveedor.
+    local = ast.literal_eval(catalogs["abasto", "LOCAL"])
+    products = catalogs["abasto", "WHAT"].keywords
+    shop = {item.arg: item.value for item in catalogs["ferreteria", "ITEMS"].keywords}
+    for product in products:
+        item, label = product.arg, ast.literal_eval(product.value)
+        if item in local:
+            yield f"Recogiendo {label} en la {local[item]}"
+        if not any(k.arg == "local" and ast.literal_eval(k.value) for k in shop[item].keywords):
+            yield f"Recogiendo {label} en la tienda"
+        yield f"Llevando {label} a la casa"
+
+
 def python():
     # Leer los catálogos como sintaxis. No importar el servidor ni ejecutar
     # sus módulos de instalación, pruebas, escritura o recuperación.
     fields = {("oficios", "JOBS"): (-1,), ("bonds", "JOBS"): (0,),
               ("municipal", "SANITATION"): (0,), ("community", "SITES"): (2,),
               ("ritmos", "SITES"): (7, 8)}
+    catalogs = {}
     for path in ENGINE.glob("*.py"):
         src = ast.parse(path.read_bytes())
         mod = path.stem
+        for entry in src.body:
+            if isinstance(entry, ast.Assign) and len(entry.targets) == 1 and isinstance(entry.targets[0], ast.Name):
+                catalogs[mod, entry.targets[0].id] = entry.value
         for node in ast.walk(src):
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
                 key = node.targets[0].id
@@ -52,9 +84,6 @@ def python():
                                 literal = group.elts[column]
                                 if isinstance(literal, ast.Constant) and literal.value:
                                     yield literal.value
-                elif (mod, key) in (("ebdi", "TASKS"), ("aprendizaje", "ACTIONS")):
-                    for action in value.values:
-                        yield ast.literal_eval(action)
                 elif mod == "households" and key == "JOBS":
                     yield from ast.literal_eval(value)
                 elif mod == "households" and key == "FESTS":
@@ -86,6 +115,9 @@ def python():
             if mod == "faenas" and isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 if node.func.id == "assign" and isinstance(node.args[1], ast.Constant):
                     yield node.args[1].value
+    yield from task_labels(catalogs, ("ebdi", "TASKS"))
+    yield from task_labels(catalogs, ("aprendizaje", "ACTIONS"))
+    yield from errands(catalogs)
     # Rótulos generados desde dos variables en transito y ferreteria.
     for vehicle in ("Bus", "Mototaxi"):
         yield "Conduciendo " + vehicle
