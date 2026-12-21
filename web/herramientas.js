@@ -20,7 +20,7 @@ const handle=shape([
 ],10,.016)
 
 const steel=0x899391,iron=0x404c50,brass=0xca9756
-const top=.764,boardY=-.458,nailX=-.133,hit=top+.004
+const top=.847,boardY=-.546,nailX=-.133,hit=top+.004
 const tilt=T.MathUtils.smoothstep
 export const tools=new Set(['carpintería','mecánica','electricidad','reciclaje','teléfono'])
 
@@ -41,9 +41,9 @@ export function workshop({root,body,head,legs,part,tube,box,n,stance,hand}){
      for(const side of [-1,1]){
        const x=side*.223
        for(const sign of [-1,1]){
-         block(wood,x,boardY+sign*.061,.336,.052,.036,.672).rotation.x=sign*.106
+         block(wood,x,boardY+sign*.061,(top-.087)/2,.052,.036,top-.087).rotation.x=sign*.106
        }
-       block(0x92542e,x,boardY,.687,.056,.163,.053)
+       block(0x92542e,x,boardY,top-.08,.056,.163,.053)
      }
      block(0x78401e,0,boardY,.466,.493,.053,.059)
      block(0xcd904b,0,boardY,top-.029,.602,.192,.058)
@@ -104,27 +104,27 @@ export function workshop({root,body,head,legs,part,tube,box,n,stance,hand}){
    if(g.name==='carpintería'){
      const t=(clock*(.00078+.000052*(n%6))+n*.067)%1
      const rise=tilt(t,.065,.54)*(1-tilt(t,.59,.84))
-     body.rotation.set(.385-.075*rise,0,0)
-     stance.plant(Math.min(.47,1.225*scale.z-.248))
+     body.rotation.set(.295-.035*rise,0,0)
+     stance.plant(Math.min(.487,1.295*scale.z-.248))
      const hammer=g.children[g.children.length-1]
-     hammer.position.copy(grip(0,nailX,-.225-.013*rise,hit+.065+.111*rise))
+     hammer.position.copy(grip(0,nailX,boardY+.233-.013*rise,hit+.065+.111*rise))
      hammer.rotation.x=-1.073*rise
      grip(1,.161,boardY+.056,top+.026)
      head.rotation.x=.207-.059*rise
      head.rotation.z=-.144
    }else if(g.name==='mecánica'){
      const key=g.children[0],angle=(lift-.5)*1.25
-     g.position.set(-.04,-.347,h+.295).multiply(scale)
+     g.position.set(-.04,-.425,h+.263).multiply(scale)
      key.rotation.y=angle
-     grip(0,-.04-.18*Math.cos(angle),-.347,h+.295+.18*Math.sin(angle))
-     grip(1,.071,-.305,h+.295)
+     grip(0,-.04-.18*Math.cos(angle),-.425,h+.263+.18*Math.sin(angle))
+     grip(1,.071,-.383,h+.263)
      head.rotation.x=.284
      head.rotation.z=.09*(1-2*lift)
    }else if(g.name==='electricidad'){
-     g.position.set(-.045,-.336,h+.299).multiply(scale)
+     g.position.set(-.045,-.402,h+.275).multiply(scale)
      g.children[0].rotation.x=1.36*Math.sin(clock*.006+n)
-     grip(0,-.217,-.336,h+.299)
-     grip(1,.061,-.336,h+.299)
+     grip(0,-.217,-.402,h+.275)
+     grip(1,.061,-.402,h+.275)
      head.rotation.x=.271+.046*lift
      head.rotation.z=-.092
    }else if(g.name==='reciclaje'){
@@ -134,7 +134,7 @@ export function workshop({root,body,head,legs,part,tube,box,n,stance,hand}){
      g.position.copy(bag).multiply(scale)
      item.visible=sorting
      if(sorting){
-       item.position.copy(grip(1,.108-.126*lift,-.326,h+.194+.103*lift))
+       item.position.copy(grip(1,.149-.121*lift,-.326,h+.194+.103*lift))
        item.position.sub(target.copy(g.position).divide(scale))
        item.rotation.y=lift*1.14-.54
      }

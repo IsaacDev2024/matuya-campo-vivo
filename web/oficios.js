@@ -71,7 +71,7 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
        for(let i=-2;i<=2;i++)small(0x887958,s*.069,i*.022,.011,.086,.004,.003).rotation.y=-s*.13
      }
    }else if(name==='escoba'){
-     part(g,tube,0xbd7c3a,0,0,.485,.012,.012,.854)
+     part(g,tube,0xbd7c3a,0,0,.451,.012,.012,.786)
      const brush=new T.Group()
      brush.position.z=.069
      part(brush,box,0x7f4b2d,0,0,0,.246,.052,.042)
@@ -117,8 +117,8 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    }else if(name==='ayuda'){
      for(const s of [-1,1]){
        const band=new T.Group()
-       part(band,tube,0x237981,0,0,-.103,.049,.056,.053)
-       for(const k of [0,1])part(band,box,0xfff7d4,s*.049,0,-.103,.006,k?.039:.01,k?.01:.039)
+       part(band,tube,0x237981,s*.011,0,-.109,.035,.051,.049)
+       for(const k of [0,1])part(band,box,0xfff7d4,s*.045,0,-.109,.006,k?.039:.01,k?.01:.039)
        g.add(band)
      }
      const kit=new T.Group()
@@ -202,7 +202,7 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
      head.rotation.x=.216
    }else if(name==='mesa'){
      const u=lift*lift*(3-2*lift)
-     g.position.copy(hand(0,-.099,-.201,h+.123))
+     g.position.copy(hand(0,-.099,-.246,h+.123))
      const spoon=g.children[3]
      spoon.position.copy(hand(1,.109,-.191,h+.206+.142*u))
      const target=tip.set(0,-.109,h+.373)
@@ -223,9 +223,11 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
      head.rotation.z=book?.098*Math.sin(t*2.3):0
    }else if(name==='escoba'){
      const swing=Math.sin(t*2.67)
-     tip.set(.212-.219*swing,.255,0)
+     body.rotation.set(.137+.026*swing,0,0)
+     stance.plant(.487)
+     tip.set(.269-.197*swing,.107,0)
      tip.z=Math.sqrt(1-tip.lengthSq())
-     g.position.set(-.157+.165*swing,-.304,.069*(1-tip.z))
+     g.position.set(-.2+.159*swing,-.344,.069*(1-tip.z))
      g.quaternion.setFromUnitVectors(axis,tip)
      g.children[1].quaternion.copy(g.quaternion).invert()
      for(let i=0;i<2;i++){

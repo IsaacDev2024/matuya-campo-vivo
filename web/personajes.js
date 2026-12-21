@@ -5,7 +5,7 @@ import {outfit,shirtSleeve,hatModel,swaddle} from './vestuario.js'
 import {hairModel} from './peinados.js'
 import {stature} from './medidas.js'
 import {fieldPose} from './pisada.js'
-import {gestures,usesHands,holding} from './gestos.js'
+import {gestures,usesHands,holding,carried} from './gestos.js'
 import {speaking} from './oficios.js'
 import * as T from 'three'
 
@@ -310,7 +310,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
      throat.scale.y=lean?.62:.706
      throat.position.set(0,.705*Math.sin(lean),.705*(1-Math.cos(lean)))
      head.position.y=-.025*.706-.126*Math.sin(lean)
-     stance.pose(clock,running,seated,working,riding,action,step??0,strength,crank,floor)
+     stance.pose(clock,running,seated,working&&!confined&&!carried(action),riding,action,step??0,strength,crank,floor)
    }
    else{
      const phase=(step??clock*(running?.016:elder?.0055:.009))+n
@@ -332,8 +332,9 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
      }
    }
    if(action&&!pose)pose=gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance})
-   const waiting=confined&&!moving&&!riding&&usesHands(action)
-   pose?.(clock,moving,riding||waiting?null:action)
+   const packed=confined&&!riding&&carried(action)
+   const waiting=confined&&!packed&&!moving&&!riding&&usesHands(action)
+   pose?.(clock,moving,riding||waiting?null:action,packed)
    if(waiting){
      head.rotation.x=.158
      for(let i=0;i<2;i++){

@@ -147,7 +147,9 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    const arm=arms[i]
    goal.set(x,y,z).sub(body.position).applyQuaternion(inverse.copy(body.quaternion).invert())
    goal.divide(body.scale).sub(arm.position)
-   reach(arm,elbows[i],.166,.151,goal,i?.38:-.38,.08,-1)
+   // Llevar el codo por fuera de la caja torácica incluso si la mano
+   // cruza la línea media. El polo también adelanta el antebrazo.
+   reach(arm,elbows[i],.166,.151,goal,i?.86:-.86,-.205,-.77)
  }
  function ride(i,hip,kind,crank,factor,passenger){
    const k=i?1:-1,pedals=kind==='Bicicleta'
@@ -244,7 +246,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    for(let i=0;i<2;i++){
      const t=(cycle+i*.5)%1,k=i?1:-1,arm=arms[i],elbow=elbows[i]
      const cane=elder&&id%3!==0&&i===1
-     arm.rotation.set(0,-k*(.105+.229*sit),0)
+     arm.rotation.set(0,-k*(.215+.119*sit),0)
      elbow.rotation.set(0,0,0)
      legs[i].position.x=k*.061
      let y,z,pitch=0
