@@ -186,15 +186,44 @@ window.checkBuildings=async()=>{
        assert(all.length>=13,'Faltan lamas en el recorte comercial')
        for(const {i,mesh} of all)assert(Math.abs(mesh.instanceMatrix.array[i*16])<.001,'Quedó una lama en el vano')
      }
-     let marked=0
+     let marked=0,low=Infinity,high=-Infinity
      for(let i=0;i<p.count;i++){
        if(uv.getX(i)===.5&&uv.getY(i)===.125)continue
        const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
        assert(x>=f.left&&x<=f.right&&y>=f.face&&y<=f.back&&z>f.base&&z<=f.top,'Rótulo fuera del vano')
        if(style===1)assert(z>.5,'Pasamanos tapando el rótulo del corredor')
+       low=Math.min(z,low);high=Math.max(z,high)
        marked++
      }
      assert(marked===6,'Se esperaba una sola placa comercial')
+     const batch=counters.geometry,near={intersectsSphere:()=>true},view={pixels:()=>100}
+     const serve=action=>drawShops({...state,homes:active,farmers:action==null?[]:[{
+       action,assignment:'Atendiendo tienda',x:h.x,y:h.y,home:h.id+1
+     }]})
+     batch.userData.clip(near,view)
+     serve('Atendiendo tienda')
+     const opened=batch.drawRange.count,ids=batch.index.array.slice(0,opened)
+     serve('En camino')
+     const closedCount=batch.drawRange.count,stamp=batch.index.version
+     assert(closedCount>opened&&closedCount-opened<1400,'Falta el postigo o es demasiado pesado')
+     assert(ids.every((v,i)=>v===batch.index.array[i]),'El postigo desplazó las muestras')
+     for(let j=opened;j<closedCount;j++){
+       const i=batch.index.array[j],x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+       assert(x>=f.left&&x<=f.right&&y>=f.face&&y<=f.back&&z>f.base+.296&&z<=f.top,
+         'Postigo fuera de la ventana')
+       assert(f.base?z<low:z>high,'Postigo delante del rótulo')
+     }
+     serve('En camino')
+     assert(stamp===batch.index.version,'Se volvió a enviar un postigo sin cambios')
+     serve(null)
+     assert(batch.drawRange.count===opened,'Se infirió un cierre sin información del turno')
+     batch.userData.clip(null,view)
+     const distant=batch.index.version
+     serve('En camino')
+     assert(distant===batch.index.version&&batch.drawRange.count===batch.userData.distant,
+       'Se procesó el postigo lejano')
+     batch.userData.clip(near,view)
+     assert(batch.drawRange.count===closedCount&&batch===counters.geometry,'Se reconstruyó el mueble al volver')
      drawShops(state)
      f.parts.forEach(({mesh,i},row)=>{
        assert(closed[row].every((v,j)=>v===mesh.instanceMatrix.array[i*16+j]),'Fachada alterada al cerrar')
