@@ -135,13 +135,13 @@ export function carpentry({box,pole,accent}){
    if(!board)panel(vent,0,rear+.006,balcony?1.712:flat?.926:.805,1.17,.138,Math.PI)
    if(style===1){
      for(const k of [-1,1]){
-       at(paint,k*.839,-.866,.153,.102,.101,.124)
+       at(paint,k*.839,-.866,.073,.102,.101,.124)
        at(cream,k*.839,-.865,.907,.101,.097,.054)
-       for(let j=0;j<3;j++)at(paint,k*(.397+.144*j),-.865,.224,.032,.034,.264)
+       for(let j=0;j<3;j++)at(paint,k*(.397+.144*j),-.865,.144,.032,.034,.264)
      }
    }
    if(style===0||style===1||board){
-     const top=(style===1?.093:board?.012:0)+doorSize.height/s
+     const top=(board?.012:f.base/s)+doorSize.height/s
      const v=style===1?-.493:board?-.669:-.634
      if(top<.78)panel(vent,0,v,top+.098,.384,.092)
    }

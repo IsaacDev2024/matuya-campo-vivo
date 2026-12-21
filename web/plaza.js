@@ -2,6 +2,7 @@
 // solo se envían al dibujar sectores cercanos. Las bases fijan el paso.
 import {finishId as surface} from './materiales.js'
 import {display} from './bodega.js'
+import {border} from './accesos.js'
 
 const oak=0x975631,walnut=0x683d26,cream=0xffedcd,iron=0x274849
 
@@ -156,17 +157,9 @@ export function sportsGround({box,pole,rock,block,clad,post,accent,lump,physics}
  // Un único punto del atlas blanco evita que las líneas delgadas tomen
  // color de la celda vecina cuando se reduce el plano general.
  const paint=(color,points)=>quad('paint',points,color)
- function band(a,b,h,rise,width,color){
-   const corners=(u,v,t)=>[[x-u,y-v,t],[x+u,y-v,t],[x+u,y+v,t],[x-u,y+v,t]]
-   const inner=corners(a,b,h),outer=corners(a+width,b+width,h+rise)
-   for(let i=0;i<4;i++){
-     const j=(i+1)%4
-     paint(color,[outer[i],outer[j],inner[j],inner[i]])
-   }
- }
  const joint=.024,dz=(base-z)/slope
- band(w/2,d/2,z,joint*dz,joint,0x958967)
- band(w/2+joint,d/2+joint,z+joint*dz,base-z-joint*dz,slope-joint,0xcebfa3)
+ border(quad,x,y,w,d,z,joint*dz,joint,0x958967)
+ border(quad,x,y,w+joint*2,d+joint*2,z+joint*dz,base-z-joint*dz,slope-joint,0xcebfa3)
  const point=(u,v,h=.002)=>[x+u,y+v,z+h]
  function stripe(u,v,a,b,color=white,h=.002){
    paint(color,[point(u-a,v-b,h),point(u+a,v-b,h),point(u+a,v+b,h),point(u-a,v+b,h)])
@@ -176,7 +169,7 @@ export function sportsGround({box,pole,rock,block,clad,post,accent,lump,physics}
    stripe(0,k*1.5375,w/2,.0875,edge,.001)
    stripe(k*2.7475,0,.1275,1.45,edge,.001)
  }
- band(2.608,1.438,z+.002,0,.024,white)
+ border(quad,x,y,5.216,2.876,z+.002,0,.024,white)
  stripe(0,0,.012,1.438)
  function arc(u,v,r,start,angle,n,filled){
    const at=(i,a,h)=>point(u+a*Math.cos(start+angle*i/n),v+a*Math.sin(start+angle*i/n),h)

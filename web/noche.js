@@ -130,7 +130,7 @@ export function nightScene(scene,panes,menu,focus){
      windows.setColorAt(windows.count,tones[id%tones.length])
      windows.setMatrixAt(windows.count++,pose.makeScale(width,.009,height).setPosition(x,y,z))
      if(z<.9)porches.setMatrixAt(porches.count++,
-       pose.makeScale(1.26+width,1.65,1).setPosition(x,y-.09,Math.max(.075,base+.004)))
+       pose.makeScale(1.26+width,1.65,1).setPosition(x,y-.09,base?base+.004:-.021))
    }
    if(windows.count)windows.instanceMatrix.needsUpdate=windows.instanceColor.needsUpdate=true
    if(porches.count)porches.instanceMatrix.needsUpdate=true
