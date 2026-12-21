@@ -107,6 +107,11 @@ export function collisionWorld(half,lots=[]){
  }
  function piece(name,x,y,a,b,bottom,top,angle=0,round=false){
    if(top<=.205||bottom>2.28)return
+   solid(name,x,y,a,b,bottom,top,angle,round)
+ }
+ // Elementos bajos que ocupan suelo transitable. No descartar una troza
+ // como haríamos con molduras. La cota real permite salvarla de un salto.
+ function solid(name,x,y,a,b,bottom,top,angle=0,round=false){
    revision++
    add(fixed,{name,x,y,a,b,bottom,top,round,cos:Math.cos(angle),sin:Math.sin(angle)})
  }
@@ -362,6 +367,6 @@ export function collisionWorld(half,lots=[]){
  }
  const routes={blocked:(x,y)=>blocked(x,y,all),crossing:(x,y,u,v)=>crossing(x,y,u,v,all),
    get revision(){return revision+parkingRevision}}
- return {routes,piece,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
+ return {routes,piece,solid,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
    blocked,crossing,occluded,ridingSpace,accessible,get revision(){return revision}}
 }
