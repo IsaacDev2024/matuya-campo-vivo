@@ -1,7 +1,8 @@
 import {fountainSpace} from './surtidores.js'
 import {buildNow} from './arranque.js'
 import {finishId as surface} from './materiales.js'
-import {lamppost,marketStalls,parkBench,sportsGround,flowerBed,ruralYard} from './plaza.js'
+import {lamppost,marketStalls,parkBench,sportsGround,ruralYard} from './plaza.js'
+import {bouquet,flowerBed} from './jardines.js'
 import {carpentry,dwellingStyle} from './carpinteria.js'
 import {civicBuildings} from './equipamientos.js'
 import {paving,civicFloor,warehouseFloor} from './accesos.js'
@@ -37,6 +38,7 @@ export function* territorySteps(scene,world,floor=null){
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
  pole.rotateX(Math.PI/2)
  const lamps=[],panes=[],trees=[],paths=[],structures=[],streets=[]
+ const beds=[],flowers=town?bouquet(false):null
  const stem=trunk(),leafMass=crown(),twig=spray()
  const batches=new Map(),nearby=new Map()
  const physics=collisionWorld(town?.half,Object.values(world.selva?.lots||{}),floor)
@@ -584,7 +586,7 @@ export function* territorySteps(scene,world,floor=null){
      pavingBlocks.apron(x,y,5.26,3.14,garden,.16,0x74a04b,0xf7deae,surface.grass,pavingTop)
      for(const dx of [-1.71,1.71]){
        tree(x+dx,y,1.34+rng()*.27)
-       flowerBed(craft,rng,x+dx,y+Math.sign(y)*.95,garden)
+       beds.push(flowerBed(craft,rng,x+dx,y+Math.sign(y)*.95,garden,flowers))
      }
      // Bancos dentro del jardín, lejos del puesto del café.
      parkBench(craft,x,Math.sign(y)*2.34,Math.sign(y),garden)
@@ -732,8 +734,9 @@ export function* territorySteps(scene,world,floor=null){
  yield 'Preparando los edificios…'
  carver.install(scene)
  for(const [geo,items] of batches){
-   const material=geo===stem?bark:geo===leafMass?leaves:new T.MeshStandardMaterial({flatShading:true})
+   const material=geo===stem?bark:geo===leafMass?leaves:geo===flowers?fineLeaves:new T.MeshStandardMaterial({flatShading:true})
    const obj=new T.InstancedMesh(geo,material,items.length)
+   if(geo===flowers)obj.nearGeometry=bouquet(true)
    if(geo===box){
      // El lote principal se ordena por tamaño. El acabado viaja con cada
      // pieza. Las mallas de detalles comparten la caja original sin datos extra.
@@ -759,6 +762,7 @@ export function* territorySteps(scene,world,floor=null){
  gridGeo.setAttribute('position',new T.Float32BufferAttribute(lines,3))
  const grid=new T.LineSegments(gridGeo,new T.LineBasicMaterial({color:0xfff6cf,opacity:.42,transparent:true,depthWrite:false}))
  grid.visible=false;scene.add(grid)
+ grid.beds=beds
  grid.physics=physics
  grid.floor=floor
  grid.market=market.update

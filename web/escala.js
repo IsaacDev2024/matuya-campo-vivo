@@ -50,11 +50,14 @@ function order(mesh,fronts){
 export function sectors(source,near=null){
  const cells=new Map(),matrix=new T.Matrix4(),p=new T.Vector3(),size=new T.Vector3()
  const box=source.geometry.type==='BoxGeometry'
+ // Un sector de bosque puede contener varias jardineras. Para las flores
+ // importa el tamaño proyectado de un pétalo y la distancia a cada cama.
+ const span=near?.userData.sectorSize??8,threshold=near?.userData.detailPixels??39
  for(let i=0;i<source.count;i++){
    source.getMatrixAt(i,matrix)
    p.setFromMatrixPosition(matrix);size.setFromMatrixScale(matrix)
    const r=size.length()*(box?.5:1)
-   const key=r>6&&!source.userData.forest?'grande':Math.floor(p.x/8)*4096+Math.floor(p.y/8)
+   const key=r>6&&!source.userData.forest?'grande':Math.floor(p.x/span)*4096+Math.floor(p.y/span)
    if(!cells.has(key))cells.set(key,{sphere:new T.Sphere(),indices:[],level:-1})
    const cell=cells.get(key)
    cell.sphere.union(new T.Sphere(p,r))
@@ -91,7 +94,7 @@ export function sectors(source,near=null){
      region.radius+=1+z*Math.hypot(sunX,sunY)
      let level=frustum.intersectsSphere(region)?0:-1
      if(near&&level===0&&frustum.intersectsSphere(cell.sphere)&&
-         view.pixels(cell.sphere.center)>(cell.level===1?33:39))level=1
+         view.pixels(cell.sphere.center)>threshold*(cell.level===1?33/39:1))level=1
      if(cell.level!==level){cell.level=level;dirty=true}
    }
    if(!dirty)return
@@ -180,14 +183,14 @@ function joinCloseups(rows){
 export function scaleDetail(grid,sun){
  const nearby=joinCloseups(grid.closeups)
  const levels=grid.structures.map(mesh=>{
-   const visible=order(mesh,grid.fronts),local=sectors(mesh)
+   const visible=order(mesh,grid.fronts),local=sectors(mesh,mesh.nearGeometry)
    const source=mesh.geometry
-   const distant=source.userData.foliage?crown(0):source.type==='DodecahedronGeometry'?new T.IcosahedronGeometry(1):
+   const distant=source.userData.foliage&&!source.userData.leaf?crown(0):source.type==='DodecahedronGeometry'?new T.IcosahedronGeometry(1):
      source.type==='CylinderGeometry'?new T.CylinderGeometry(1,1,1,5).rotateX(Math.PI/2):null
    return (pixels,frustum,x,y,moved)=>{
      visible(pixels)
      if(distant)mesh.geometry=pixels<(source.userData.foliage?22:10)?distant:source
-     local(frustum,x,y,moved)
+     local(frustum,x,y,moved,scaled)
    }
  })
  const frustum=new T.Frustum(),projection=new T.Matrix4()

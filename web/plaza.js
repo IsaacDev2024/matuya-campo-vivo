@@ -122,20 +122,6 @@ export function lamppost({box,pole,post,accent},x,y,high){
  return {z,r,h}
 }
 
-export function flowerBed({rock,accent,lump},rng,x,y,z){
- for(let i=0;i<6;i++){
-   const u=x+(i-2.5)*.189,v=y+(rng()-.5)*.136
-   // Una extracción del generador del territorio por mata.
-   lump(i%2?0x517a31:0x3b7041,u,v,z+.033,.134,.139,.083)
-   for(let j=0;j<4;j++){
-     const a=(i*5+j)*1.59,h=z+.078+.043*Math.abs(Math.sin(a*3))
-     const dx=.064*Math.cos(a),dy=.074*Math.sin(a)
-     accent(rock,0x689137,u+dx,v+dy,z+.057,.071,.039,.066,a)
-     accent(rock,[0xef6945,0xffb12e,0xffe09b,0xe6573c][(i+j)%4],u+dx,v+dy,h,.033,.029,.026,a)
-   }
- }
-}
-
 export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,sign},{terrace}){
  const trays=[]
  // Un lote independiente permite retirar las 18 cajas del primer puesto

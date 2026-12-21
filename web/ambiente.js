@@ -330,7 +330,7 @@ export function* environmentSteps(scene,grid,world,sun,hemi,renderer,sky){
  const shadow=sun.shadow.camera
  let span=0,darkness=0
  const dome=skyDome(scene,sun,hemi,clock,sky)
- const spring=world.town?fountain(scene,dome.uniforms,decorate):null
+ const spring=world.town?fountain(scene,dome.uniforms,decorate,grid.beds):null
  let conditions=world.weather
  function weather(next,via){
    conditions=next

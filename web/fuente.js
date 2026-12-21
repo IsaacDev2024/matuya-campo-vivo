@@ -136,13 +136,13 @@ function liquid(sky,map){
  return m
 }
 
-export function fountain(scene,sky,decorate){
+export function fountain(scene,sky,decorate,beds){
  const tiles=masonry(),waves=waveMap()
  const stone=new T.MeshStandardMaterial({map:tiles,vertexColors:true,roughness:.81})
  const spray=liquid(sky,waves)
  decorate(stone,'cantera',stoneFinish)
  decorate(spray,'chorros',refraction)
- const low=cutStone(false),high=cutStone(true)
+ const low=cutStone(false,beds),high=cutStone(true,beds)
  const bowl=new T.Mesh(low,stone),water=new T.Mesh(waterGeometry(),spray)
  bowl.name='Fuente · piedra y cenefa'
  water.name='Fuente · agua'

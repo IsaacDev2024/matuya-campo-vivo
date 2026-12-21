@@ -61,7 +61,7 @@ export function masonry(){
 
 // Secciones torneadas con aristas independientes. Las piezas de latón
 // usan el mismo lote que la cantería, sin una malla por boquilla.
-export function cutStone(near){
+export function cutStone(near,beds=[]){
  const xyz=[],normal=[],uv=[],tint=[],faces=[]
  const color=new T.Color()
  function band(r,z,R,Z,repeats,text,hex,steps,x=0,y=0,lower=0,upper=0){
@@ -119,6 +119,21 @@ export function cutStone(near){
        [r*1.7,z-.005,0xa87539],[r*1.95,z-.002,0xffc871],
        [r*1.95,z+.003,0xb08142],[r*.91,z+.003,0xffd380]],
      jet.start*Math.cos(a),jet.start*Math.sin(a))
+   }
+ }
+ // En las ocho jardineras se prolonga la misma cenefa, en una
+ // sola pasada y con un número entero de azulejos por cada lado.
+ for(const {x,y,z,length,width,height} of beds){
+   for(const [nx,ny] of [[1,0],[0,1],[-1,0],[0,-1]]){
+     const span=nx?width:length,offset=(nx?length:width)/2+.001
+     const start=xyz.length/3,reps=Math.round(span/height)/8
+     for(const i of [-1,1])for(const j of [0,1]){
+       xyz.push(x+nx*offset-ny*i*span/2,y+ny*offset+nx*i*span/2,z+j*height)
+       normal.push(nx,ny,0)
+       uv.push(i<0?0:reps,1-tiles[1-j]/512)
+       tint.push(1,1,1)
+     }
+     faces.push(start,start+2,start+1,start+1,start+2,start+3)
    }
  }
  const geo=new T.BufferGeometry()
