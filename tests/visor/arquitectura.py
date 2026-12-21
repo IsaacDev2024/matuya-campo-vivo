@@ -108,16 +108,42 @@ window.checkBuildings=()=>{
  assert(!changed(lit,gain.array),'La lámpara no recuperó su potencia')
  drawShops(state)
  const lights=scene.getObjectByName('Ventanas encendidas'),pools=scene.getObjectByName('Reflejos en los umbrales')
- const evening=(power,staff,action='En casa')=>{
+ const market=scene.getObjectByName('Surtido del mercado').geometry
+ const goods=['corn','rice','beans','banana','yam']
+ const counts=n=>Object.fromEntries(goods.map(k=>[k,n]))
+ const display=stock=>{
+   const w={...state,lab:{...state.lab,flags:{...state.lab.flags,commerce:true}},shop:{stock}}
+   const before=JSON.stringify(stock)
+   drawShops(w)
+   assert(before===JSON.stringify(stock),'El mercado modificó existencias')
+   return market.drawRange.count
+ }
+ const closed=display(counts(0))
+ const covered=display(undefined)
+ const firstBox=display({...counts(0),rice:.3})
+ const stampMarket=market.index.version
+ assert(closed===0&&firstBox>0&&covered>0,'Se confundió inventario ausente con agotado')
+ assert(display({...counts(0),rice:5})===firstBox&&market.index.version===stampMarket,'Se subió dos veces el mismo cajón')
+ assert(display({...counts(0),rice:5.01})===2*firstBox,'El nivel no refleja el cambio de tramo')
+ const full=display(counts(160))
+ assert(full>covered&&full<90000,'Se perdieron productos o se superó el presupuesto de 30.000 triángulos')
+ assert(market.index.array.every(i=>i<market.attributes.position.count),'Índice de producto fuera del lote')
+ for(const a of Object.values(market.attributes))assert(a.array.every(Number.isFinite),'Producto con coordenadas inválidas')
+ const evening=(power,staff,action='En casa',corn=.08)=>{
    const night={places:[{key:'horno',x:-8,y:8,name:'Panadería',visitors:0,staff}]}
    const farmers=[{home:first.id,indoors:true,action}]
-   drawNight({...state,homes:testHome(power),night,farmers,minute:240})
+   const shop={stock:{corn},prices:{corn:1}}
+   drawNight({...state,lab:{...state.lab,flags:{...state.lab.flags,commerce:true}},
+     homes:testHome(power),night,shop,farmers,minute:240})
  }
  evening(true,1)
  const bakery=scene.getObjectByName('Turno horno')
  const litWindows=lights.instanceMatrix.version
  assert(lights.count>0&&pools.count>0&&bakery.visible,'Falta una luz o el turno activo')
- evening(true,1)
+ const loaves=bakery.getObjectByName('Muestra de pan')
+ assert(loaves.visible,'Hay turno e ingredientes para una ración')
+ evening(true,1,'En casa',.079)
+ assert(bakery.visible&&!loaves.visible,'La falta de insumos no debe cerrar el turno ni mostrar pan')
  assert(lights.instanceMatrix.version===litWindows,'Se subieron luces que ya estaban encendidas')
  evening(false,0)
  assert(!lights.count&&!pools.count&&!bakery.visible,'No se apagó una luz o no se cerró el puesto')
@@ -155,7 +181,7 @@ window.checkBuildings=()=>{
  assert(works(base).count===0,'Obra no retirada')
  drawWorks(boot,physics,panes,fronts);drawShops(boot)
  assert(original===JSON.stringify(boot),'La representación modificó el estado del motor')
- return {tipos:examples.size,tiendas:examples.size*3,etapas:levels.length,piezas:size}
+ return {tipos:examples.size,tiendas:examples.size*3,etapas:levels.length,piezas:size,mercado:full/3}
 }
 """
 

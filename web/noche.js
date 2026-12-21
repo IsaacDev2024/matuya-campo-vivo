@@ -2,6 +2,7 @@ import * as T from 'three'
 import {texture} from './superficies.js'
 import {counter,serves} from './paso-libre.js'
 import {profile} from './piezas-rurales.js'
+import {ingredients} from './bodega.js'
 
 // Las luminarias de cada puesto se hornean en su material. El número de
 // focos que evalúan los edificios no depende de cuántas casetas estén abiertas.
@@ -169,21 +170,22 @@ export function nightScene(scene,panes,menu,focus){
        box(i%2?paint:0xffeab8,i*.16,-.35,.996,.16,.026,.079)
      }
      group.add(lettering(cafe?'Café':'Comidas',cafe?'#0a423c':'#862f20'))
-     const round=[]
+     const round=[],food=[]
      const vessel=(color,x,y,z,d,h)=>round.push([color,matrix(x,y,z,d,d,h)])
+     const serving=(color,x,y,z,d,h)=>food.push([color,matrix(x,y,z,d,d,h)])
      // El diámetro de la taza es 9 cm. Bandejas y vajilla son decorado.
      for(let i=-3;i<=3;i++){
        const x=i*.182,y=.011+.067*Math.sin(i*5)
        if(cafe){
          vessel(0xffead1,x,y,.362,.057,.006)
          vessel(i%2?0xe88b43:0xfff2d3,x,y,.381,.03,.033)
-         vessel(0x4b2110,x,y,.397,.025,.003)
+         serving(0x4b2110,x,y,.397,.025,.003)
          for(const s of [-1,1])box(0xffcf8c,x+.018,y,.381+s*.007,.011,.006,.004)
          box(0xffcf8c,x+.023,y,.381,.004,.006,.016)
        }else{
          vessel(0xffefd2,x,y,.367,.096,.016)
-         vessel(i%2?0xbb652e:0xe8b342,x,y,.379,.063,.013)
-         vessel(0x6d953a,x+.019,y,.387,.024,.013)
+         serving(i%2?0xbb652e:0xe8b342,x,y,.379,.063,.013)
+         serving(0x6d953a,x+.019,y,.387,.024,.013)
        }
      }
      for(const s of [-1,1]){
@@ -198,8 +200,11 @@ export function nightScene(scene,panes,menu,focus){
        vessel(0x503527,x,0,.401,.135,.016)
        vessel(0x503527,x,0,.481,.135,.009)
      }
-     const dishes=new T.InstancedMesh(mugs,material,round.length)
-     round.forEach(([c,m],i)=>{dishes.setMatrixAt(i,m);dishes.setColorAt(i,new T.Color(c))})
+     const dishes=new T.InstancedMesh(mugs,material,round.length+food.length)
+     round.concat(food).forEach(([c,m],i)=>{dishes.setMatrixAt(i,m);dishes.setColorAt(i,new T.Color(c))})
+     dishes.computeBoundingSphere()
+     const empty=round.length,total=dishes.count
+     group.userData.serve=available=>{dishes.count=available?total:empty}
      group.add(dishes)
    }else if(key==='horno'){
      // Bandeja apoyada en los dos postes del primer toldo. La pieza de
@@ -211,14 +216,17 @@ export function nightScene(scene,panes,menu,focus){
      }
      box(0x89552e,0,.23,.55,1.186,.202,.022)
      const bread=loaves()
+     bread.name='Muestra de pan'
      for(let i=0;i<14;i++){
        const u=(i%7-3)*.158,v=i<7?.188:.271
        bread.setMatrixAt(i,matrix(u,v,.578,.066,.031,.036))
        bread.setColorAt(i,new T.Color(i%3?0xfff5e1:0xdeba9a))
      }
      const sign=lettering('Panadería','#562d20')
-     box(0x603821,0,.104,.235,.77,.018,.181)
-     sign.position.set(0,.094,.235)
+     box(0x603821,0,.123,.526,.535,.018,.117)
+     sign.position.set(0,.112,.526)
+     sign.scale.setScalar(.685)
+     group.userData.serve=available=>{bread.visible=available}
      group.add(bread,sign)
    }
    const bulbs=new T.InstancedMesh(bulb,new T.MeshBasicMaterial(),13)
@@ -280,6 +288,7 @@ export function nightScene(scene,panes,menu,focus){
    illuminate(w)
    for(const g of booths.values())g.visible=false
    const active=new Set()
+   const available=ingredients(w)
    for(const p of w.night?.places||[]){
      const id='night-'+p.key
      active.add(id)
@@ -294,6 +303,7 @@ export function nightScene(scene,panes,menu,focus){
      if(serves(p,ready)){
        if(!booths.has(id))booths.set(id,booth(p.key,p.x,p.y))
        const stand=booths.get(id)
+       stand.userData.serve?.(available)
        stand.visible=true
        if(lit<locations.length)locations[lit++].set(stand.position.x,stand.position.y,1)
      }

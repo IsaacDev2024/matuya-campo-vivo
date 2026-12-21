@@ -534,7 +534,9 @@ export function territory(scene,world,floor=null){
  }
  solid='Mercado'
  // Mercado cubierto, puestos de frutas y toldos.
- marketStalls(craft)
+ const market=marketStalls(craft,carver)
+ market.update(world)
+ scene.add(market.mesh)
  // Alcaldía porticada con reloj, asta y bandera.
  solid='Alcaldía'
  const cx=1.5
@@ -657,7 +659,8 @@ export function territory(scene,world,floor=null){
  grid.visible=false;scene.add(grid)
  grid.physics=physics
  grid.floor=floor
- grid.closeups=[]
+ grid.market=market.update
+ grid.closeups=[market.mesh]
  const finish=new T.MeshStandardMaterial({flatShading:true})
  for(const {geo,items} of nearby.values()){
    const o=new T.InstancedMesh(geo,finish,items.length)

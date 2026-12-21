@@ -231,6 +231,7 @@ export function shopfronts(scene,grid){
  let last=''
  const undo=[]
  return w=>{
+   grid.market?.(w)
    const homes=w.lab?.flags?.infrastructure&&w.village?w.homes.filter(h=>h.store&&shopTrim(h.store.good)&&grid.fronts.has(h.id)):[]
    const key=homes.map(h=>h.id+h.store.good).join(',')
    if(key===last){mesh.geometry.userData.power?.(homes);return}

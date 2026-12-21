@@ -1,6 +1,7 @@
 // El mobiliario se fabrica con los lotes del terreno. Las piezas pequeñas
 // solo se envían al dibujar sectores cercanos. Las bases fijan el paso.
 import {finishId as surface} from './materiales.js'
+import {display} from './bodega.js'
 
 const oak=0x975631,walnut=0x683d26,cream=0xffedcd,iron=0x274849
 
@@ -66,7 +67,8 @@ export function flowerBed({rock,accent,lump},rng,x,y){
  }
 }
 
-export function marketStalls({box,rock,pole,block,clad,post,roof,accent,lump}){
+export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,sign}){
+ const trays=[]
  block(0xc9a172,-6,10,.001,6.4,4.9,.19)
  // Dos peldaños en el acceso entre suelo y losa.
  for(let i=0;i<2;i++)block(i?0xe5c28e:0xcaa577,-6,7.3+i*.17,-.09+i*.036,6.22,.175,.101+i*.072)
@@ -108,28 +110,40 @@ export function marketStalls({box,rock,pole,block,clad,post,roof,accent,lump}){
      accent(box,tone,x+u,8.825,.998,.18,.03,.092)
      accent(pole,tone,x+u,8.824,.956,.09,.038,.03,0,Math.PI/2)
    }
-   // Cajones calados y fruta apilada. No se fabrican existencias del modelo.
+   // La báscula ocupa un hueco del propio puesto central, sin salir al paso.
+   if(i===1){
+     trim(iron,0,9.349,.428,.398,.586,.058)
+     trim(0x40685f,0,9.311,.526,.267,.328,.145)
+     trim(iron,0,9.084,.549,.251,.122,.204)
+     panel('scale',x,depth(9.019),.55,.192,.192)
+     accent(pole,iron,x,depth(9.297),.643,.051,.051,.096)
+     trim(0x9aaba7,0,9.283,.694,.411,.422,.026)
+     for(const k of [-1,1])trim(0xb4c3b7,k*.203,9.283,.714,.025,.422,.025)
+   }
+   const labels=i===0?['banana','corn']:i===1?['yam']:['beans','rice']
+   labels.forEach((key,j)=>sign(key,x+(labels.length===1?0:j?.298:-.298),8.946,.236,.391,.116))
    for(let j=0;j<6;j++){
-     const u=(j-2.5)*.244
+     const u=(j-2.5)*.244,key=labels[j<3?0:1]||labels[0]
      for(const k of [0,1,2]){
        const y=9.16+k*.317,height=.415+k*.051
-       const color=[0xdda333,0xd74924,0x80a53b,0xf1c638,0x557a26,0xde7736][(i+j+2*k)%6]
-       trim(0x774329,u,y,(height+.399)/2,.221,.293,height-.395)
+       // Un remache por cajón conserva el consumo del generador del
+       // territorio. Los detalles del producto tienen su propia semilla.
+       if(i===1&&(j===2||j===3)){
+         lump(0x959d86,x+u*sx*1.26,depth(9.158+.181*k),.458,.006,.006,.005)
+         continue
+       }
+       lump(0x674330,x+u*sx,depth(y-.16),height+.012,.006,.005,.006)
+       trim(0x854e2b,u,y,(height+.399)/2,.221,.293,height-.395)
+       for(const r of [-1,0,1])trim(r?0xac7548:0xbe8651,u+.069*r,y,height+.009,.064,.292,.019)
        for(const sign of [-1,1]){
          trim(0xc18548,u+sign*.111,y,height+.018,.014,.307,.055)
          trim(0xe0a259,u,y+sign*.151,height+.012,.236,.014,.044)
        }
-       // Mantener la secuencia del territorio con un fruto base por cajón.
-       lump(color,x+u*sx,depth(y),height+.068,.029,.031,.032)
-       for(let l=-1;l<=1;l++)for(let n=-1;n<=1;n++){
-         const a=u+l*.066,b=y+n*.075
-         accent(rock,color,x+a*sx,depth(b),height+.027,.028,.031,.03,(l-n)*.7)
-         if(l&&n)accent(rock,color,x+sx*(a-.033*l),depth(b-.032*n),height+.068,.028,.029,.032,j+n)
-       }
-       accent(rock,0x436227,x+u*sx+.009,depth(y),height+.098,.023,.012,.007,j+k)
+       trays.push({key,x:x+u*sx,y:depth(y),z:height+.018,rank:k})
      }
    }
  }
+ return display(trays.sort((a,b)=>a.rank-b.rank))
 }
 
 export function sportsGround({box,rock,block,clad,post,accent,lump,physics}){
