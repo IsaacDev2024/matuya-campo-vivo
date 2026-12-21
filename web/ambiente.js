@@ -164,12 +164,28 @@ const evening=`
 // La brisa usa la misma fase espacial que los cultivos. Solo alcanza las
 // copas verdes. Los troncos, cimientos y cuerpos de colisión siguen fijos.
 const breeze=`
- if(instanceMatrix[3].z>.79&&instanceColor.g>1.12*instanceColor.r&&instanceColor.g>instanceColor.b){
+ if(instanceMatrix[3].z>.55){
    float phase=dot(instanceMatrix[3].xy,vec2(.73,.37));
-   float sway=.016*sin(1.73*waterTime+phase)+.008*sin(3.5*waterTime+1.7*phase);
+   float sway=.011*sin(1.73*waterTime+phase)+.005*sin(3.5*waterTime+1.7*phase+position.x*2.6);
    transformed.xy+=vec2(1.,.36)*sway*(1.+position.z);
  }
 `
+
+function foliageMaterial(material,map,clock,forest){
+ material.map=map
+ material.side=T.DoubleSide
+ material.alphaTest=.34
+ material.color.setScalar(forest?2.08:1.91)
+ // Las caras internas y externas comparten la normal de la copa. Usar
+ // siempre la misma para evitar paños que pasan de verde a negro al girar.
+ material.onBeforeCompile=shader=>{
+   shader.uniforms.waterTime=clock
+   shader.vertexShader='uniform float waterTime;\n'+shader.vertexShader
+     .replace('#include <begin_vertex>','#include <begin_vertex>\n'+breeze)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+     '#include <normal_fragment_begin>\n normal*=faceDirection;')
+ }
+}
 
 function finish(material,key,noise,clock,lights,fragment,atlas=null,fixed=0){
  const before=material.onBeforeCompile
@@ -264,8 +280,7 @@ export function surfaces(scene,grid,world){
  const forest=forestMaps()
  const grove=grid.land.grove
  if(grove){
-   grove.leaves.map=forest.leaves
-   grove.leaves.color.setScalar(2.12)
+   foliageMaterial(grove.leaves,forest.leaves,clock,true)
    grove.bark.map=forest.bark
  }
  // Las cercas y los talleres aparecen también después de la carga inicial.
@@ -291,8 +306,8 @@ export function surfaces(scene,grid,world){
    const {foliage,leaf,bark}=o.geometry.userData
    if(bark)o.material.map=forest.bark
    if(foliage&&!leaf){
-     o.material.map=forest.leaves
-     o.material.color.setScalar(1.78)
+     foliageMaterial(o.material,forest.leaves,clock,false)
+     continue
    }
    finish(o.material,o===grid.counters?'counter':built?'buildings':foliage?'trees':'architecture',noise,clock,lights,finishCode,built?atlas:null)
  }

@@ -1,6 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {collisionWorld} from '../../web/colisiones.js'
+import {register} from 'node:module'
+
+register('../../ops/agricultura/three.mjs',import.meta.url)
+const {crown}=await import('../../web/arbolado.js')
+const {Vector3}=await import('three')
+
+test('la copa tiene volumen desde el suelo y desde el aire, sin caras nulas',()=>{
+ const base=crown(0)
+ for(const level of [0,1,2]){
+   const g=crown(level),a=g.attributes
+   assert.ok(g.index.count/3<=(level===0?12:112))
+   for(const name of ['position','color','normal','uv']){
+     assert.equal(a[name].count,a.position.count)
+     const common=base.attributes[name].array
+     assert.deepEqual(a[name].array.slice(0,common.length),common)
+   }
+   let area=new Vector3()
+   for(let i=0;i<g.index.count;i+=3){
+     const [x,y,z]=[0,1,2].map(j=>new Vector3().fromBufferAttribute(a.position,g.index.array[i+j]))
+     const n=y.sub(x).cross(z.sub(x))
+     assert.ok(n.length()>1e-7)
+     area.add(new Vector3(Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)))
+   }
+   assert.ok(Math.min(...area.toArray())>1)
+   assert.ok(a.uv.array.every(v=>v>0&&v<1))
+   for(let i=0;i<a.normal.count;i++)assert.ok(Math.abs(new Vector3().fromBufferAttribute(a.normal,i).length()-1)<1e-6)
+ }
+})
 
 test('el árbol de adorno cede el suelo al taller y levanta las ramas sobre los aleros',()=>{
  const scene=collisionWorld(62)
