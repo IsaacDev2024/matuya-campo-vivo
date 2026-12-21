@@ -8,7 +8,7 @@ import {vehiculo,spin,mount,wheelSupport} from '../../web/movilidad.js'
 import {parked,prop} from '../../web/ciclos-rurales.js'
 import {cycleFinish,cycleTint} from '../../web/perfiles-ciclos.js'
 import {transit} from '../../web/transito.js'
-import {vehicleShadows} from '../../web/rodaje.js'
+import {vehicleShadows,wheelShadows} from '../../web/rodaje.js'
 import {taxi,disposeTaxi} from '../../web/mototaxi.js'
 
 const check=(ok,message)=>{if(!ok)throw Error(message)}
@@ -82,7 +82,13 @@ function contacts(kind,compact){
      top(p,p.position,.0085)
    }
    const pitch=wheelSupport(floor,.1,.3,angle,kind,{})
+   const projected=[]
+   wheelShadows(.1,.3,angle,pitch.pitch,kind,(x,y)=>projected.push({x,y}))
    for(const wheel of wheels){
+     const axis=hit.copy(wheel.position).multiplyScalar(scale)
+       .applyEuler(new T.Euler(pitch.pitch,0,angle,'ZXY'))
+     const mark=projected.shift()
+     check(close(mark.x,.1+axis.x)&&close(mark.y,.3+axis.y),'La huella se aparta del eje inclinado')
      const d=wheel.position.y*scale
      const h=floor.height(.1-d*Math.sin(angle),.3+d*Math.cos(angle))
      const contact=pitch.height+d*Math.sin(pitch.pitch)+scale*dim.wheel*(Math.cos(pitch.pitch)-1)
