@@ -195,6 +195,11 @@ def execute(w, a, d, option):
     elif key == "PlantCropGoal":
         plant(w, a, option.get("plot"), d)
     elif key == "SearchForHelpAndNecessityGoal":
+        from . import perturbaciones
+        if perturbaciones.enabled(w) and perturbaciones.criminal(w, a["home"]):
+            # Tesis: la familia con afinidad criminal roba en vez de pedir.
+            perturbaciones.steal(w, a, option["peer"])
+            return True
         other = w["homes"][option["peer"] - 1]
         asks = other.setdefault("asked", {})
         asks[str(a["home"])] = w["day"]

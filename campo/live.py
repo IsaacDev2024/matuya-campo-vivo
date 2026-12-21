@@ -677,6 +677,8 @@ class World:
             if effect == "harvest":
                 kg = self.agro.harvest(z)
                 if "lab" in w:
+                    kg = lab.capacitacion.harvest(w, z, kg)
+                if "lab" in w:
                     lab.indices.harvest(w, z, kg)
                 w["yieldKg"] += kg
                 yields = w["yieldByCrop"]
@@ -691,7 +693,7 @@ class World:
             if effect == "inspect":
                 z.update(alert=False, urgent=False)
                 if z["pest"] and ("lab" not in w or lab.semillas.control(w, z, a)):
-                    z.update(pest=False, protection=30)
+                    z.update(pest=False, protection=lab.capacitacion.protection(w, z, 30) if "lab" in w else 30)
                     if lab.ebdi.enabled(w):
                         lab.event(
                             w,
@@ -759,6 +761,9 @@ class World:
             lab.ebdi.observe(w)
             lab.emociones.observe(w)
             lab.indices.day(w)
+            lab.perturbaciones.day(w)
+            if w["minute"] == 0:
+                lab.capacitacion.morning(w)
             lab.memoria.update(w)
             lab.memoria.observe(w)
             if self.history:

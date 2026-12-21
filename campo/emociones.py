@@ -55,6 +55,8 @@ EVENTS = dict(
     SELLING="Desirable", WORK="SomewhatDesirable", BUYING="SomewhatDesirable",
     DOVITALS="Desirable", STARVING="Undesirable", THIEVING="Undesirable", HELPED="Undesirable",
     CROPDISEASES="Undesirable", CHECKCROPS="SomewhatDesirable", LEISURE="SomewhatDesirable",
+    # Perturbaciones (perturbaciones.py): la tesis no las incluye en la tabla de eventos (D).
+    PUBLICORDER="Undesirable", GOODNEWS="SomewhatDesirable", BADNEWS="SomewhatUndesirable",
 )
 # Influencia w_k de cada evento en (felicidad, seguridad, esperanza) (tesis, EmotionalComponent).
 INFLUENCE = dict(
@@ -72,6 +74,9 @@ INFLUENCE = dict(
     PLANTINGFAILED=(0, 0, 0.3),
     WORK=(0, 0, 0.4),
     HOUSEHOLDING=(0, 0.5, 0),
+    PUBLICORDER=(0.3, 1.0, 0.5),  # D: el orden público pega sobre todo en la seguridad
+    GOODNEWS=(0, 0, 0.4),  # D: las noticias mueven la esperanza
+    BADNEWS=(0, 0.3, 0.4),  # D
 )
 # Etiquetas en español para la bitácora.
 NAMES = dict(
@@ -79,6 +84,7 @@ NAMES = dict(
     HOUSEHOLDING="cuidado de la casa", HARVESTING="cosecha", SELLING="venta", WORK="trabajo",
     DOVITALS="comida del día", STARVING="hambre", THIEVING="robo", HELPED="ayuda recibida",
     CROPDISEASES="plaga en el cultivo", CHECKCROPS="revisión del cultivo", LEISURE="ocio",
+    PUBLICORDER="orden público", GOODNEWS="buena noticia", BADNEWS="mala noticia",
 )
 
 # Susceptibilidad λ_g: 0,5 para 31 metas y 0 para nueve: cinco de supervivencia, conseguir tierra y

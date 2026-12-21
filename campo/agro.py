@@ -123,7 +123,8 @@ class Agronomy:
             if g < 100
             else "Lista para cosecha"
         )
-        z["dry"] = bool(z["cycle"]) and z["water"] < 30
+        # capacitacion.py sube el umbral de quien está capacitado (riega antes).
+        z["dry"] = bool(z["cycle"]) and z["water"] < z.get("dryAt", 30)
 
     def day(self, z, climate):
         if not z["cycle"]:
