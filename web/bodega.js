@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {random} from './plantas.js'
 import {texture} from './superficies.js'
+import {supply} from './existencias.js'
 
 export const crops={corn:'Maíz',rice:'Arroz',banana:'Plátano',yam:'Ñame',beans:'Fríjol'}
 const goods=Object.keys(crops)
@@ -10,8 +11,7 @@ const goods=Object.keys(crops)
 // Disponibilidad para ilustrar una ración en los turnos de comidas según
 // campo/ritmos.py. No implica que alguien haya comprado ni descuenta nada.
 export function ingredients(w){
- const shop=w.lab?.flags?.commerce&&w.shop
- return !!shop&&goods.some(k=>shop.stock?.[k]>=.08&&shop.prices?.[k]>0)
+ return supply(w)==='ready'
 }
 
 // Cada índice visible es una muestra de exposición. Una caja por cada
