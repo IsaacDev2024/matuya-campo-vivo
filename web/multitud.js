@@ -6,6 +6,7 @@ import * as T from 'three'
 import {appearance,character,signature} from './personajes.js'
 import {anatomyReady,anatomyMaterial} from './rostros.js'
 import {mount,wheelSupport} from './movilidad.js'
+import {cycleFinish} from './perfiles-ciclos.js'
 import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
 import {instances} from './instancias.js'
@@ -215,6 +216,8 @@ export function crowd(scene,sun,floor,lights,physics,passers){
  }
  function copyPart(o){
    if(!o.isMesh||o.material.transparent)return
+   if(o.geometry.userData.cycle)
+     return add(o.geometry,o.matrixWorld,o.userData.enamel??o.material.color,cycleFinish)
    add(o.geometry,o.matrixWorld,o.material.color,undefined,o.userData.joint)
    if(!floor||!(o.userData.sole||o.userData.ball))return
    const {x,y,z}=contact.setFromMatrixPosition(o.matrixWorld)
