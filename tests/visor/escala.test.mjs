@@ -28,6 +28,24 @@ test('el visitante recorre la misma distancia a distintas cadencias y se detiene
    assert.equal(world.move(p,speed/hz,0,0),'Fachada')
  }
 })
+test('solo el visitante agachado cabe bajo un alero y conserva su ancho y el apoyo del suelo',()=>{
+ const w=collisionWorld(),low=observer.body-observer.bend
+ near(low*metresPerUnit,1.16)
+ near((observer.eye-observer.bend)*metresPerUnit,1)
+ const roof=1.3/metresPerUnit
+ w.solid('Alero',.7,0,.35,.8,roof,1)
+ w.solid('Poste',1.4,0,.04,.04,0,1)
+ assert.equal(w.move({x:0,y:0},.7,0,0),'Alero')
+ const p={x:0,y:0}
+ assert.equal(w.move(p,.7,0,0,low,()=>0),'')
+ assert.equal(w.hit(p.x,p.y,0),'Alero')
+ assert.equal(w.hit(p.x,p.y,0,null,null,low),'')
+ near(w.vertical(p.x,p.y,0,.22,0,low),roof-low)
+ assert.equal(w.move(p,.2,0,0,low,x=>x>.8?.06:0),'Alero')
+ assert.ok(p.x<=.8)
+ assert.equal(w.move(p,1,0,0,low),'Poste')
+ assert.ok(p.x<=1.4-.04-observer.radius)
+})
 test('salto en A pie desde el suelo, el camino y el andén en cualquier cadencia',()=>{
  for(const hz of rates)for(const z of [-.217,-.039,0,.0325,.056,.0785,.096,.113]){
    const duration=flightTime(observer.jump)
