@@ -6,13 +6,13 @@ import {shifts,serviceTitle,serviceNote} from './turnos.js'
 
 const $=id=>document.getElementById(id)
 document.title='Matuya · Repetición'
-document.querySelectorAll('style,link[rel=stylesheet]:not([href^="selectores.css"])').forEach(x=>x.remove())
+document.querySelectorAll('style,link[rel=stylesheet]:not([href^="selectores.css"],[href^="cabecera.css"])').forEach(x=>x.remove())
 const style=document.createElement('link')
 style.rel='stylesheet';style.href='replay.css?v=31';document.head.append(style)
 document.body.innerHTML=`
-<header><b>Matuya · Repetición</b><span>Solo lectura · reloj independiente</span>
-<a href="campo.html">En vivo ↗</a><a href="estudio.html?view=community">Comunidad ↗</a>
-<label class="file">Abrir archivo<input id="open" type="file" accept=".json" hidden></label><button disabled id="save">Guardar episodio</button></header>
+<header data-page="repeticion"><span data-state>Solo lectura · reloj independiente</span>
+<a href="campo.html" data-go="campo">En vivo</a><a href="estudio.html?view=community" data-go="estudio">Comunidad</a>
+<div data-tools><button type="button" id="pick">Abrir archivo</button><input id="open" type="file" accept=".json" hidden><button disabled id="save" class="mh-accent">Guardar episodio</button></div></header>
 <main><section><canvas id="scene"></canvas><b id="stamp">Consultando el archivo…</b><div id="hint">Arrastra para girar · Pellizca para acercar · Dos dedos para desplazar</div></section>
 <aside><h2>Explorar fenómenos</h2>
 <div id="error" role="alert"></div>
@@ -34,6 +34,8 @@ document.body.innerHTML=`
 <input type="range" id="rail" min="0" max="1" value="0" step="1" aria-label="Minuto del episodio">
 <select id="rate" aria-label="Velocidad"><option value=".1">0,1×</option><option value=".25" selected>0,25×</option><option value=".5">0,5×</option><option value="1">1×</option><option value="2">2×</option><option value="8">8×</option></select>
 <label><input type="checkbox" id="loop"> Repetir</label><small>1× = 1 min/s</small></footer>`
+window.matuyaHeader()
+$('pick').onclick=()=>$('open').click()
 const names={mercado:'Mercado',plaza:'Plaza',horno:'Panadería',cafe:'Café bar',escuela:'Escuela'}
 const hm=m=>[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':')
 const date=f=>'Día '+f.day+' · '+hm(f.minute)

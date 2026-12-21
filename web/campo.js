@@ -97,16 +97,9 @@ if(reader){
 $('timebar').addEventListener('toggle',e=>{
  if(e.newState==='closed'&&document.activeElement===document.body)$('timeButton').focus({preventScroll:true})
 })
-if(boot.lab){
- const link=document.createElement('a')
- link.href='generaciones.html'+(cut?'?tick='+boot.tick:'')
- link.textContent=cut?'Archivo ↗':'Generaciones'
- link.style.display='inline-block'
- $('observerLink').before(link)
-}
+$('generationsLink').hidden=!boot.lab
 if(cut){
- $('observerLink').href='campo.html'
- $('observerLink').textContent='Volver al vivo'
+ $('generationsLink').href='generaciones.html?tick='+boot.tick
  for(const id of ['timebar','timeButton','pause','speed'])$(id).style.display='none'
 }
 const floor=footing()

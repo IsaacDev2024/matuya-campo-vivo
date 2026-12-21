@@ -82,9 +82,8 @@ function scenario(panel,reader){
 export function laboratory(boot,edit,show,look,canvas,reader=false){
  if(!boot.lab)return {update(){},frame(){},visible:()=>true}
  const $=id=>document.getElementById(id)
- const box=document.createElement('aside'),btn=document.createElement('button')
- btn.textContent='Laboratorio';btn.id='labOpen';btn.setAttribute('aria-controls','labPanel')
- $('resourceButton').before(btn)
+ const box=document.createElement('aside'),btn=$('labOpen')
+ btn.hidden=false
  box.id='labPanel'; box.hidden=true
  document.querySelector('main').append(box)
  box.innerHTML=`
