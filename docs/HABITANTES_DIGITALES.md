@@ -17,6 +17,18 @@ La escala de calle en [medidas.js](../web/medidas.js) equivale a **3,2 metros po
 
 [cuerpo.js](../web/cuerpo.js), [vestuario.js](../web/vestuario.js), [peinados.js](../web/peinados.js) y [faldas.js](../web/faldas.js) aportan las superficies y prendas. Las mangas comparten la transición entre torso y brazo. Las rodillas y los codos deforman las extremidades con el mismo giro que usa el esqueleto. La [pisada](../web/pisada.js) conserva el apoyo al cambiar de postura. Los gestos de manos que sostienen algo tienen preferencia sobre el balanceo libre.
 
+## Detalle de cerca
+
+**Manos.** Cada muñeca comparte el perfil del antebrazo. Al sostener la azada, los dedos rodean las dos empuñaduras y el pulgar se opone a los demás. Si la persona recoge la herramienta para desplazarse, libera una mano. Las asas de canasto y regadera, el bastón, el mango de la lupa y los puños de bicicleta, moto y mototaxi tienen orientaciones y grosores distintos. La mano acompaña el eje de cada objeto sin mover los anclajes que resuelven el brazo.
+
+**Cabello y rostro.** El peinado conserva sus mechones al cambiar el detalle. La trenza de tres cabos se sujeta a la nuca y compensa parte de la inclinación al mirar hacia abajo. El recogido y la trenza usan geometrías propias, incluso al volver a cargar el mismo peinado. La luz se suaviza en mandíbula y mejillas sin eliminar la expresión de los párpados y los labios.
+
+**Ropa.** El patrón sigue las secciones y los triángulos de la camisa. Los tirantes escolares, los del delantal, la correa del bolso y el chaleco continúan por encima de los hombros hasta la espalda. La trama del tejido y los pespuntes se atenúan al alejar la cámara. Al montar, la pretina se ajusta a la flexión de la cadera, la falda se recoge sobre ambas piernas y el bolso queda delante del pecho. El casco cubre el pelo y reemplaza temporalmente el sombrero. Al bajar se recuperan las prendas originales.
+
+**Calzado.** Las punteras, los talones y las suelas quedan cerrados en ambos niveles de malla. El empeine y la caña de la bota comparten la transición de luz en el tobillo. Las cotas de apoyo sobre piso, estribos y pedales permanecen iguales.
+
+Las correcciones se aplican localmente a mallas compartidas. La mano usa una forma adicional de agarre calculada al preparar la plantilla y el mismo canal de cuatro componentes que ya se enviaba a la GPU. La caída de la tela y el peinado se aproximan a partir de la postura. Las interacciones no simulan cada fibra ni la presión de cada dedo.
+
 ## Un traslado entre dos auxiliares
 
 En [Live.java](../campo/Live.java) un auxiliar puede recibir «Cargando a un herido al puesto» mientras todavía se aproxima. La distancia de contacto de 0,5 unidades equivale a 1,60 m en la vista de calle. A esa separación un brazo no basta. Además, [auxilio.py](../campo/auxilio.py) contabiliza a quienes están en el lugar y sus funciones pueden ser diferentes.
@@ -54,6 +66,19 @@ Una medición aislada de 32 personas en marcha, perfil alto y Chromium a 1216 ×
 
 A 45 px la geometría descendió un 44 %. La variedad de superficies aumentó las llamadas de dibujo, sobre todo en primer plano. La mediana de preparación y envío en CPU pasó de 0,6 a 0,7 ms a 45 y 180 px. Esas mediciones excluyen el resto del pueblo y no permiten inferir los FPS de una partida completa.
 
+### Coste de la revisión de manos y ropa
+
+La segunda comparación parte de `8a1754f` con los mismos vehículos, luz, encuadre y reloj a 1350 × 640. Se contrastaron 30 vistas en Chromium y WebKit. Esta tabla recoge cuatro fotogramas de la escena de prueba. Los dos navegadores informaron los mismos recuentos.
+
+| Encuadre | Triángulos anteriores | Triángulos revisados | Llamadas anteriores | Llamadas revisadas |
+| --- | ---: | ---: | ---: | ---: |
+| Cinco personas en marcha · cerca | 79.221 | 91.233 | 47 | 49 |
+| Las mismas cinco · detalle medio | 25.842 | 28.948 | 34 | 36 |
+| Azada y canasto | 34.726 | 37.790 | 37 | 38 |
+| Moto y bicicleta con conductores | 40.430 | 42.906 | 46 | 50 |
+
+Los paneles de tela y las superficies cerradas añaden geometría en los dos niveles. El detalle medio omite la vuelta del dobladillo y simplifica la cintura al caminar. Para los cinco peatones, el incremento fue del 15,2 % de cerca y del 12,0 % en detalle medio, con dos llamadas adicionales en cada caso. En la prueba habitual de identidad las personas de dos años en adelante utilizaron entre 15.369 y 20.865 triángulos de cerca y entre 4.606 y 7.254 en detalle medio. Los límites de personas por cuadro, las siluetas lejanas y el tamaño de descarga de la plantilla se mantienen. Estos recuentos no miden el tiempo total de renderizado.
+
 ## Procedencia y reproducción
 
 La geometría anatómica se deriva de las bases y objetivos de MakeHuman incluidos en [MPFB 2.0.18](https://extensions.blender.org/add-ons/mpfb/). Los autores registrados son MakeHuman Community, Data Collection AB, Joel Palmius y Jonas Hauquier. Los [apartados C y D de su licencia](https://github.com/makehumancommunity/mpfb2/blob/d0a32e57a7f915cb2f2b95410e2117648c7bbb7e/LICENSE.md) identifican los datos básicos bajo CC0. El repositorio distribuye la geometría derivada de rostro y mano, con sus niveles y formas de expresión. El complemento de Blender se usa en la preparación local.
@@ -77,6 +102,10 @@ python tests/visor/personas.py --poses --contacts --rescate
 python tests/visor/personas.py --webkit --poses --contacts --rescate
 ```
 
+[Las pruebas de las prendas y los agarres](../tests/visor/acabados.js) recorren 608 agarres de azada y 960 de manillar en los dos niveles. Miden la distancia de cada vértice de la mano al eje, comprueban que los dedos rodeen el puño y que la palma permanezca centrada. El radio mínimo medido fue 0,01833 frente a 0,018 en la azada y 0,01116 frente a 0,011 en el manillar, en las coordenadas locales de cada objeto. El ensayo comprueba vértices de una muestra de posturas. No constituye una garantía de colisión exacta en toda la superficie ni en todos los gestos.
+
+También se verifica que el bolso no envuelva vértices del muslo, que se recuperen la ropa y el cabello al descender y que los bordes de cada zapato y suela tengan dos caras con orientaciones opuestas. En seis secciones laterales se mide el encuentro de cintura y muslo en bicicleta y moto. La diferencia de profundidad más alta fue de 3,1 mm y el producto escalar de las normales interpoladas se mantuvo por encima de 0,94, donde 1 indica la misma orientación.
+
 [La prueba del traslado](../tests/visor/rescate.js) emplea casos sintéticos porque el tramo histórico consultado de 4.325 minutos carecía de estas dos acciones simultáneas. Con 52 tríos, dos niveles de detalle, cuatro distancias y 18 fases, Chromium y WebKit recorrieron 7.488 cuadros. Se resolvieron 18.720 apoyos en 4.680 cuadros y se conservó la espera en los otros 2.808. Se comprobaron otros 17 casos de rechazo, incluidos incidentes diferentes en el mismo lugar, ausencia de un auxiliar y trayectos obstruidos.
 
-El error de posición de la muñeca respecto a su objetivo quedó por debajo de 1 mm. La distancia estimada entre los dedos deformados y las envolventes de camisa y muslo estuvo entre −8,0 y +7,6 mm. El signo negativo indica una pequeña penetración en la envolvente. El ensayo mide superficies aproximadas durante un conjunto finito de poses. Conviene revisar también una transferencia real cuando la simulación registre un episodio completo.
+El error de posición de la muñeca respecto a su objetivo quedó por debajo de 1 mm. La distancia estimada entre los dedos deformados y las envolventes de camisa y muslo estuvo entre −8,1 y +6,6 mm. El signo negativo indica una pequeña penetración en la envolvente. El ensayo mide superficies aproximadas durante un conjunto finito de poses. Conviene revisar también una transferencia real cuando la simulación registre un episodio completo.

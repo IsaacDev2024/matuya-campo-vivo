@@ -1,7 +1,7 @@
-import {threads,face,neck,neckSmall,shoe,shoeSmall,sole,soleSmall,lace,clothSkirt,armSkin,legSkin,armMedium,legMedium,boot,fitLimb} from './cuerpo.js'
+import {threads,face,neck,neckSmall,shoe,shoeSmall,sole,soleSmall,shoeCollar,lace,clothSkirt,armSkin,legSkin,armMedium,legMedium,boot,bootBand,fitLimb} from './cuerpo.js'
 import {fitSkirt,skirtLeg} from './faldas.js'
-import {anatomyReady,requestAnatomy,stage,features,handModel} from './rostros.js'
-import {outfit,shirtSleeve,hatModel,swaddle} from './vestuario.js'
+import {anatomyReady,requestAnatomy,stage,features,handModel,toolGrip,barGrip} from './rostros.js'
+import {outfit,shirtSleeve,hatModel,helmetModel,seatedLeg,seatedLegSmall,swaddle} from './vestuario.js'
 import {hairModel} from './peinados.js'
 import {stature} from './medidas.js'
 import {fieldPose} from './pisada.js'
@@ -14,13 +14,14 @@ const ball=new T.SphereGeometry(1,16,12),box=new T.BoxGeometry()
 const bead=new T.SphereGeometry(1,9,5)
 const curve=(points,segments=16)=>new T.LatheGeometry(points.map(([x,z])=>new T.Vector2(x,z)),segments).rotateX(Math.PI/2)
 const tube=curve([[0,-.5],[.92,-.5],[1,-.44],[1,.44],[.92,.5],[0,.5]])
-const visor=curve([[0,.055],[.88,.03],[1,.09],[.96,.51],[.74,.83],[.44,1],[0,1.06]])
 const smile=new T.TubeGeometry(new T.QuadraticBezierCurve3(
  new T.Vector3(-.043,-.148,-.075),new T.Vector3(0,-.161,-.091),new T.Vector3(.043,-.148,-.075)),10,.0047,5,false)
 const shade=new T.MeshBasicMaterial({color:0x28201b,transparent:true,opacity:.19,depthWrite:false})
 const circle=new T.CircleGeometry(1,22)
 const glasses=new T.TorusGeometry(.048,.005,6,24).rotateX(Math.PI/2)
 const materials=new Map()
+const grips=new Set(['azada','agua','lupa','cosecha','siembra'])
+const portable=o=>o.visible&&grips.has(o.name)
 const shirts=[0xa44835,0x32656d,0xce903c,0x416689,0x845764,0x547a5d,0xb36165,0xe6ddc6]
 export const signature=r=>[r.uid,r.sex,r.age<18?r.age:stage(r.age??35),r.age>=60].join('/')
 
@@ -71,7 +72,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
  const look=appearance(r)
  const anatomy=field&&anatomyReady()
  if(field&&!anatomy&&typeof window!=='undefined')requestAnatomy()
- const flex=[],hands=[]
+ const flex=[],hands=[],trouserFit=[]
  const {n,id,age,baby,child,teen,elder,f,skin,hair,shirt,trim,pants,style,build,skirt,scale}=look
  const root=new T.Group(),body=new T.Group(),legs=[],arms=[],knees=[],elbows=[],feet=[]
  const shadow=new T.Mesh(circle,shade)
@@ -90,7 +91,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
  }
  const globe=(parent,c,x,y,z,s,w=s,h=s)=>part(parent,field&&s<=.079?bead:ball,c,x,y,z,s,w,h)
  let caneStick,helmet
- let hem,throat
+ let hem,throat,dress
  const head=new T.Group()
  head.position.set(0,-.013,.873)
  head.scale.setScalar(baby?1.46:age<6?1.19:child?1.04:teen?.93:.885)
@@ -98,7 +99,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
  const expression=anatomy?features(look,head,part,globe,box,batched,medium):null
  if(!anatomy)part(head,face,skin,0,0,0,1,1,1).name='rostro'
  const hairStart=head.children.length
- hairModel(look,head,part,medium)
+ const arrangeHair=hairModel(look,head,part,medium)
  const hairdo=head.children.slice(hairStart)
  let eyes,iris
  if(!anatomy){
@@ -143,21 +144,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
  function protection(riding){
    const on=riding==='Moto'
    if(!on&&!helmet)return
-   if(on&&!helmet){
-     helmet=new T.Group();helmet.name="casco";head.add(helmet)
-     const coat=n%2?0x214853:0x923c28
-     globe(helmet,hair,0,.094,.007,.17,.089,.133)
-     part(helmet,visor,coat,0,.009,.041,.207,.203,.209)
-     part(helmet,tube,0x20272d,0,.009,.066,.211,.205,.025)
-     part(helmet,tube,0xf7c055,0,.009,.086,.208,.206,.017)
-     globe(helmet,0x25323c,0,-.173,.079,.187,.089,.018)
-     for(const k of [-1,1]){
-       globe(helmet,coat,k*.171,.025,.001,.041,.131,.116)
-       globe(helmet,0xfbd676,k*.209,-.007,.028,.008,.044,.041)
-       part(helmet,box,0x292a2b,k*.123,-.068,-.119,.022,.052,.166).rotation.y=k*.52
-     }
-     globe(helmet,0x25262b,0,-.08,-.174,.103,.024,.022)
-   }
+   if(!helmet)helmet=helmetModel(look,head,part,globe,medium)
    helmet.visible=on
    for(const h of hats)h.visible=!on
    for(const h of hairdo)h.visible=!on
@@ -166,8 +153,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    swaddle(look,root,body,head,part)
  }else{
    throat=part(body,medium?neckSmall:neck,skin,0,0,0,1,1,1)
-   outfit(look,body,part,globe,box,medium,field)
-   if(field&&!skirt)globe(body,pants,0,.003,.368,.165,.116,.044)
+   dress=outfit(look,body,part,globe,box,medium,field)
    if(skirt){
      if(field)hem=fitSkirt(root,part,trim,medium,batched)
      else part(body,clothSkirt,trim,0,0,.387,.269,.183,.236)
@@ -191,11 +177,12 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
          trousers.scale.x=.912
          flex.push(fitLimb(shorts,knee,batched))
        }
-       flex.push(fitLimb(trousers,knee,batched))
+       if(lining)flex.push(fitLimb(trousers,knee,batched))
+       else trouserFit.push(fitLimb(trousers,knee,batched,medium?seatedLegSmall:seatedLeg))
        if(boots){
          part(knee,boot,0x364b3e,0,0,0,1,1,1)
-         if(!medium)part(knee,tube,0x696548,0,.007,-.085,.047,.052,.006)
-       }
+         if(!medium)part(knee,bootBand,0x696548,0,0,0,1,1,1)
+       }else if(skirt)part(knee,shoeCollar,0x654733,0,0,0,1,1,1)
        part(foot,medium?shoeSmall:shoe,boots?0x394b3a:0x654733,0,0,0,1,1,1)
        part(foot,medium?soleSmall:sole,0x29231f,0,0,0,1,1,1).userData.sole=true
        if(!boots&&!medium)for(let j=0;j<3;j++)
@@ -351,11 +338,18 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    const carry=riding||!!assisted?.support||!waiting&&holding(action)
    stance?.finish(clock,waiting?'wait':riding||action||(moving?running?'run':'walk':seated?'sit':'idle'),carry)
    if(hands.length){
+     const shaft=carry&&!riding&&carried(action)&&root.children.find(portable)
      for(let i=0;i<2;i++){
-       const grip=carry&&!assisted?.support&&!openHands(action)||i===1&&caneStick?.visible
-       hands[i](grip?.86:running?.46:.12+.055*Math.sin(clock*.0014+n+i))
+       const grip=carry&&!assisted?.support&&!openHands(action)
+       if(riding)barGrip(hands[i],riding,root,body,arms[i],elbows[i],i,action==='Pasajero')
+       else if(grip&&shaft)toolGrip(hands[i],shaft,body,arms[i],elbows[i],i)
+       else if(i&&caneStick?.visible)toolGrip(hands[i],caneStick,body,arms[i],elbows[i],i)
+       else hands[i](grip?.86:running?.46:.12+.055*Math.sin(clock*.0014+n+i))
      }
    }
+   for(const fit of trouserFit)fit(riding)
+   dress?.(riding,legs)
+   arrangeHair?.()
    hem?.(legs,riding,body)
    if(!batched)for(const update of flex)update()
  }
