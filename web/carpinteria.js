@@ -25,6 +25,7 @@ export function dwellingStyle({id,rural},tile){
 // coincide con z = 0. Un único par de triángulos tapa los dos hastiales.
 function gable(){
  const shape=new T.BufferGeometry()
+ shape.name='Hastial'
  shape.setAttribute('position',new T.Float32BufferAttribute([
    -.5,-.5,0, -.5,.5,0, -.5,0,1, .5,-.5,0, .5,.5,0, .5,0,1
  ],3))
@@ -35,6 +36,10 @@ function gable(){
 
 export function carpentry({box,pole,accent}){
  const trim=panels(),end=gable()
+ // El cierre de madera apoya sobre el muro y su cara vista vuela 2,9 cm
+ // por cada lado. Si coincide con el plano del revoco, el búfer de
+ // profundidad alterna entre los dos al caminar bajo el alero.
+ const overlap=.009
  const edge=(color,x,y,z,w,d,h,a=0)=>accent(box,color,x,y,z,w,d,h,a)
  // Una riostra se define por sus dos apoyos. Evita separar los extremos
  // cuando cambian la longitud de un corredor o la inclinación del techo.
@@ -48,7 +53,7 @@ export function carpentry({box,pole,accent}){
    trim.add(name,x,y-.024,z,width,height)
  }
  function closeRoof(x,y,z,width,depth,color,angle=0){
-   accent(end,color,x,y,z-.055,width,depth,.235*depth,angle)
+   accent(end,color,x,y,z-.055,width+2*overlap,depth,.235*depth,angle)
  }
  function home(h,f,palette){
    const {style,wall,paint}=palette,{x,y,s}=f
@@ -66,10 +71,10 @@ export function carpentry({box,pole,accent}){
    if(board){
      // Las tablas frontales ya fijan la silueta. Cerrar la cara de atrás
      // con el mismo hastial deja de mostrar cielo por debajo del zinc.
-     accent(end,wall,x,y,.985*s,1.23*s,width*s,.552*s,Math.PI/2)
+     accent(end,wall,x,y,.985*s,1.23*s+2*overlap,width*s,.552*s,Math.PI/2)
      at(steel,0,0,1.629,.095,1.598,.033)
      at(timber,0,.621,1.016,1.74,.043,.058)
-     panel('slats',0,.622,1.17,.54,.121,Math.PI)
+     panel('slats',0,.635,1.17,.54,.121,Math.PI)
      for(const k of [-1,1]){
        at(cream,.817*k,-.681,.482,.045,.034,1.02)
        at(cream,.817*k,.627,.477,.045,.031,1.02)

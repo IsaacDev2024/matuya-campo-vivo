@@ -252,7 +252,9 @@ export function territory(scene,world,floor=null){
      // El relieve del paño ya figura en el material. Mantener los dos
      // remates laterales evita duplicar cada junta en todas las distancias.
      if(w>3)for(const n of [-1,1])accent(box,c,x+n*(w*.5-.032),y+k*d*.25,z+d*.115+.058,.056,d*.559,.036,0,-k*.44)
-     block(wood,x,y+k*d*.5,z,w,.08,.14)
+     // La lámina cubre el canto de la correa. Las dos testas nunca
+     // comparten el plano vertical que ve el peatón desde el callejón.
+     block(wood,x,y+k*d*.5,z,w-.032,.08,.14)
    }
    block(c,x,y,z+d*.235,w+.04,.14,.14)
  }
