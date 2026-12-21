@@ -89,13 +89,13 @@ export function onBody(x,y,c,s,a,b,t){
 
 export function collisionWorld(half,lots=[]){
  const trucks=new Map(),parked=new Map(),stalls=new Map()
- let revision=0,history='',presentation=''
+ let revision=0,displayRevision=0,history='',presentation=''
  function displays(rows){
    const key=JSON.stringify(rows)
    if(presentation===key)return
-   presentation=key;revision++;stalls.clear()
-   for(const {name,x,y,a,b,top} of rows){
-     add(stalls,{name,x,y,a,b,bottom:0,top,cos:1,sin:0})
+   presentation=key;displayRevision++;stalls.clear()
+   for(const {name,x,y,a,b,top,bottom=0,round=false} of rows){
+     add(stalls,{name,x,y,a,b,bottom,top,round,cos:1,sin:0})
    }
  }
  const works=new Map(),fixed=new Map(),fences=new Map(),actors=new Map(),installed=new Set()
@@ -306,7 +306,8 @@ export function collisionWorld(half,lots=[]){
  }
  // Solo elementos inmóviles durante la muestra. Un vehículo o el propio
  // peatón no deben cortar el trayecto de los ocho pasos anteriores.
- const scenery=[fixed,fences,works,stalls]
+ const buildings=[fixed,fences,works]
+ const scenery=[...buildings,stalls]
  const screens=[...scenery,parked,trucks]
  const all=[...scenery,parked]
  let parkingRevision=0
@@ -366,7 +367,8 @@ export function collisionWorld(half,lots=[]){
    return ''
  }
  const routes={blocked:(x,y)=>blocked(x,y,all),crossing:(x,y,u,v)=>crossing(x,y,u,v,all),
-   get revision(){return revision+parkingRevision}}
+   get revision(){return revision+displayRevision+parkingRevision}}
  return {routes,piece,solid,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
-   blocked,crossing,occluded,ridingSpace,accessible,get revision(){return revision}}
+   builtAt:(x,y)=>blocked(x,y,buildings),get buildingRevision(){return revision},
+   blocked,crossing,occluded,ridingSpace,accessible,get revision(){return revision+displayRevision}}
 }

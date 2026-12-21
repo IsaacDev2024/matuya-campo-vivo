@@ -15,8 +15,17 @@ export function horizon(scene,land,physics,floor){
  const {ground,channel}=land
  const {width,height,widthSegments:nx,heightSegments:ny}=ground.geometry.parameters
  const rx=width/2,ry=height/2,ring=land.edge??rx-6
- // Corte llano de la carretera: se abre un poco al alejarse.
- const lane=(x,y)=>x<0?1-smooth(Math.abs(y),1.6,4.6+Math.max(0,-x-rx)*.035):0
+ // El primer tramo prolonga exactamente la salida del oeste. La curva
+ // empieza al otro lado del límite del mundo y queda fuera de toda ruta.
+ function bend(x){
+   const t=Math.max(0,-x-rx-3)
+   return smooth(t,0,24)*(3.2*Math.sin(t*.091)+.11*t)
+ }
+ function lane(x,y){
+   if(x>=0)return 0
+   const d=Math.max(0,-x-rx)
+   return 1-smooth(Math.abs(y-bend(x)),1.7+.032*d,8+.49*d)
+ }
  const rng=random(1472),outer=new T.Group()
  scene.add(outer)
  const green=C(0x387849),ridge=C(0x285c51),haze=C(0x59877c)
@@ -28,12 +37,12 @@ export function horizon(scene,land,physics,floor){
    const d=Math.max(Math.abs(x)-rx,Math.abs(y)-ry,0)
    const rough=Math.sin(.38*x)+Math.cos(.47*y)+Math.sin(.2*(x+y))
    const wave=.5+.21*Math.cos(.033*x-.045*y)+.15*Math.sin(.09*y+.075*x)+.063*Math.cos(.26*x+.31*y)+.027*Math.sin(y*.93+x*.54)
-   const slope=smooth(d,0,16)
-   const mountain=smooth(d,14,108)
-   const hill=(3.4+rough)*(1-slope*.56)+wave*(5*slope+29*mountain)+mountain*8
+   const slope=smooth(d,0,26)
+   const mountain=smooth(d,30,164)
+   const hill=(3.4+rough)*(.062+.19*slope)+wave*(2.75*slope+16*mountain)+mountain*2.8
    const bank=2.95+Math.min(22,d*.38)
    const valley=smooth(Math.abs(y-stream(x)),bank,bank+5+slope*3)
-   return -.13+hill*valley*(1-lane(x,y))
+   return -.13+(.045+hill*(1-lane(x,y)))*valley
  }
  const vertices=[],shades=[],indices=[]
  // Conservar el relieve de los bordes. El interior es una planicie.
@@ -98,8 +107,8 @@ export function horizon(scene,land,physics,floor){
  // Carretera de salida al oeste, sobre el corte llano, hasta el horizonte.
  const track=[],cut=[]
  for(let i=0;i<=170;i++){
-   const x=-rx-i*2,w=roads.rural/2*(1+smooth(i,0,90)*.25)
-   track.push(x,-w,-.06,x,w,-.06)
+   const x=-rx-i*2,w=roads.rural/2,y=bend(x)
+   track.push(x,y-w,-.058,x,y+w,-.058)
    if(i){const k=2*i;cut.push(k-2,k-1,k,k-1,k+1,k)}
  }
  const road=new T.BufferGeometry()
@@ -144,14 +153,14 @@ export function horizon(scene,land,physics,floor){
    const s=d<6?size*.72:size
    // Las copas no tapan la carretera: se deja libre su ancho más la copa.
    const reach=near&&kind<.12?1.9:near&&kind>.9?3.3:s*1.35
-   if(lane(x,y)>.02||x<-ring+1&&Math.abs(y)<2.4+reach)continue
+   if(x<-ring+1&&Math.abs(y-bend(x))<1.56+reach)continue
    if(land.felled?.(x,y)||land.passage?.(x,y))continue
    // Las copas vecinas no se meten sobre un lote ya tumbado.
    if((land.lots||[]).some(l=>l.cut>.99&&Math.abs(x-l.x)<2.8+s*.9&&Math.abs(y-l.y)<2.8+s*.9))continue
    const lot=Math.max(Math.abs(x),Math.abs(y))<=ring+5.6&&
      land.lots?.find(l=>Math.abs(x-l.x)<=2.8&&Math.abs(y-l.y)<=2.8)
    if(lot?.home&&lot.stage==='abierto')continue
-   const base=lot&&floor?floor.height(x,y)-.002:floorZ(x,y)
+   const base=floor&&Math.abs(x)<=rx&&Math.abs(y)<=ry?floor.height(x,y)-.002:floorZ(x,y)
    if(lot){
      const radius=kind<.12?.11:kind>.9?.17:.082
      stands.push({x,y,radius})
