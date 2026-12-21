@@ -66,6 +66,7 @@ export function farmyard(scene,floor,{physics,coating}){
  const root=new T.Group();root.name='Granja y fábricas';scene.add(root)
  const signs=new Map(),materials=ruralMaterials(coating)
  coats(materials)
+ workshop.materials?.(materials)
  const plain=new T.MeshStandardMaterial({roughness:.91})
  const color=new T.Color(),point=new T.Vector3()
  const fixed=instances(root),moving=instances(root),carts=instances(root)
