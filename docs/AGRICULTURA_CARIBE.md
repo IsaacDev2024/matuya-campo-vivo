@@ -19,6 +19,8 @@ Este experimento actualiza la representación de las cinco especies de [campo/cr
 
 **Repetición.** [El archivo](../campo/replay.py) solo conserva especie, crecimiento y sequedad. La vista anterior descartaba las plantas al faltar el ciclo y consultaba la distancia 3D con un centro de dos coordenadas. Ahora se usa un centro a nivel de la tierra y se muestra la etapa cuando hay crecimiento positivo. La humedad ausente se representa con un tono intermedio. El registro original se mantiene intacto.
 
+**Talleres.** Desde la calle se lee el nombre en una placa de madera anclada al dintel. Desde el plano se recupera la etiqueta flotante sobre la cubierta. El cambio conserva el espacio de la puerta, respeta la opción de nombres y reutiliza la misma textura en ambas vistas.
+
 ## Escala y referencias
 
 El visor de calle usa [3,2 m por unidad](../web/medidas.js). La escala regional de percepción y el área productiva de BESA se mantienen independientes. Las medidas de esta tabla describen modelos nominales al final del ciclo. La talla varía por instancia. Una mata de arroz representa un grupo de tallos. Las separaciones de las filas son una muestra visual y no sirven para estimar rendimiento por hectárea.

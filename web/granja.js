@@ -2,13 +2,17 @@
 // se construyen una vez. Solo los animales en primer plano mueven articulaciones.
 import * as T from 'three'
 import {instances} from './instancias.js'
-import {drawing,ruralMaterials,lawn,earth,tuft} from './piezas-rurales.js'
-import {wheelbarrow,milking} from './medidas.js'
+import {drawing,ruralMaterials,lawn,earth,tuft,timber} from './piezas-rurales.js'
+import {wheelbarrow,milking,doorSize} from './medidas.js'
 import {random} from './plantas.js'
 import {herds} from './ganado.js'
 import {cow,hen,coats} from './corral.js'
 import {workshops,workshop,barrow,tyreRadius} from './talleres.js'
 
+// Mantener libre todo el vano de la puerta bajo el tablero de 0,148 u.
+const boardZ=.076+doorSize.height+.077
+const board=new T.PlaneGeometry(.536,.134)
+  .rotateX(Math.PI/2).rotateZ(Math.PI/2)
 function sign(name){
  const canvas=document.createElement('canvas')
  canvas.width=384;canvas.height=96
@@ -19,7 +23,10 @@ function sign(name){
  g.fillText(name,192,49,340)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace
- return new T.SpriteMaterial({map,depthWrite:false,transparent:true})
+ return {
+   label:new T.SpriteMaterial({map,depthWrite:false,transparent:true}),
+   plaque:new T.MeshStandardMaterial({map,roughness:.82,alphaTest:.5})
+ }
 }
 
 function room(physics,u,v,a){
@@ -55,17 +62,23 @@ function hens(h,n,floor,physics){
 function decorate({part,origin},r){
  const {type,x,y,z,level}=r
  origin(x,y,z,r.heading)
- if(type==='taller')workshop(part,r.kind,level>0)
+ if(type==='taller'){
+   workshop(part,r.kind,level>0)
+   if(level)part(timber,0x704427,.618,0,boardZ,.016,.552,.148)
+ }
  if(type==='potrero'){
    part(lawn,0xa1c45c,0,0,.008,3.46,3.37,1)
    if(level>=1){
      const rng=random(Math.round(17*x+31*y))
+     const milkX=Math.round(x*2)/2,milkY=Math.round(y*2)/2
      for(let i=0;i<(level>=2?260:44);i++){
        const u=rng()*3.33-1.665,v=rng()*3.18-1.59
-       if(r.buildings.some(t=>Math.abs(x+u-t.x)<.70&&Math.abs(y+v-t.y)<.6||
+       if(r.buildings.some(t=>Math.abs(x+u-t.x)<(t.halfWidth??.62)+.08&&
+          Math.abs(y+v-t.y)<(t.halfDepth??.50)+.10||
           Math.abs(x+u-t.workX)<.35&&Math.abs(y+v-t.workY)<.32))continue
        const h=.025+rng()*.069
-       const grazed=r.animals.some(a=>Math.abs(x+u-a.x)<a.bounds.a&&Math.abs(y+v-a.y)<a.bounds.b)
+       const grazed=Math.abs(x+u-milkX)<.18&&Math.abs(y+v-milkY)<.18||
+         r.animals.some(({bounds:b})=>Math.abs(x+u-b.x)<b.a&&Math.abs(y+v-b.y)<b.b)
        part(tuft,i%3?0xa9b753:0x76a24b,u,v,.008,.091,.091,grazed?.014:h,rng()*6)
      }
    }
@@ -97,6 +110,7 @@ export function farmyard(scene,floor,{physics,coating}){
      old.seen=revision;return
    }
    old?.sign?.removeFromParent()
+   old?.plaque?.removeFromParent()
    const z=floor.height(x,y)
    const row={x,y,z,type,stamp,seen:revision,level:-1,animals:[],...make()}
    const radius=type==='potrero'?2.72:type==='patio'?1.12:1.49
@@ -104,10 +118,14 @@ export function farmyard(scene,floor,{physics,coating}){
    if(type==='taller'){
      const name=workshops[row.kind]?.name||'Taller'
      if(!signs.has(name))signs.set(name,sign(name))
-     const sprite=row.sign=new T.Sprite(signs.get(name))
-     sprite.scale.set(1.06,.265,1);sprite.position.set(x,y,z+1.37)
+     const {label,plaque}=signs.get(name)
+     const sprite=row.sign=new T.Sprite(label)
+     sprite.scale.set(1.06,.265,1);sprite.position.set(x,y,z+(row.kind==='trapiche'?1.68:1.41))
      sprite.renderOrder=5
-     root.add(sprite)
+     const plate=row.plaque=new T.Mesh(board,plaque)
+     plate.position.set(x+.627*Math.cos(row.heading),y,z+boardZ)
+     plate.rotation.z=row.heading
+     root.add(sprite,plate)
    }
    records.set(key,row);changed=true
  }
@@ -137,13 +155,14 @@ export function farmyard(scene,floor,{physics,coating}){
      const p=w.plots[i]
      if(p.use!=='potrero')continue
      const group=groups.get(i)||[],buildings=byField.get(i)||[]
-     const stamp=[...group.map(a=>a.id+','+a.x+','+a.y),...buildings.map(b=>b.x+','+b.y)].join('/')
+     const stamp=[...group.map(a=>a.id+','+a.x+','+a.y),
+       ...buildings.map(b=>[b.x,b.y,b.workX,b.workY,b.halfWidth,b.halfDepth].join(','))].join('/')
      put('p'+i,'potrero',p.x,p.y,stamp,()=>({
        animals:group.map(a=>({...a,z:floor.height(a.x,a.y)+milking.ground})),pose:cow,buildings
      }))
    }
    for(const [key,r] of records)if(r.seen!==revision){
-     r.sign?.removeFromParent();records.delete(key);changed=true
+     r.sign?.removeFromParent();r.plaque?.removeFromParent();records.delete(key);changed=true
    }
    layout=physics.revision
    for(const f of w.farmers){
@@ -169,7 +188,15 @@ export function farmyard(scene,floor,{physics,coating}){
      const detail=l*(r.level===2?1.12:1),medium=l*(r.level>=1?1.12:1)
      const level=!visible?-1:r.type==='patio'?(medium<57?0:detail<132?1:2):
        r.type==='potrero'?(medium<16?0:detail<76?1:2):Number(size>=32)
-     if(r.sign)r.sign.visible=size>=39&&view.textVisible(point.copy(r.sign.position).project(camera))
+     if(r.sign){
+       // Desde la calle, la placa se apoya en el dintel para que el propio
+       // techo no oculte las letras. En el plano se conserva la etiqueta.
+       const front=(camera.position.x-r.plaque.position.x)*Math.cos(r.heading)
+       const close=camera.isPerspectiveCamera&&size>=(r.plaque.visible?111:126)&&
+         front>.52*Math.abs(camera.position.y-r.y)
+       r.plaque.visible=close&&view.textVisible(point.copy(r.plaque.position).project(camera))
+       r.sign.visible=!close&&size>=39&&view.textVisible(point.copy(r.sign.position).project(camera))
+     }
      if(level===r.level)continue
      r.level=level;dirty=true
      if(level>=0&&r.baked!==level){
