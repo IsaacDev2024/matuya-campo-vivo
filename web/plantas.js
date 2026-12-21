@@ -1,82 +1,11 @@
 import * as T from 'three'
 
-// Geometría compartida por especie. Cada hoja se curva a lo largo de su nervio.
+import {units} from './medidas.js'
+import {botanicalMesh} from './botanica.js'
+
 export function random(seed){
   return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
 }
-const V=(x,y,z)=>new T.Vector3(x,y,z)
-function model(kind){
- const pos=[],colors=[],rng=random(71)
- function triangle(a,b,c,color){
-   pos.push(...a,...b,...c)
-   for(let i=0;i<3;i++)colors.push(color.r,color.g,color.b)
- }
- function stem(a,b,r,t,hex){
-   const n=b.clone().sub(a).normalize(),u=V(1,0,0).cross(n).normalize(),v=n.clone().cross(u)
-   const at=(p,d,i)=>p.clone().addScaledVector(u,d*Math.cos(i*Math.PI/3)).addScaledVector(v,d*Math.sin(i*Math.PI/3))
-   for(let i=0;i<6;i++){
-     const col=new T.Color(hex).multiplyScalar(.75+i*.05)
-     triangle(at(a,r,i),at(a,r,i+1),at(b,t,i),col)
-     triangle(at(b,t,i),at(a,r,i+1),at(b,t,i+1),col)
-   }
- }
- function leaf(p,a,len,w,rise,bend,hex,n=6){
-   const f=V(Math.cos(a),Math.sin(a),0), side=V(-f.y,f.x,0)
-   let last
-   for(let i=0;i<=n;i++){
-     const u=i/n,wide=w*Math.pow(Math.sin(Math.PI*u),.69)
-     const mid=p.clone().addScaledVector(f,len*u)
-     mid.z+=rise*u+bend*4*u*(1-u)
-     const row=[-1,0,1].map(k=>{
-       const q=mid.clone().addScaledVector(side,k*wide*(.92+rng()*.14))
-       q.z+=Math.abs(k)*wide*.24+wide*k*(u-.5)*.6
-       return q
-     })
-     if(last)for(let k=0;k<2;k++){
-       const col=new T.Color(hex).multiplyScalar((k?.92:1.08)*(.68+.43*u))
-       triangle(last[k],row[k],last[k+1],col)
-       triangle(last[k+1],row[k],row[k+1],col)
-     }
-     last=row
-   }
- }
- if(kind==='banana'){
-   stem(V(0,0,0),V(0,0,.77),.079,.048,0x97a141)
-   for(let i=0;i<10;i++){
-     const a=2.4*i
-     leaf(V(0,0,.49+.029*i),a,.62-i*.018,.115,.07*i-.17,.18,[0x31854a,0x60a632,0x378b35,0x79b944][i%4],9)
-   }
- }else if(kind==='rice'){
-   for(let i=0;i<11;i++){
-     const a=i*2.4
-     leaf(V(0,0,0),a,.15,.016,.45+rng()*.28,.12,i%2?0xacc044:0x659c36,4)
-     if(i%4===0)stem(V(0,0,.46),V(.16*Math.cos(a),.16*Math.sin(a),.63),.021,.009,0xffcd58)
-   }
- }else if(kind==='yam'){
-   stem(V(0,0,0),V(0,0,1.03),.018,.018,0x805829)
-   for(let i=0;i<14;i++){
-     const a=i*2.4
-     leaf(V(0,0,.12+i*.058),a,.25,.111,-.096,.088,i%2?0x44824d:0x76a543,5)
-   }
- }else if(kind==='corn'){
-   stem(V(0,0,0),V(0,0,.88),.024,.009,0x919c29)
-   for(let i=0;i<8;i++)leaf(V(0,0,.09+i*.086),i*2.96,.36-i*.018,.045,.043*i-.06,.13,i%2?0xa6c13d:0x6c9e26,5)
-   for(let i=-2;i<=2;i++)stem(V(0,0,.78),V(i*.045,i*.018,.99-Math.abs(i)*.034),.014,.003,0xffcf52)
-   stem(V(0,0,.32),V(.08,0,.54),.052,.018,0xffb933)
- }else{
-   for(let i=0;i<7;i++){
-     const a=i*2.4,p=V(.13*Math.cos(a),.13*Math.sin(a),.12+i*.028)
-     stem(V(0,0,0),p,.012,.007,0x4b7026)
-     for(let j=-1;j<=1;j++)leaf(p,a+j*1.3,.15,.069,-.02,.07,[0x488937,0x6da638,0x87b84a][i%3],4)
-   }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- geo.computeVertexNormals()
- return geo
-}
-const models=Object.fromEntries(['corn','banana','beans','rice','yam'].map(k=>[k,model(k)]))
 export function inside(x,y,points,margin){
  let ok=false
  for(let i=0;i<points.length;i++){
@@ -87,59 +16,210 @@ export function inside(x,y,points,margin){
  }
  return ok
 }
-export function planting(kind,pts,index,centered=false,buildings=[]){
- const rng=random(29+index),gap={rice:.39,yam:.61,corn:.52,banana:1.03,beans:.49}[kind]
- const box=new T.Box2().setFromPoints(pts),locations=[]
- for(let x=box.min.x+.25;x<box.max.x;x+=gap){
-   for(let y=box.min.y+.28;y<box.max.y;y+=gap*.88){
-     if(inside(x,y,pts,gap*.48))locations.push([x,y])
-   }
+
+// Separaciones en metros del modelo de calle. La muestra representa el
+// porte y la distribución de cada especie, no el conteo de la cosecha.
+// Entre filas, dentro de fila, margen, salto de fila y salto en la fila.
+const layout={
+ banana:[3.02,2.94,2.14,1,1],corn:[.86,.34,.81,2,3],rice:[.47,.43,.39,3,3],
+ yam:[1,.5,.43,2,2],beans:[.65,.44,.35,2,2]
+}
+export function gridOf(kind,{min,max}){
+ const [spacing,interval,edge]=Object.hasOwn(layout,kind)?layout[kind]:[.86,.43,.46]
+ const dx=units(spacing),dy=units(interval),margin=units(edge)
+ // El talud perimetral llega hasta el 93 % × 90 % del polígono. Nunca
+ // apoyar una raíz a z=0 sobre las caras inclinadas de ese talud.
+ const ex=Math.max(margin,.035*(max.x-min.x)+.065)
+ const ey=Math.max(margin,.05*(max.y-min.y)+.065)
+ const nx=Math.max(0,1+Math.floor((max.x-min.x-2*ex)/dx))
+ const ny=Math.max(0,1+Math.floor((max.y-min.y-2*ey)/dy))
+ return {dx,dy,margin,nx,ny,x0:(min.x+max.x-(nx-1)*dx)/2,y0:(min.y+max.y-(ny-1)*dy)/2}
+}
+function occupied(x,y,margin,buildings){
+ for(const b of buildings){
+   if(Math.abs(x-b.x)<(b.halfWidth??.62)+margin&&Math.abs(y-b.y)<(b.halfDepth??.5)+margin||
+      Math.abs(x-b.workX)<.31+margin&&Math.abs(y-b.workY)<.29+margin)return true
  }
- // En polígonos regulares centrar el conjunto sin cambiar la cantidad de
- // plantas ni permitir que una fila salga de los límites de la parcela.
- if(centered&&locations.length){
-   const planted=new T.Box2()
-   for(const [x,y] of locations)planted.expandByPoint(new T.Vector2(x,y))
-   const shift=box.getCenter(new T.Vector2()).sub(planted.getCenter(new T.Vector2()))
-   if(locations.every(([x,y])=>inside(x+shift.x,y+shift.y,pts,gap*.46))){
-     for(const p of locations){p[0]+=shift.x;p[1]+=shift.y}
-   }
- }
- const matrix=new Float32Array(locations.length*16),colors=new Float32Array(locations.length*3)
- const shade=new T.Color()
- const obj=new T.Object3D()
- let count=0
- locations.forEach(([x,y])=>{
-   obj.position.set(x+.04*rng(),y+.05*rng(),0)
-   obj.rotation.z=rng()*(kind==='corn'?.62:6.28)
-   obj.scale.setScalar(.72+rng()*.31)
-   shade.setRGB(1,.82+rng()*.18,.66+rng()*.33).multiplyScalar(.76+.38*rng())
-   // Retirar solo los ejemplares que invaden un muro o el acceso del
-   // trabajador. Consumir antes los aleatorios conserva el resto de la fila.
-   if(buildings.length){
-     const margin=kind==='banana'?.59:kind==='rice'?.19:.32
-     const {x:u,y:v}=obj.position
-     if(buildings.some(b=>Math.abs(u-b.x)<(b.halfWidth??.62)+margin&&Math.abs(v-b.y)<(b.halfDepth??.5)+margin||
-       Math.abs(u-b.workX)<.31+margin&&Math.abs(v-b.workY)<.29+margin))return
-   }
-   obj.updateMatrix()
-   obj.matrix.toArray(matrix,count*16)
-   shade.toArray(colors,count*3)
-   count++
- })
- return {matrix:matrix.subarray(0,count*16),colors:colors.subarray(0,count*3),count}
+ return false
 }
 
+function buffer(capacity){
+ const matrix=new Float32Array(capacity*16),colors=new Float32Array(capacity*3)
+ let count=0
+ function add(obj,color){
+   obj.updateMatrix()
+   obj.matrix.toArray(matrix,count*16)
+   color.toArray(colors,count*3)
+   count++
+ }
+ function finish(){
+   return {matrix:matrix.subarray(0,count*16),colors:colors.subarray(0,count*3),count}
+ }
+ return {add,finish}
+}
+
+// Cada fila de ñame tiene hilos verticales y un alambre que se detiene
+// ante una construcción o una interrupción de la fila. Se separa de la
+// vegetación para que el crecimiento y el viento nunca deformen el soporte.
+function support(limit){
+ const parts=buffer(limit*2),obj=new T.Object3D(),color=new T.Color()
+ const height=units(1.6)
+ let lo,hi,column
+ function post(x,y,wood){
+   const r=units(wood?.029:.004)
+   obj.position.set(x,y,0)
+   obj.rotation.set(0,0,0)
+   obj.scale.set(r,r,height)
+   parts.add(obj,color.setHex(wood?0x73522f:0x999580))
+ }
+ function wire(){
+   if(hi===lo)return
+   const r=units(.005)
+   obj.position.set(column,lo,height)
+   obj.rotation.set(-Math.PI/2,0,0)
+   obj.scale.set(r,r,hi-lo)
+   parts.add(obj,color.setHex(0x888675))
+ }
+ function add(x,y){
+   if(column!==x||y-hi>units(.58)){
+     if(column!=null)post(column,hi,true)
+     wire()
+     column=x;lo=hi=y
+   }else{
+     if(y-lo>units(8)){
+       wire()
+       lo=hi
+     }
+     post(x,hi,lo===hi)
+     hi=y
+   }
+ }
+ function finish(){
+   if(column!=null)post(column,hi,true)
+   wire()
+   return parts.finish()
+ }
+ return {add,finish}
+}
+
+function borderPlants(pts,index,buildings){
+ const rng=random(7201+index*79),obj=new T.Object3D(),color=new T.Color()
+ const count=pts.length*8,parts=buffer(count)
+ const center=new T.Box2().setFromPoints(pts).getCenter(new T.Vector2())
+ for(let i=0;i<count;i++){
+   const edge=i%pts.length,a=pts[edge],b=pts[(edge+1)%pts.length]
+   const t=.07+.86*rng(),d=.097+.066*rng()
+   const x=(a.x+(b.x-a.x)*t)*(1-d)+d*center.x,y=(a.y+(b.y-a.y)*t)*(1-d)+d*center.y
+   if(!inside(x,y,pts,.078)||occupied(x,y,.087,buildings))continue
+   obj.position.set(x,y,0)
+   obj.rotation.z=rng()*Math.PI*2
+   obj.scale.setScalar(.51+.82*rng())
+   parts.add(obj,color.setRGB(.85+rng()*.26,.79+rng()*.24,.65+rng()*.26))
+ }
+ return parts.finish()
+}
+
+// Recorte por tramos contiguos de un surco. Cada tramo es una vista del
+// mismo búfer. Alejar la cámara o cambiar de fase no copia sus vértices.
+function segments(field,kind,dx){
+ const step=units(kind==='corn'?.81:kind==='banana'?2.14:.42)
+ const top=units({rice:1.35,banana:4.8,corn:2.1,yam:1.9,beans:.85}[kind])
+ const {matrix,colors,count}=field,result=[]
+ for(let i=0;i<count;){
+   const x=matrix[16*i+12],y=matrix[16*i+13]
+   let j=i+1
+   while(j<count&&j-i<7&&Math.abs(matrix[16*j+12]-x)<dx*.5)j++
+   const bounds=new T.Box3(new T.Vector3(x-step-.044,y-step,-.02),
+     new T.Vector3(x+step+.044,matrix[16*(j-1)+13]+step,top))
+   result.push({count:j-i,bounds,matrix:matrix.subarray(i*16,j*16),colors:colors.subarray(i*3,j*3)})
+   i=j
+ }
+ return result
+}
+
+export function planting(kind,pts,index,centered=false,buildings=[],sparse=false){
+ if(!Object.hasOwn(layout,kind))return buffer(0).finish()
+ const [,,,step,within]=layout[kind]
+ const box=new T.Box2().setFromPoints(pts),center=box.getCenter(new T.Vector2())
+ const {dx,dy,margin,nx,ny,x0,y0}=gridOf(kind,box)
+ const inner=pts.map(p=>new T.Vector2(center.x+(p.x-center.x)*.93,center.y+(p.y-center.y)*.90))
+ const capacity=sparse?Math.ceil(nx/step)*Math.ceil(ny/within):nx*ny
+ const wood=kind==='yam'&&!sparse?support(capacity):null
+ const parts=buffer(capacity),obj=new T.Object3D(),shade=new T.Color()
+ const rng=random(29+index),jitter=Math.min(.023,dy*.15)
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+   // Consumir siempre la misma secuencia. A media distancia permanecen
+   // exactamente las mismas raíces y las mismas variaciones de color.
+   const u=rng()-.5,v=rng()-.5,turn=rng(),size=rng(),value=rng()
+   if(sparse&&(i%step||j%within))continue
+   const x=(centered?x0:box.min.x+margin)+i*dx+(kind==='yam'?0:u*jitter)
+   const y=(centered?y0:box.min.y+margin)+j*dy+v*jitter
+   if(!inside(x,y,inner,.042)||!inside(x,y,pts,margin*.96)||occupied(x,y,margin,buildings))continue
+   obj.position.set(x,y,0)
+   obj.rotation.z=kind==='corn'?(turn-.5)*.72:turn*Math.PI*2
+   const s=.88+.154*size
+   const spread=sparse&&kind!=='banana'&&kind!=='corn'?1.22*s:s
+   obj.scale.set(spread,spread,kind==='yam'?1:s)
+   shade.setRGB(.84+.21*value,.86+.22*value,.76+.23*(1-value))
+   parts.add(obj,shade)
+   if(wood)wood.add(x,y)
+ }
+ const field=parts.finish()
+ if(wood)field.guides=wood.finish()
+ if(!sparse){
+   field.verge=borderPlants(inner,index,buildings)
+   field.segments=segments(field,kind,dx)
+ }
+ return field
+}
+
+// El desplazamiento de la base es nulo. La parte rígida del tutor se
+// excluye por vértice y la flexión de cada lámina crece hacia la punta.
 export function cropMaterial(breeze){
- const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
- // Flexión proporcional a la altura. Las raíces permanecen en el suelo.
+ const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.86,side:T.DoubleSide})
  material.onBeforeCompile=shader=>{
    shader.uniforms.breeze=breeze
-   shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-     #include <begin_vertex>
-     float wave = dot(instanceMatrix[3].xy,vec2(.73,.37));
-     float sway = (.017*sin(1.73*breeze+wave)+.008*sin(3.5*breeze+1.7*wave));
-     transformed.xy += vec2(1.,.36)*sway*position.z*position.z;
+   const varying='varying vec3 bladeData;\n'
+   shader.vertexShader='uniform float breeze; attribute vec4 leaf;\n'+varying+
+     shader.vertexShader.replace('#include <begin_vertex>',`
+       #include <begin_vertex>
+       bladeData=leaf.xyz;
+       if (leaf.z>.5 && leaf.z<4.5) {
+         float noiseLeaf=sin(dot(instanceMatrix[3].xy,vec2(47.1,13.9))+position.z*4.);
+         transformed.z+=noiseLeaf*leaf.w*min(.057,position.z*.096);
+       }
+       if (leaf.z>=0. && breeze>0.) {
+         float wave=dot(instanceMatrix[3].xy,vec2(.73,.37));
+         float gust=.013*sin(1.73*breeze+wave)+.005*sin(3.5*breeze+1.7*wave);
+         float height=max(0.,position.z);
+         float local=gust*min(.39,height*height*1.8)+leaf.w*min(.022,height*.054)*sin(2.3*breeze+wave+position.x*4.);
+         vec2 wind=vec2(1.,.36);
+         transformed.xy+=local*vec2(dot(instanceMatrix[0].xy,wind),dot(instanceMatrix[1].xy,wind));
+       }
+     `)
+   // Nervaduras en coordenadas propias de cada hoja. Las derivadas
+   // retiran trazos que quedarían más finos que un píxel.
+   shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     vec2 uvLeaf=bladeData.xy;
+     float breed=bladeData.z;
+     float xLeaf=abs(uvLeaf.x), yLeaf=uvLeaf.y;
+     float rib=(yLeaf-.16*xLeaf)*(breed<2.5?57.:11.);
+     float fadeLeaf=1.-smoothstep(.12,.53,fwidth(rib));
+     float spanLeaf=fwidth(uvLeaf.x);
+     float midrib=(1.-smoothstep(.005,.036+spanLeaf,xLeaf))*(1.-smoothstep(.04,.23,spanLeaf));
+     if (breed>.5) {
+       float veins=pow(max(0.,cos(rib*6.28318)),5.)*fadeLeaf;
+       float lightRib=breed<4.5?.32*midrib:0.;
+       diffuseColor.rgb*=1.+lightRib+.115*veins;
+       if (breed>4.5) {
+         float sheath=sin(23.*uvLeaf.x+2.4*yLeaf)+.46*cos(62.*uvLeaf.x+yLeaf);
+         diffuseColor.rgb*=vec3(.94,.92,.89)+vec3(.14,.18,.16)*sheath;
+       } else {
+         if (!gl_FrontFacing) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.44,.09),.135);
+         diffuseColor.rgb*=1.-.10*xLeaf*xLeaf;
+       }
+     }
    `)
  }
  return material
@@ -148,7 +228,7 @@ export function cropMaterial(breeze){
 export function sow(kind,pts,index,centered=false){
  const {matrix,colors,count}=planting(kind,pts,index,centered)
  const breeze={value:0}
- const field=new T.InstancedMesh(models[kind],cropMaterial(breeze),count)
+ const field=new T.InstancedMesh(foliage(kind,true),cropMaterial(breeze),count)
  field.userData.breeze=breeze
  field.instanceMatrix.array.set(matrix)
  field.instanceColor=new T.InstancedBufferAttribute(colors,3)
@@ -156,39 +236,7 @@ export function sow(kind,pts,index,centered=false){
  return field
 }
 
-// El mismo patrón de siembra con hojas simplificadas a media distancia.
-const medium=new Map()
-export function foliage(kind,close){
- if(close)return models[kind]
- if(medium.has(kind))return medium.get(kind)
- const pos=[],colors=[]
- const [h,w,c1,c2,count]={
-   banana:[1.12,.52,0x308648,0x9ac449,8],rice:[.66,.18,0x87a833,0xffd75c,7],
-   corn:[.96,.3,0x76a12d,0xffcd44,8],beans:[.33,.26,0x45813a,0x96b541,9],
-   yam:[.99,.26,0x44824d,0x95ba4e,10]
- }[kind]
- const base=new T.Color(c1),tip=new T.Color(c2)
- function tri(a,b,c,t){
-   pos.push(...a,...b,...c)
-   const shade=base.clone().lerp(tip,t)
-   for(let i=0;i<3;i++)colors.push(shade.r,shade.g,shade.b)
- }
- const top=[0,0,h]
- for(const [x,y] of [[.026,0],[0,.026]])tri([-x,-y,0],[x,y,0],top,.42)
- for(let i=0;i<count;i++){
-   const f=i/count,a=i*2.4,x=w*Math.cos(a),y=w*Math.sin(a)
-   const start=[0,0,kind==='rice'?0:h*(kind==='banana'?.61:.08+.7*f)]
-   const side=kind==='rice'||kind==='corn'?.16:.31
-   const end=[x,y,h*(kind==='rice'?.8+.2*f:.49+.44*f)]
-   const mid=(start[2]+end[2])*.5+h*.16
-   const left=[x*.55+y*side,y*.55-x*side,mid],right=[x*.55-y*side,y*.55+x*side,mid]
-   tri(start,left,right,f*.34)
-   tri(right,left,end,f*.8)
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- geo.computeVertexNormals()
- medium.set(kind,geo)
- return geo
+// Compatibilidad con las llamadas originales de dos argumentos.
+export function foliage(kind,close,phase=3){
+ return botanicalMesh(kind,phase,typeof close==='boolean'?(close?3:1):close)
 }
