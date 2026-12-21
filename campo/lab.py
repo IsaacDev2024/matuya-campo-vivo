@@ -123,6 +123,11 @@ def configure(w, c):
         l[k] = v
     elif k in FLAGS and type(v) == bool:
         l["flags"][k] = v
+        if k == "closure" and "via" in w:
+            # La decisión manual prevalece sobre el temporizador de reapertura.
+            w["via"]["auto"] = False
+        if k == "viaLluvia" and not v and w.get("via", {}).get("auto"):
+            via.day(w)
     elif k in ("balance", "ages") and v is True:
         if not w["paused"] or w["tick"] != l["started"]:
             raise ValueError("Ajuste solo al inicio de una copia pausada")

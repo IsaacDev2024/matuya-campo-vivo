@@ -269,6 +269,10 @@ class World:
             estates.setup(w)
             if realism and "town" in w:
                 lab.setup(w, seed)
+        for z in w["plots"]:
+            if "waitingSeed" in z and not lab.semillas.reconcile(z):
+                lab.semillas.cancel(w, z)
+            lab.preparacion.validate(z)
         self.capacity = 300 if "regions" in w else MAX_FARMERS
         self.bridge = bridge or Bridge()
         if "lab" in w and hasattr(self.bridge, "sync"):
@@ -373,6 +377,7 @@ class World:
             if op in CROPS:
                 if z["crop"] == op:
                     raise ValueError("La parcela ya está así")
+                lab.semillas.cancel(w, z)
                 z.update(
                     crop=op,
                     version=z["version"] + 1,
@@ -384,6 +389,8 @@ class World:
                 if op != "empty":
                     z.pop("use", None)
                 self.agro.plant(z)
+                if op != "empty":
+                    lab.semillas.reserve(w, z, self.agro)
                 label = dict(
                     yam="Ñame",
                     rice="Arroz",
@@ -575,6 +582,9 @@ class World:
         w["tick"] += 1
         w["minute"] = (w["minute"] + 1) % 1440
         if w["minute"] == 0:
+            if lab.preparacion.enabled(w):
+                # Detener el crecimiento antes del primer balance de la nueva siembra.
+                lab.preparacion.mark(w)
             for i, z in enumerate(w["plots"]):
                 previous = z["pest"]
                 self.agro.day(z, w["weather"])
