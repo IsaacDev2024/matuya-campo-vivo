@@ -34,11 +34,17 @@ function room(physics,u,v,a){
  // Incluir el alcance adicional del pico durante el giro de la cabeza.
  return !physics.blocked(u,v)&&!physics.blocked(u+.042*Math.cos(a),v+.042*Math.sin(a))
 }
-function stable(floor,x,y,h){
+function stable(floor,x,y,h,heading){
  for(const dx of [-.055,.055])for(const dy of [-.055,.055]){
    if(Math.abs(floor.height(x+dx,y+dy)-h)>.002)return false
  }
- return true
+ // Al picotear, la punta del pico toca el suelo a 0,093 u del centro.
+ // También debe quedar libre el volumen barrido por la cabeza al bajar.
+ const c=Math.cos(heading),s=Math.sin(heading)
+ for(const u of [.071,.127])for(const v of [-.023,.023]){
+   if(Math.abs(floor.height(x+c*u-s*v,y+s*u+c*v)-h)>.002)return false
+ }
+ return Math.abs(floor.height(x+.093*c,y+.093*s)-h)<=.002
 }
 function hens(h,n,floor,physics){
  const flock=[]
@@ -52,7 +58,7 @@ function hens(h,n,floor,physics){
      const heading=a*1.77,cx=u+.018*Math.cos(heading),cy=v+.018*Math.sin(heading)
      if(!room(physics,u,v,heading)||flock.some(t=>(t.cx-cx)**2+(t.cy-cy)**2<.24**2))continue
      const z=floor.height(u,v)
-     if(!stable(floor,u,v,z))continue
+     if(!stable(floor,u,v,z,heading))continue
      flock.push({x:u,y:v,z:z-.0015,cx,cy,id:h.id*13+i,a:heading})
      break
    }

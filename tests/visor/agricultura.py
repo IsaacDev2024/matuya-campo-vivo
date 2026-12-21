@@ -95,6 +95,11 @@ window.inspectPlants=async()=>{
        for(const u of [-.055,.055])for(const v of [-.055,.055]){
          check(Math.abs(floor.height(a.x+u,a.y+v)-a.z-.0015)<=.0021,'apoyo inestable')
        }
+       const c=Math.cos(a.a),s=Math.sin(a.a)
+       for(const u of [.065,.093,.116,.127])for(const v of [-.022,0,.022]){
+         const h=floor.height(a.x+u*c-v*s,a.y+u*s+v*c)
+         check(Math.abs(h-a.z-.0015)<=.0021,'picoteo sobre un escalón')
+       }
      }
    }
    const total=state.homes.reduce((n,h)=>n+(h.animals?.gallinas||0),0)
