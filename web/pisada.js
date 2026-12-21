@@ -169,24 +169,90 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
  // La altura de la raíz describe el centro de la persona. En un bordillo
  // el suelo puede ser distinto bajo cada suela. Consultar únicamente para
  // los esqueletos cercanos. Nunca mover la raíz que interviene en colisiones.
- const ankleTargets=legs.map(()=>({y:0,z:0,pitch:0,step:0}))
+ const ankleTargets=feet.map(foot=>({
+   sole:foot.children.find(o=>o.userData.sole)?.geometry.attributes.position,
+   y:0,z:0,pitch:0,step:0,roll:0,slope:0,speed:0
+ }))
  const point=root.position.clone()
- let ground=null
+ let ground=null,elapsed=0,priorX,priorY,hipGround,priorHip
  function surface(x,y){
    if(!ground)return 0
    point.set(x*root.scale.x,y*root.scale.y,0).applyQuaternion(root.quaternion).add(root.position)
    return (ground.height(point.x,point.y)-root.position.z)/root.scale.z
  }
- function support(i,y,z,pitch=0){
+ function contact(target,x,y,z,pitch){
+   // Toda la huella de la suela, también al entrar de costado o girar
+   // sobre una esquina. El centro distingue una rampa de un único escalón.
+   const s=Math.sin(pitch),c=Math.cos(pitch)
+   const a=y+Math.min(-.112*c,.041*c)+Math.min(.027*s,.043*s)
+   const b=y+Math.max(-.112*c,.041*c)+Math.max(.027*s,.043*s)
+   const left=surface(x-.04,a),right=surface(x+.04,a)
+   const heelL=surface(x-.04,b),heelR=surface(x+.04,b)
+   const centre=surface(x,(a+b)/2)
+   if(left===right&&left===heelL&&left===heelR&&left===centre)return centre
+   // En un plano continuo orientar la suela con la normal y conservar
+   // su distancia perpendicular al piso al levantar la punta o el talón.
+   const dx=(right-left+heelR-heelL)/.16
+   const dy=(heelL+heelR-left-right)/(2*(b-a))
+   if(Math.abs(pitch)<1&&dx*dx+dy*dy<.16&&
+      Math.abs(centre-(left+right+heelL+heelR)*.25)<1e-6&&Math.abs(right-left-heelR+heelL)<1e-6){
+     target.roll=-Math.atan(dx)
+     target.slope=Math.atan(dy*Math.cos(target.roll))
+     return centre+(y-(a+b)/2)*dy+z*(Math.sqrt(1+dx*dx+dy*dy)-1)
+   }
+   // Sólo el borde mixto necesita la suela real. Elevar todo el zapato
+   // por la esquina vacía de su caja dejaría el pie suspendido.
+   const p=target.sole
+   if(!p)return Math.max(centre,left,right,heelL,heelR)
+   let lift=Math.min(centre,left,right,heelL,heelR)
+   for(let j=0;j<p.count;j++){
+     const py=p.getY(j),pz=p.getZ(j)
+     lift=Math.max(lift,surface(x+p.getX(j),y+py*c-pz*s)-py*s-pz*c-z)
+   }
+   return lift
+ }
+ function support(i,y,z,pitch=0,phase=0,stride=0){
    const target=ankleTargets[i]
    const x=i?.061:-.061
+   target.roll=target.slope=target.speed=0
+   let planned=-Infinity
+   if(ground&&phase>=.5&&stride>.028){
+     // El talón aterriza un paso por delante de la raíz futura. En el
+     // vuelo levantar la rodilla antes de que la punta alcance el bordillo.
+     const reach=-stride*(1+4*(1-phase))
+     const landing=contact(target,x,reach,ankle,0)
+     target.roll=target.slope=0
+     const startY=stride*(4*phase-1)
+     const startZ=surface(x,startY-.026),rise=landing-startZ
+     if(rise>.034&&Math.abs(surface(x,(reach+startY-.026)/2)-startZ-rise*.5)>.014){
+       // Al iniciar el vuelo, subir la punta antes de adelantar el
+       // zapato. De lo contrario el primer milímetro de avance bastaría
+       // para chocar con el escalón y elevarlo en un solo fotograma.
+       const u=clamp((phase-.5)/.156,0,1),v=clamp((phase-.575)/.146,0,1)
+       const forward=v*v*(3-2*v)
+       y=startY+forward*(y-startY)
+       pitch*=forward
+       planned=startZ+rise*u*u*(3-2*u)
+     }
+   }
    target.y=y
-   target.step=surface(x,y-.026)
-   if(ground){
-     // La puntera puede pisar el andén antes de que lo alcance el centro
-     // del zapato. La suela rígida se apoya sobre la cota más alta.
-     const s=Math.sin(pitch),c=Math.cos(pitch)
-     target.step=Math.max(target.step,surface(x,y-.112*c+.033*s),surface(x,y+.041*c+.037*s))
+   target.step=ground?Math.max(planned,contact(target,x,y,z,pitch)):0
+   // El ancla cambia de cota en cuanto cruza el borde. Guardar en
+   // coordenadas mundiales el último apoyo y bajar cada pie por separado.
+   // Acelerar y frenar en el descenso. Al subir primero se flexiona la
+   // rodilla, pues interpolar también la subida enterraría la suela.
+   const level=root.position.z+target.step*root.scale.z
+   const fall=target.prior-level
+   target.level=level
+   if(fall>.012||target.previousSpeed&&fall>.00008){
+     const acceleration=phase>.5?.000015:.000006
+     target.speed=Math.min(phase>.5?.00131:.00092,target.previousSpeed+elapsed*acceleration,
+       Math.sqrt(2*acceleration*fall))
+     const drop=(target.previousSpeed+target.speed)*elapsed*.5
+     if(drop<fall){
+       target.level=target.prior-drop
+       target.step=(target.level-root.position.z)/root.scale.z
+     }else target.speed=0
    }
    target.z=z+target.step
    target.pitch=pitch
@@ -195,13 +261,30 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    // Si un pie baja del andén, flexionar la rodilla que queda arriba.
    // Limitar la altura de la pelvis a la longitud de la pierna extendida.
    if(adjust){
-     height+=(ankleTargets[0].step+ankleTargets[1].step)*.5
-     for(const {y,z} of ankleTargets)height=Math.min(height,z+Math.sqrt((thigh+calf-.0005)**2-y*y))
+     const reference=height
+     hipGround=root.position.z+(ankleTargets[0].step+ankleTargets[1].step)*.5*root.scale.z
+     if(priorHip!=null)hipGround=Math.min(hipGround,priorHip+.00066*elapsed)
+     height+=(hipGround-root.position.z)/root.scale.z
+     // Si el talón pierde el último apoyo mientras la otra pierna está
+     // aún en el aire, bajar la pelvis sin estirar ninguno de los huesos.
+     for(const foot of ankleTargets){
+       foot.length=Math.sqrt((thigh+calf-.0005)**2-foot.y*foot.y)
+       height=Math.min(height,foot.z+foot.length)
+     }
+     if(priorHip!=null&&Math.min(ankleTargets[0].level,ankleTargets[1].level)<priorHip-.001){
+       height=Math.max(height,reference+(priorHip-root.position.z-.00082*elapsed)/root.scale.z)
+       for(const foot of ankleTargets)foot.z=Math.max(foot.z,height-foot.length)
+     }
+     hipGround=root.position.z+(height-reference)*root.scale.z
    }
    pelvis(body,height)
    for(let i=0;i<2;i++){
-     const {y,z,pitch}=ankleTargets[i]
+     const {y,z,pitch,roll,slope}=ankleTargets[i]
      bendLeg(legs[i],knees[i],feet[i],height,y,z,pitch)
+     if(roll||slope){
+       feet[i].rotation.set(-legs[i].rotation.x-knees[i].rotation.x,roll,0)
+       feet[i].rotateX(slope+pitch)
+     }
    }
  }
  function plant(height,kneeling=false){
@@ -214,6 +297,17 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    stand(height,true)
  }
  function pose(clock,running,seated,work,riding,action,phase,strength,crank,floor){
+   elapsed=clock-previous
+   const stable=floor&&floor===ground&&clock>0&&elapsed>=0&&elapsed<=180&&!riding&&
+     (root.position.x-priorX)**2+(root.position.y-priorY)**2<.36
+   priorX=root.position.x;priorY=root.position.y
+   priorHip=stable?hipGround:null
+   hipGround=undefined
+   for(const target of ankleTargets){
+     target.prior=stable?target.level:undefined
+     target.previousSpeed=stable?target.speed:0
+     target.level=undefined
+   }
    ground=floor
    const cycle=((phase+n)%TAU)/TAU
    const stride=walkCycle*(running?1.27:from)*.25*strength
@@ -221,7 +315,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    const crouch=(action==='Atendiendo accidente'||action==='Dando primeros auxilios'||action==='Ayudando a un herido')&&strength<.1
    const pushing=action?.startsWith('Llevando ')
    const sleep=action==='Siesta'||action==='Durmiendo'||action==='Inconsciente'
-   const dt=clock-previous
+   const dt=elapsed
    const target=seated&&!riding?1:0
    if(!clock||!(dt>=0&&dt<=180)||riding||crouch||work||!seated&&(strength>.03||usesHands(action)))sitting=target
    else sitting=clamp(sitting+clamp(target-sitting,-dt/520,dt/620),0,1)
@@ -234,7 +328,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    const idle=seat||work||pushing?0:(1-strength)*(1-sit)
    body.scale.z=.938+(!riding&&!work&&!crouch?.006*calm*(1-strength):0)
    const upright=elder?.092:.015+strength*(running?.15:.046)
-   body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):crouch?.43:pushing?.209:work?.28:
+   body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):crouch?.43:pushing?.209:work?(usesHands(action)?.09:.28):
      upright*(1-sit)+(sleep?.31:.19)*sit+.65*sit*(1-sit)
    body.rotation.z=seat?0:(pushing?.038:.102)*swing
    body.rotation.y=seat?0:.024*Math.sin(cycle*TAU)*strength+(.006*calm+restLean)*idle
@@ -261,7 +355,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
        const target=ankleAt(ankleTargets[i],t,stride,strength,running)
        y=target.y+k*restStep*idle;z=target.z;pitch=target.pitch
      }
-     support(i,y,z,pitch)
+     support(i,y,z,pitch,t,sit||crouch?0:stride)
      arm.rotation.x=crouch?-1.16:cane&&!sit?-.075:
        (-.016-k*swing*(running?.77:.49)+.023*calm+k*restStep*idle)*(1-sit)-.62*sit
      elbow.rotation.x=crouch?-.3:cane&&!sit?-.13:
@@ -297,5 +391,5 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    }
    stand(.503,true)
  }
- return {pose,plant,grasp,kick,finish}
+ return {pose,plant,grasp,kick,finish,surface}
 }

@@ -71,6 +71,10 @@ def probe(browser, case, poses=False):
         assert stats["poses"] > 50_000 and max(stats["error"].values()) < 0.001, stats
         result["poses"] = stats["poses"]
         result["maxErrorM"] = max(stats["error"].values())
+        result["slopes"] = page.evaluate("""async () => {
+            const {slopes} = await import('/tests/visor/desniveles.js')
+            return slopes()
+        }""")
     assert result and not errors, errors
     assert len(warnings) == int(case != "completo"), warnings
     if warnings:

@@ -252,7 +252,7 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
      head.rotation.x=.166+.106*tilt
      head.rotation.z=.119*Math.sin(t*1.115)
    }else if(name==='bandeja'||name==='pocillos'){
-     const y=-.175-.039*lift,z=h+.192+.019*lift
+     const y=-.223-.039*lift,z=h+.192+.019*lift
      for(let i=0;i<2;i++)stance.grasp(i,i?.169:-.169,y,z)
      g.position.set(0,y,z)
      head.rotation.x=.16-.11*lift
