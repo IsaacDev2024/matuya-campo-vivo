@@ -32,9 +32,9 @@ def check_asset():
         assert info["targets"] == mesh["extras"]["targetNames"]
 
 
-def probe(browser, case):
+def probe(browser, case, poses=False):
     page = browser.new_page(service_workers="block", viewport={"width": 900, "height": 560})
-    errors, requests = [], []
+    errors, requests, warnings = [], [], []
 
     def local(route):
         url = urlsplit(route.request.url)
@@ -59,9 +59,22 @@ def probe(browser, case):
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text[:800]) if m.type == "error"
             and ("WebGLProgram" in m.text or "Shader Error" in m.text) else None)
+    page.on("console", lambda m: warnings.append(m.text) if m.type == "warning"
+            and "rostros y manos simplificados" in m.text else None)
     page.goto(f"http://127.0.0.1/?{case}")
     result = page.evaluate("window.auditPeople")
+    if poses and case == "completo":
+        stats = page.evaluate("""async () => {
+            await import('/tests/visor/anatomia.js')
+            return window.anatomy
+        }""")
+        assert stats["poses"] > 50_000 and max(stats["error"].values()) < 0.001, stats
+        result["poses"] = stats["poses"]
+        result["maxErrorM"] = max(stats["error"].values())
     assert result and not errors, errors
+    assert len(warnings) == int(case != "completo"), warnings
+    if warnings:
+        assert ("404" if case == "ausente" else "Huella incorrecta") in warnings[0], warnings
     assert requests.count(ASSET) == requests.count("web/assets/personas/catalogo.json") == 1
     assert ("web/vendor/loaders/GLTFLoader.js" in requests) == (case == "completo")
     print(case, result, flush=True)
@@ -71,10 +84,11 @@ def probe(browser, case):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--webkit", action="store_true")
+    cli.add_argument("--poses", action="store_true", help="Verificar también el esqueleto con el GLB cargado")
     opt = cli.parse_args()
     check_asset()
     with sync_playwright() as pw:
         browser = pw.webkit.launch() if opt.webkit else pw.chromium.launch(channel="chromium")
         for case in ("ausente", "alterado", "completo"):
-            probe(browser, case)
+            probe(browser, case, opt.poses)
         browser.close()

@@ -32,8 +32,10 @@ export function requestAnatomy(){
    }finally{release()}
    window.dispatchEvent(new Event('matuya-recursos'))
    return true
- }).catch(()=>{
+ }).catch(error=>{
    // Un corte de red, archivo ausente o hash inválido conserva la figura local.
+   // La promesa se comparte entre el campo, los retratos y toda la multitud.
+   console.warn('No se pudo cargar la plantilla de habitantes. Matuya usará rostros y manos simplificados.',error)
    return false
  })
  return reading
@@ -150,8 +152,10 @@ function deform(mesh,batched){
  }
  const geo=mesh.geometry=new T.BufferGeometry()
  geo.userData.privatePose=true
- geo.setIndex(src.index)
- geo.setAttribute('color',src.attributes.color)
+ // La galería desecha cada retrato de forma independiente. Three libera
+ // todos los búferes de una geometría al destruirla, también los compartidos.
+ geo.setIndex(src.index.clone())
+ geo.setAttribute('color',src.attributes.color.clone())
  for(const key of ['position','normal'])geo.setAttribute(key,src.attributes[key].clone())
  const p=geo.attributes.position,n=geo.attributes.normal
  return (x,y=0,z=0,w=0)=>{
