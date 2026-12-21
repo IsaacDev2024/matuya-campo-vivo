@@ -7,6 +7,7 @@ import {publicWorks} from './obras.js'
 import {shopfronts} from './tiendas.js'
 import {sanitation} from './aseo.js'
 import {separation} from './separacion.js'
+import {fieldWork} from './faena.js'
 import {walkingSpace,outdoorFurniture,availableCounters} from './paso-libre.js'
 import {sample,trace,sightline} from './marchas.js'
 import {interaction} from './caminata.js'
@@ -148,6 +149,7 @@ for(const z of boot.plots.slice(zones.length)){
  zones.push({region:[[ -2,-1.85],[1.85,-1.85],[2,1.85],[-1.9,1.85]].map(([dx,dy])=>new T.Vector2(z.x+dx,z.y+dy))})
 }
 const fields=parcels(scene,zones,boot,grid)
+const harvesters=fieldWork(fields,grid.physics)
 const {plots}=fields
 for(const p of plots)floor.plot(p.box,(x,y)=>inside(x,y,p.pts,0))
 const rand=random(43)
@@ -190,7 +192,7 @@ const hm=t=>pad(Math.floor(t/60))+':'+pad(t%60)
 const phase=t=>t<300?'Noche':t<420?'Amanecer':t<720?'Mañana':t<1020?'Tarde':t<1140?'Atardecer':'Noche'
 const palette=['#0c87b3','#cb4162','#663fb4','#e58113','#105848','#b73098','#373e9d','#89391b']
 const tint=id=>palette[(id-1)%palette.length]
-const figures=crowd(scene,sun,floor,drawNight.lights)
+const figures=crowd(scene,sun,floor,drawNight.lights,grid.physics,passers)
 const residents=householdModels(scene,figures)
 const agents=new Map()
 // Reservar primero el cuerpo de quienes circulan sobre ruedas. El orden
@@ -394,6 +396,7 @@ function show(){
    scene.remove(a.root);a.card.remove();a.tag.remove();agents.delete(id)
  }
  riders.length=walkers.length=movingWalkers.length=0
+ harvesters.begin()
  w.farmers.forEach(person=>{
    const waiting=roadsideAlert(person,w.traffic)
    const f=waiting?{...person,indoors:false,waitingSince:waiting.since??w.tick}:person
@@ -428,6 +431,7 @@ function show(){
    const caseFile=f.action==='Atendiendo accidente'&&w.traffic?.alerts?.find(r=>r.medic===f.uid)
    a.helping=caseFile?w.farmers.find(p=>p.uid===caseFile.uid)?.id:null
    a.working=f.progress>0||a.helping!=null
+   harvesters.assign(a,w)
    const jobTitle=overviewMode?(f.visits||0)+' visitas':(f.action||'Iniciando')+(f.focus>=0?' P'+(f.focus+1):'')
    const info=overviewMode?(f.knowledge||0)+' parcelas conocidas':
      (f.reason||'Pendiente')+' · '+(f.visits||0)+' visitas · Energía '+Math.round(f.energy??90)+'% · Hambre '+Math.round(f.hunger??12)+'%'

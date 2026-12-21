@@ -349,5 +349,8 @@ export function separation(world){
      }
    }
  }
- return {begin,place}
+ function occupied(m,x,y,r){
+   return !!(close(x,y,r,null,m)||world.vehicleAt(x,y,r))
+ }
+ return {begin,place,occupied}
 }

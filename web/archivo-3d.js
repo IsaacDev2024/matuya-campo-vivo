@@ -34,12 +34,12 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
  const depth=sightline(scene)
  const ambience=environment(scene,grid,map,sun,light,renderer,null)
  const night=focus?nightScene(scene,grid.panes,document.createElement('select'),focus):null
- const figures=crowd(scene,sun,floor,night?.lights)
+ const space=walkingSpace(grid.physics),passers=separation(grid.physics)
+ const figures=crowd(scene,sun,floor,night?.lights,grid.physics,passers)
  const density=resolution(ratio=>renderer.setPixelRatio(ratio))
  const quality=presentation(renderer,sun,ambience,figures,density)
  const canvas=renderer.domElement
  quality.resize(canvas.clientWidth,canvas.clientHeight)
- const space=walkingSpace(grid.physics),passers=separation(grid.physics)
  const models=new Map(),visible=[]
  const point=new T.Vector3(),matrix=new T.Matrix4(),frustum=new T.Frustum()
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')

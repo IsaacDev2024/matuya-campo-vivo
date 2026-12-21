@@ -11,6 +11,8 @@ import {texture} from './superficies.js'
 import {instances} from './instancias.js'
 import {jointMaterial,threads,legSmall,tunicSmall} from './cuerpo.js'
 import {skirtMaterial} from './faldas.js'
+import {workSpace} from './frente.js'
+import {rowStep} from './faena.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -27,7 +29,8 @@ export function step(m,now,space,dt,floor,stopped){
    m.transfer.projected=false
  }else m.moving=!stopped&&advance(m,playback(m.packet,now))
  m.root.userData.absent=m.absent
- if(m.absent)return
+ if(m.absent){m.rowOffset=null;return}
+ if(m.row||m.rowOffset||m.rowStep||m.rowAngle!=null)rowStep(m,dt,stopped,space)
  space.place(m,stopped?0:dt,floor)
  m.root.userData.bike=m.bike
  pos.z=m.bike?
@@ -91,7 +94,8 @@ const levels=[
  {bodies:32,faces:12,bodyPx:44,facePx:154},
  {bodies:40,faces:16,bodyPx:37,facePx:128}
 ]
-export function crowd(scene,sun,floor,lights){
+export function crowd(scene,sun,floor,lights,physics,passers){
+ const tools=workSpace(physics,floor,passers)
  let profile=levels[2],selected=null
  function quality(q=1){profile=levels[q<.27?0:q<.78?1:q<1.16?2:3]}
  function select(uid=null){selected=uid}
@@ -232,7 +236,7 @@ export function crowd(scene,sun,floor,lights){
    const carry=p.action==='En camino'&&p.assignment?.startsWith('Llevando ')&&!riding
    // El efecto de cosechar no confirma que la próxima siembra ya haya empezado.
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
-     carry?p.assignment:p.action,m.phase||0,m.strength,m.crank||0,floor)
+     carry?p.assignment:p.action,m.phase||0,m.strength,m.crank||0,floor,m.confined)
    rig.root.updateMatrixWorld()
    rig.root.traverseVisible(copyPart)
  }
@@ -247,6 +251,7 @@ export function crowd(scene,sun,floor,lights){
  }
  function draw(clock,budget=profile.bodies,threshold=profile.bodyPx){
    begin()
+   tools.begin()
    for(const item of full)item.close=false
    candidates.sort((a,b)=>b.priority-a.priority)
    const limit=Math.min(candidates.length,budget)
@@ -260,6 +265,8 @@ export function crowd(scene,sun,floor,lights){
    let count=0,faces=0
    for(const m of candidates){
      const root=m.root
+     const close=count<limit&&(m.priority>=(m.rig?threshold*.88:threshold)||m.person.riding&&m.size>=24)
+     if(close)tools.align(m,clock)
      root.updateMatrix()
      base=root.matrix
      piece(circle,null,0,0,.006,.36,.27,1)
@@ -276,7 +283,6 @@ export function crowd(scene,sun,floor,lights){
        matrix.setPosition(p.x+dx*s,p.y+dy*s,p.z+.005)
        add(circle,matrix,null,shade)
      }
-     const close=count<limit&&(m.priority>=(m.rig?threshold*.88:threshold)||m.person.riding&&m.size>=24)
      if(close){
        count++
        const fullFace=faces<portraits&&(m.focused||m.size>=profile.facePx*(m.rig&&!m.rig.medium?.80:1))

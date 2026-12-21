@@ -76,6 +76,13 @@ export function trailSurface(rows,height,trailGaps=[]){
    if(!d)continue
    const c=(a-x)/d,s=(b-y)/d,w=Math.min(.68,.12+.02*n)
    const cols=Math.ceil((d+.2)/.14),lines=Math.ceil(w/.13)
+   // Reducir las exclusiones una vez por traza. La malla puede tener
+   // centenares de caras por camino y muchos accesos pavimentados.
+   const pad=.1+w/2,tx=(x+a)/2,ty=(y+b)/2
+   const rx=Math.abs(x-a)/2+pad,ry=Math.abs(y-b)/2+pad
+   const gaps=trailGaps.filter(g=>Math.abs(tx-g.x)<g.a+rx&&Math.abs(ty-g.y)<g.b+ry)
+   const ex=(Math.abs(c)*(d+.2)/cols+Math.abs(s)*w/lines)/2
+   const ey=(Math.abs(s)*(d+.2)/cols+Math.abs(c)*w/lines)/2
    for(let j=0;j<=lines;j++)for(let i=0;i<=cols;i++){
      const u=i/cols,v=j/lines,along=(d+.2)*u-.1,across=w*(v-.5)
      const px=x+c*along-s*across,py=y+s*along+c*across
@@ -85,11 +92,9 @@ export function trailSurface(rows,height,trailGaps=[]){
      if(!i||!j)continue
      // Probar la celda completa, también si la traza solo roza una
      // esquina de la cancha. El camino registrado se conserva en BESA.
-     if(trailGaps.length){
+     if(gaps.length){
        const centerX=(points[3*(k-cols-2)]+px)/2,centerY=(points[3*(k-cols-2)+1]+py)/2
-       const ex=(Math.abs(c)*(d+.2)/cols+Math.abs(s)*w/lines)/2
-       const ey=(Math.abs(s)*(d+.2)/cols+Math.abs(c)*w/lines)/2
-       if(trailGaps.some(g=>Math.abs(centerX-g.x)<g.a+ex&&Math.abs(centerY-g.y)<g.b+ey))continue
+       if(gaps.some(g=>Math.abs(centerX-g.x)<g.a+ex&&Math.abs(centerY-g.y)<g.b+ey))continue
      }
      triangles.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
    }
