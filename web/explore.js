@@ -134,6 +134,9 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    else if(e.target.value==='field'){
      $('farmTab').click()
      fly(0,wide?42:-.7,Math.max(15,24*height/width))
+   }else if(e.target.value.startsWith('fab:')){
+     const [x,y]=e.target.value.slice(4).split(',').map(Number)
+     focus(x,y,8);e.target.value=''
    }else open(byId(e.target.value))
  }
  $('map').onclick=()=>{clear();overview()}

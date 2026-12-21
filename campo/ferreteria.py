@@ -74,6 +74,8 @@ def restock(w):
     """Cada mañana: la tienda compra fuera lo que le van a pedir, con su caja."""
     if not enabled(w) or "shop" not in w:
         return
+    from . import abasto
+    abasto.deliveries(w)  # encargos pagados por adelantado: llegan en el camión de hoy
     s = w["shop"]
     stock = state(w)
     rows = demand(w)
@@ -105,6 +107,13 @@ def buy(w, item, qty, payers, concept, home=0, plot=-1):
     """Compra hasta `qty` unidades con la plata de `payers`. Devuelve lo comprado."""
     if "shop" not in w:
         return 0.0
+    from . import abasto
+    h = w["homes"][home - 1] if home else None
+    # Con `abasto`, primero lo que el hogar ya tiene guardado en su bodega.
+    kept = abasto.take(w, h, item, qty)
+    qty -= kept
+    if qty <= EPS:
+        return kept
     stock = state(w)
     rows = demand(w)
     if not rows or rows[-1]["day"] != w["day"]:
@@ -121,12 +130,40 @@ def buy(w, item, qty, payers, concept, home=0, plot=-1):
             a["cash"] = max(0.0, a["cash"] - cost * max(0.0, a["cash"]) / wallet)
         stock[item] -= got
         w["shop"]["cash"] += cost
+        consigned(w, item, got)
+    if got < qty - EPS and abasto.enabled(w) and stock[item] <= EPS:
+        # La tienda no tiene: productor local, sustituto o encargo. Llega cuando alguien lo recoge.
+        coming = abasto.source(w, item, qty - got, payers, home)
+        if coming > EPS:
+            event(w, "abasto", f"{concept} · {item} {coming:.2f} en camino (la tienda no tenía)",
+                  payers[0].get("id", 0) if payers else 0, home, plot, amount=coming)
+            return kept + got
     if got < qty - EPS:
         why = "sin existencias" if stock[item] <= EPS else "sin dinero"
         a = payers[0] if payers else {}
         event(w, "faltante", f"{concept} · {item} {qty - got:.2f} ({why})",
               a.get("id", 0), home, plot, amount=qty - got)
-    return got
+    return kept + got
+
+
+def consigned(w, item, qty):
+    """Lo vendido que estaba en consignación se le paga al productor al precio de fábrica."""
+    from . import abasto
+    lots = w["shop"].get("consigna", {}).get(item)
+    if not lots or not abasto.enabled(w):
+        return
+    people = {a["id"]: a for a in w["farmers"]}
+    while qty > EPS and lots:
+        lot = lots[0]
+        n = min(qty, lot["qty"])
+        value = n * lot["price"]
+        w["shop"]["cash"] -= value
+        if lot["owner"] in people:
+            people[lot["owner"]]["cash"] += value
+        lot["qty"] -= n
+        qty -= n
+        if lot["qty"] <= EPS:
+            lots.pop(0)
 
 
 def members(w, h):
@@ -177,15 +214,22 @@ def fertilize(w, z, holder):
         points += kg * FERTILITY_PER_COMPOST_KG
         gap -= kg * FERTILITY_PER_COMPOST_KG
     bought = 0.0
+    from . import abasto
     if gap > EPS:
         # Compost de la compostera local antes que abono de fuera.
         per_bag = COMPOST_BAG_KG * FERTILITY_PER_COMPOST_KG
         want = min(ceil(gap / per_bag), int(holder["cash"] * FERTILIZER_BUDGET / ITEMS["compost"]["price"]))
-        if want > 0 and state(w).get("compost", 0) >= 1:
-            bought = buy(w, "compost", min(want, int(state(w)["compost"])), [holder], "Compost", holder["home"], i)
+        if want > 0 and (state(w).get("compost", 0) >= 1 or abasto.enabled(w)):
+            ask = want if abasto.enabled(w) else min(want, int(state(w)["compost"]))
+            bought = buy(w, "compost", ask, [holder], "Compost", holder["home"], i)
             points += bought * per_bag
             gap -= bought * per_bag
     bags = 0.0
+    if gap > EPS and abasto.enabled(w):
+        # Abono guardado en la bodega del hogar (comprado antes o llegado por encargo).
+        bags = abasto.take(w, h, "abono", ceil(gap / FERTILITY_PER_BAG))
+        points += bags * FERTILITY_PER_BAG
+        gap -= bags * FERTILITY_PER_BAG
     if gap > EPS and h.get("abono", 0) >= 1:
         # Abono que el hogar ya compró por su cuenta (metasbdi.ObtainSuppliesGoal).
         bags = min(h["abono"], ceil(gap / FERTILITY_PER_BAG))

@@ -33,6 +33,7 @@ import {footing,trailSurface} from './suelo.js'
 import {parcels,hitPlot} from './parcelas.js'
 import {serverUpdates} from './actualizacion.js'
 import {farmyard} from './granja.js'
+import {hover} from './tooltip.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
 const drawWorks=publicWorks(scene)
@@ -277,6 +278,7 @@ function drawTrails(w){
 }
 let invalidate=true,actorsDirty=true
 function show(){
+ factoryDestinations(state)
  actorsDirty=invalidate=true
  const w=state
  if(!w)return
@@ -675,6 +677,17 @@ canvas.addEventListener('dblclick',e=>{
 let roots=[]
 const humanRoots=()=>roots
 const contextual=interaction(grid.physics,view,inspect,choose)
+hover(canvas,{camera:()=>camera,state:()=>state,plots,roots:humanRoots,view,physics:grid.physics,tracked:()=>tracked,walking:()=>$('cameraMode').value==='walk'})
+// Las fábricas del pueblo aparecen en «Explorar…» para ir a verlas.
+const factorySeen=new Set()
+function factoryDestinations(w){
+ const names={bloquera:'Bloquera',compostera:'Compostera',quesera:'Quesera',molino:'Molino',trapiche:'Trapiche'}
+ for(const [k,p] of Object.entries(w?.fabricas?.plants||{})){
+   if(p.x==null||factorySeen.has(k))continue
+   factorySeen.add(k)
+   $('destinations').add(new Option('Fábrica · '+(names[p.kind]||p.kind)+' · '+(['La Loma','La Vega'][p.side]||''),'fab:'+p.x+','+p.y))
+ }
+}
 const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
 // Primera entrada de cada cuenta: la visita guiada arranca sola, una vez.
 window.matuyaSesion?.then(s=>{

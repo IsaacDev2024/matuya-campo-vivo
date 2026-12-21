@@ -224,6 +224,29 @@ la que llegan los camiones.
   fábricas); serpientes más frecuentes cerca del monte. El accidente entra a la cadena
   de auxilio y deja memoria y miedo en quien lo vivió, lo vio o se lo contaron.
 
+### Si la tienda no tiene: buscar cómo conseguirlo (opción `abasto`)
+
+Señal que la motivó (producción, día 1091): la caja de la tienda bajó de 9.000 UM (día 300) a
+1.700 (día 700) y quedó en 0 desde el día 800. Por debajo de su reserva de 300 UM la tienda no
+repone ni le recibe a las fábricas. Los hogares tenían 696.000 UM, la compostera 250 bultos
+quietos y las bloqueras unos 420 bloques, y los hogares reportaban unos 19 faltantes de abono por
+día. La caída de la caja queda como señal: no se ajustó ningún valor.
+
+Con la opción, cuando la ferretería no tiene lo pedido:
+
+1. Se usa lo que el hogar ya tiene en su bodega (`h["bodega"]`).
+2. El hogar le compra directo a la fábrica del pueblo (bloques en la bloquera, compost en la
+   compostera) y le paga al dueño el precio de fábrica.
+3. El abono químico se sustituye por compost con la misma fertilidad (4 bultos por bulto de abono).
+4. Lo que no se produce en el pueblo se encarga en la tienda con anticipo. El anticipo queda
+   apartado, el camión lo trae al día siguiente y la tienda se queda con su margen.
+5. Alguien del hogar camina a recogerlo («Recogiendo … en la compostera/bloquera/tienda», de 10:00
+   a 15:00) y lo lleva a la casa. El abono o compost que llega se lleva a las parcelas del hogar que
+   están bajo la meta de fertilidad.
+
+Las fábricas dejan bloques y compost en consignación: la tienda los recibe aunque no tenga caja y
+le paga al productor cuando los vende. Todo valor nuevo es (D).
+
 ## Lo que sigue: otras cosas que hoy aparecen sin que nadie las provea
 
 Auditoría del 19 de diciembre de 2026, ordenada por impacto. Cada etapa entra detrás de la misma bandera.

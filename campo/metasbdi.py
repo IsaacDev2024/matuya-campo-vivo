@@ -103,7 +103,11 @@ def offers(w, a, p, offer):
         offer("ObtainSeedsGoal", PRICE_C, SHOP)
     if h.get("needInput") or (h.get("inputs", 0) < 1 and any(z.get("alert") for _, z in plots)):
         offer("ObtainPesticidesGoal", PRICE_C, SHOP)
-    if ferreteria.enabled(w) and h.get("abono", 0) < 1 and any(
+    from . import abasto
+    stored = (abasto.bodega(h)["abono"] + abasto.bodega(h)["compost"] / abasto.COMPOST_PER_ABONO
+              + abasto.pending(w, h["id"], "abono") + abasto.pending(w, h["id"], "compost") / abasto.COMPOST_PER_ABONO
+              if abasto.enabled(w) else h.get("abono", 0))
+    if ferreteria.enabled(w) and stored < 1 and any(
             z["crop"] != "empty" and z.get("fertility", 100) < ferreteria.FERTILITY_GOAL for _, z in plots):
         offer("ObtainSuppliesGoal", PRICE_C, SHOP)
     if granja.enabled(w) and wants_animals(w, h):
@@ -188,7 +192,11 @@ def execute(w, a, d, option):
         buy_inputs(w, a, family)
     elif key == "ObtainSuppliesGoal":
         got = ferreteria.buy(w, "abono", 1, family, "Abono guardado", a["home"])
-        h["abono"] = h.get("abono", 0) + int(got)
+        from . import abasto
+        if abasto.enabled(w):
+            abasto.bodega(h)["abono"] += int(got)  # lo que había en la tienda; lo demás viene en camino
+        else:
+            h["abono"] = h.get("abono", 0) + int(got)
     elif key == "ObtainLivestockGoal":
         h["fairIntent"] = w["day"]
         event(w, "granja", f"H{a['home']} decide comprar animales en la próxima feria", a["id"], a["home"])

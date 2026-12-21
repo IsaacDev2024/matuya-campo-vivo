@@ -31,7 +31,7 @@ from .evidence import event
 MODULES = (
     "agro", "clima", "plagas", "credito", "choques", "preparacion", "adjudicacion", "baldios",
     "via", "selva", "peligros", "livelihoods", "land", "estates", "society", "granja",
-    "semillas", "ferreteria", "fabricas", "circulacion", "externo", "banco", "faenas",
+    "semillas", "ferreteria", "fabricas", "abasto", "circulacion", "externo", "banco", "faenas",
     "gobierno", "auxilio", "vivienda", "empresas", "emociones", "indices", "poblacion",
     "recursos", "metasbdi", "perturbaciones", "capacitacion",
 )

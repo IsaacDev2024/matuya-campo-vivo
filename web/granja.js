@@ -14,6 +14,7 @@ const KIND={
  molino:{name:'Molino',wall:0xd9c08c,roof:0x8e4b2c},
  trapiche:{name:'Trapiche',wall:0xc98f3d,roof:0x5b3b22}
 }
+const PILE={bloquera:0xa8a39a,compostera:0x4a3a26,quesera:0xf6e7a6,molino:0xf4ecd8,trapiche:0xd99a1d}
 const LOAD={bloques:0x9c968c,compost:0x4a3a26,harina:0xf4ecd8,aceite:0xd99a1d,abono:0x6a7f3a}
 
 function part(parent,color,x,y,z,a,b,c){
@@ -78,7 +79,7 @@ export function farmyard(scene,floor){
    const pastures=on?w.plots.map((p,i)=>[p,i]).filter(([p])=>p.use==='potrero'):[]
    const homes=on?w.homes.filter(h=>h.animals&&(h.animals.gallinas||h.animals.vacas)):[]
    const plants=on?Object.entries(w.fabricas?.plants||{}).filter(([,p])=>p.x!=null):[]
-   const key=JSON.stringify([pastures.map(([,i])=>i),homes.map(h=>[h.id,h.animals.gallinas,h.animals.vacas,h.pasture]),plants.map(([k,p])=>[k,p.x,p.y])])
+   const key=JSON.stringify([pastures.map(([,i])=>i),homes.map(h=>[h.id,h.animals.gallinas,h.animals.vacas,h.pasture]),plants.map(([k,p])=>[k,p.x,p.y,Math.round(Math.log2(1+(p.stock||0)))])])
    if(key===last)return
    last=key
    for(const c of [...root.children])if(!c.userData.keep){root.remove(c)}
@@ -108,7 +109,10 @@ export function farmyard(scene,floor){
      }
    }
    for(const [,p] of plants){
-     const s=shed(p.kind);s.position.set(p.x,p.y,z(p.x,p.y));s.scale.setScalar(.8);root.add(s)
+     const s=shed(p.kind);s.position.set(p.x,p.y,z(p.x,p.y));s.scale.setScalar(1.15);root.add(s)
+     // Pila de lo producido que espera venta: crece con la bodega (escala logarítmica).
+     const pile=Math.log2(1+(p.stock||0))/8
+     if(pile>.02)part(s,PILE[p.kind]||0x9c968c,-.95,-.2,pile*.35,.5,.8,pile*.7)
    }
  }
  // Una carretilla delante de cada persona que lleva carga (acción «Llevando …»).
