@@ -151,6 +151,16 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    // cruza la línea media. El polo también adelanta el antebrazo.
    reach(arm,elbows[i],.166,.151,goal,i?.86:-.86,-.205,-.77)
  }
+ // Cota máxima de la cadera que deja la mano al alcance de su apoyo.
+ // Es la intersección entre la vertical y la esfera de alcance del hombro.
+ function reachHeight(i,x,y,z){
+   goal.copy(arms[i].position)
+   goal.z-=.375
+   goal.multiply(body.scale).applyQuaternion(body.quaternion)
+   const radius=.315*Math.min(body.scale.x,body.scale.y,body.scale.z)
+   const rise=Math.sqrt(Math.max(0,radius*radius-(x-goal.x)**2-(y-goal.y)**2))
+   return z-goal.z+rise
+ }
  function ride(i,hip,kind,crank,factor,passenger){
    const k=i?1:-1,pedals=kind==='Bicicleta'
    const x=pedals?dim.pedal:dim.peg
@@ -391,5 +401,5 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    }
    stand(.503,true)
  }
- return {pose,plant,grasp,kick,finish,surface}
+ return {pose,plant,grasp,kick,finish,surface,reachHeight}
 }

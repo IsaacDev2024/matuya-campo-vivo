@@ -1,6 +1,7 @@
 """GLB local, identidad, degradación segura y presupuesto de las figuras en WebGL."""
 
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -32,7 +33,7 @@ def check_asset():
         assert info["targets"] == mesh["extras"]["targetNames"]
 
 
-def probe(browser, case, poses=False):
+def probe(browser, case, poses=False, contacts=False, census=None):
     page = browser.new_page(service_workers="block", viewport={"width": 900, "height": 560})
     errors, requests, warnings = [], [], []
 
@@ -75,6 +76,17 @@ def probe(browser, case, poses=False):
             const {slopes} = await import('/tests/visor/desniveles.js')
             return slopes()
         }""")
+    if (contacts or census) and case == "completo":
+        people = None
+        if census:
+            with gzip.open(census, "rt", encoding="utf-8") as stream:
+                world = json.load(stream)
+            residents = world["farmers"] + [p for h in world["homes"] for p in h.get("relatives", [])]
+            people = [{k: p[k] for k in ("uid", "sex", "age")} for p in residents]
+        result["contacts"] = page.evaluate("""async people => {
+            const {contacts} = await import('/tests/visor/contactos.js')
+            return people ? contacts(people, 24) : contacts()
+        }""", people)
     assert result and not errors, errors
     assert len(warnings) == int(case != "completo"), warnings
     if warnings:
@@ -89,10 +101,12 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--webkit", action="store_true")
     cli.add_argument("--poses", action="store_true", help="Verificar también el esqueleto con el GLB cargado")
+    cli.add_argument("--contacts", action="store_true", help="Revisar manos, mangas, herramientas y rostro")
+    cli.add_argument("--censo", type=Path, help="Ampliar el barrido de contactos con una muestra JSON gzip local")
     opt = cli.parse_args()
     check_asset()
     with sync_playwright() as pw:
         browser = pw.webkit.launch() if opt.webkit else pw.chromium.launch(channel="chromium")
         for case in ("ausente", "alterado", "completo"):
-            probe(browser, case, opt.poses)
+            probe(browser, case, opt.poses, opt.contacts, opt.censo)
         browser.close()

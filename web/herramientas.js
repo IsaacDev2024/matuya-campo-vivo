@@ -105,19 +105,21 @@ export function workshop({root,body,head,legs,part,tube,box,n,stance,hand}){
      const t=(clock*(.00078+.000052*(n%6))+n*.067)%1
      const rise=tilt(t,.065,.54)*(1-tilt(t,.59,.84))
      body.rotation.set(.295-.035*rise,0,0)
-     stance.plant(Math.min(.487,1.295*scale.z-.248))
+     const steady=.161,near=boardY+.056,z=top+.026
+     const support=stance.reachHeight(1,steady*scale.x,near*scale.y,z*scale.z)
+     stance.plant(Math.min(.487,1.295*scale.z-.248,support))
      const hammer=g.children[g.children.length-1]
      hammer.position.copy(grip(0,nailX,boardY+.233-.013*rise,hit+.065+.111*rise))
      hammer.rotation.x=-1.073*rise
-     grip(1,.161,boardY+.056,top+.026)
+     grip(1,steady,near,z)
      head.rotation.x=.207-.059*rise
      head.rotation.z=-.144
    }else if(g.name==='mecánica'){
      const key=g.children[0],angle=(lift-.5)*1.25
-     g.position.set(-.04,-.425,h+.263).multiply(scale)
+     g.position.set(-.04,-.385,h+.263).multiply(scale)
      key.rotation.y=angle
-     grip(0,-.04-.18*Math.cos(angle),-.425,h+.263+.18*Math.sin(angle))
-     grip(1,.071,-.383,h+.263)
+     grip(0,-.04-.18*Math.cos(angle),-.385,h+.263+.18*Math.sin(angle))
+     grip(1,.071,-.343,h+.263)
      head.rotation.x=.284
      head.rotation.z=.09*(1-2*lift)
    }else if(g.name==='electricidad'){
