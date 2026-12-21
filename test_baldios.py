@@ -101,7 +101,7 @@ class Parameters(TestCase):
         self.assertEqual(r["baldios.PLAZO"]["origin"], "norma")
         self.assertEqual(r["credito.ASK_COP"]["origin"], "tesis")
         self.assertEqual(r["via.CUT"]["origin"], "delegación")
-        self.assertEqual(r["adjudicacion.COMUNALES"]["origin"], "pendiente")
+        self.assertEqual(r["adjudicacion.COMUNES_MIN"]["origin"], "modelador")
         self.assertNotIn("society.EPS", r)
 
     def test_change_applies_and_reset_restores_the_code_value(self):

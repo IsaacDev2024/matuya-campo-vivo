@@ -97,20 +97,32 @@ class Adjudication(TestCase):
         adjudicacion.day(w)
         self.assertEqual(w["plots"][1]["owner"], 1)
         self.assertEqual(w["plots"][2]["owner"], 0)  # el lote de selva no se adjudica
-        self.assertEqual(w["plots"][3]["owner"], 0)  # la tierra comunal tampoco, salvo COMUNALES
+        self.assertEqual(w["plots"][3]["owner"], 0)  # la reserva comunal (10 %, al menos una) no se adjudica
         self.assertNotIn("estado", w["plots"][1])
 
-    def test_commons_only_when_the_modeller_allows_it(self):
+    def test_untitled_land_above_the_reserve_is_assigned(self):
         w = self.world()
         w["plots"][1]["owner"] = 2
-        old, adjudicacion.COMUNALES = adjudicacion.COMUNALES, True
-        try:
-            adjudicacion.day(w)
-            w["day"] += adjudicacion.WAIT
-            adjudicacion.day(w)
-        finally:
-            adjudicacion.COMUNALES = old
-        self.assertEqual(w["plots"][3]["owner"], 1)
+        w["plots"] += [plot(owner=0) for _ in range(6)]  # 10 parcelas: reserva de 1
+        adjudicacion.day(w)
+        w["day"] += adjudicacion.WAIT
+        adjudicacion.day(w)
+        self.assertEqual(sum(z["owner"] == 1 for z in w["plots"]), 1)
+        self.assertEqual(len(adjudicacion.commons(w)), 6)
+
+    def test_reserve_is_completed_once_from_multi_plot_owners(self):
+        plots = [plot(owner=1), plot(owner=1, crop="empty"), plot(owner=1), plot(owner=2)] + [plot(owner=3) for _ in range(16)]
+        w = dict(day=3, tick=1, minute=540, plots=plots, society=dict(events=[]),
+                 farmers=[dict(id=i, home=i, age=40, cash=1, titles=0) for i in (1, 2, 3)],
+                 homes=[], lab=lab(adjudicacion=True))
+        adjudicacion.reserve(w)  # 20 parcelas: reserva de 2
+        self.assertEqual(len(adjudicacion.commons(w)), 2)
+        self.assertEqual(w["plots"][1]["owner"], 0)  # primero la que no tiene cultivo
+        self.assertEqual(w["plots"][3]["owner"], 2)  # quien tiene una sola no la pierde
+        self.assertEqual(len(w["adjudicacion"]["reserved"]), 2)
+        w["plots"][1]["owner"] = 1
+        adjudicacion.reserve(w)  # solo una vez
+        self.assertEqual(len(w["adjudicacion"]["reserved"]), 2)
 
     def test_no_free_land_is_a_denial(self):
         w = self.world()
