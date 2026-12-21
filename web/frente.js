@@ -2,6 +2,7 @@
 // barrido de la herramienta. No cambian ni el destino ni la posición BESA.
 import {units} from './medidas.js'
 import {facing} from './turnos.js'
+import {bakeryTargets} from './panaderia.js'
 
 // Coordenadas locales de la figura, radio de prueba y desnivel máximo
 // admitido en las piezas que descansan en el suelo.
@@ -19,6 +20,9 @@ const bench=[[-.24,-.546,.133,.018],[.24,-.546,.133,.018],[0,-.54,.165,.018]]
 // En metros, incluye bandeja (44 x 27 cm), asas, paño y bolsa.
 const service=[[-.19,-.36,.16],[.19,-.36,.16],[0,-.49,.12]]
 const bakery=[[-.14,-.27,.12],[.14,-.27,.12],[0,-.40,.125]]
+// En el lateral del horno los antebrazos trabajan por encima del tablero.
+// La caja de paso del mostrador ya incluye el radio de un cuerpo de pie.
+const kneading=[[-.20,-.35,.136],[.20,-.35,.136],[0,-.53,.14]]
 const footprints=new Map()
 for(const [layout,tasks] of [
  [hoe,['Preparando terreno','Tumbando monte','En la huerta','Volteando compost','Manteniendo vía']],
@@ -37,10 +41,20 @@ const offsets=[0,-1,1,-2,2,-3,3,4].map(i=>i*Math.PI/4)
 // el útil hasta que quepa. occupied excluye al operario y usa unidades 3D.
 export function workAngle(m,physics,floor,preferred=m.root.rotation.z,occupied,reserve){
  const station=m.service?.seat&&m.service.settled
- const layout=station?bakery:m.service?service:footprints.get(m.person?.action)
+ const task=station&&m.service.seat.task
+ const side=task==='rodillo'||task==='lata'
+ const layout=side?kneading:station?bakery:m.service?service:footprints.get(m.person?.action)
  if(!layout||m.moving||m.person.riding||m.indoor||m.absent)return
  const route=physics?.routes||physics
  const {position:p,scale}=m.root
+ if(side){
+   const top=task==='rodillo'?bakeryTargets.board:bakeryTargets.rack
+   // El tablero es alcanzable desde su costado, sin eximir del filtro
+   // los demás objetos que puedan quedar entre el operario y su tarea.
+   if(Math.hypot(top.x-p.x,top.y-p.y)>units(.55))return null
+   if(physics?.occluded?.({x:p.x,y:p.y,z:p.z+units(1.36)},
+     {x:top.x,y:top.y,z:top.z+units(.091)}))return null
+ }
  const metric=layout===bench||layout===service||station
  const sx=metric?units(1):scale.x,sy=metric?sx:scale.y
  const sr=Math.max(sx,sy),level=floor?.height(p.x,p.y)
@@ -49,7 +63,7 @@ export function workAngle(m,physics,floor,preferred=m.root.rotation.z,occupied,r
    const angle=preferred+delta,c=Math.cos(angle),s=Math.sin(angle)
    for(const probe of layout){
      const x=p.x+c*probe[0]*sx-s*probe[1]*sy,y=p.y+s*probe[0]*sx+c*probe[1]*sy
-     if(route?.blocked(x,y)||probe[3]&&floor&&Math.abs(floor.height(x,y)-level)>probe[3]||
+     if(!side&&route?.blocked(x,y)||probe[3]&&floor&&Math.abs(floor.height(x,y)-level)>probe[3]||
         occupied?.(x,y,probe[2]*sr))continue outer
    }
    if(reserve)for(const probe of layout){

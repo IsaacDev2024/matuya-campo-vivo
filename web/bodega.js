@@ -3,10 +3,10 @@
 import * as T from 'three'
 import {random} from './plantas.js'
 import {texture} from './superficies.js'
-import {supply} from './existencias.js'
+import {crops,supply} from './existencias.js'
 import {serves} from './paso-libre.js'
 
-export const crops={corn:'Maíz',rice:'Arroz',banana:'Plátano',yam:'Ñame',beans:'Fríjol'}
+export {crops}
 const goods=Object.keys(crops)
 
 // Disponibilidad para ilustrar una ración en los turnos de comidas según

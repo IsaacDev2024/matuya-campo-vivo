@@ -1,4 +1,4 @@
-import {supply} from './existencias.js'
+import {crops,supply} from './existencias.js'
 import {bakeryTargets} from './panaderia.js'
 import {counter,serves} from './paso-libre.js'
 import {storeHome} from './turno-tienda.js'
@@ -44,22 +44,29 @@ export function serviceTitle(s,fallback){
  if(job==='horno'){
    const task=s.seat?.task
    if(task==='despacho')return s.serving?'Entregando pan':state==='ready'?'Atendiendo la panadería':'Preparando el despacho'
-   if(task==='rodillo')return 'Limpiando el rodillo'
-   if(task==='lata')return 'Preparando las bandejas'
+   if(task==='rodillo')return oven?.phase==='preparing'&&oven.count?'Estirando la masa':'Limpiando el rodillo'
+   if(task==='lata')return oven?.phase==='cooling'&&oven.count?'Enfriando el pan':'Preparando las bandejas'
    if(oven?.phase==='preparing')return 'Preparando la tanda'
    if(oven?.phase==='cooling')return 'Enfriando el pan'
    if(oven?.phase==='baking')return 'Horneando pan'
    return state==='ready'?(oven?'Vigilando el horno':fallback):'Preparando el horno'
  }
+ if(job==='venta'&&s.serving)return 'Entregando la compra'
  if(job==='venta'&&state==='empty')return 'Revisando existencias'
  if((job==='café'||job==='comidas')&&state!=='ready')return 'Preparando la vajilla'
  return fallback
 }
 
+const amount=new Intl.NumberFormat('es-CO',{minimumFractionDigits:2,maximumFractionDigits:4})
 export function serviceNote(context){
  if(!context)return ''
  const {job,state,attended,order,oven}=context
  if(job==='registro'||job==='mostrador')return ''
+ const sold=context.receipt
+ if(sold&&(order==='served'||order==='collected'||context.serving)){
+   const product=sold.item==='pan'?'1 pan':crops[sold.item]+' · '+Math.round(1000*sold.qty)+' g'
+   return (captions[order]||'Venta registrada')+' · '+product+' · '+amount.format(sold.amount)+' UM'
+ }
  if(order==='served'||order==='collected'||order==='funds'||order==='closed')return captions[order]
  if(!attended)return 'Sin personal confirmado en el puesto'
  if(oven){
@@ -87,14 +94,24 @@ function facade(w,p,fronts){
 export function shifts(w,fronts,ready,previous){
  const sites=w.night?.places||[]
  const snack=supply(w),order=supply(w,true)
- const exchange=new Map()
+ const exchange=new Map(),byPerson=new Map()
  // Los dos lados del mostrador comparten el instante del traspaso.
  // Conservarlo al recibir otra muestra del mismo recibo.
  for(const {key,service} of sites){
-   const uid=service?.line?.find(u=>service.orders?.[u]==='served')
-   if(!uid)continue
-   const prior=previous?.exchange?.get(key)
-   exchange.set(key,prior?.uid===uid&&previous.tick<=w.tick?prior:{uid})
+   if(key!=='horno'&&key!=='mercado')continue
+   for(const [rank,uid] of (service?.line??[]).entries()){
+     if(service.orders?.[uid]!=='served')continue
+     const receipt=service.receipts?.[uid]
+     const lane=receipt?.lane??rank,workers=service.workers||[]
+     const host=receipt?.host??workers[key==='horno'&&workers.length>1?1:lane]
+     const prior=previous?.exchange?.get(uid)
+     const reuse=prior?.host===host&&prior?.key===key&&prior?.receipt?.tick===receipt?.tick&&
+       previous.day===w.night?.day&&previous.tick<=w.tick
+     const deal=reuse?prior:{uid,host,key,receipt}
+     exchange.set(uid,deal)
+     byPerson.set(uid,deal)
+     if(host&&workers.includes(host))byPerson.set(host,deal)
+   }
  }
  if(previous)previous.exchange=exchange
  const slot=seating(w,duties,previous)
@@ -119,8 +136,10 @@ export function shifts(w,fronts,ready,previous){
    const id=Number(String(p.uid??p.id).replace(/^C/,''))
    const variant=Number.isInteger(id)?id%3:0
    const seat=line&&!open?null:slot(p,job)
-   const handing=exchange.get(key)
-   return {job,target,state,attended,open,line,variant,seat,oven,order:status,exchange:handing,serving:!!handing,
+   const uid=p.uid||'C'+p.id,handing=byPerson.get(uid)
+   const receipt=handing?.receipt??detail?.receipts?.[uid]
+   return {job,target,state,attended,open,line,variant,seat,oven,order:status,exchange:handing,
+     receipt,serving:handing?.host===uid,
      customers:detail?!!detail.line?.length:!!site?.visitors}
  }
 }

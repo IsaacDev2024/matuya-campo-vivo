@@ -11,7 +11,11 @@ export const bakeryMouth=Object.freeze({x:-7.998,y:8.944,z:.470,depth:.268,halfW
 const mouth={x:bakeryMouth.x-stand.x,y:bakeryMouth.y-stand.y},edge={x:.29,y:.12,z:.552}
 export const bakeryTargets={
  oven:{x:bakeryMouth.x,y:bakeryMouth.y,z:.568},
- trays:{x:stand.x+edge.x,y:stand.y+edge.y,z:edge.z}
+ trays:{x:stand.x+edge.x,y:stand.y+edge.y,z:edge.z},
+ // Tablas en el costado occidental del mismo mueble, sobre la tapa
+ // z=.399. El borde queda dentro de la huella sólida del puesto.
+ board:{x:-8.428,y:9.182,z:.405,depth:.208,width:.295},
+ rack:{x:-8.428,y:9.567,z:.405,depth:.208,width:.295}
 }
 const embers=mouth.y+bakeryMouth.depth
 const trays=[edge.x-.132,edge.x+.132],slope=.136
@@ -249,6 +253,14 @@ export function loafGeometry(T,profile){
    color.set(score?0xffdf96:z>.4?0xbd5723:z>0?0xe69846:0xbb6d36)
    colors.push(color.r,color.g,color.b)
  }
+ // Cada extremo del perfil termina en un solo punto. Conservar solo el
+ // triángulo abierto de cada cara de cierre, sin repetir caras de área cero.
+ const indices=[]
+ for(let i=0;i<bread.index.count;i+=3){
+   if(i<sides*6&&i%6===0||i>=bread.index.count-sides*6&&i%6===3)continue
+   indices.push(bread.index.getX(i),bread.index.getX(i+1),bread.index.getX(i+2))
+ }
+ bread.setIndex(indices)
  bread.computeVertexNormals()
  bread.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  loaf=bread
@@ -313,7 +325,13 @@ export function bakery(group,box,{T,texture,profile,lettering,warm}){
  for(const s of [-1,1])box(0x98572f,.546*s,.092,.243,.014,.034,.229)
  box(0xeee4bf,.289,.253,.543,.571,.315,.011)
  for(const x of trays)box(0x594639,x,.311,.5615,.208,.014,.026)
- // Pala suspendida junto al ladrillo, rodillo sobre el borde posterior.
+ const {board,rack}=bakeryTargets
+ for(const surf of [board,rack]){
+   const u=surf.x-stand.x+surf.depth/2,v=surf.y-stand.y
+   box(surf===board?0xe9be83:0xb8ada4,u,v,surf.z-.003,surf.depth,surf.width,.006)
+   for(const s of [-1,1])box(0x8c552e,u,v+s*surf.width*.5,surf.z-.002,surf.depth,.005,.008)
+ }
+ // Pala suspendida junto al ladrillo.
  box(0x684738,-.491,.128,.574,.032,.026,.35)
  box(0x58351f,-.478,.102,.736,.173,.031,.027)
  box(0xbf8152,-.491,.079,.666,.017,.015,.158)

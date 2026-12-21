@@ -1,6 +1,7 @@
 // Umbrales de campo/ritmos.py, food(). El visor solo recibe las
 // existencias de la plaza. Ni la presencia ni la cantidad prueban el pago.
-const products=['corn','rice','banana','yam','beans']
+export const crops={corn:'Maíz',rice:'Arroz',banana:'Plátano',yam:'Ñame',beans:'Fríjol'}
+const products=Object.keys(crops)
 export function supply(w,market=false){
  const enabled=w.lab?.flags?.commerce
  if(enabled===false)return 'disabled'

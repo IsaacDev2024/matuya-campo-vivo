@@ -11,30 +11,35 @@ const bread=bakeryTargets.trays.x
 const bakery=[
  at(bakeryTargets.oven.x,8.68,N,'pala'),
  at(bread,8.723,0,'despacho'),
- // Dejar accesible el lateral de la bóveda y el hueco entre los toldos.
- at(-8.425,8.40,2.36,'rodillo'),
- at(-8.797,8.593,2.74,'lata')
+ at(bakeryTargets.board.x-.122,bakeryTargets.board.y,N/2,'rodillo'),
+ at(bakeryTargets.rack.x-.135,bakeryTargets.rack.y,N/2,'lata')
 ]
 const vendors=[
- at(-4.2,8.715,0,'balanza'),at(-6,8.712,.15,'registro'),
+ at(-4.2,8.715,0,'balanza'),at(-6,8.712,0,'registro'),
  at(-4.66,8.687,2.92,'caja'),at(-5.555,8.691,-2.59,'registro'),
  at(-3.756,8.692,-.42,'registro'),at(-6.42,8.7,.36,'balanza'),
  at(-3.328,8.63,-1.35,'caja'),at(-6.755,8.62,1.25,'caja')
 ]
-const client=(x,i)=>at(x,8.37-i*.253,N,i?'fila':'pedir')
-const customers=[],orders=[]
+const solo=at(bakeryTargets.oven.x,bakery[0].y,0,'despacho')
+const orders=[]
+// Distancia desde el cliente hasta el eje de sus hombros opuestos
+// durante el intercambio. Se calcula en un único sitio al crear la cola.
+const front=(x,y,clerk)=>({...at(x,y,N,'pedir'),span:clerk.y-y})
 // La primera columna sigue la ventanilla. Dejar libre la salida a la
 // izquierda del cliente y el lateral del rodillo bajo el mismo toldo.
-for(const x of [bread,bread+.341,bread-.37,bread+.68,-8.968]){
- for(let i=0;i<3;i++){
-   customers.push(at(x,8.37-i*.318-(x< -8.9?.123:0),N,customers.length?'fila':'pedir'))
+function breadLine(clerk,columns){
+ const customers=[]
+ for(const x of columns)for(let i=0;i<3;i++){
+   const y=8.37-i*.318-(x< -8.9?.123:0)
+   customers.push(customers.length?at(x,y,N,'fila'):front(x,y,clerk))
  }
+ return customers
 }
+const customers=breadLine(bakery[1],[bread,bread+.341,bread-.37,bread+.68,-8.968])
+const soloLine=breadLine(solo,[solo.x,solo.x+.35,solo.x-.35,solo.x+.7,solo.x-.7])
 for(let i=0;i<4;i++){
  for(const x of [-4.2,-6,-4.55,-5.65,-3.85,-6.35,-4.9,-3.5,-5.3,-3.15]){
-   const slot=client(x,i)
-   if(orders.length>1)slot.task='fila'
-   orders.push(slot)
+   orders.push(orders.length<2?front(x,8.37,vendors[orders.length]):at(x,8.37-i*.253,N,'fila'))
  }
 }
 const home=new Map([['horno',bakery],['pedido',customers],['venta',vendors],['compra',orders]])
@@ -54,6 +59,14 @@ export function seating(w,duties,previous){
    const [key,job]=duty,site=sites.find(s=>s.key===key)
    if(!site||!near(p,site))continue
    let seats=home.get(job)
+   const uid=id(p),state=site.service
+   // Si una sola persona lleva el horno se gira para servir en su
+   // mismo sitio. No se extiende una mano desde el otro lado del toldo.
+   if(key==='horno'&&state?.workers?.length===1){
+     const first=state.line?.[0]
+     if(job==='pedido')seats=soloLine
+     else if(first&&(state.oven?.ready||state.oven?.phase==='cooling'||state.orders?.[first]==='served'))seats=[solo]
+   }
    if(!seats&&(key==='cafe'||key==='plaza')){
      const {x,y}=counter(site)
      seats=[-.24,.24,-.691,.691].map(u=>at(x+u,y+.332,0,'barra'))
@@ -61,12 +74,11 @@ export function seating(w,duties,previous){
    if(!seats||(!site.staff&&job!=='pedido'&&job!=='compra'))continue
    if(!lines.has(job))lines.set(job,{members:[],seats})
    const {members}=lines.get(job),prior=!rewind&&previous?.slots?.get(id(p))
-   const uid=id(p),state=site.service
    const order=state?.orders?.[uid]
    if(order==='collected')continue
-   const rank=(order?state?.line:state?.workers)?.indexOf(uid)
+   const rank=(order?state?.lanes?.[uid]??state?.line?.indexOf(uid):state?.workers?.indexOf(uid))
    if(state&&!(rank>=0))continue
-   members.push({p,rank:rank??(prior?.job===job?prior.rank:Infinity)})
+   members.push({p,fixed:rank,rank:rank??(prior?.job===job?prior.rank:Infinity)})
  }
  for(const [job,{members,seats}] of lines){
    const front=seats[0]
@@ -75,10 +87,14 @@ export function seating(w,duties,previous){
    const available=seats.slice()
    for(let rank=0;rank<Math.min(members.length,seats.length);rank++){
      const p=members[rank].p
-     const i=available.findIndex(s=>Math.hypot(s.x-p.x,s.y-p.y)<=2.65)
+     // Si ya conocemos la ventanilla, la ausencia del vecino en una
+     // muestra no debe cambiar al cliente de caja.
+     const fixed=seats[members[rank].fixed]
+     const i=fixed?available.indexOf(fixed):available.findIndex(s=>Math.hypot(s.x-p.x,s.y-p.y)<=2.65)
      if(i<0)continue
      const [seat]=available.splice(i,1)
-     slots.set(id(p),{job,rank,seat})
+     if(Math.hypot(seat.x-p.x,seat.y-p.y)>2.65)continue
+     slots.set(id(p),{job,rank:fixed?members[rank].rank:rank,seat})
    }
  }
  if(previous){
@@ -143,4 +159,6 @@ export function atCounter(m){
  if(!s?.seat)return
  const {x,y}=m.root.position
  s.settled=!m.moving&&Math.hypot(x-s.seat.x,y-s.seat.y)<.035
+ // El recibo puede llegar antes de que el último paso interpolado termine.
+ if(s.exchange&&s.order==='served')s.exchange.atDesk=s.settled
 }

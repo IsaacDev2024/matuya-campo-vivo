@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {shape} from './cuerpo.js'
 import {profile} from './piezas-rurales.js'
-import {loafGeometry,bakeryMouth} from './panaderia.js'
+import {loafGeometry,bakeryMouth,bakeryTargets} from './panaderia.js'
 import {units,metresPerUnit} from './medidas.js'
 
 // Medidas en metros. El puesto y la bandeja comparten la misma pieza de pan.
@@ -20,14 +20,23 @@ const glove=shape([
  [-.043,0,0],[-.04,.046,.049,0,.77],[-.01,.061,.069,-.004,.75],
  [.021,.053,.064,0,.78],[.042,.039,.041],[.044,0,0]
 ],12,.022,true)
+// Una porción sobre la tabla, en metros. La base permanece en z=0.
+const dough=shape([[0,0,0],[0,.051,.066],[.003,.056,.072],
+ [.009,.052,.066],[.011,.044,.061],[.011,0,0]],18,.012)
 const foil=0x918b84,lip=0xc7c6bc,cream=0xffecba,cloth=0xe4e1c7
 const steel=0x404c4c
+// Paquete de papel doblado, con base rectangular y pliegue superior. Para
+// transportar una porción de la plaza aunque ya no haya grano en el cajón.
+const kraft=shape([[0,0,0],[.002,.059,.036,0,.42],[.022,.063,.039,0,.39],
+ [.099,.059,.036,0,.38],[.133,.064,.008,.009,.35],[.138,.064,.006,.01,.33],
+ [.143,.06,.003,.008,.33],[.143,0,0]],12,.033)
 
 // Algunos gestos siguen en oficios.js. Cuando no hay ingredientes
 // las manos se ocupan de la vajilla, sin servir café o comida inexistentes.
 export function serviceProp(s){
  if(!s)return
  const task=s.settled&&s.seat?.task
+ if(s.serving&&s.settled&&s.job==='venta')return 'entrega'
  if(task==='pala'&&s.open)return 'pala'
  if(task==='despacho')return 'lata'
  if(task==='rodillo'||task==='lata')return task
@@ -46,10 +55,11 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
  const tools=new Map(),position=new T.Vector3(),aim=new T.Vector3(),q=new T.Quaternion()
  const wrists=elbows.map(elbow=>elbow.children.find(o=>o.name?.startsWith('mano ')))
  let visible=null,previousPeel,stroke=0
- function place(i,x,y,z,up=false){
+ function place(i,x,y,z,up=false,rolling=false){
    // El codo se abre al cruzar la mano hacia el otro lado de la bandeja.
    const cross=T.MathUtils.clamp(1-(i?1:-1)*x/.122,0,1.25)
-   stance.grasp(i,x,y,z,.66+.256*cross,-.023-.23*cross,-.953+.15*cross)
+   if(rolling)stance.grasp(i,x,y,z,.95,.61,-.12)
+   else stance.grasp(i,x,y,z,.66+.256*cross,-.023-.23*cross,-.953+.15*cross)
    elbows[i].updateMatrix();arms[i].updateMatrix();body.updateMatrix()
    if(wrists[i]){
      q.copy(body.quaternion).multiply(arms[i].quaternion).multiply(elbows[i].quaternion).invert()
@@ -71,6 +81,27 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
    const rod=(group,color,x,y,z,r,h)=>part(group,tube,color,x,y,z,r,r,h)
    const t={g,left,right}
    tools.set(kind,t)
+   function parcel(parent,bread){
+     const pack=new T.Group()
+     parent.add(pack)
+     pack.name=bread?'Pan comprado':'Paquete del mercado'
+     if(bread){
+       const loaf=loafGeometry(T,profile)
+       loaf.userData.crust=true
+       part(pack,loaf,0xffedcc,0,0,.023,.074,.041,.041)
+       cube(pack,0xf3cd94,0,0,0,.157,.091,.005)
+       for(const side of [-1,1])
+         cube(pack,0xe2b67a,0,side*.042,.013,.154,.006,.028).rotation.x=-.23*side
+     }else{
+       part(pack,kraft,0xdeaf71,0,0,0,1,1,1)
+       cube(pack,0xac6c3e,0,.002,.135,.132,.014,.014)
+       for(const side of [-1,1]){
+         cube(pack,cream,0,side*.038,.064,.064,.004,.049)
+         cube(pack,0x28654b,0,side*.041,.068,.053,.003,.015)
+       }
+     }
+     return pack
+   }
    if(kind==='pala'){
      // Pala corta de mango transversal. Centrar la pieza en el eje que
      // une las dos palmas evita que la tabla se deslice entre los dedos.
@@ -93,10 +124,10 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
      loaf.userData.crust=true
      for(const x of [-.079,.079])for(const y of [-.055,.055])
        part(buns,loaf,0xfff1d7,x,-.500+y,.003+.48*.041,.069,.041,.041).rotation.z=x*.74
-   }else if(kind==='lata'){
+   }else if(kind==='lata'||kind==='entrega'){
      // Bandeja estampada con reborde y cobertores térmicos en ambas asas.
      const plate=new T.Group(),buns=new T.Group()
-     plate.name='Bandeja del horno'
+     plate.name=kind==='lata'?'Bandeja del horno':'Bandeja de despacho'
      buns.name='Pan en bandeja'
      plate.add(buns);g.add(plate)
      t.plate=plate;t.buns=buns
@@ -104,10 +135,14 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
      for(const d of [-1,1]){
        cube(plate,lip,d*.205,0,-.009,.006,.266,.028)
        cube(plate,lip,0,d*.13,-.009,.404,.006,.028)
+       if(kind==='entrega')continue
        const paw=d<0?left:right
        part(paw,glove,0x9b4027,0,0,0,1,1,1)
        cube(paw,0xeeb160,0,-.065,0,.073,.009,.015)
      }
+     t.offer=parcel(plate,kind==='lata')
+     t.offer.position.set(-.061,-.103,-.017)
+     if(kind==='entrega')return t
      const loaf=loafGeometry(T,profile)
      loaf.userData.crust=true
      for(const x of [-.089,.089])for(const y of [-.055,.055]){
@@ -121,7 +156,10 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
      handle(.157,.046,.265,0xd49a59)
      for(const z of [.032,.282])handle(z,.047,.011,0xc08347)
      for(const z of [-.043,.357])handle(z,.022,.014,0x713b22)
-     part(right,rag,cloth,0,0,0,1,1,1)
+     t.rag=part(right,rag,cloth,0,0,0,1,1,1)
+     t.dough=part(g,dough,0xffdda0,0,0,0,1,1,1)
+     t.dough.name='Masa en la tabla'
+     left.name='Rodillo de madera'
    }else if(kind==='bolsa'){
      part(left,bag,n%2?0x478b85:0xdab875,0,0,0,1,1,1)
      for(const j of [-1,1]){
@@ -130,21 +168,17 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
        cube(left,cream,j*.077,-.061,-.177,.022,.01,.063)
        cube(left,0x944125,0,-.073,-.32+.026*j,.274,.009,.012)
      }
-     const list=t.list=new T.Group(),parcel=t.parcel=new T.Group()
-     right.add(list,parcel)
+     const list=t.list=new T.Group()
+     right.add(list)
      const paper=cube(list,0xfff6dd,.045,0,.064,.105,.004,.149)
      paper.name='Lista'
      for(let i=0;i<5;i++){
        cube(list,i===0?0x31584a:0x817150,.041,.003,.115-i*.02,i===0?.068:.052,.003,.004)
      }
-     parcel.name='Pan comprado'
-     const loaf=loafGeometry(T,profile)
-     loaf.userData.crust=true
-     part(parcel,loaf,0xffedcc,-.035,-.027,.039,.074,.041,.041)
-     cube(parcel,0xf3cd94,-.035,-.025,.016,.157,.091,.005)
-     for(const side of [-1,1]){
-       cube(parcel,0xe2b67a,-.035,-.024+side*.042,.029,.154,.006,.028).rotation.x=-.23*side
-     }
+     t.parcel=parcel(right,true)
+     t.package=parcel(right,false)
+     t.parcel.position.set(-.035,-.025,.016)
+     t.package.position.copy(t.parcel.position)
    }else if(kind==='romana'){
      // Balanza portátil vacía. Revisar la aguja no registra una venta.
      const dial=new T.Group()
@@ -179,7 +213,7 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
    }
  }
  function animate(kind,clock,s){
-   const {g,left,right,plate,buns,list,parcel}=tools.get(kind)||build(kind)
+   const {g,left,right,plate,buns,list,parcel,package:goods,offer:purchase,dough,rag}=tools.get(kind)||build(kind)
    visible=g;g.visible=true
    // El mitón ya contiene la forma de los dedos. Ocultar solo la piel
    // bajo la protección térmica y descubrirla al cambiar de utensilio.
@@ -188,8 +222,19 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
    const wave=Math.sin(time*(1.23+.067*(n%7))),lift=.5+.5*wave
    const hip=legs[0].position.z
    const deal=s.exchange
-   const passed=deal?Math.max(0,clock-(deal.start??=clock)):0
-   const take=T.MathUtils.smoothstep(passed,270,1190)
+   // Una sola pieza viaja del dependiente al cliente. Los dos usan el mismo
+   // reloj, incluso si la cámara invierte su orden de dibujo.
+   const passed=deal?.atDesk?Math.max(0,clock-(deal.start??=clock)):0
+   const picked=!!deal?.atDesk&&(passed>=360||!clock)
+   const take=!clock&&picked?1:T.MathUtils.smoothstep(passed,360,985)
+   const meet=T.MathUtils.smoothstep(passed,0,345)*(1-take)
+   if(deal){
+     // Acercar el hombro con una flexión de cadera. Un brazo extendido
+     // desde la postura de reposo se quedaba corto hasta 22 cm.
+     body.rotation.set((s.serving?.16:.265)*meet,0,0)
+     body.position.set(0,0,-.375*body.scale.z).applyQuaternion(body.quaternion)
+     body.position.z+=hip
+   }
    if(kind==='pala'){
      const oven=s.oven
      const inOven=oven?.phase==='baking'
@@ -219,24 +264,53 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
      }
      plate.position.lerpVectors(left.position,right.position,.5)
      head.rotation.set(.155+.081*(1-push)-body.rotation.x,.042*check,.051*wave)
-   }else if(kind==='lata'){
-     const cashier=s.seat?.task==='despacho'
+   }else if(kind==='lata'||kind==='entrega'){
+     const cashier=s.seat?.task==='despacho'||kind==='entrega'
      const ready=s.state==='ready'&&s.open
-     buns.visible=ready&&!s.oven
+     const cooling=s.settled&&s.seat?.task==='lata'&&s.oven?.phase==='cooling'&&s.oven.count>0
+     purchase.visible=!!(cashier&&s.serving&&!picked)
+     buns.visible=!!cooling||ready&&!s.oven&&kind==='lata'&&!s.serving
+     if(buns.visible)for(let i=0;i<buns.children.length;i++)buns.children[i].visible=i<(s.oven?.count??4)
      const attend=cashier&&s.customers&&(ready||s.serving)
-     const offer=attend?(deal?1-take:T.MathUtils.smoothstep(Math.sin(clock*.00118-.63),-.32,.87)):0
-     const height=T.MathUtils.lerp(hip+.124+(ready?.065:.044)*lift,1.036*scale.z,offer)
-     const y=T.MathUtils.lerp(-.201+.024*(1-lift),-.424*scale.y,offer)
-     const roll=ready?.008*wave:.057*Math.sin(time*1.89)
+     const offer=attend?(deal?meet:
+       T.MathUtils.smoothstep(Math.sin(clock*.00118-.63),-.32,.87)):0
+     const rack=s.settled&&s.seat?.task==='lata'
+     const height=rack?((bakeryTargets.rack.z-root.position.z)*metresPerUnit+.086+.035*lift)*scale.z:
+       T.MathUtils.lerp(hip+.124+(ready?.065:.044)*lift,1.127*scale.z,offer)
+     const y=rack?-(.365+.048*lift)*scale.y:T.MathUtils.lerp(-.201+.024*(1-lift),-.437*scale.y,offer)
+     const roll=ready||cooling||s.serving?.008*wave*(1-meet):.057*Math.sin(time*1.89)
      const half=.211*scale.x
      left.position.copy(place(0,-half,y,height+roll*half,true))
      right.position.copy(place(1,half,y,height-roll*half,true))
      plate.position.lerpVectors(left.position,right.position,.5)
      plate.quaternion.setFromUnitVectors(aim.set(1,0,0),position.subVectors(right.position,left.position).normalize())
-     plate.rotateX(ready||attend?.017*wave:-.28+.18*wave)
+     plate.rotateX(ready||attend||rack?.017*wave*(1-meet):-.28+.18*wave)
      head.rotation.x=attend?.092-.071*offer:.225-.149*lift
      head.rotation.z=.092*Math.sin(time*.91)
    }else if(kind==='rodillo'){
+     const rolling=s.settled&&s.seat?.task==='rodillo'&&s.oven?.phase==='preparing'&&s.oven.count>0
+     dough.visible=!!rolling;rag.visible=!rolling
+     if(rolling){
+       // Amasar sobre el costado del mostrador. La tabla queda quieta
+       // aunque la talla del operario o la velocidad del reloj varíen.
+       const board=bakeryTargets.board
+       const travel=.047*Math.sin(time*3.87)
+       const x=(board.y-root.position.y)*metresPerUnit
+       const y=-(board.x-root.position.x)*metresPerUnit-.102
+       const z=(board.z-root.position.z)*metresPerUnit
+       const depth=1+.08*Math.cos(time*3.87)**2
+       dough.position.set(x,y,z)
+       dough.scale.set(1,depth,1/depth)
+       body.rotation.set(.335-.91*travel,0,0)
+       body.position.set(0,0,-.375*body.scale.z).applyQuaternion(body.quaternion)
+       body.position.z+=hip
+       const h=z+.011/depth+.046
+       left.position.copy(place(0,(x-.157)*scale.x,(y+travel)*scale.y,h*scale.z,true,true))
+       right.position.copy(place(1,(x+.157)*scale.x,(y+travel)*scale.y,h*scale.z,true,true))
+       left.rotation.x=-travel/.046
+       head.rotation.set(.21-.4*travel,0,.022*wave)
+       return
+     }
      left.position.copy(place(0,-.151*scale.x,-.217,hip+.127,true))
      left.rotation.x=wave*.91
      const anchor=left.position
@@ -247,13 +321,20 @@ export function serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stan
    }else if(kind==='bolsa'){
      left.position.copy(place(0,-.196,-.105-.035*lift,hip+.046+.032*lift))
      left.rotation.z=.82+.07*wave
-     const received=s.order==='served'||s.order==='collected'
+     const received=s.order==='collected'||s.order==='served'&&(picked||!deal)
      parcel.visible=received&&s.job==='pedido'
-     list.visible=!parcel.visible
-     if(parcel.visible){
+     goods.visible=received&&s.job==='compra'
+     list.visible=!received&&!deal
+     if(received||deal){
        const back=s.order==='collected'?1:take
-       right.position.copy(place(1,(.056+.142*back)*scale.x,(-.577+.295*back)*scale.y,
-         (1.062+.128*Math.sin(back*Math.PI)-.036*back)*scale.z,true))
+       const reach=received?1:T.MathUtils.smoothstep(passed,0,345)
+       // Desde el pecho opuesto hasta la palma a través de la bandeja.
+       // La distancia cambia entre las dos cajas y el horno sin ayudante.
+       const depth=deal&&s.seat?.span?s.seat.span*metresPerUnit-(.437+.103+.072):.282
+       const hold=reach*(1-back)
+       parcel.position.y=goods.position.y=-.025-.047*hold
+       right.position.copy(place(1,(.096+.102*back+.046*(1-reach))*scale.x,
+         T.MathUtils.lerp(-.282,-depth,hold)*scale.y,(1.094+.112*Math.sin(back*Math.PI)-.068*back)*scale.z,true))
        right.rotation.set(.08*back,.015*wave,-.51*back)
        head.rotation.x=.135+.145*back
        head.rotation.z=.162*back
