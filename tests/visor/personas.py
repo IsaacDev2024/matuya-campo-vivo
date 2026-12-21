@@ -33,7 +33,7 @@ def check_asset():
         assert info["targets"] == mesh["extras"]["targetNames"]
 
 
-def probe(browser, case, poses=False, contacts=False, census=None):
+def probe(browser, case, poses=False, contacts=False, census=None, rescue=False):
     page = browser.new_page(service_workers="block", viewport={"width": 900, "height": 560})
     errors, requests, warnings = [], [], []
 
@@ -84,6 +84,11 @@ def probe(browser, case, poses=False, contacts=False, census=None):
             const {transferTest} = await import('/tests/visor/traslado.js')
             return transferTest()
         }""")
+    if rescue and case == "completo":
+        result["rescue"] = page.evaluate("""async () => {
+            const {coordination,unconfirmed,rescueScene} = await import('/tests/visor/rescate.js')
+            return {...coordination(),missing:unconfirmed(),bodies:await rescueScene()}
+        }""")
     if (contacts or census) and case == "completo":
         people = None
         if census:
@@ -109,6 +114,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--webkit", action="store_true")
     cli.add_argument("--poses", action="store_true", help="Verificar también el esqueleto con el GLB cargado")
+    cli.add_argument("--rescate", action="store_true", help="Validar los apoyos entre herido y auxiliares")
     cli.add_argument("--contacts", action="store_true", help="Revisar manos, mangas, herramientas y rostro")
     cli.add_argument("--censo", type=Path, help="Ampliar el barrido de contactos con una muestra JSON gzip local")
     opt = cli.parse_args()
@@ -116,5 +122,5 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.webkit.launch() if opt.webkit else pw.chromium.launch(channel="chromium")
         for case in ("ausente", "alterado", "completo"):
-            probe(browser, case, opt.poses, opt.contacts, opt.censo)
+            probe(browser, case, opt.poses, opt.contacts, opt.censo, opt.rescate)
         browser.close()

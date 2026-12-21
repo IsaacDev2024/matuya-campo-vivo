@@ -271,7 +271,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
  globe(miniature,hair,0,0,.87,.18)
  root.add(miniature);miniature.visible=false
  const stance=field&&!baby?fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,child,id,n,caneStick,usesHands}):null
- let pose
+ let pose,releaseGrip
  function detail(size){
    const close=size>=24||baby
    if(!close&&pose)pose(0,false,null)
@@ -280,6 +280,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    miniature.visible=!close
  }
  function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null,strength=moving?1:0,crank=0,floor=null,confined=false,assisted=false){
+   if(releaseGrip){releaseGrip();releaseGrip=null}
    // En este caso la velocidad pertenece a los auxiliares. Si faltan
    // puntos de apoyo confirmados, conservar al herido sentado en tierra.
    const patient=action==='Trasladado al puesto de salud'&&!riding
@@ -346,11 +347,12 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
        elbows[i].rotation.x=-.823
      }
    }
-   const carry=riding||!waiting&&holding(action)
+   if(assisted?.support&&stance)releaseGrip=assisted.support(stance,body,head,legs,arms)
+   const carry=riding||!!assisted?.support||!waiting&&holding(action)
    stance?.finish(clock,waiting?'wait':riding||action||(moving?running?'run':'walk':seated?'sit':'idle'),carry)
    if(hands.length){
      for(let i=0;i<2;i++){
-       const grip=carry&&!openHands(action)||i===1&&caneStick?.visible
+       const grip=carry&&!assisted?.support&&!openHands(action)||i===1&&caneStick?.visible
        hands[i](grip?.86:running?.46:.12+.055*Math.sin(clock*.0014+n+i))
      }
    }
