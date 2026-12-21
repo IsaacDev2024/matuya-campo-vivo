@@ -8,7 +8,7 @@ La [licencia MIT](LICENSE) cubre las contribuciones propias. Los componentes de 
 - [Gson 2.13.2](https://github.com/google/gson) y [JSON-java 20250517](https://github.com/stleary/JSON-java) se descargan de Maven Central. Los paquetes Python se instalan por separado desde [requirements.txt](requirements.txt).
 - Los contornos locales de Matuya y las ecuaciones agrícolas proceden del proyecto TensioSim de Jairo Serrano. Los polígonos son aproximaciones visuales sin coordenadas geográficas ni delimitación catastral. No se incluye la imagen de origen. Los focos, el clima y los recorridos son simulados.
 
-## Recursos de la rama experimental
+## Recursos del visor de Matuya
 
 KTX2Loader y WorkerPool provienen de Three.js 0.160.0, bajo su licencia MIT. Para transcodificar las texturas se distribuye la copia de [Basis Universal](https://github.com/BinomialLLC/basis_universal) de esa misma versión, con [licencia Apache 2.0](web/vendor/libs/LICENSE-basis_universal.txt). Los módulos auxiliares son [ktx-parse](web/vendor/libs/LICENSE-KTX-Parse.txt) y [zstddec](web/vendor/libs/LICENSE-zstddec-wasm.txt), de Don McCurdy (MIT), con [Zstandard](web/vendor/libs/LICENSE-zstd.txt) (BSD de tres cláusulas). Estos archivos mantienen sus términos de distribución.
 

@@ -23,6 +23,7 @@ ROUTES = {
     'camino': [-51.5, -.18, -46, -.18, 1.52, -.05],
     'pradera': [-46, -18, -40, -18, 1.29, -.17],
     'plaza': [-3.35, 1.5, -3.35, 4.7, .62, .03],
+    'jardines': [2.47, 4.94, 7.47, 4.94, 2.92, -.31],
     'fuente': [-1.6, -2.15, 1.6, -2.15, 0, .13],
     'cancha': [-14.9, -18.35, -11.2, -18.35, .07, -.17],
     'aerea': [0, 0, 10, 69, 0, 0],
@@ -35,10 +36,16 @@ let visits=null
 const moveFrame=view.frame
 view.frame=(now,dt)=>{
  if(!visits)return moveFrame(now,dt)
- const {cameraPath,frames,byKey,report}=visits
+ const {cameraPath,frames,byKey,report,height}=visits
  const k=report.length
  if(!byKey)cameraPath(k/frames)
  const changed=moveFrame(now,byKey?dt:1000/60)
+ // Una cámara sobre riel permite comparar dos versiones con aceras de
+ // alturas diferentes. Se conserva la simulación libre para «teclado».
+ if(height!=null&&!byKey&&camera.isPerspectiveCamera){
+   camera.position.set(controls.target.x,controls.target.y,height/3.2)
+   camera.updateMatrixWorld()
+ }
  report.push([now,performance.now()-window.startCPU,canvas.width,canvas.height])
  return changed
 }
@@ -70,7 +77,7 @@ renderer.render=(...args)=>{
  }
 }
 const waitW=type=>canvas.dispatchEvent(new KeyboardEvent(type,{key:'w',code:'KeyW',bubbles:true}))
-window.probeRoute=async ([name,path,count,warm])=>{
+window.probeRoute=async ([name,path,count,warm,height])=>{
  const [x,y,u,v,yaw,pitch]=path
  const air=name==='global'||name==='aerea',byKey=name==='teclado'
  const position=new T.Vector3(x,y,0).add(new T.Vector3(.16,-.63,1).setLength(300))
@@ -82,19 +89,19 @@ window.probeRoute=async ([name,path,count,warm])=>{
      camera.updateProjectionMatrix()
    }else controls.target.set(x+(u-x)*q,y+(v-y)*q,0)
  }
- invalidate=true
+ if(typeof invalidate!=='undefined')invalidate=true
  await new Promise(r=>setTimeout(r,warm))
  const report=[],poses=[]
  try{
    if(byKey){canvas.focus();waitW('keydown')}
    const row=await new Promise((finish,fail)=>{
-     visits={report,poses,frames:count,cameraPath,byKey}
+     visits={report,poses,frames:count,cameraPath,byKey,height}
      bench.samples.length=0
      series={times:[],jobs:[],gpu:[],frames:count,finish}
      setTimeout(()=>{if(series?.finish===finish)fail(Error('Faltan cuadros en '+name))},count*300)
    })
    return {...row,report,poses,settings:typeof graphics==='undefined'?{}:graphics.value,
-     memory:{...renderer.info.memory},actors:agents.size,total:roots.length,
+     memory:{...renderer.info.memory},actors:agents.size,total:humanRoots().length,
      texture:typeof grid==='undefined'?null:grid.landscape?.size,
      heap:performance.memory?.usedJSHeapSize}
  }finally{
@@ -107,6 +114,35 @@ window.probeRoute=async ([name,path,count,warm])=>{
 
 def instrument(name, source):
     source = local_clock(name, source)
+    # La base de la segunda entrega (dd2c71f) permite estas posiciones
+    # desde el teclado, pero todavía no exporta un método restore.
+    # Exponer los mismos mandos sólo en la copia del banco de pruebas.
+    if name == 'navigation.js' and b'function restore(' not in source:
+        hook = b'return {set,zoom,face,locate,resize,move,recover,frame(dt){'
+        if hook not in source:
+            raise ValueError("La referencia usa otra API de navegación")
+        return source.replace(hook, b"""
+        function snapshot(){
+          const c=controls.object
+          return {mode,target:t.toArray(),position:c.position.toArray(),zoom:c.zoom,yaw,pitch,fov:lens.fov}
+        }
+        function restore(s){
+          set(s.mode)
+          t.fromArray(s.target)
+          if(mode==='walk'){
+            yaw=s.yaw;pitch=s.pitch;lens.fov=s.fov
+            resize();free();walk()
+          }else{
+            plan.position.fromArray(s.position);plan.zoom=s.zoom
+            plan.updateProjectionMatrix();controls.update()
+          }
+          controls.object.updateMatrixWorld()
+        }
+        return {set,zoom,face,locate,resize,move,recover,snapshot,restore,frame(dt){""", 1)
+    if name == 'explore.js' and b'nav.restore(' not in source:
+        return source.replace(b'recover:nav.recover,',
+                              b'recover:nav.recover,snapshot:nav.snapshot,restore(s){'
+                              b'if(typeof onMap!=="undefined")onMap=false;flight=null;nav.restore(s)},', 1)
     if name == 'campo.js':
         marker = b"renderer.setAnimationLoop(now=>{"
         if marker not in source:
@@ -147,10 +183,11 @@ def run(browser, payload, revision, args):
         p.wait_for_timeout(1600)
         rows = []
         for name in args.rutas:
-            report = p.evaluate("opts=>probeRoute(opts)", [name, ROUTES[name], args.cuadros, args.calentar])
+            report = p.evaluate("opts=>probeRoute(opts)", [name, ROUTES[name], args.cuadros, args.calentar, args.altura])
             assert not errors, errors
             row = metrics(report, name, args.cuadros)
             row["version"] = revision or 'local'
+            row["altura_fija_m"] = args.altura if name not in ('global', 'aerea', 'teclado') else None
             print(row["version"], name, row["buffer"], row["fps"], row["cuadro_ms"],
                   row["cpu_ms"]["p95"], (row["gpu_ms"] or {}).get("p50"), row["llamadas"],
                   row["triangulos"], row["detalle_max"], row["distancia_max"], flush=True)
@@ -177,6 +214,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('corte', type=Path, help="Respuesta /live completa, local, comprimida con gzip")
     cli.add_argument('--base')
+    cli.add_argument('--altura', type=float, help="Altura fija de cámara sobre la cota cero, en metros")
     cli.add_argument('--revision')
     cli.add_argument('--webkit', action='store_true')
     cli.add_argument('--calidad', type=int, choices=range(4), default=2)
@@ -186,6 +224,8 @@ def main():
     cli.add_argument('--salida', type=Path, required=True)
     cli.add_argument('--rutas', nargs='+', choices=list(ROUTES), default=list(ROUTES))
     args = cli.parse_args()
+    if args.altura is not None and not 0 < args.altura < 10:
+        cli.error('La altura debe estar entre 0 y 10 metros')
     if args.rondas < 1 or args.cuadros < 2 or args.calentar < 0:
         cli.error("Usa una o más rondas y al menos dos cuadros")
     data = args.corte.read_bytes()
