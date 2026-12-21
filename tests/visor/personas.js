@@ -64,6 +64,59 @@ function motionCheck(medium=false){
  return {jointGap,penetration}
 }
 
+function workCheck(){
+ const point=new T.Vector3(),head=new T.Vector3(),line=new T.Line3()
+ let closest=Infinity,lowest=Infinity,poses=0
+ for(const medium of [false,true])for(const id of [3,6,14,17,32,45]){
+   const record={uid:'C'+id,age:id%2?34:67,sex:'F'}
+   const {n,skirt}=appearance(record)
+   const {root,animate,legs,feet}=character(record,true,true,false,medium)
+   check(skirt&&root.getObjectByName('pantalón corto'),'Falta la prenda interior')
+   const hem=root.getObjectByName('falda')
+   const p=hem.geometry.attributes.position
+   for(const action of ['Ordeñando','Preparando terreno','Atendiendo accidente','Siesta']){
+     const count=action==='Preparando terreno'?44:1
+     for(let i=0;i<count;i++){
+       const cycle=(1+i/count-(n*.037)%1)%1
+       animate(cycle*(1580+47*(n%9)),false,false,action==='Siesta',false,null,action)
+       root.updateMatrixWorld()
+       poses++
+       for(let j=0;j<p.count;j++){
+         point.fromBufferAttribute(p,j).applyMatrix4(hem.matrixWorld)
+         check(Number.isFinite(point.z)&&point.z>0,'La falda se hunde en el suelo')
+       }
+       if(action==='Ordeñando')for(const leg of legs){
+         leg.children[0].getWorldPosition(point)
+         check(point.z/root.scale.z>=.0499,'La rodilla atraviesa el suelo al ordeñar')
+       }
+       if(action!=='Preparando terreno')continue
+       const tool=root.getObjectByName('azada')
+       root.getObjectByName('rostro').getWorldPosition(head)
+       line.start.set(0,0,0).applyMatrix4(tool.matrixWorld)
+       line.end.set(0,0,.76).applyMatrix4(tool.matrixWorld)
+       line.closestPointToPoint(head,true,point)
+       closest=Math.min(closest,metresPerUnit*head.distanceTo(point))
+       point.set(0,-.077,-.011).applyMatrix4(tool.matrixWorld)
+       lowest=Math.min(lowest,metresPerUnit*point.z)
+     }
+   }
+   // La primera pisada sólo alcanza el desnivel con la puntera.
+   const floor={height:(x,y)=>y<-.055*root.scale.y?.027:0}
+   animate(0,false,false,false,false,null,null,0,0,0,floor)
+   root.updateMatrixWorld()
+   for(const foot of feet){
+     const sole=foot.children.find(o=>o.userData.sole),p=sole.geometry.attributes.position
+     for(let i=0;i<p.count;i++){
+       point.fromBufferAttribute(p,i).applyMatrix4(sole.matrixWorld)
+       check(point.z>floor.height(point.x,point.y)-.00001,'La puntera corta el bordillo')
+     }
+   }
+ }
+ check(closest>.103,'El mango alcanzó la cara a '+closest+' m')
+ check(Math.abs(lowest)<.0001,'El filo no llega al suelo')
+ return {poses,closest,lowest}
+}
+
 function bodyCheck(data,medium){
  const actor=character(data,true,true,false,medium)
  actor.animate(0,false)
@@ -187,6 +240,6 @@ async function audit(){
  check(tracked.rig.root.getObjectByName('cosecha')?.visible,'Una cosecha no equivale a una nueva siembra')
  check(renderer.getContext().getError()===0,'Error de WebGL')
  renderer.dispose()
- return {ranges,budgets,draws:[a.calls,b.calls,c.calls],geometries:c.geometries,motion:[motionCheck(),motionCheck(true)]}
+ return {ranges,budgets,draws:[a.calls,b.calls,c.calls],geometries:c.geometries,motion:[motionCheck(),motionCheck(true)],work:workCheck()}
 }
 window.auditPeople=audit()

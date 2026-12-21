@@ -1,4 +1,5 @@
-import {threads,face,neck,neckSmall,shoe,shoeSmall,sole,soleSmall,lace,clothSkirt,skirtSmall,armSkin,legSkin,armMedium,legMedium,boot,fitLimb,drape} from './cuerpo.js'
+import {threads,face,neck,neckSmall,shoe,shoeSmall,sole,soleSmall,lace,clothSkirt,armSkin,legSkin,armMedium,legMedium,boot,fitLimb} from './cuerpo.js'
+import {fitSkirt,skirtLeg} from './faldas.js'
 import {anatomyReady,requestAnatomy,stage,features,handModel} from './rostros.js'
 import {outfit,shirtSleeve,hatModel,swaddle} from './vestuario.js'
 import {hairModel} from './peinados.js'
@@ -77,9 +78,10 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
  shadow.scale.set(.285,.162,1);shadow.position.z=.006;root.add(shadow)
  root.add(body);root.userData.uid=r.uid
  const part=(parent,g,c,x,y,z,w,d,h)=>{
-   const key=c+(g.userData.woven?0x1000000:g.userData.hair?0x2000000:g.userData.eye?0x4000000:g.attributes.color?0x3000000:0)
+   const key=c+(g.userData.drape?0x5000000:g.userData.woven?0x1000000:g.userData.hair?0x2000000:g.userData.eye?0x4000000:g.attributes.color?0x3000000:0)
    if(!materials.has(key)){
      const m=new T.MeshStandardMaterial({color:c,vertexColors:!!g.attributes.color,roughness:g.userData.hair?.67:g.userData.eye?.39:g.attributes.color?.76:.9})
+     if(g.userData.drape)m.side=T.DoubleSide
      if(g.userData.woven||g.userData.hair)threads(m,!!g.userData.hair)
      materials.set(key,m)
    }
@@ -165,10 +167,10 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
  }else{
    throat=part(body,medium?neckSmall:neck,skin,0,0,0,1,1,1)
    outfit(look,body,part,globe,box,medium,field)
-   if(field)globe(body,skirt?trim:pants,0,.003,.368,.165,.116,.044)
+   if(field&&!skirt)globe(body,pants,0,.003,.368,.165,.116,.044)
    if(skirt){
-     hem=part(field?root:body,medium?skirtSmall:clothSkirt,trim,0,0,field?.52:.387,field?.187:.269,field?.144:.183,.236)
-     hem.name='falda'
+     if(field)hem=fitSkirt(root,part,trim,medium,batched)
+     else part(body,clothSkirt,trim,0,0,.387,.269,.183,.236)
    }
    for(const k of [-1,1]){
      const leg=new T.Group(),arm=new T.Group()
@@ -180,9 +182,15 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
      if(field){
        const foot=new T.Group()
        foot.position.z=-.227;knee.add(foot);feet.push(foot)
-       const trousers=part(leg,medium?legMedium:legSkin,cloth,0,0,0,1,1,1)
+       const lining=skirt?skirtLeg(medium):null
+       const trousers=part(leg,lining?lining[0]:medium?legMedium:legSkin,cloth,0,0,0,1,1,1)
        trousers.name='pierna'
-       if(skirt)trousers.scale.x=.912
+       if(lining){
+         const shorts=part(leg,lining[1],trim,0,0,0,.912,1,1)
+         shorts.name='pantalón corto'
+         trousers.scale.x=.912
+         flex.push(fitLimb(shorts,knee,batched))
+       }
        flex.push(fitLimb(trousers,knee,batched))
        if(boots){
          part(knee,boot,0x364b3e,0,0,0,1,1,1)
@@ -299,6 +307,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
      protection(riding)
      const lean=action==='Ordeñando'&&!moving&&!riding?-.31:0
      throat.rotation.x=lean
+     throat.scale.y=lean?.62:.706
      throat.position.set(0,.705*Math.sin(lean),.705*(1-Math.cos(lean)))
      head.position.y=-.025*.706-.126*Math.sin(lean)
      stance.pose(clock,running,seated,working,riding,action,step??0,strength,crank,floor)
@@ -332,7 +341,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
        hands[i](grip?.86:running?.46:.12+.055*Math.sin(clock*.0014+n+i))
      }
    }
-   if(stance&&hem)drape(hem,legs,riding)
+   hem?.(legs,riding,body)
    if(!batched)for(const update of flex)update()
  }
  return {root,body,legs,arms,feet,detail,animate,signature:signature(r),anatomy,medium}

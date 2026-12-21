@@ -84,32 +84,15 @@ export const lace=new T.TubeGeometry(new T.QuadraticBezierCurve3(
 export const clothSkirt=shape([
  [-.71,.62,.63],[-.86,.914,.92],[-.975,.981,.982],[-.997,.989,.99],
  [-1,.997,.997],[-.986,1,1],[-.97,.999,.996],[-.951,1,.998],
- [-.86,.976,.975],[-.68,.918,.912],[-.48,.872,.861],[-.33,.818,.792],
- [-.17,.768,.726],[-.08,.726,.705],[-.04,.73,.708],[-.01,.7,.69],[0,.06,.07]
+ [-.86,.976,.975],[-.75,.939,.943],[-.68,.918,.912],[-.576,.895,.884],
+ [-.48,.872,.861],[-.403,.847,.825],[-.33,.818,.792],[-.237,.79,.755],
+ [-.17,.768,.726],[-.125,.742,.716],[-.08,.726,.705],[-.04,.73,.708],[-.01,.7,.69],[0,.06,.07]
 ],36,.032,true)
 
 export const skirtSmall=shape([
  [-.87,.918,.916],[-1,.997,.997],[-.937,.992,.992],
- [-.58,.892,.878],[-.17,.768,.726],[-.01,.7,.69],[0,.06,.07]
+ [-.73,.939,.943],[-.58,.892,.878],[-.33,.818,.792],[-.17,.768,.726],[-.01,.7,.69],[0,.06,.07]
 ],16,.026,true)
-
-// El cinturón gira con la cintura, la tela descansa sobre los muslos.
-// Calcular la caída después de la tarea, cuando ya conocemos las dos
-// rodillas. El bajo no puede bajar del piso al ponerse en cuclillas.
-export function drape(hem,legs,riding){
- const hip=legs[0].position.z
- const a=legs[0].rotation.x,b=legs[1].rotation.x
- const pitch=T.MathUtils.clamp((a+b)*.46,-1.52,.24)
- const spread=Math.abs(Math.sin((a-b)*.5))
- const h=hip+.016
- const c=Math.cos(pitch),s=Math.abs(Math.sin(pitch))
- const width=riding?.179:.166
- const d=Math.max(.061,Math.min(riding?.136:.144+.195*spread,(h-.015)/Math.max(.01,s)*.76))
- const length=Math.max(.061,Math.min(riding?.215:.275,(h-.015-d*s)/Math.max(.01,c)))
- hem.position.set(0,0,h)
- hem.rotation.x=pitch
- hem.scale.set(width,d,length)
-}
 
 // Las filas que atraviesan una articulación reciben un peso continuo.
 // La rotación interpolada conserva el grosor en lugar de encoger el codo.
