@@ -106,11 +106,12 @@ nav{left:16px;top:16px;gap:12px;min-height:39px;padding:8px 14px;pointer-events:
 #rate{color:var(--sun)}
 #duration{display:block;min-height:18px;accent-color:#cee994;margin:5px 0 1px}
 .walking #footActions{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;
  width:max-content;padding:12px 14px 10px;border:1px solid #ffffff36;
  background:#103c33f5;box-shadow:var(--float);border-radius:15px
 }
 #footActions button{min-width:0;min-height:38px;padding:8px 12px;font-weight:600}
+#footActions #crouch[aria-pressed="true"]{background:#d8efa9;color:#13382a}
 #footActions small{grid-column:1/-1;margin:0;color:#e1efe7;line-height:1.45}
 @media(max-width:810px),(any-pointer:coarse){
  .walking #footActions{gap:8px;padding:8px}
@@ -299,7 +300,8 @@ main>aside small{color:var(--muted);line-height:1.55}
  #lens summary{font-size:10px;padding:10px 4px}
 }
 @container (max-width:640px){
- .walking #footActions{min-width:0;max-width:calc(100% - 160px)}
+ .walking #footActions{min-width:0;max-width:calc(100% - 208px);grid-template-columns:repeat(2,minmax(0,1fr));right:52px}
+ #footActions #use{grid-column:1/-1}
  .walking #footActions small{display:none}
 }
 @media(min-width:811px){
@@ -322,12 +324,15 @@ main>aside small{color:var(--muted);line-height:1.55}
  #pad:not([hidden]){bottom:78px;gap:2px;grid-template-columns:repeat(3,32px)}
  #pad button{height:32px}
 }
-@container (max-width:378px){
+@container (max-width:426px){
  .walking #footActions{grid-template-columns:1fr;right:52px;bottom:10px}
  .walking:has(#pad:not([hidden])) #footActions{max-width:calc(100% - 214px)}
 }
+@container (max-width:710px) and (max-height:300px){
+ .walking #footActions{right:80px;max-width:calc(100% - 232px)}
+}
 @container (max-width:378px) and (max-height:300px){
- .walking #footActions{right:80px;max-width:calc(100% - 201px)}
+ .walking #footActions{max-width:calc(100% - 201px)}
 }
 @container (max-height:300px){
  #scale,.walking #scale{grid-template-columns:repeat(2,30px);bottom:78px}

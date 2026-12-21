@@ -245,7 +245,9 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
 <div id="followText" hidden><strong id="followName"></strong> <a id="followBio">Ficha ↗</a>
 <a href="paseo.html">Repetición diurna</a><button id="nextPerson">Siguiente</button><button id="stopFollow">Soltar</button></div>
 <div id="foot" hidden><div id="stick" aria-label="Caminar"><span></span></div><div id="reticle"></div><output id="contact" hidden></output><div id="footActions">
-<button id="jump">Saltar · Espacio</button><button id="use">E · Interactuar</button>
+<button id="jump" aria-keyshortcuts="Space">Saltar · Espacio</button>
+<button id="crouch" aria-keyshortcuts="C" aria-pressed="false">Agacharse · C</button>
+<button id="use" aria-keyshortcuts="E">E · Interactuar</button>
 <small>WASD · Mayús para correr · Clic para mirar · Esc libera el ratón</small></div></div>
 <div id="pad" hidden aria-label="Navegación táctil">
 <button aria-label="Girar a la izquierda" data-move="left">↶</button>

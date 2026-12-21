@@ -11,7 +11,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
  lens.up.copy(plan.up)
  const t=controls.target,held=new Map(),pointers=new Map()
  const ground=(x,y)=>floor?.height(x,y)??0
- const blocked=(x,y,z,from,subject)=>physics.hit(x,y,ground(x,y)+z,from,subject)
+ const blocked=(x,y,z,from,subject)=>physics.hit(x,y,ground(x,y)+z,from,subject,stature())
  const pan=controls.panSpeed,turn=controls.rotateSpeed
  let travel=1,look=1
  for(const id of ['invertTravel','invertLook']){
@@ -36,12 +36,35 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
    controls.rotateSpeed=turn*(touch?.65:look)
  },true)
  let grounded=true,until=0
- const indicator=$('contact')
+ const indicator=$('contact'),crouch=$('crouch')
  let height=0,vz=0,running=false,phase=0,moved=false
- function jump(){
-   if(mode==='walk'&&grounded){vz=takeoff;grounded=false}
+ let low=false,bend=0,base=null,bob=0
+ const lowering=()=>observer.bend*bend*bend*(3-2*bend)
+ const eye=()=>observer.eye-lowering()
+ // Durante el descenso solo cabe la parte que ya bajó. Al incorporarse
+ // se reserva el volumen completo para no entrar bajo un alero a mitad.
+ const stature=()=>observer.body-(low?lowering():0)
+ function posture(value,instant=false){
+   if(instant)bend=value?1:0
+   if(low===value)return true
+   if(!instant&&!value&&physics.hit(t.x,t.y,ground(t.x,t.y)+height)){
+     indicator.textContent='Sin espacio para levantarte'
+     indicator.hidden=false;until=performance.now()+1100
+     return false
+   }
+   low=value
+   crouch.setAttribute('aria-pressed',String(low))
+   crouch.textContent=low?'Levantarse · C':'Agacharse · C'
+   indicator.hidden=true
+   return true
  }
- function land(){height=vz=0;grounded=true}
+ function toggle(){
+   if(mode==='walk'&&grounded)posture(!low)
+ }
+ function jump(){
+   if(mode==='walk'&&grounded&&posture(false)){vz=takeoff;grounded=false}
+ }
+ function land(){height=vz=bob=phase=0;grounded=true;base=null;moved=false}
  function free(){
    land()
    if(world.town&&!physics.accessible(t.x,t.y)){
@@ -55,9 +78,11 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
    }
  }
  $('jump').onclick=jump
+ crouch.onclick=toggle
  window.addEventListener('keydown',e=>{
-   if(mode!=='walk'||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.matches('input,select,textarea'))return
+   if(mode!=='walk'||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||e.target.isContentEditable||e.target.matches('input,select,textarea'))return
    if(e.key==='Shift')running=true
+   if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)toggle()}
    if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}
  })
  window.addEventListener('keyup',e=>{if(e.key==='Shift')running=false})
@@ -76,8 +101,17 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
    lens.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight)
    lens.updateProjectionMatrix()
  }
- function walk(){
-   lens.position.copy(t);lens.position.z=ground(t.x,t.y)+observer.eye+height+(moved&&!height?.006*Math.sin(phase):0)
+ function walk(seconds=0){
+   // Los pies se apoyan en el suelo real. La mirada absorbe el borde de
+   // una acera sin saltar de cota en un solo cuadro ni oscilar en reposo.
+   const floorZ=ground(t.x,t.y)
+   const ease=1-Math.exp(-seconds*21)
+   if(base===null||Math.abs(floorZ-base)<.0001)base=floorZ
+   else base+=clamp((floorZ-base)*ease,-.8*seconds,.8*seconds)
+   const target=moved&&grounded?(low?.0025:.006)*Math.sin(phase):0
+   bob+=ease*(target-bob)
+   if(!target&&Math.abs(bob)<.0001)bob=0
+   lens.position.copy(t);lens.position.z=base+eye()+height+bob
    canvas.dataset.walk=[t.x,t.y,height].map(x=>x.toFixed(3)).join(',')
    lens.lookAt(lens.position.clone().add(v(Math.sin(yaw),Math.cos(yaw),Math.tan(pitch))))
  }
@@ -97,7 +131,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
    if(foot){
      canvas.focus({preventScroll:true})
    }
-   running=false;land()
+   running=false;land();posture(false,true)
    $('pad').hidden=!$('showPad').checked
    controls.enabled=!foot
    controls.object=strategic?plan:lens
@@ -150,7 +184,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
        if(blocked(px,py,0,null,subject)){clear=false;break}
      }
      if(clear){
-       yaw=angle;pitch=Math.atan2(z-observer.eye-ground(x-s*distance,y-c*distance),distance)
+       yaw=angle;pitch=Math.atan2(z-eye()-ground(x-s*distance,y-c*distance),distance)
        t.set(x-s*distance,y-c*distance,0)
        walk();return true
      }
@@ -180,11 +214,12 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
  function move(dx,dy,seconds,sign=mode==='walk'?1:travel){
    const cam=controls.object
    const f=cam.getWorldDirection(v());f.z=0;f.normalize()
-   const velocity=mode==='walk'?(running?observer.run:observer.walk):mode==='orbit'?Math.max(4,cam.position.distanceTo(t)*.6):18/plan.zoom
+   const speed=low?observer.lowWalk:running?observer.run:observer.walk
+   const velocity=mode==='walk'?speed:mode==='orbit'?Math.max(4,cam.position.distanceTo(t)*.6):18/plan.zoom
    const delta=f.clone().cross(cam.up).multiplyScalar(dx).addScaledVector(f,dy).normalize().multiplyScalar(seconds*velocity*sign)
    if(mode==='walk'){
      const x=t.x,y=t.y
-     const obstacle=physics.move(t,delta.x,delta.y,height+ground(x,y))
+     const obstacle=physics.move(t,delta.x,delta.y,height,stature(),ground)
      if(obstacle){
        indicator.textContent='Paso bloqueado · '+obstacle
        indicator.hidden=false;until=performance.now()+600
@@ -193,7 +228,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
        // Mantener el vaivén en 2 o 3 pasos por segundo a velocidad plena.
        // Al rozar un obstáculo solo cuenta la distancia que se pudo avanzar.
        const secondsMoved=Math.hypot(t.x-x,t.y-y)/velocity
-       phase+=secondsMoved*(running?3:2)*2*Math.PI
+       phase+=secondsMoved*(low?1.65:running?3:2)*2*Math.PI
        moved=true
      }
    }else{t.add(delta);cam.position.add(delta)}
@@ -243,7 +278,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
  }
  function snapshot(){
    const c=controls.object
-   return {mode,target:t.toArray(),position:c.position.toArray(),zoom:c.zoom,yaw,pitch,fov:lens.fov}
+   return {mode,target:t.toArray(),position:c.position.toArray(),zoom:c.zoom,yaw,pitch,fov:lens.fov,crouched:low}
  }
  function restore(s){
    if(!s||!['plan','orbit','walk'].includes(s.mode)||
@@ -253,6 +288,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
    t.fromArray(s.target)
    if(mode==='walk'){
      yaw=s.yaw;pitch=s.pitch;lens.fov=clamp(s.fov,35,90)
+     posture(s.crouched===true,true)
      resize();free();walk()
    }else{
      const c=controls.object
@@ -268,11 +304,12 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
      if(performance.now()>until)indicator.hidden=true
      const seconds=Math.min(.1,dt*.001)
      stick.frame(seconds)
-     const jump=fall(height,vz,seconds,ground(t.x,t.y),t.x,t.y,physics.vertical)
+     bend=clamp(bend+(low?1:-1)*seconds/.28,0,1)
+     const jump=fall(height,vz,seconds,ground(t.x,t.y),t.x,t.y,physics.vertical,stature())
      height=jump.height
      grounded=jump.grounded
      vz=jump.vz
-     walk();moved=false
+     walk(seconds);moved=false
    }
    else controls.update()
  }}

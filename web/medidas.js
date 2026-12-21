@@ -18,6 +18,8 @@ export const milking=Object.freeze({
 })
 export const observer=Object.freeze({
  radius:units(.32),body:units(1.76),eye:units(1.60),
+ // La coronilla y los ojos bajan juntos. El ancho al pasar no cambia.
+ bend:units(.60),lowWalk:units(1.18),
  // Velocidades de exploración del visitante en A pie, por segundo real.
  walk:units(2.4),run:units(5.6),gravity:units(9.80665),jump:units(.39)
 })
@@ -58,9 +60,9 @@ export const arcHeight=(u,peak)=>4*peak*u*(1-u)
 // Resolver primero todas las colisiones en cotas absolutas. Comparar
 // (z + salto) − z con salto interrumpiría el impulso por redondeo de coma
 // flotante al despegar desde una acera o desde terreno bajo la cota cero.
-export function fall(height,vz,seconds,ground,x,y,vertical){
+export function fall(height,vz,seconds,ground,x,y,vertical,stature=observer.body){
  const next=ground+height+vz*seconds-.5*observer.gravity*seconds*seconds
- const end=vertical(x,y,ground+height,next,ground)
+ const end=vertical(x,y,ground+height,next,ground,stature)
  return {
    height:end-ground,
    grounded:end>next||end===ground,

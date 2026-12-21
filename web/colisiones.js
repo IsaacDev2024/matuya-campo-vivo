@@ -271,33 +271,34 @@ export function collisionWorld(half,lots=[]){
      }
    }
  }
- function hit(x,y,z,from,subject){
+ function hit(x,y,z,from,subject,stature=body){
    if(!accessible(x,y))return 'Selva cerrada · solo se sale por la carretera'
    let name=''
    contacts(x,y,(s,d)=>{
      if(subject&&s.actor===subject)return
-     if(z+1e-5>=s.top||z+body<=s.bottom)return
+     if(z+1e-5>=s.top||z+stature<=s.bottom)return
      // Un transeúnte puede aproximarse al observador. Permitir que se separen.
      if(from&&s.mobile&&gap(s,from.x,from.y)<=d)return
      name=s.name
    })
    return name
  }
- function vertical(x,y,old,next,ground=0){
+ function vertical(x,y,old,next,ground=0,stature=body){
    let z=next
    contacts(x,y,s=>{
      if(old>=s.top-1e-5&&next<=s.top)z=Math.max(z,s.top)
-     if(old+body<=s.bottom+1e-5&&next+body>=s.bottom)z=Math.min(z,s.bottom-body)
+     if(old+stature<=s.bottom+1e-5&&next+stature>=s.bottom)z=Math.min(z,s.bottom-stature)
    },false)
    return Math.max(ground,z)
  }
- function move(pos,dx,dy,z){
+ function move(pos,dx,dy,z,stature=body,floor){
    const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.045))
    let obstacle=''
    for(let i=0;i<count;i++){
      for(const [axis,step] of [['x',dx/count],['y',dy/count]]){
        if(!step)continue
-       const h=hit(pos.x+(axis==='x'?step:0),pos.y+(axis==='y'?step:0),z,pos)
+       const x=pos.x+(axis==='x'?step:0),y=pos.y+(axis==='y'?step:0)
+       const h=hit(x,y,z+(floor?floor(x,y):0),pos,null,stature)
        if(h)obstacle=h
        else pos[axis]+=step
      }
