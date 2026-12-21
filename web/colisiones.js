@@ -307,6 +307,28 @@ export function collisionWorld(half,lots=[]){
  // Solo elementos inmóviles durante la muestra. Un vehículo o el propio
  // peatón no deben cortar el trayecto de los ocho pasos anteriores.
  const buildings=[fixed,fences,works]
+ // Sólo al montar el paisaje. Una rama puede pasar por encima de un
+ // tejado, pero el fuste debe caber hasta el suelo. La prueba usa las
+ // piezas reales de las fachadas, no un radio fijo para todas las casas.
+ function treeClearance(x,y,size,sites=[]){
+   const base=.13*size,branch=1.02*size+.025
+   let high=0
+   for(let i=cell(x-branch);i<=cell(x+branch);i++)for(let j=cell(y-branch);j<=cell(y+branch);j++){
+     const parts=fixed.get(key(i,j))
+     if(!parts)continue
+     for(const part of parts){
+       const d=gap(part,x,y)+radius
+       if(d<base)return -1
+       if(d<branch&&part.name!=='Árbol')high=Math.max(high,part.top)
+     }
+   }
+   for(const {x:u,y:v,a,b,top} of sites){
+     const d=Math.hypot(Math.max(0,Math.abs(x-u)-a),Math.max(0,Math.abs(y-v)-b))
+     if(d<base)return -1
+     if(d<branch)high=Math.max(high,top)
+   }
+   return high+.29*size
+ }
  const scenery=[...buildings,stalls]
  const screens=[...scenery,parked,trucks]
  const all=[...scenery,parked]
@@ -369,6 +391,6 @@ export function collisionWorld(half,lots=[]){
  const routes={blocked:(x,y)=>blocked(x,y,all),crossing:(x,y,u,v)=>crossing(x,y,u,v,all),
    get revision(){return revision+displayRevision+parkingRevision}}
  return {routes,piece,solid,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
-   builtAt:(x,y)=>blocked(x,y,buildings),get buildingRevision(){return revision},
+   builtAt:(x,y)=>blocked(x,y,buildings),treeClearance,get buildingRevision(){return revision},
    blocked,crossing,occluded,ridingSpace,accessible,get revision(){return revision+displayRevision}}
 }

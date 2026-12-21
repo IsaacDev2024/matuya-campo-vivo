@@ -97,10 +97,10 @@ export function territory(scene,world,floor=null){
    if(floor&&geo===box&&!rx&&!ry&&w>.13&&d>.13&&z+h/2<=.205){
      floor.tile(x,y,w,d,z+h/2,rz)
    }
-   if(geo===box||geo===pole||geo===stem){
+   if(geo===box||geo===pole){
      const e=m.elements
      const extent=i=>(Math.abs(e[i])+Math.abs(e[i+4])+Math.abs(e[i+8]))*.5
-     if((geo===pole||geo===stem)&&rx===0&&ry===0)physics.piece(solid,x,y,w,w,z-h/2,z+h/2,0,true)
+     if(geo===pole&&rx===0&&ry===0)physics.piece(solid,x,y,w,w,z-h/2,z+h/2,0,true)
      else if(rx===0&&ry===0)physics.piece(solid,x,y,w/2,d/2,z-h/2,z+h/2,rz)
      else physics.piece(solid,x,y,extent(0),extent(1),z-extent(2),z+extent(2))
    }
@@ -194,29 +194,33 @@ export function territory(scene,world,floor=null){
    block(0xa06c44,x,by,.51,.085,3.94,.09)
  }
  }
+ const saplings=[]
  function tree(x,y,s){
-   trees.push({x,y,s})
-   const prev=solid
-   solid='Árbol'
-   // Conservar las cuatro extracciones de la semilla territorial. Las
-   // ramas cambian de forma entre árboles sin mover las parcelas o troncos.
-   const k=new T.Color([0x508137,0x739537,0x256c48,0x668b36,0x347745][Math.floor(rng()*5)])
-   const a=x*2.617+y*5.32,lift=Math.max(.73,.66*s)
+   // Consumir siempre los cuatro valores aquí. Al descartar un adorno no
+   // cambian los techos, colores o posiciones generados a continuación.
+   saplings.push([x,y,s,rng(),rng()*6,rng()*6,rng()*6])
+ }
+ function plant(sites,x,y,s,tint,r1,r2,r3){
+   const room=physics.treeClearance(x,y,s,sites)
+   if(room<0)return
+   const base=floor?.height(x,y)??-.08
+   const k=new T.Color([0x508137,0x739537,0x256c48,0x668b36,0x347745][Math.floor(tint*5)])
+   const a=x*2.617+y*5.32,lift=Math.max(base+.76,base+.66*s,room)
+   trees.push({x,y,s,lift})
    const top=lift+(.77+.116*Math.sin(a))*s
-   shape(stem,0xa27958,x,y,(lift-.106)/2,s*.081,s*.081,lift+.174)
-   physics.piece('Árbol',x,y,.092*s,.092*s,0,Math.max(1.04,s*1.32),0,true)
-   solid=prev
+   shape(stem,0xa27958,x,y,(base+lift)/2,s*.081,s*.081,lift-base+.082)
+   physics.piece('Árbol',x,y,.092*s,.092*s,base-.04,lift+.14*s,0,true)
    const color=l=>k.clone().multiplyScalar(l)
    const dx=Math.cos(a)*.27*s,dy=Math.sin(a)*.27*s
-   shape(leafMass,k,x+dx,y+dy,lift+.43*s,.568*s,.494*s,.45*s,0,0,rng()*6)
-   shape(leafMass,color(.85),x-dx,y-dy,lift+.386*s,.578*s,.528*s,.4*s,0,0,rng()*6)
-   shape(leafMass,color(1.34),x+dy*.49,y-dx*.49,top,.533*s,.495*s,.428*s,0,0,rng()*6)
+   shape(leafMass,k,x+dx,y+dy,lift+.43*s,.568*s,.494*s,.45*s,0,0,r1)
+   shape(leafMass,color(.85),x-dx,y-dy,lift+.386*s,.578*s,.528*s,.4*s,0,0,r2)
+   shape(leafMass,color(1.34),x+dy*.49,y-dx*.49,top,.533*s,.495*s,.428*s,0,0,r3)
    for(let i=0;i<4;i++){
      const t=i*1.57+a+.32*Math.cos(i+x)
      const u=Math.cos(t),v=Math.sin(t)
      accent(stem,i%2?0x926340:0xa4744e,x+.157*s*u,y+.157*s*v,lift+.017*s,
        s*.054,s*.054,s*.55,t+Math.PI/2,.68)
-     accent(stem,0x825336,x+.078*s*u,y+.078*s*v,.047,
+     accent(stem,0x825336,x+.078*s*u,y+.078*s*v,base+.053*s,
        s*.043,s*.043,.255*s,t+Math.PI/2,-.34)
    }
    for(let i=0;i<11;i++){
@@ -636,6 +640,16 @@ export function territory(scene,world,floor=null){
    const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)
    lamp(x,y,false)
  }
+ // Los talleres se dibujan después de la arquitectura fija. Reservar de
+ // antemano su alero, chimenea y lugar de trabajo, incluso en el archivo.
+ const reserved=[]
+ for(const p of Object.values(world.fabricas?.plants||{})){
+   if(p.x==null)continue
+   reserved.push({x:p.x,y:p.y,a:.69,b:.59,top:p.kind==='trapiche'?1.57:1.22})
+   if(p.workX!=null)reserved.push({x:p.workX,y:p.workY,a:.27,b:.27,top:.63})
+ }
+ for(const p of world.village?.vacant||[])reserved.push({x:p.x,y:p.y,a:1.12,b:.98,top:1.92})
+ for(const row of saplings)plant(reserved,...row)
  const bark=new T.MeshStandardMaterial({roughness:1})
  const leaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
  const fineLeaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide})
@@ -680,6 +694,17 @@ export function territory(scene,world,floor=null){
    grid.closeups.push(o);scene.add(o)
  }
  grid.land={ground,trees,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled,passage}
+ // Una instalación aplazada puede recibir solar al comenzar otra jornada
+ // sin cambiar townRevision. Solo hace falta rehacer el arbolado si se
+ // confirma una ubicación nueva y hay un árbol en ese sitio.
+ grid.treeConflict=w=>{
+   for(const key in w.fabricas?.plants){
+     const p=w.fabricas.plants[key],old=world.fabricas?.plants?.[key]
+     if(p.x==null||p.x===old?.x&&p.y===old?.y&&p.workX===old?.workX)continue
+     if(trees.some(t=>Math.abs(t.x-p.x)<1.32+1.02*t.s&&Math.abs(t.y-p.y)<.62+1.02*t.s))return true
+   }
+   return false
+ }
  grid.structures=structures
  grid.lamps=lamps
  grid.panes=panes
