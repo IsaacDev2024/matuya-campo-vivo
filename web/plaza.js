@@ -146,34 +146,82 @@ export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,
  return display(trays.sort((a,b)=>a.rank-b.rank))
 }
 
-export function sportsGround({box,rock,block,clad,post,accent,lump,physics}){
- const green=0x458952,white=0xfff8de
- clad(surface.grass,green,-13,-16,.02,5.75,3.25,.18)
- const mark=(u,v,w,d,a=0)=>accent(box,white,-13+u,-16+v,.114,w,d,.006,a)
- const line=(u,v,w,d)=>block(white,-13+u,-16+v,.114,w,d,.006)
- line(0,0,.026,2.91)
- for(let i=0;i<36;i++){
-   const t=i*Math.PI/18
-   mark(.493*Math.cos(t),.493*Math.sin(t),.029,.09,t)
+// Sección continua desde la losa al terreno, también en diagonal.
+// El mismo rectángulo define el apoyo de los pies y el recorte de senderos.
+export function sportsGround({box,pole,rock,block,clad,post,accent,lump,physics},{quad},floor,base){
+ const x=-13,y=-16,z=-.035,w=5.75,d=3.25,slope=.28
+ const white=0xfff9e6,red=0xbf4a34,edge=0x215e54,area=0x277565
+ clad(surface.lime,0x43987c,x,y,z-.06,w,d,.12)
+ floor?.ramp?.(x,y,w,d,z,slope,base)
+ // Un único punto del atlas blanco evita que las líneas delgadas tomen
+ // color de la celda vecina cuando se reduce el plano general.
+ const paint=(color,points)=>quad('paint',points,color)
+ function band(a,b,h,rise,width,color){
+   const corners=(u,v,t)=>[[x-u,y-v,t],[x+u,y-v,t],[x+u,y+v,t],[x-u,y+v,t]]
+   const inner=corners(a,b,h),outer=corners(a+width,b+width,h+rise)
+   for(let i=0;i<4;i++){
+     const j=(i+1)%4
+     paint(color,[outer[i],outer[j],inner[j],inner[i]])
+   }
  }
+ const joint=.024,dz=(base-z)/slope
+ band(w/2,d/2,z,joint*dz,joint,0x958967)
+ band(w/2+joint,d/2+joint,z+joint*dz,base-z-joint*dz,slope-joint,0xcebfa3)
+ const point=(u,v,h=.002)=>[x+u,y+v,z+h]
+ function stripe(u,v,a,b,color=white,h=.002){
+   paint(color,[point(u-a,v-b,h),point(u+a,v-b,h),point(u+a,v+b,h),point(u-a,v+b,h)])
+ }
+ // Pintura plana. El círculo, las áreas y las bandas jamás son peldaños.
  for(const k of [-1,1]){
-   line(0,k*1.45,5.265,.026)
-   line(k*2.62,0,.026,2.926)
-   mark(k*1.975,0,.027,1.764)
-   for(const sign of [-1,1]){
-     mark(k*2.295,sign*.875,.657,.027)
-     post(white,-13+k*2.62,-16+sign*.501,.434,.018,.641)
-   }
-   block(white,-13+k*2.62,-16,.758,.04,1.04,.041)
-   const x=-13+k*2.82
-   for(let n=-8;n<=8;n++)accent(box,cream,x,-16+n*.062,.43,.006,.006,.646)
-   for(let h=0;h<=10;h++){
-     accent(box,cream,x,-16,.114+h*.064,.006,1,.006)
-     for(const side of [-1,1])accent(box,cream,x-k*.1,-16+side*.5,.114+h*.064,.204,.006,.006)
-   }
-   physics.piece('Red',x,-16,.004,.502,.111,.756)
-   for(const s of [-1,1])physics.piece('Red',x-k*.1,-16+s*.5,.1,.004,.111,.756)
+   stripe(0,k*1.5375,w/2,.0875,edge,.001)
+   stripe(k*2.7475,0,.1275,1.45,edge,.001)
  }
- lump(white,-13.34,-16,.146,.036,.036,.036)
- for(let j=0;j<5;j++)accent(rock,0x315157,-13.34+.03*Math.cos(j*1.257),-16+.03*Math.sin(j*1.257),.153,.009,.009,.011)
+ band(2.608,1.438,z+.002,0,.024,white)
+ stripe(0,0,.012,1.438)
+ function arc(u,v,r,start,angle,n,filled){
+   const at=(i,a,h)=>point(u+a*Math.cos(start+angle*i/n),v+a*Math.sin(start+angle*i/n),h)
+   for(let i=0;i<n;i++){
+     if(filled)paint(area,[point(u,v,.001),at(i,r,.001),at(i+.5,r,.001),at(i+1,r,.001)])
+     paint(white,[at(i,r+.012),at(i+1,r+.012),at(i+1,r-.012),at(i,r-.012)])
+   }
+ }
+ arc(0,0,.493,0,2*Math.PI,48,true)
+ for(const k of [-1,1]){
+   arc(k*2.62,0,.827,k*Math.PI/2,Math.PI,36,true)
+   stripe(k*1.986,0,.028,.014)
+   for(const s of [-1,1]){
+     const start=k===1?(s===1?Math.PI:Math.PI/2):(s===1?-Math.PI/2:0)
+     arc(k*2.62,s*1.45,.163,start,Math.PI/2,8,false)
+   }
+ }
+ // La luz bajo el travesaño mide dos metros. Postes, fondo, laterales y
+ // cuerda superior comparten la cota del piso. Se conserva el paso en XY.
+ const top=z+.625
+ for(const k of [-1,1]){
+   const front=x+k*2.62,rear=x+k*2.82
+   for(const s of [-1,1]){
+     const v=y+s*.501
+     post(white,front,v,z+.3125,.018,.625)
+     for(let n=0;n<4;n++)accent(pole,red,front,v,z+(n+.75)*.15625,.0185,.0185,.078)
+     for(const h of [z+.008,top])accent(box,white,rear-k*.1,v,h,.205,.012,.012)
+     accent(box,white,rear,v,z+.3125,.012,.012,.625)
+     for(let i=1;i<4;i++)accent(box,cream,rear-k*.05*i,v,z+.3125,.003,.003,.625)
+     physics.piece('Red',rear-k*.1,y+s*.5,.1,.004,z,top)
+   }
+   block(white,front,y,top+.0205,.04,1.04,.041)
+   for(let n=-2;n<=2;n++)accent(box,red,front,y+.2*n,top+.0205,.041,.098,.042)
+   for(let i=-9;i<=9;i++){
+     const v=y+i*.05
+     accent(box,cream,rear,v,z+.3125,.003,.003,.625)
+     accent(box,cream,rear-k*.1,v,top,.2,.003,.003)
+   }
+   for(let i=0;i<=12;i++){
+     const h=z+.625*i/12
+     accent(box,cream,rear,y,h,.003,1,.003)
+     if(i&&i<12)for(const s of [-1,1])accent(box,cream,rear-k*.1,y+s*.501,h,.2,.003,.003)
+   }
+   physics.piece('Red',rear,y,.004,.502,z,top)
+ }
+ lump(white,x-.34,y,z+.037,.036,.036,.036)
+ for(let j=0;j<5;j++)accent(rock,0x315157,x-.34+.03*Math.cos(j*1.257),y+.03*Math.sin(j*1.257),z+.044,.009,.009,.011)
 }

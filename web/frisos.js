@@ -16,7 +16,7 @@ Object.keys(names).forEach((name,i)=>cells[name]=[0,64*i,384,64])
 Object.keys(crops).forEach((key,i)=>cells[key]=[384,64*i,128,64])
 cells.scale=[384,320,128,128]
 Object.assign(cells,{
- plain:[0,448,32,64],thatch:[32,448,480,64],
+ plain:[0,448,32,64],paint:[13,477,6,6],thatch:[32,448,480,64],
  screen:[512,0,512,64],slats:[512,64,512,64],base:[512,128,512,64],
  weave:[512,192,512,64],shutters:[512,256,256,256],window:[768,256,256,256]
 })

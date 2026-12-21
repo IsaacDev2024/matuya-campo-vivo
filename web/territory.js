@@ -635,7 +635,7 @@ export function territory(scene,world,floor=null){
  post(wood,19.2,9,1.36,.04,2.72)
  for(const dx of [-1,1])parkBench(craft,17+dx,9,1,.12,1.35,-dx*.277)
  solid='Cancha'
- sportsGround(craft)
+ sportsGround(craft,carver,floor,town?-.081:-.13)
  solid='Templo'
  clad(surface.lime,0xf7e6cb,-6,-16,.91,3.2,2.6,1.94)
  roof(-6,-16,1.86,3.62,3,0x654e70)
