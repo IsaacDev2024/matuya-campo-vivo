@@ -76,6 +76,10 @@ def probe(browser, case, poses=False, contacts=False, census=None):
             const {slopes} = await import('/tests/visor/desniveles.js')
             return slopes()
         }""")
+        result["taxi"] = page.evaluate("""async () => {
+            const {taxiTest} = await import('/tests/visor/mototaxi.js')
+            return taxiTest()
+        }""")
     if (contacts or census) and case == "completo":
         people = None
         if census:

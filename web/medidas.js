@@ -51,6 +51,11 @@ export const cycleSize=Object.freeze({
  wheel:.19,crank:.09,pedal:.088,grip:.163,handle:-.246,bar:.678,
  peg:.166,pegY:-.083,pegZ:.183,seat:.575
 })
+// Segundo puesto de la mototaxi, en el mismo sistema del cuadro. El
+// origen sigue siendo el del conductor. No se desplaza el vehículo.
+export const passengerSeat=Object.freeze({
+ y:.276,peg:.191,pegY:.173,pegZ:.259,grip:.181,handY:.165,handZ:.616
+})
 export function hipOnBike(kind,height){
  return kind==='Moto'?cycleSize.seat:Math.min(cycleSize.seat,.109+.479*height/cycleScale(kind))
 }

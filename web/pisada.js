@@ -1,4 +1,4 @@
-import {cycleScale,walkCycle,cycleSize as dim,hipOnBike} from './medidas.js'
+import {cycleScale,walkCycle,cycleSize as dim,passengerSeat as rear,hipOnBike} from './medidas.js'
 
 const TAU=2*Math.PI
 const thigh=.238,calf=.227,ankle=.043
@@ -143,13 +143,13 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
  const breath=(elder?.00152:.00174)+.00015*(n%5)
  let previous,sitting=0
  const reach=joints(root),goal=root.position.clone(),inverse=root.quaternion.clone()
- function grasp(i,x,y,z){
+ function grasp(i,x,y,z,out=.86,back=-.205,down=-.77){
    const arm=arms[i]
    goal.set(x,y,z).sub(body.position).applyQuaternion(inverse.copy(body.quaternion).invert())
    goal.divide(body.scale).sub(arm.position)
    // Llevar el codo por fuera de la caja torácica incluso si la mano
    // cruza la línea media. El polo también adelanta el antebrazo.
-   reach(arm,elbows[i],.166,.151,goal,i?.86:-.86,-.205,-.77)
+   reach(arm,elbows[i],.166,.151,goal,i?out:-out,back,down)
  }
  // Cota máxima de la cadera que deja la mano al alcance de su apoyo.
  // Es la intersección entre la vertical y la esfera de alcance del hombro.
@@ -163,9 +163,9 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
  }
  function ride(i,hip,kind,crank,factor,passenger){
    const k=i?1:-1,pedals=kind==='Bicicleta'
-   const x=pedals?dim.pedal:dim.peg
-   const y=pedals?-k*dim.crank*Math.sin(crank):passenger?-.024:dim.pegY
-   const z=pedals?dim.wheel+k*dim.crank*Math.cos(crank)+.0085:dim.pegZ
+   const x=pedals?dim.pedal:passenger?rear.peg:dim.peg
+   const y=pedals?-k*dim.crank*Math.sin(crank):passenger?rear.pegY-rear.y:dim.pegY
+   const z=pedals?dim.wheel+k*dim.crank*Math.cos(crank)+.0085:passenger?rear.pegZ:dim.pegZ
    const leg=legs[i]
    leg.position.set(k*(pedals?.064:.08),0,hip)
    goal.set(k*x,y,z).multiplyScalar(factor).divide(root.scale)
@@ -173,8 +173,11 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    goal.sub(leg.position)
    const q=reach(leg,knees[i],thigh,calf,goal,k*(pedals?.17:.44),-1,0)
    feet[i].quaternion.copy(q).invert()
-   if(passenger)grasp(i,k*.181,-.155,.704)
-   else grasp(i,k*dim.grip*factor/root.scale.x,dim.handle*factor/root.scale.y,dim.bar*factor/root.scale.z)
+   // En los dos puestos el codo cae atrás del puño. Adelantarlo, como
+   // al tomar una herramienta, abre los brazos contra el marco del toldo.
+   if(passenger)grasp(i,k*rear.grip*factor/root.scale.x,
+     (rear.handY-rear.y)*factor/root.scale.y,rear.handZ*factor/root.scale.z,.41,.44,-.82)
+   else grasp(i,k*dim.grip*factor/root.scale.x,dim.handle*factor/root.scale.y,dim.bar*factor/root.scale.z,.4,.6,-.89)
  }
  // La altura de la raíz describe el centro de la persona. En un bordillo
  // el suelo puede ser distinto bajo cada suela. Consultar únicamente para
@@ -332,20 +335,21 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    previous=clock
    const sit=sitting*sitting*(3-2*sitting)
    const factor=riding?cycleScale(riding):0
+   const passenger=riding==='Moto'&&action==='Pasajero'
    const seat=riding?factor*hipOnBike(riding,root.scale.z)/root.scale.z:crouch?.307:0
    const hip=seat||(.057*sit+(1-sit)*pelvisHeight(cycle,stride,running))
    const swing=Math.cos(cycle*TAU)*strength
    const idle=seat||work||pushing?0:(1-strength)*(1-sit)
    body.scale.z=.938+(!riding&&!work&&!crouch?.006*calm*(1-strength):0)
    const upright=elder?.092:.015+strength*(running?.15:.046)
-   body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):crouch?.43:pushing?.209:work?(usesHands(action)?.09:.28):
+   body.rotation.x=passenger?.17:riding?Math.min(.736,.51*factor/root.scale.y):crouch?.43:pushing?.209:work?(usesHands(action)?.09:.28):
      upright*(1-sit)+(sleep?.31:.19)*sit+.65*sit*(1-sit)
    body.rotation.z=seat?0:(pushing?.038:.102)*swing
    body.rotation.y=seat?0:.024*Math.sin(cycle*TAU)*strength+(.006*calm+restLean)*idle
    if(riding)pelvis(body,hip)
    const scan=clock*.00087+n
    head.rotation.z=clock&&!sleep?.083*Math.sin(scan)+.143*idle*Math.tanh(2.6*Math.sin(scan*.71+.62*Math.cos(scan*2)))-.56*body.rotation.z:0
-   head.rotation.x=sleep?.19:-(riding?.24:seated?.14:.55*body.rotation.x)+.012*calm
+   head.rotation.x=sleep?.19:-(passenger?.117:riding?.24:seated?.14:.55*body.rotation.x)+.012*calm
    head.rotation.y=sleep?.125*Math.cos(n):-.7*body.rotation.y
    for(let i=0;i<2;i++){
      const t=(cycle+i*.5)%1,k=i?1:-1,arm=arms[i],elbow=elbows[i]
@@ -355,7 +359,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
      legs[i].position.x=k*.061
      let y,z,pitch=0
      if(riding){
-       ride(i,hip,riding,crank,factor,action==='Pasajero')
+       ride(i,hip,riding,crank,factor,passenger)
        continue
      }else if(sit){
        y=(child?-.316:-.371)*sit+k*restStep*idle;z=ankle

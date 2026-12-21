@@ -5,7 +5,7 @@ import {cycleScale,cycleBody} from './medidas.js'
 import {ambulanceRoute,bays,parkingPosts,roadMotion} from './ruta-vial.js'
 import * as T from 'three'
 import {colectivo,vehiculo,wheelSupport} from './movilidad.js'
-import {character,appearance} from './personajes.js'
+import {taxi,disposeTaxi} from './mototaxi.js'
 
 const cube=new T.BoxGeometry(),paint=new Map()
 function block(g,color,x,y,z,w,d,h,geometry=cube){
@@ -71,53 +71,6 @@ function ambulance(){
    }
  })
 }
-// Una mototaxi lejana no necesita los dedos, hebillas y caras completas.
-// Conservar la misma posición, carrocería y colores de las dos personas.
-function taxiFar(people){
- const g=new T.Group()
- block(g,0x303f41,0,.133,.437,.193,.711,.17)
- block(g,0xffc93d,0,.055,1.268,.57,.83,.052)
- block(g,0xb53829,0,-.192,.348,.193,.285,.25)
- for(const k of [-1,1]){
-   block(g,0x2c3434,0,k*.38,.19,.104,.314,.378)
-   block(g,0x273446,k*.233,.36,.808,.024,.025,.918)
- }
- for(const [i,person] of people.entries()){
-   const {skin,shirt}=appearance(person)
-   const y=.276*i
-   block(g,shirt,0,y-.061,.757,.221,.19,.381).rotation.x=.36
-   block(g,skin,0,y-.155,.972,.156,.17,.174)
-   block(g,0x214853,0,y-.151,1.04,.188,.207,.095)
- }
- return rigid(g)
-}
-function taxi(people){
- const g=vehiculo('Moto')
- for(let i=0;i<2;i++){
-   const person=character(people[i],true,true,false,true)
-   person.detail(45)
-   person.animate(0,false,false,true,false,'Moto',i?'Pasajero':null)
-   person.root.position.y=.276*i
-   person.root.scale.divideScalar(cycleScale('Moto'))
-   g.add(person.root)
- }
- block(g,0x303f41,0,.285,.52,.187,.21,.048)
- block(g,0xffc93d,0,.055,1.268,.57,.83,.052)
- for(const s of [-1,1])block(g,0x273446,.233*s,.36,.808,.024,.025,.918)
- rigid(g)
- const near=g.children.slice(),far=taxiFar(people)
- far.visible=false
- g.add(far)
- g.userData.distance=size=>{
-   const show=size>(far.visible?45:37)
-   if(far.visible===!show)return
-   far.visible=!show
-   for(const part of near)part.visible=show
- }
- g.userData.distance(0)
- g.scale.setScalar(cycleScale('Moto'))
- return g
-}
 function parkingSigns(){
  const g=new T.Group()
  for(const {x,y,turn} of bays){
@@ -180,7 +133,10 @@ export function transit(scene,physics,floor){
  // El recinto de colisión se conserva completo. Mantener los lotes de
  // dibujo mientras la cámara no cambie de sector ni de distancia útil.
  function detail(view,frustum,moved){
-   for(const {g} of targets)if(g.userData.distance)g.userData.distance(view.pixels(g.position))
+   for(const {g} of targets)if(g.userData.distance){
+     sphere.center.copy(g.position);sphere.center.z+=.37
+     g.userData.distance(frustum.intersectsSphere(sphere)?view.pixels(g.position):0)
+   }
    if(!changed&&!moved)return
    for(const p of standing){
      sphere.center.set(p.x,p.y,p.height+.17)
@@ -249,8 +205,10 @@ export function transit(scene,physics,floor){
    const id='taxi'+car.driver+'-'+car.passengers[0]
    let g=pool.get(id)
    if(!g){
-     const people=[car.driver,car.passengers[0]].map((uid,i)=>
-       w.farmers?.find(a=>a.uid===uid)||{uid:uid||'C'+(5+i),age:34,sex:i?'F':'M'})
+     // Usar únicamente las identidades confirmadas. Una captura incompleta
+     // no debe hacer aparecer un conductor o un acompañante ficticio.
+     const people=[car.driver,car.passengers[0]].map(uid=>uid&&
+       w.farmers?.find(a=>a.uid===uid))
      g=taxi(people)
      g.userData.motion=roadMotion()
      pool.set(id,g);scene.add(g)
@@ -312,10 +270,7 @@ export function transit(scene,physics,floor){
      scene.remove(g);pool.delete(id)
      if(id.startsWith('rescue'))spares.push(g)
      else if(id.startsWith('warning'))cones.push(g)
-     else g.traverse(mesh=>{
-       if(mesh.geometry?.userData.privatePose)mesh.geometry.dispose()
-       if(mesh.isInstancedMesh)mesh.dispose()
-     })
+     else disposeTaxi(g)
    }
  }
  function frame(dt,positions,now){
