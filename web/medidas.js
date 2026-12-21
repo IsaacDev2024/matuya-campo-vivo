@@ -19,10 +19,16 @@ export const milking=Object.freeze({
 export const observer=Object.freeze({
  radius:units(.32),body:units(1.76),eye:units(1.60),
  // La coronilla y los ojos bajan juntos. El ancho al pasar no cambia.
- bend:units(.60),lowWalk:units(1.18),
+ bend:units(.60),lowWalk:units(1.18),lowRun:units(2.12),
  // Velocidades de exploración del visitante en A pie, por segundo real.
  walk:units(2.4),run:units(5.6),gravity:units(9.80665),jump:units(.39)
 })
+// Solo el visitante. La tecla de carrera también alarga la zancada
+// en cuclillas sin modificar la altura ni el radio de colisión.
+export function visitorSpeed(low,running){
+ if(low)return running?observer.lowRun:observer.lowWalk
+ return running?observer.run:observer.walk
+}
 // Se conserva la variedad por edad y constitución. Los retratos usan el
 // encuadre original. En la calle la suela y la coronilla distan cerca de 1
 // en coordenadas locales del esqueleto, antes de aplicar estas dimensiones.

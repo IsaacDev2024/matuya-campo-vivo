@@ -1,4 +1,4 @@
-import {observer,takeoff,fall} from './medidas.js'
+import {observer,takeoff,fall,visitorSpeed} from './medidas.js'
 import {mapTouch,walkStick} from './tactil.js'
 import * as T from 'three'
 const $=id=>document.getElementById(id)
@@ -214,7 +214,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
  function move(dx,dy,seconds,sign=mode==='walk'?1:travel){
    const cam=controls.object
    const f=cam.getWorldDirection(v());f.z=0;f.normalize()
-   const speed=low?observer.lowWalk:running?observer.run:observer.walk
+   const speed=visitorSpeed(low,running)
    const velocity=mode==='walk'?speed:mode==='orbit'?Math.max(4,cam.position.distanceTo(t)*.6):18/plan.zoom
    const delta=f.clone().cross(cam.up).multiplyScalar(dx).addScaledVector(f,dy).normalize().multiplyScalar(seconds*velocity*sign)
    if(mode==='walk'){
@@ -225,10 +225,10 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
        indicator.hidden=false;until=performance.now()+600
      }
      if(t.x!==x||t.y!==y){
-       // Mantener el vaivén en 2 o 3 pasos por segundo a velocidad plena.
+       // Pasos más cortos y frecuentes al acelerar agachado.
        // Al rozar un obstáculo solo cuenta la distancia que se pudo avanzar.
        const secondsMoved=Math.hypot(t.x-x,t.y-y)/velocity
-       phase+=secondsMoved*(low?1.65:running?3:2)*2*Math.PI
+       phase+=secondsMoved*(low?(running?2.55:1.65):running?3:2)*2*Math.PI
        moved=true
      }
    }else{t.add(delta);cam.position.add(delta)}

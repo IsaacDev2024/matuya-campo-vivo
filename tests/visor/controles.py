@@ -51,6 +51,16 @@ def verify(browser, data, touch):
     window.pauseTest = value=>{ state.paused=value;invalidate=true }
     window.visitor = {
       snapshot:view.snapshot,restore:view.restore,eye:()=>camera.position.z,
+      stride(){
+        const from=view.snapshot(),start=controls.target.clone()
+        const key=type=>canvas.dispatchEvent(new KeyboardEvent(type,{key:'w',code:'KeyW',bubbles:true}))
+        key('keydown')
+        view.frame(performance.now(),40)
+        key('keyup')
+        const speed=start.distanceTo(controls.target)*3.2/.04
+        view.restore(from)
+        return speed
+      },
       shelter(){
         const {x,y}=controls.target,z=grid.floor.height(x,y)
         grid.physics.solid('Alero',x,y,.15,.15,z+1.30/3.2,z+1.56/3.2)
@@ -71,6 +81,12 @@ def verify(browser, data, touch):
     page.wait_for_function("z=>Math.abs(visitor.eye()-z+.60/3.2)<.0001", arg=initial, timeout=3000)
     saved = page.evaluate("visitor.snapshot()")
     assert saved["crouched"] and page.locator("#crouch").get_attribute("aria-pressed") == "true"
+    assert abs(page.evaluate("visitor.stride()") - 1.18) < .001
+    page.keyboard.down("Shift")
+    assert abs(page.evaluate("visitor.stride()") - 2.12) < .001
+    page.keyboard.up("Shift")
+    assert abs(page.evaluate("visitor.stride()") - 1.18) < .001
+    assert page.evaluate("visitor.snapshot().crouched")
     page.keyboard.press("Control+c")
     assert page.evaluate("visitor.snapshot().crouched")
     page.keyboard.press("c")

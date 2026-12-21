@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {metresPerUnit,observer,roads,walkCycle,cycleSize,cycleScale,
-        takeoff,flightTime,arcHeight,fall} from '../../web/medidas.js'
+        takeoff,flightTime,arcHeight,fall,visitorSpeed} from '../../web/medidas.js'
 import {pace} from '../../web/pisada.js'
 import {collisionWorld} from '../../web/colisiones.js'
 
@@ -18,11 +18,12 @@ test('la calle admite peatones lado a lado y una moto a escala de la fachada',()
 test('el visitante recorre la misma distancia a distintas cadencias y se detiene ante una fachada',()=>{
  const world=collisionWorld()
  world.piece('Fachada',2,0,.01,1,0,1)
- for(const hz of rates)for(const [speed,metres] of [[observer.walk,2.4],[observer.run,5.6]]){
+ for(const hz of rates)for(const [low,running,metres] of [[true,false,1.18],[true,true,2.12],[false,false,2.4],[false,true,5.6]]){
+   const speed=visitorSpeed(low,running)
    const p={x:0,y:0}
    for(let i=0;i<hz;i++)world.move(p,speed/hz,0,0)
    near(p.x*metresPerUnit,metres)
-   for(let i=0;i<3*hz;i++)world.move(p,speed/hz,0,0)
+   for(let i=0;i<6*hz;i++)world.move(p,speed/hz,0,0)
    const gap=2-.01-observer.radius-p.x
    assert.ok(gap>=0&&gap<=speed/hz)
    assert.equal(world.move(p,speed/hz,0,0),'Fachada')
