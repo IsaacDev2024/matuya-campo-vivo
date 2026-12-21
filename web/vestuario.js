@@ -91,10 +91,14 @@ function shoulder(rows,k,medium){
    [.18,.549,.058,.067,0,1],
    [.18,.529,.061,.068,0,1],
    [.18,.517,.06,.066,0,1],
-   [.18,.516,.054,.061,0,1]
+   [.18,.516,.054,.061,0,1],
+   // El dobladillo regresa hacia el bíceps. Con el codo flexionado
+   // también debe cerrar la cara interior de la manga.
+   [.18,.519,.031,.032,0,1],
+   [.18,.525,.027,.028,0,1]
  ]
  for(const [j,[x,z,w,d,r,weight]] of transitions.entries()){
-   if(medium&&(j===0||j===2||j===5||j===6||j===9))continue
+   if(medium&&(j===0||j===2||j===5||j===6||j===9||j===11))continue
    const start=pts.length/3
    for(let i=0;i<ring.length;i++){
      const t=2*Math.PI*(i-span)/ring.length
