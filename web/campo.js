@@ -1,6 +1,7 @@
 import {roadsideAlert} from './ruta-vial.js'
 import {visit} from './visita.js?v=32b'
 import {nightScene} from './noche.js'
+import {shifts,serviceNote} from './turnos.js'
 import {anchor,crowd,step,hitPerson} from './multitud.js'
 import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
@@ -399,6 +400,7 @@ function show(){
  }
  riders.length=walkers.length=movingWalkers.length=0
  harvesters.begin()
+ const service=shifts(w,grid.fronts,readyCounters)
  w.farmers.forEach(person=>{
    const waiting=roadsideAlert(person,w.traffic)
    const f=waiting?{...person,indoors:false,waitingSince:waiting.since??w.tick}:person
@@ -427,7 +429,7 @@ function show(){
    a.eating=f.action==='Almorzando'
    const cow=f.action==='Ordeñando'&&herd.get(w.homes?.[f.home-1]?.pasture)?.[0]
    a.milking=cow?cow.udder:null
-   a.atCounter=f.action==='Atendiendo el café'||f.action==='Sirviendo comidas'
+   a.service=service(f)
    const label=waiting?f.action:a.resting?f.action+' · hasta las 14:00':f.action==='En espera'?'En espera':f.action==='Recuperándose'?'Recuperando energía':''
    setText(a.tag,'C'+f.id+(label?' · '+label:f.reason==='Alerta urgente'?' !':''))
    const caseFile=f.action==='Atendiendo accidente'&&w.traffic?.alerts?.find(r=>r.medic===f.uid)
@@ -440,7 +442,8 @@ function show(){
    const role=w.land?' · '+w.homes[f.home-1].name+' · '+[f.category,f.role,f.age+' años'].filter(Boolean).join(' · ')+' · '+job(f)+' · '+f.cash.toFixed(1)+' UM':''
    const mood=f.emotion?' · '+f.emotion+' ('+f.trigger+')':''
    setText(a.heading,'C'+f.id+' · '+jobTitle)
-   setText(a.note,info+role+mood)
+   const serviceInfo=serviceNote(a.service)
+   setText(a.note,info+role+mood+(serviceInfo?' · '+serviceInfo:''))
    const title='Fatiga '+Math.round(f.fatigue??10)+'% · Motivación '+Math.round(f.motivation??85)+'% · Riesgo '+(f.risk??0)+'% · Parcelas conocidas '+(f.knowledge??0)
    if(a.card.firstChild.title!==title)a.card.firstChild.title=title
  })
@@ -586,7 +589,7 @@ function locate(p){
 function inspect(uid,house){
  if(!boot.lab||!state)return
  if(document.pointerLockElement)document.exitPointerLock()
- const all=state.farmers.map(f=>({...f,uid:f.uid||'C'+f.id}))
+ const all=state.farmers.map(f=>({...f,uid:f.uid||'C'+f.id,serviceInfo:serviceNote(agents.get(f.id)?.service)}))
  for(const h of state.homes)for(const r of h.relatives)if(r.uid)all.push({...r,home:h.id})
  const p=all.find(p=>p.uid===uid)||all.find(p=>p.home===house)||all[0]
  figures.select(p?.uid)
@@ -838,7 +841,6 @@ renderer.setAnimationLoop(now=>{
    root.visible=people&&!a.unplaced&&!a.absent&&!a.indoor&&a.person.action!=='Ambulancia en camino'&&visible(position.project(camera))
    if(!root.visible){if(!a.tag.hidden)a.tag.hidden=true;continue}
    if(!a.moving&&a.milking)root.rotation.z=Math.atan2(a.milking.x-root.position.x,root.position.y-a.milking.y)
-   if(!a.moving&&a.atCounter)root.rotation.z=0
    if(!a.moving&&a.gathering)root.rotation.z=Math.atan2(-a.target.x,a.target.y)
    if(a.helping!=null&&!a.moving){
      const patient=agents.get(a.helping)

@@ -6,13 +6,14 @@ import {workshop,tools} from './herramientas.js'
 import {utensils,implementsFor} from './utensilios.js'
 import {gesticulate,emptyGestures} from './actitudes.js'
 import {activity} from './ocupaciones.js'
+import {serveHands,serviceProp} from './mostrador.js'
 export {occupation,openHands,speaking,usesHands} from './ocupaciones.js'
 
 export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}){
  const props=new Map()
  const cane=root.getObjectByName('apoyo')
  const axis=new T.Vector3(0,0,1),goal=new T.Vector3(),tip=new T.Vector3()
- let showing,kit,wares
+ let showing,kit,wares,stall
  function create(name){
    const g=new T.Group()
    g.name=name
@@ -125,6 +126,7 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    return goal.set(0,0,-.151).applyMatrix4(elbows[i].matrix).applyMatrix4(arms[i].matrix).applyMatrix4(body.matrix)
  }
  return (clock,moving,action)=>{
+   stall?.reset()
    if(showing){
      showing.visible=false
      if(implementsFor.has(showing.name))wares.reset()
@@ -137,7 +139,19 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
      return
    }
    const job=activity(action)
-   const name=job==='café'&&n%4>1?'pocillos':job
+   const context=root.userData.service
+   if(context&&moving)return
+   if(context&&action){
+     const prop=serviceProp(context)
+     if(prop){
+       stall??=serveHands({root,part,box,tube,head,body,arms,elbows,legs,n,stance})
+       stall.animate(prop,clock,context)
+       return
+     }
+   }
+   const name=job==='venta'&&context?
+     context.job==='venta'&&context.variant===2?'caja':'planilla':
+     job==='café'&&n%4>1?'pocillos':job
    if(!name||moving&&name!=='caja'&&action!=='Recogiendo residuos'&&name!=='porte')return
    const g=showing=props.get(name)||create(name)
    g.visible=true

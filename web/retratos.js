@@ -78,7 +78,7 @@ export function portraits(el,onPick,locate){
    select.value=person.uid
    home.textContent='Hogar H'+person.home
    el.querySelector('strong').textContent=person.uid+' · '+person.category+' · '+person.age+(person.age===1?' año':' años')
-   el.querySelector('span').textContent=person.action||person.role
+   el.querySelector('span').textContent=[person.action||person.role,person.serviceInfo].filter(Boolean).join(' · ')
    const link=el.querySelector('a')
    link.href='generaciones.html?uid='+person.uid+(cut?'&tick='+world.tick:'')+'#detail'
    go.onclick=()=>locate(person)

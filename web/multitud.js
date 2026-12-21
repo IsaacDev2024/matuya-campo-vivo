@@ -84,7 +84,7 @@ function batches(scene,lights){
  shirt.customProgramCacheKey=()=>'cuerpo:camisa'
  return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:geo.userData.hair?hair:cloth,joint){
    const surface=geo.userData.eye?eye:geo.userData.drape?skirt:geo.userData.channels===4?head:geo.userData.channels===1?hand:joint?(geo.userData.woven?shirt:skin):material
-   add(geo,matrix,color,geo.userData.ball?leather:surface,joint)
+   add(geo,matrix,color,geo.userData.ball||geo.userData.crust?leather:surface,joint)
  }}
 }
 
@@ -225,6 +225,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
      full.add(m)
    }
    const rig=m.rig
+   rig.root.userData.service=m.service
    rig.root.position.copy(m.root.position)
    rig.root.quaternion.copy(m.root.quaternion)
    if(m.bike?.pitch)rig.root.rotateX(m.bike.pitch)
@@ -238,7 +239,8 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    mount(rig,riding,m.roll||0,m.crank||0)
    const carry=p.action==='En camino'&&p.assignment?.startsWith('Llevando ')&&!riding
    // El efecto de cosechar no confirma que la próxima siembra ya haya empezado.
-   const action=carry?p.assignment:m.watch&&recreation(p.action)?null:p.action
+   const watching=m.watch&&recreation(p.action)
+   const action=carry?p.assignment:watching?(p.action==='En la cancha'&&!m.moving?'Torneo de fútbol':null):p.action
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
      action,m.phase||0,m.strength,m.crank||0,floor,m.confined)
    rig.root.updateMatrixWorld()

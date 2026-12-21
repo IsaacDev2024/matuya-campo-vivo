@@ -12,6 +12,7 @@ const children=['Comiendo','Bebiendo agua','En la escuela','Conversando','Descan
  'Pidiendo ayuda','Aseándose','Torneo de fútbol','Fiesta del pueblo','Desvelo',
  'Explorando','Corriendo','Caminando']
 const adults=[...portable,'Barriendo','Ordeñando','Alimentando gallinas','Trabajando en la bloquera',
+ 'Horneando pan','Comprando pan','Vendiendo en la madrugada','Mercando temprano',
  'Atendiendo tienda','Atendiendo el café','Sirviendo comidas','Atendiendo accidente',
  'Llevando maíz','Recogiendo residuos','Llamando por ayuda','Escuchando música',
  'Coordinando clases','Atendiendo consulta','Asistiendo pacientes','Apoyando cuidados',
@@ -163,6 +164,7 @@ export function contacts(records=fixtures,samples=16){
          const phase=u*2*Math.PI
          const packed=transfer&&u>=.23&&u<=.77
          const moving=walking.has(action)||transfer&&u>=.37&&u<=.65
+         root.userData.service=counterPose(action,i)
          animate(clock,moving,action==='Corriendo',resting.has(action),i%2===0,
            riding,action,phase,moving?1:0,phase,null,packed,action==='Trasladado al puesto de salud'&&u>=.5)
          root.updateMatrixWorld()
@@ -182,4 +184,13 @@ export function contacts(records=fixtures,samples=16){
    }
  }
  return result
+}
+
+const jobs=new Map([['Horneando pan','horno'],['Comprando pan','pedido'],
+ ['Vendiendo en la madrugada','venta'],['Mercando temprano','compra'],
+ ['Administrando mercado','registro'],['Atendiendo tienda','mostrador'],
+ ['Atendiendo el café','café'],['Sirviendo comidas','comidas']])
+function counterPose(action,i){
+ const job=jobs.get(action)
+ return job?{job,variant:i%3,state:i%2?'ready':'empty',open:true}:null
 }

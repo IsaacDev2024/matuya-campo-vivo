@@ -12,6 +12,7 @@ CHECK = PROBE + """
 window.checkBakery=async frames=>{
  const {bakeryTargets}=await import('./panaderia.js')
  const {supply}=await import('./existencias.js')
+ const {serviceGestures}=await import('/prueba-mostrador.js')
  const check=(test,why)=>{if(!test)throw Error(why)}
  const original=JSON.stringify(boot)
  const stall=()=>scene.getObjectByName('Turno horno')
@@ -124,16 +125,24 @@ window.checkBakery=async frames=>{
    view.restore({...view.snapshot(),mode:'walk',target:[x,y,0],yaw,pitch,fov:side?68:64})
    invalidate=true
  }
- return {record,names:Object.keys(examples)}
+ const checks=serviceGestures([0,.079,.08,.45,0].map(qty=>{
+   const w=stage(112,qty)
+   w.night.places=['horno','mercado','cafe','plaza'].map(key=>({...place,key}))
+   return w
+ }).concat(Object.values(examples)))
+ return {record,checks,names:Object.keys(examples)}
 }
 """
 
 
 def run(browser, data, frames, out):
     page, errors = prepare(browser, data, CHECK)
+    gestures = Path(__file__).with_name("mostrador.js").read_text(encoding="utf-8")
+    page.route("http://127.0.0.1/prueba-mostrador.js", lambda r: r.fulfill(
+        body=gestures.replace("../../web/", "./"), content_type="text/javascript"))
     page.wait_for_function("window.checkBakery && bench.samples.length>2")
     report = page.evaluate("frames=>checkBakery(frames)", frames)
-    print(report["record"])
+    print(report["record"], report["checks"], "cambios de gesto")
     if out:
         out.mkdir(exist_ok=True, parents=True)
         page.add_style_tag(content="main>section{width:1200px!important;height:786px!important}"

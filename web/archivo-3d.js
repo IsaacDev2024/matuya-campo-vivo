@@ -88,6 +88,7 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
      }
      m.last=path.at(-1)
      m.u=u;m.v=v;m.index=i;m.person=p
+     m.service=p.service
      m.packet={space}
      m.resting=p.action==='Esperando auxilio'||p.reason==='Pausa de mediodía'
      m.working=p.action==='Atendiendo accidente'
@@ -113,7 +114,6 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
          root.rotation.z+=Math.atan2(Math.sin(angle),Math.cos(angle))*(dt?1-Math.exp(-dt/54):1)
          break
        }
-       if(m.person.action==='Atendiendo el café'||m.person.action==='Sirviendo comidas')root.rotation.z=0
        root.position.set(x,y,0)
        passers.place(m,dt,floor)
        root.position.z=floor.height(root.position.x,root.position.y)

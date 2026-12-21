@@ -225,7 +225,29 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    }
    return lift
  }
- function support(i,y,z,pitch=0,phase=0,stride=0){
+ // Si la punta pisa la contrahuella al detenerse, intentar apoyar la
+ // planta entera en el peldaño bajo la pelvis. Solo retrocede el tobillo.
+ // El alcance sigue limitado por el largo de las piernas en stand().
+ function settle(target,x,y,z){
+   const level=surface(0,0)
+   if(Math.abs(target.step-level)<.021||target.slope||target.roll)return y
+   const front=surface(x,y-.106),heel=surface(x,y+.036)
+   if(front===heel)return y
+   const sign=Math.abs(front-level)>Math.abs(heel-level)?1:-1
+   for(let i=1;i<=8;i++){
+     const t=y+sign*.012*i
+     if(Math.abs(t)>.1)break
+     if(surface(x,t-.106)!==level||surface(x,t+.036)!==level)continue
+     const lift=contact(target,x,t,z,0)
+     if(Math.abs(lift-level)<.002){
+       target.step=lift
+       return t
+     }
+     target.roll=target.slope=0
+   }
+   return y
+ }
+ function support(i,y,z,pitch=0,phase=0,stride=0,standing=false){
    const target=ankleTargets[i]
    const x=i?.061:-.061
    target.roll=target.slope=target.speed=0
@@ -249,8 +271,8 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
        planned=startZ+rise*u*u*(3-2*u)
      }
    }
-   target.y=y
    target.step=ground?Math.max(planned,contact(target,x,y,z,pitch)):0
+   target.y=ground&&standing?settle(target,x,y,z):y
    // El ancla cambia de cota en cuanto cruza el borde. Guardar en
    // coordenadas mundiales el último apoyo y bajar cada pie por separado.
    // Acelerar y frenar en el descenso. Al subir primero se flexiona la
@@ -389,7 +411,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
        const target=ankleAt(ankleTargets[i],t,stride,strength,running)
        y=target.y+k*restStep*idle;z=target.z;pitch=target.pitch
      }
-     support(i,y,z,pitch,t,sit||crouch?0:stride)
+     support(i,y,z,pitch,t,sit||crouch?0:stride,!sit&&!crouch&&strength<.001)
      arm.rotation.x=crouch?-1.16:cane&&!sit?-.075:
        (-.016-k*swing*(running?.77:.49)+.023*calm+k*restStep*idle)*(1-sit)-.62*sit
      elbow.rotation.x=crouch?-.3:cane&&!sit?-.13:

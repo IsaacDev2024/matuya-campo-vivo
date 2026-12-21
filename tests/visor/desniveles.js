@@ -65,8 +65,39 @@ export function slopes(){
      }
    }
  }
- const report={poses,penetration,length,bend,rate,landing,air}
+ const report={poses,penetration,length,bend,rate,landing,air,market:marketSteps()}
  if(!(penetration<.0001&&length<=.465&&bend<2.8&&rate<.00084&&landing<.001&&air<.05))
    throw Error('Desnivel fuera de tolerancia '+JSON.stringify(report))
  return report
+}
+
+// El primer peldaño del mercado mide 33,92 cm. Comprobar la suela real
+// de quienes trabajan en (x, 7.5), antes y después de mover las manos.
+function marketSteps(){
+ const floor={height:(x,y)=>y>=7.55?.096:y>=7.444?.052:.008}
+ const point=new Vector3()
+ let worst=0,gap=0,poses=0
+ for(const medium of [false,true])for(const person of people){
+   const {root,legs,feet,animate}=character(person,true,true,false,medium)
+   root.position.set(-8,7.5,.052)
+   root.userData.service={job:'horno',state:'empty',variant:1,open:true}
+   for(const yaw of [Math.PI,2.81,2.53])for(const t of [0,16,32,48]){
+     root.rotation.z=yaw
+     animate(t,false,false,false,false,false,'Horneando pan',0,0,0,floor)
+     root.updateMatrixWorld()
+     poses++
+     for(let i=0;i<2;i++){
+       const sole=feet[i].children.find(o=>o.userData.sole),p=sole.geometry.attributes.position
+       let min=Infinity
+       for(let j=0;j<p.count;j++){
+         point.fromBufferAttribute(p,j).applyMatrix4(sole.matrixWorld)
+         min=Math.min(min,point.z-floor.height(point.x,point.y))
+       }
+       gap=Math.max(gap,Math.abs(min)*metresPerUnit)
+       worst=Math.max(worst,legs[i].children[0].rotation.x)
+     }
+   }
+ }
+ if(worst>.72||gap>.001)throw Error('Apoyo en mercado '+JSON.stringify({worst,gap}))
+ return {poses,worst,gap}
 }

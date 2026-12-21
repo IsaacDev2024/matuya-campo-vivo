@@ -82,7 +82,7 @@ export const activity=action=>active.get(action)
 const carries=action=>typeof action==='string'&&action.startsWith('Llevando ')
 export const occupation=action=>carries(action)?'carretilla':activity(action)||other.get(action)||null
 
-const vocal=new Set(['diálogo','venta','compra','compra de pan','asamblea','socorro','saludo'])
+const vocal=new Set(['diálogo','asamblea','socorro','saludo'])
 const free=new Set(['ritmo','fiesta','público','encuentro','saludo','asamblea','diálogo',
  'paciente','acompañamiento','socorro','espera médica','porte','desvelo'])
 export const speaking=action=>vocal.has(activity(action))

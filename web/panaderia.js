@@ -204,7 +204,9 @@ function coals(T,map){
 
 // Las incisiones cortan la corteza superior. El fondo plano se apoya
 // sobre el estante. Se construye una sola malla al abrir la panadería.
-function loaves({T,profile,warm}){
+let loaf
+export function loafGeometry(T,profile){
+ if(loaf)return loaf
  const rows=[],sides=8
  for(let j=-8;j<=8;j++){
    const x=j/8,r=Math.pow(1-Math.abs(x)**2.8,.48)
@@ -221,6 +223,11 @@ function loaves({T,profile,warm}){
  }
  bread.computeVertexNormals()
  bread.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ loaf=bread
+ return loaf
+}
+function loaves({T,profile,warm}){
+ const bread=loafGeometry(T,profile)
  const material=warm()
  material.vertexColors=true
  const sample=new T.InstancedMesh(bread,material,8)

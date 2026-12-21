@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from './vendor/OrbitControls.js'
 import {landscape3D} from './archivo-3d.js'
 import {outdoorFurniture} from './paso-libre.js'
+import {shifts} from './turnos.js'
 
 const $=id=>document.getElementById(id)
 document.title='Matuya · Repetición'
@@ -86,6 +87,7 @@ function renderFrame(){
  if(i!==previous){
    const stage={minute:f.minute,night:{places:f.places},farmers:f.actors.map(a=>({home:a[3],indoors:a[4]==null,action:a[6]}))}
    film.night(stage)
+   const service=shifts(stage,film.grid.fronts)
    film.grid.physics.displays(outdoorFurniture(stage))
    $('stamp').textContent=date(f)+' · Paso '+f.tick
    $('rail').value=i
@@ -96,7 +98,8 @@ function renderFrame(){
      const from=outside(a,f)
      if(!from)continue
      const [uid,age,sex]=a,[x,y]=from,[u,v]=next.get(uid)||from
-     actors.push({uid,age,sex,x,y,u,v,action:a[6],reason:a[7],gait:a[10],effect:a[12]})
+     const person={uid,age,sex,x,y,u,v,action:a[6],reason:a[7],gait:a[10],effect:a[12]}
+     actors.push({...person,service:service(person)})
    }
    film.frame(i,f.minute,actors,f.crops,f.day)
    track()
