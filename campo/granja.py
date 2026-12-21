@@ -161,6 +161,11 @@ def fair(w):
         family = members.get(h["id"], [])
         if not family:
             continue
+        if w["lab"]["flags"].get("metasTesis"):
+            # Tesis: comprar animales es una meta (metasbdi.ObtainLivestockGoal) decidida antes.
+            if h.get("fairIntent", -99) < w["day"] - 7:
+                continue
+            h.pop("fairIntent")
         animals = h.setdefault("animals", {k: 0 for k in SPECIES})
         cash = wallet(family)
         pantry = h.get("pantry", {})

@@ -186,10 +186,16 @@ def fertilize(w, z, holder):
             points += bought * per_bag
             gap -= bought * per_bag
     bags = 0.0
-    if gap > EPS:
+    if gap > EPS and h.get("abono", 0) >= 1:
+        # Abono que el hogar ya compró por su cuenta (metasbdi.ObtainSuppliesGoal).
+        bags = min(h["abono"], ceil(gap / FERTILITY_PER_BAG))
+        h["abono"] -= bags
+        points += bags * FERTILITY_PER_BAG
+        gap -= bags * FERTILITY_PER_BAG
+    if gap > EPS and not w["lab"]["flags"].get("metasTesis"):
         want = min(ceil(gap / FERTILITY_PER_BAG), int(holder["cash"] * FERTILIZER_BUDGET / ITEMS["abono"]["price"]))
         if want > 0:
-            bags = buy(w, "abono", want, [holder], "Abono", holder["home"], i)
+            bags += buy(w, "abono", want, [holder], "Abono", holder["home"], i)
             points += bags * FERTILITY_PER_BAG
     if points > EPS:
         faenas.carry(w, z, holder["home"], points, "abono" if bags else "compost")

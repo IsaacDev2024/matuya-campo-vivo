@@ -54,6 +54,10 @@ def schedule(w, people):
         home = holder_home(w, z)
         if home:
             crew = [a for a in faenas.adults(w, home) if a.get("age", 30) >= 15]
+            # Minga convocada por el hogar (metasbdi.LookForCollaborationGoal).
+            from .metasbdi import helpers, HELPERS
+            for other in helpers(w, home):
+                crew += [a for a in faenas.adults(w, int(other)) if a.get("age", 30) >= 15][:HELPERS]
         else:
             # Parcela comunal: la preparan, en minga, hasta COMMONS_CREW adultos libres de
             # su comunidad (D).
@@ -83,6 +87,16 @@ def observe(w):
         crew = [a for a in workers if abs(a["x"] - z["x"]) <= REACH and abs(a["y"] - z["y"]) <= REACH]
         if not crew:
             continue
+        # Tesis (recursos): cada quien trabaja con una herramienta del hogar titular.
+        from . import recursos
+        crew = recursos.crew(w, z, crew)
+        if not crew:
+            if z.get("toolsDay") != w["day"]:
+                z["toolsDay"] = w["day"]
+                event(w, "faltante", f"P{i + 1} sin herramientas para preparar", 0,
+                      recursos.home_of(w, z), i)
+            continue
+        recursos.wear(w, z, len(crew))
         # Tesis: el factor de productividad escala el avance del trabajo (emociones.py).
         from .emociones import productivity
         z["prep"] -= sum(productivity(w, a["uid"]) if "uid" in a else 1.0 for a in crew)

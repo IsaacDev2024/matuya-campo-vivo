@@ -6,6 +6,7 @@ final class Ebdi {
         String id, action, family, metric;
         Double alignment, priorBase, target, prob, benefit, cost, risk, social, observed;
         Integer workHome, samples;
+        Integer plot, peer; // parcela u hogar de la meta (metasbdi.py)
         Double recall, socialSignal, adjustment;
         Double lambda; // susceptibilidad emocional de la meta (tesis, SMCS ec. 10)
         String witness, conversation;

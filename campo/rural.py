@@ -1,5 +1,6 @@
 """Escenario exploratorio de María la Baja. Parámetros hipotéticos, no censales."""
 
+from . import recursos
 from .society import RATION, record
 from . import externo
 
@@ -118,7 +119,8 @@ def prepare(w):
     for i, z in enumerate(w["plots"]):
         z["ownerHome"] = people[z["owner"]]["home"] if z["owner"] else 0
         z["blocked"] = bool(z["dry"] and z["crop"] != "empty")
-        if z["blocked"]:
+        # Tesis (recursos): el turno solo sirve si el hogar compró el agua para regar.
+        if z["blocked"] and recursos.can_irrigate(w, z):
             queues[z["community"]].append((z["water"], i))
     for q in queues:
         q.sort(reverse=True)
@@ -183,6 +185,7 @@ def account(w):
             r["stored"] -= 1
             r["used"] += 1
             r["total"] += 1
+            recursos.irrigated(w, z)
         if z["ownerHome"] == a["home"] and z["owner"] not in (a["id"], a["employer"]):
             a["familyTasks"] += 1
             r["familyTasks"] += 1

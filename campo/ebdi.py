@@ -3,7 +3,7 @@
 from collections import Counter
 from math import ceil
 from .metas import GOALS
-from . import aprendizaje as learn, criterios, obras
+from . import aprendizaje as learn, criterios, obras, metasbdi
 from .incertidumbre import knob
 from .evidence import event
 from . import inmuebles, biografia, ferreteria, emociones
@@ -19,6 +19,7 @@ TASKS = {
     "FindNewsGoal": "Escuchando el clima",
     "LeisureActivitiesGoal": "Descanso voluntario",
     "SpendFamilyTimeGoal": "En familia",
+    **metasbdi.TASKS,
 }
 ACTIONS = {
     "En consulta": "DoHealthCareGoal",
@@ -41,6 +42,7 @@ ACTIONS = {
     "Juego compartido": "SpendFriendsTimeGoal",
     "En encuentro vecinal": "CommunicateGoal",
     "Tiempo libre": "LeisureActivitiesGoal",
+    **metasbdi.ACTIONS,
     **{v: k for k, v in TASKS.items()},
 }
 EVENTS = {
@@ -56,6 +58,7 @@ EVENTS = {
     "nómina": "AlternativeWorkGoal",
     "jornal pagado": "WorkForOtherGoal",
     "asesoría aceptada": "GetTechAssistanceGoal",
+    **metasbdi.EVENTS,
 }
 INITIAL = (0.15, -0.2, 0.25)
 
@@ -156,7 +159,7 @@ def agenda(w, a, p):
     q = w["lab"]["people"][str(a["id"])]
     options = []
 
-    def offer(key, base, place=None):
+    def offer(key, base, place=None, **extra):
         _, tier, category = GOALS[key]
         x, y = place or (a["homeX"], a["homeY"])
         options.append(
@@ -168,6 +171,7 @@ def agenda(w, a, p):
                 base=round(base, 4),
                 x=x,
                 y=y,
+                **extra,
             )
         )
 
@@ -196,6 +200,7 @@ def agenda(w, a, p):
             "SpendFamilyTimeGoal",
             0.2 + q["social"] * (1 - a.get("connection", 50) / 100),
         )
+    metasbdi.offers(w, a, p, offer)
     learn.offer(w, a, options)
     obras.propose(w, a, options, TASKS[obras.JOB])
     biografia.recall(w,a,p,options)
@@ -369,6 +374,9 @@ def confirm(w, a, p):
     elif key == "LeisureActivitiesGoal":
         from .poblacion import leisure_spend
         leisure_spend(w, a)
+    elif key in metasbdi.TASKS:
+        if not metasbdi.execute(w, a, d, option):
+            return
     d.update(done=w["tick"], stressAfter=a.get("stress"))
     event(
         w,
