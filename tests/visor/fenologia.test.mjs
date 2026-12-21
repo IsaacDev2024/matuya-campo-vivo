@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cropLevel,phaseOf,development,moistureOf} from '../../web/fenologia.js'
+import {cropLevel,phaseOf,development,moistureOf,ripening} from '../../web/fenologia.js'
 
 test('las etapas se corresponden con Agronomy.stage y la cosecha retira el follaje',()=>{
  for(const crop of ['rice','banana','yam','corn','beans']){
@@ -25,6 +25,17 @@ test('el porte progresa sin saltos en los cambios de etapa',()=>{
    previous=height
  }
  assert.equal(previous,1)
+})
+
+test('la maduración gradúa el tono de la malla final y mantiene verde el plátano',()=>{
+ for(const crop of ['corn','rice','beans','yam']){
+   for(const growth of [undefined,NaN,-1,10,50,84.99,85])assert.equal(ripening(crop,growth),0)
+   const final=ripening(crop,100)
+   assert.ok(final>ripening(crop,90)&&ripening(crop,90)>0)
+   assert.ok(final<=1&&ripening(crop,106)===final)
+   assert.equal(development(90),development(100))
+ }
+ for(const crop of ['banana','empty','otro'])assert.equal(ripening(crop,100),0)
 })
 
 test('la humedad se acota y el contador histórico de encharcamientos no pinta agua',()=>{

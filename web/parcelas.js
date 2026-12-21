@@ -2,7 +2,7 @@ import * as T from 'three'
 import {buildFence} from './estates.js'
 import {planting,foliage,inside,cropMaterial,gridOf,workRows} from './plantas.js'
 import {laneOptions,noLanes} from './surcos.js'
-import {phaseOf,cropLevel,development,moistureOf} from './fenologia.js'
+import {phaseOf,cropLevel,development,moistureOf,ripening} from './fenologia.js'
 import {cropAtlas,crops,soilDetail} from './superficies.js'
 import {finishId} from './materiales.js'
 import {coatSoil} from './paisaje.js'
@@ -68,10 +68,7 @@ function terrain(scene,plots,grid){
      vec2 slopeBed=vec2(0.);
      float wetBed=0.;
      if (bed.x>=-.5){
-       vec2 uvBed=.024+st*.952;
        float kind=floor(bed.x+.5);
-       vec2 cell=vec2(mod(kind,3.),floor(kind/3.));
-       vec3 leaves=texture2D(harvest,(uvBed+cell)/vec2(3.,2.)).rgb;
        vec4 clod=texture2D(grain,field*1.76);
        float loam=texture2D(grain,field*.32).r-.5;
        float moisture=furrow.z;
@@ -88,11 +85,36 @@ function terrain(scene,plots,grid){
        soilColor*=1.+.13*cos(ridges)*furrowStrength-contact;
        slopeBed=(clod.gb-.5)*.64+vec2(.17*sin(ridges)*furrowStrength,0.);
        wetBed=moisture*(1.-cover*(1.-bed.w));
-       float straw=smoothstep(.72,.95,bed.y)*float(kind==1.||kind==4.);
-       leaves*=mix(vec3(.84,1.,.92),vec3(1.24,.89,.62),straw);
-       vec3 fieldColor=mix(soilColor,leaves,(.12+.88*cover)*(1.-bed.w));
+       float flags=floor(bed.z+.5);
+       // Tierra desnuda y plantas densas no necesitan leer el atlas.
+       vec3 fieldColor=soilColor;
+       if(flags>=4. || bed.w<.9999){
+         vec2 uvBed=.024+st*.952;
+         vec2 cell=vec2(mod(kind,3.),floor(kind/3.));
+         vec3 leaves=texture2D(harvest,(uvBed+cell)/vec2(3.,2.)).rgb;
+         vec3 injury=vec3(1.);
+         if(mod(flags,4.)>=2.)injury=mix(injury,vec3(1.62,.74,.67),smoothstep(-.08,.06,loam));
+         float straw=smoothstep(.85,1.,bed.y)*float(kind==1.||kind==4.);
+         // Entre las instancias lejanas conservar la lectura de los surcos.
+         // Se reutilizan sus coordenadas y las tres muestras ya tomadas.
+         if(flags>=4.){
+           vec2 jitter=vec2(.78*(clod.r-.5),.53*loam)+.19*(leaves.rg-.23);
+           vec2 offset=fract(furrow.xy+.5+jitter)-.5;
+           float width=kind==3. ? .35 : kind==4. ? .55 : .46;
+           float row=length(offset*vec2(1./width,kind==5. ? 2.05 : kind==1. ? 1.72 : 1.15));
+           float greens=1.-smoothstep(.24,1.12,row+.38*(clod.r-.5));
+           float edge=1.-smoothstep(.45,.49,max(abs(st.x-.5),abs(st.y-.5)));
+           vec3 blades=kind==1. ? vec3(.16,.22,.026) : kind==4. ?
+              vec3(.098,.158,.018) : vec3(.058,.17,.031);
+           blades*=injury*mix(vec3(1.),vec3(1.58,.99,.76),straw);
+           blades*=max(.28,.13+1.10*clod.r+.57*leaves.g+.83*loam);
+           soilColor=mix(soilColor,blades,greens*cover*edge*.93);
+         }
+         leaves*=injury*mix(vec3(.76,.94,.84),vec3(1.24,.89,.62),straw);
+         fieldColor=mix(soilColor,leaves,(.12+.88*cover)*(1.-bed.w));
+       }
        vec3 dry=fieldColor*vec3(1.22,.87,.62)+vec3(.07,.035,.014);
-       diffuseColor.rgb=mix(fieldColor,dry,bed.z);
+       diffuseColor.rgb=mix(fieldColor,dry,mod(flags,2.));
      }
    `).replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
@@ -107,7 +129,7 @@ function terrain(scene,plots,grid){
  mesh.receiveShadow=true
  scene.add(mesh)
  const {crop,color:tints,soil,position}=geo.attributes
- function paint(p,z,border,coverage,phase,rain){
+ function paint(p,z,border,coverage,phase,rain,severity){
    if(p.border!==border){
      p.border=border
      color.set(border)
@@ -122,7 +144,11 @@ function terrain(scene,plots,grid){
    const growth=phase<0?0:z.growth
    const moisture=Math.min(1,moistureOf(z)+(z.dry?0:rain))
    const soilChanged=p.moisture!==moisture||p.soil!==z.soil||p.kind!==z.crop
-   if(!soilChanged&&p.phase===growth&&p.dry===z.dry&&p.coverage===coverage)return
+   // bed.z combina sequedad (1), plaga (2) y relleno de hileras (4).
+   // El plátano conserva todas sus raíces. En parcelas con talleres se
+   // respeta la calle despejada por planting, sin simular hojas en el paso.
+   const flags=severity|(p.level===1&&!p.buildings&&z.crop!=='banana'?4:0)
+   if(!soilChanged&&p.phase===growth&&p.flags===flags&&p.coverage===coverage)return
    if(soilChanged){
      p.moisture=moisture;p.soil=z.soil
      const {x0,y0,dx,dy}=gridOf(z.crop,p.box)
@@ -133,9 +159,9 @@ function terrain(scene,plots,grid){
      }
      soil.needsUpdate=true
    }
-   p.phase=growth;p.dry=z.dry;p.coverage=coverage;p.kind=z.crop
+   p.phase=growth;p.flags=flags;p.coverage=coverage;p.kind=z.crop
    const id=phase<0?0:Math.max(0,crops.indexOf(z.crop))
-   for(let i=0;i<p.pts.length;i++)crop.setXYZW(p.start+i*4+3,id,growth/100,z.dry?1:0,coverage)
+   for(let i=0;i<p.pts.length;i++)crop.setXYZW(p.start+i*4+3,id,growth/100,flags,coverage)
    crop.needsUpdate=true
  }
  function filter(){
@@ -182,7 +208,7 @@ function plantBatches(scene){
    breeze.value=now*.001
    for(const b of groups.values()){b.num=0;b.count=0;b.dirty=false}
  }
- function include(field,geometry,shade,height=1,width=1,stress=0){
+ function include(field,geometry,shade,height=1,width=1,stress=0,ripe=0){
    if(!field.count)return
    const key=2*geometry.id+Number(shade)
    let b=groups.get(key)
@@ -190,8 +216,8 @@ function plantBatches(scene){
      b={geometry,shade,fields:[],num:0,count:0}
      groups.set(key,b)
    }
-   if(b.fields[b.num]!==field||field.height!==height||field.width!==width||field.stress!==stress||field.key!==key)b.dirty=true
-   field.height=height;field.width=width;field.stress=stress;field.key=key
+   if(b.fields[b.num]!==field||field.height!==height||field.width!==width||field.stress!==stress||field.key!==key||field.ripe!==ripe)b.dirty=true
+   field.height=height;field.width=width;field.stress=stress;field.key=key;field.ripe=ripe
    b.fields[b.num++]=field
    b.count+=field.count
  }
@@ -225,12 +251,17 @@ function plantBatches(scene){
          matrices[j+4]*=f.width;matrices[j+5]*=f.width
          matrices[j+10]*=f.height
        }
-       if(f.stress){
+       if(f.stress||f.ripe){
          const dry=f.stress&1,pest=f.stress&2
+         const red=dry ? 1.68 : 1+.44*f.ripe
+         const green=dry ? .76 : 1-.035*f.ripe
+         const blue=dry ? .72 : 1-.08*f.ripe
          for(let i=offset;i<end;i++){
            const j=i*3
-           if(dry){tints[j]*=1.97;tints[j+1]*=.74;tints[j+2]*=.61}
-           if(pest&&tints[j+1]<.98){tints[j]*=1.3;tints[j+1]*=.81;tints[j+2]*=.87}
+           const spot=pest&&tints[j+1]<.96
+           tints[j]*=spot?red+.61:red
+           tints[j+1]*=spot?green*.70:green
+           tints[j+2]*=spot?blue*.71:blue
          }
        }
        offset=end
@@ -334,11 +365,12 @@ export function parcels(scene,zones,boot,grid){
      const scale=view.pixels(point.set(p.center.x,p.center.y,0))
      if(p.fence)p.fence.visible=p.wasFenced&&scale>=7
      if(z.alert&&lab?.visible(i))alerts.add(z.x+.44,z.y)
-     const phase=phaseOf(z)
-     const planted=vegetation&&phase>=0
+     const phase=vegetation?phaseOf(z):-1
+     const planted=phase>=0
      const level=p.level=planted?cropLevel(scale,p.level,threshold,quality):0
      const amount=level?smooth(scale*(.56+.44*quality),15,36):planted?0:1
-     base.paint(p,z,p.rim,amount,phase,rain)
+     const severity=(z.dry?1:0)|(z.pest&&planted?2:0)
+     base.paint(p,z,p.rim,amount,phase,rain,severity)
      if(!level){if(p.field)p.field.visible=false;continue}
      const slot=level===1?'sparse':'dense'
      if(!p[slot]){
@@ -349,11 +381,11 @@ export function parcels(scene,zones,boot,grid){
      field.visible=true
      const progress=development(z.growth)
      const height=progress*(.23+.77*amount)
-     const severity=(z.dry?1:0)|(z.pest?2:0)
+     const ripe=ripening(z.crop,z.growth)
      const geometry=foliage(z.crop,level,phase),width=Math.sqrt(progress)
-     if(level===1)beds.include(field,geometry,false,height,width,severity)
+     if(level===1)beds.include(field,geometry,false,height,width,severity,ripe)
      else for(const group of field.segments){
-       if(frustum.intersectsBox(group.bounds))beds.include(group,geometry,quality>.14,height,width,severity)
+       if(frustum.intersectsBox(group.bounds))beds.include(group,geometry,quality>.14,height,width,severity,ripe)
      }
      if(field.guides&&phase>0)beds.include(field.guides,foliage('stake',1),false)
      if(level===3&&quality>.25)beds.include(field.verge,foliage('verge',1),false,1,1,z.dry?1:0)

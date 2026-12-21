@@ -83,12 +83,31 @@ window.inspectPlants=async()=>{
  const original=first.instanceColor.array[1],version=first.instanceMatrix.version
  draw(old)
  check(first.instanceMatrix.version===version,'subida redundante')
+ const color=first.instanceColor.array[0]
+ check(draw({...old,growth:100})[0].instanceColor.array[0]>color,'maduración sin transición')
+ check(draw(old)[0].instanceColor.array[0]===color,'tono de maduración persistente')
  check(draw({...old,dry:true})[0].instanceColor.array[1]<original,'estrés hídrico')
  for(const extra of [{growth:0},{cycle:0},{prep:1},{waitingSeed:true},{crop:'empty'},{crop:'desconocido'}]){
    check(!draw({...old,...extra}).length,'cosecha o fase vacía')
  }
  check(!draw(old,false).length,'control de vegetación')
  check(lanes().length===plan.length&&lanes()[0].x===plan[0].x,'hileras alteradas al ocultar la capa')
+ const bed=farm.plots[0]
+ check(!bed.phase&&!bed.flags&&bed.coverage===1,'restos de cultivo oculto')
+ const pixels=replay.pixels
+ replay.pixels=()=>40
+ const sparse=draw(old)[0]
+ check(sparse?.count<first.count&&bed.flags===4,'sin continuidad en el plano medio')
+ const stress=draw({...old,pest:true})[0]
+ check(stress===sparse&&bed.flags===6,'se perdió la alerta en la distancia')
+ check(draw({...old,pest:true,dry:true})[0]===sparse&&bed.flags===7,'sequedad y plaga')
+ check(draw(old)[0]===sparse&&bed.flags===4,'no se retiró la alerta')
+ replay.pixels=()=>9
+ check(!draw({...old,pest:true}).length&&bed.flags===2&&bed.coverage===0,'plaga en el atlas')
+ check(!draw({...old,pest:true,prep:1}).length&&!bed.flags&&bed.coverage===1,'cultivo fantasma')
+ draw(old)
+ replay.pixels=pixels
+ check(lanes()===plan,'cambiar el detalle alteró el trazado de trabajo')
  draw({...old,crop:'rice',prep:42,growth:0})
  check(lanes().length&&lanes().every(s=>s.phase===-1),'preparación sin calle de trabajo')
  draw({...old,crop:'rice',growth:25})
@@ -96,6 +115,8 @@ window.inspectPlants=async()=>{
  draw({...old,use:'potrero'})
  check(!lanes().length,'paso entre ganado')
  farm.update({plots:[old],lab:{flags:{sinMagia:true}},fabricas:{plants:{local:{...shop,plot:0}}}},-1)
+ farm.frame({pixels:()=>40,centered:()=>true},lens,region,null,0,true)
+ check(bed.level===1&&!bed.flags,'relleno de follaje dentro del taller')
  check(!farm.workLanes(0,shop.x,shop.y).length,'paso en el taller')
  farm.update({plots:[old]},-1)
  check(farm.workLanes(0,shop.x,shop.y).length,'taller retirado pero el paso sigue cerrado')

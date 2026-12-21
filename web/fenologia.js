@@ -20,6 +20,14 @@ export function development(growth){
  return Math.min(1,.885+.005*(growth-50))
 }
 
+// Variación de color dentro de la misma malla de maduración. Se conserva
+// el porte final y el verde del plátano, también cuando está para cortar.
+export function ripening(crop,growth){
+ if(!(growth>85)||crop==='banana'||!supported.has(crop))return 0
+ const t=Math.min(1,(growth-85)/15)
+ return t*t*(3-2*t)*(crop==='rice' ? 1 : crop==='corn' ? .65 : .5)
+}
+
 // Una pequeña banda muerta evita rehacer la misma siembra al oscilar la
 // cámara en un umbral. El nivel 0 se representa en el atlas del terreno.
 export function cropLevel(size,previous,threshold=39,quality=1){
