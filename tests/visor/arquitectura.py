@@ -2,8 +2,9 @@
 
 import argparse
 from pathlib import Path
+import subprocess
 
-from medir import chromium, prepare, snapshots, sync_playwright
+from medir import ROOT, chromium, prepare, snapshots, sync_playwright
 
 
 PROBE = """
@@ -216,8 +217,47 @@ window.checkBuildings=async()=>{
 """
 
 
-def check(browser, data):
-    page, errors = prepare(browser, data, PROBE)
+PASSAGE = """
+// Una rejilla fina en las viviendas y tres franjas de los espacios públicos.
+// Cada bit se calcula con el mismo método que consulta el modo A pie.
+window.checkPassage=()=>{
+ const samples=[]
+ let count=0
+ const scan=(key,x,y,n,m,d)=>{
+   const bits=new Uint8Array(n*m/2)
+   let i=0
+   for(let a=-n;a<n;a++)for(let b=-m;b<m;b++,i++)
+     if(grid.physics.blocked(x+a*d,y+b*d))bits[i>>3]|=1<<(i%8)
+   samples.push([key,btoa(String.fromCharCode(...bits))])
+   count+=i
+ }
+ for(const h of boot.homes)scan('H'+h.id,h.x,h.y,36,32,.041)
+ scan('Centro',0,9,490,100,.043)
+ scan('Parque',0,0,490,100,.043)
+ scan('Cancha y templo',-10,-16,490,100,.043)
+ return {samples,count}
+}
+"""
+
+
+def revision(name):
+    return subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", name + "^{commit}"],
+        cwd=ROOT, text=True,
+    ).strip()
+
+
+def passage(browser, data, ref):
+    page, errors = prepare(browser, data, PASSAGE, ref)
+    page.wait_for_function("!!window.checkPassage")
+    result = page.evaluate("checkPassage()")
+    page.close()
+    assert not errors, errors
+    return result
+
+
+def check(browser, data, ref=None):
+    page, errors = prepare(browser, data, PROBE, ref)
     page.wait_for_function("!!window.checkBuildings")
     result = page.evaluate("checkBuildings()")
     page.close()
@@ -229,9 +269,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corte", type=Path, help="Corte opcional de /live comprimido con gzip")
     parser.add_argument("--webkit", action="store_true")
+    parser.add_argument("--comparar", type=revision, help="Revisión Git para comparar espacios de paso")
+    parser.add_argument("--revision", type=revision, help="Probar un commit concreto en lugar del directorio actual")
     args = parser.parse_args()
     data = {0: args.corte.read_bytes()} if args.corte else snapshots(381, 80, 80)
     with sync_playwright() as pw:
         browser = pw.webkit.launch() if args.webkit else chromium(pw, None)
-        print(check(browser, data))
+        print(check(browser, data, args.revision))
+        if args.comparar:
+            base = passage(browser, data, args.comparar)
+            current = passage(browser, data, args.revision)
+            assert base["count"] == current["count"], "Cambiaron las regiones muestreadas"
+            before, after = dict(base["samples"]), dict(current["samples"])
+            changed = [key for key in before.keys() | after.keys() if before.get(key) != after.get(key)]
+            assert not changed, f"Se modificó el paso en {changed}"
+            print(f"Coinciden {base['count']} muestras de paso")
         browser.close()
