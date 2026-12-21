@@ -4,6 +4,7 @@ import {pace,ankleAt,bendLeg,pelvisHeight} from './pisada.js'
 // la representación. Solo se articulan en detalle las personas cercanas.
 import * as T from 'three'
 import {appearance,character,signature} from './personajes.js'
+import {anatomyReady,anatomyMaterial} from './rostros.js'
 import {mount,wheelSupport} from './movilidad.js'
 import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
@@ -70,13 +71,28 @@ function batches(scene,lights){
    }
  }
  const {add,begin,finish}=instances(scene)
- const skin=jointMaterial(cloth)
+ const eye=new T.MeshStandardMaterial({roughness:.39,vertexColors:true})
+ const skin=jointMaterial(cloth),head=anatomyMaterial(cloth),hand=anatomyMaterial(cloth,true)
+ const shirt=jointMaterial(weave)
+ shirt.customProgramCacheKey=()=>'cuerpo:camisa'
  return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:geo.userData.hair?hair:cloth,joint){
-   add(geo,matrix,color,joint?skin:material,joint)
+   const surface=geo.userData.eye?eye:geo.userData.channels===4?head:geo.userData.channels===1?hand:joint?(geo.userData.woven?shirt:skin):material
+   add(geo,matrix,color,surface,joint)
  }}
 }
 
+// Cupos independientes para la pose completa y la malla facial más fina.
+// Cada nivel limita trabajo del visor y mantiene las mismas anclas y rutas.
+const levels=[
+ {bodies:8,faces:1,bodyPx:72,facePx:245},
+ {bodies:18,faces:4,bodyPx:54,facePx:192},
+ {bodies:32,faces:12,bodyPx:44,facePx:154},
+ {bodies:40,faces:16,bodyPx:37,facePx:128}
+]
 export function crowd(scene,sun,floor,lights){
+ let profile=levels[2],selected=null
+ function quality(q=1){profile=levels[q<.27?0:q<.78?1:q<1.16?2:3]}
+ function select(uid=null){selected=uid}
  const {add,begin,finish}=batches(scene,lights)
  const globe=new T.SphereGeometry(1,8,5).rotateX(Math.PI/2)
  const coat=new T.CylinderGeometry(.91,1,1,8).rotateX(Math.PI/2)
@@ -192,9 +208,9 @@ export function crowd(scene,sun,floor,lights){
    const v=o.matrixWorld.elements
    shadeAt(x,y,ball?.048+.12*h:.044,ball?.048+.12*h:.071,Math.atan2(v[1],v[0]))
  }
- function detailed(m,clock){
-   if(!m.rig){
-     m.rig=character({...m.person,uid:m.root.userData.uid},true,true,true)
+ function detailed(m,clock,medium){
+   if(!m.rig||m.rig.anatomy!==anatomyReady()||m.rig.medium!==medium){
+     m.rig=character({...m.person,uid:m.root.userData.uid},true,true,true,medium)
      full.add(m)
    }
    const rig=m.rig
@@ -219,18 +235,24 @@ export function crowd(scene,sun,floor,lights){
    size*=m.root.scale.z
    m.size=size
    m.seated=!!m.person.riding||m.resting&&!m.moving
-   m.priority=m===tracked?Infinity:m.person.riding?size*1.55:size
+   m.focused=m===tracked||!!selected&&m.root.userData.uid===selected
+   const weight=(m.person.riding?1.55:1)*(m.rig?(m.rig.medium?1.03:1.065):1)
+   m.priority=m===tracked?Infinity:m.focused?Number.MAX_VALUE:size*weight
    candidates.push(m)
  }
- function draw(clock,budget=32,threshold=44){
+ function draw(clock,budget=profile.bodies,threshold=profile.bodyPx){
    begin()
+   for(const item of full)item.close=false
    candidates.sort((a,b)=>b.priority-a.priority)
    const limit=Math.min(candidates.length,budget)
+   // El detalle facial compite sólo entre los esqueletos cercanos. En una
+   // aglomeración, reservar el mayor coste a los que ocupan más pantalla.
+   const portraits=Math.max(1,Math.min(profile.faces,Math.ceil(budget*profile.faces/profile.bodies)))
    direction.subVectors(sun.target.position,sun.position)
    const length=Math.min(1.32,Math.hypot(direction.x,direction.y)/Math.max(1,-direction.z))
    const angle=Math.atan2(direction.y,direction.x)
    const dx=.38*length*Math.cos(angle),dy=.38*length*Math.sin(angle)
-   let count=0
+   let count=0,faces=0
    for(const m of candidates){
      const root=m.root
      root.updateMatrix()
@@ -252,7 +274,9 @@ export function crowd(scene,sun,floor,lights){
      const close=count<limit&&(m.priority>=(m.rig?threshold*.88:threshold)||m.person.riding&&m.size>=24)
      if(close){
        count++
-       detailed(m,clock)
+       const fullFace=faces<portraits&&(m.focused||m.size>=profile.facePx*(m.rig&&!m.rig.medium?.80:1))
+       if(fullFace)faces++
+       detailed(m,clock,!fullFace)
        m.close=true
      }else{
        m.close=false
@@ -269,7 +293,7 @@ export function crowd(scene,sun,floor,lights){
    candidates.length=0
    finish()
  }
- return {collect,draw}
+ return {collect,draw,quality,select}
 }
 
 // Prueba de selección contra el cuerpo, independiente del nivel de detalle.
