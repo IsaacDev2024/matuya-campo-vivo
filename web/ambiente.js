@@ -1,3 +1,4 @@
+import {fountain} from './fuente.js'
 import {materialMap,vertexFinish,fragmentFinish} from './materiales.js'
 import * as T from 'three'
 import {texture} from './superficies.js'
@@ -88,31 +89,6 @@ const architecture=`
      vec2 edge=abs(fract(tile)-.5);
      float aa=max(.01,fwidth(localPlace.y)*2.84);
      diffuseColor.rgb*=1.-.22*smoothstep(.467-aa,.47+aa,max(edge.x,edge.y))*(1.-smoothstep(.05,.25,aa));
-   }
- }
-`
-// El agua comparte el reloj de la escena. Se evalúa solo en la fuente,
-// en coordenadas del mapa, sin crear partículas ni repintar texturas.
-const fountain=`
- if(abs(localPlace.x)<1.49 && abs(localPlace.y)<1.49 && localPlace.z>.409){
-   float r=length(localPlace.xy);
-   float h=localPlace.z;
-   bool upper=abs(h-1.2625)<.001 && r<.72;
-   if(upper || (abs(h-.4115)<.001 && r<1.48)){
-     // Distancia al punto de caída más cercano en cada sector del vaso.
-     float sector=upper ? 1.256637 : .628319;
-     float angle=mod(atan(localPlace.y,localPlace.x+.00001)+sector*.5,sector)-sector*.5;
-     float source=upper ? .251 : 1.22;
-     float ring=length(r*vec2(cos(angle),sin(angle))-vec2(source,0.));
-     float phase=ring*52.-waterTime*5.+fine.g*2.;
-     float crest=smoothstep(.6,.98,sin(phase));
-     float splash=(1.-smoothstep(.01,.098,ring))*(.7+.14*sin(phase*1.8));
-     diffuseColor.rgb*=vec3(.81,1.01,1.06)*(.97+.038*cos(phase));
-     diffuseColor.rgb+=vec3(.34,.54,.5)*(splash+.6*crest*(1.-smoothstep(.02,.37,ring)));
-   }else if(diffuseColor.g>diffuseColor.r && ((r<.28 && h>1.263) || (r>.61 && h>1.23 && r<1.23) ||
-            (r>.82 && r<1.25 && h>.4115))){
-     float sparkle=sin(r*37.-waterTime*12.);
-     diffuseColor.rgb+=vec3(.18,.33,.29)*(.65+.35*sparkle);
    }
  }
 `
@@ -302,7 +278,7 @@ export function surfaces(scene,grid,world){
    if(!o.userData.detail||handled.has(o.material))continue
    handled.add(o.material)
    const built=!!o.geometry.attributes.finishId||o===grid.counters
-   const finishCode=architecture+(built?fragmentFinish:'')+(world.town?fountain:'')
+   const finishCode=architecture+(built?fragmentFinish:'')
    const {foliage,leaf,bark}=o.geometry.userData
    if(bark)o.material.map=forest.bark
    if(foliage&&!leaf){
@@ -319,13 +295,14 @@ export function surfaces(scene,grid,world){
    noise.dispose()
    lights.streetMap.value.dispose()
  }
- return {clock,lights,lamps,dispose}
+ const decorate=(m,key,fragment)=>finish(m,key,noise,clock,lights,fragment)
+ return {clock,lights,lamps,dispose,decorate}
 }
 
 export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const {width,height}=grid.land.ground.geometry.parameters
  const backdrop=horizon(scene,grid.land,grid.physics,grid.floor)
- const {clock,lights,lamps,dispose}=surfaces(scene,grid,world)
+ const {clock,lights,lamps,dispose,decorate}=surfaces(scene,grid,world)
  const terrain=landscape(renderer)
  grid.landscape=terrain
  lights.reflections=reflections
@@ -344,6 +321,7 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const shadow=sun.shadow.camera
  let span=0,darkness=0
  const dome=skyDome(scene,sun,hemi,clock,sky)
+ const spring=world.town?fountain(scene,dome.uniforms,decorate):null
  let conditions=world.weather
  function weather(next,via){
    conditions=next
@@ -359,6 +337,7 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    if(!paused)clock.value=now*.001
    const plan=camera.isOrthographicCamera
    dome.frame(camera,air)
+   spring?.frame(camera,range)
    const reach=plan?Math.hypot(camera.right,camera.top)/camera.zoom:camera.position.distanceTo(target)
    const humid=dome.uniforms.cover.value
    fog.near=plan?387:Math.max(air?15-5*humid:64,reach*.72)
@@ -380,5 +359,5 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    }
    sun.position.copy(direction).add(sun.target.position)
  }
- return {light,quality,frame,weather,terrain,dispose(){dome.dispose();terrain.dispose();dispose()}}
+ return {light,quality,frame,weather,terrain,dispose(){spring?.dispose();dome.dispose();terrain.dispose();dispose()}}
 }
