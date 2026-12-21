@@ -73,7 +73,16 @@ function surface(seed,grass){
  map.repeat.setScalar(grass?3:1)
  return new T.MeshStandardMaterial({map,roughness:1,transparent:!grass,depthWrite:grass})
 }
-export function ruralMaterials(coating,clock={value:0}){
+function pasture(ground){
+ if(!ground)return surface(84,true)
+ // Reutilizar el acabado y los mapas del terreno con coordenadas de mundo.
+ // El mapa de color general abarca toda la vereda y no cabe en cada lote.
+ const material=new T.MeshStandardMaterial({roughness:1})
+ material.onBeforeCompile=ground.onBeforeCompile
+ material.customProgramCacheKey=()=>ground.customProgramCacheKey()+'-potrero'
+ return material
+}
+export function ruralMaterials(coating,clock={value:0},ground){
  const shadow=texture(64,64,g=>{
    const fade=g.createRadialGradient(32,32,0,32,32,32)
    fade.addColorStop(0,'#2318097a');fade.addColorStop(.52,'#23180956');fade.addColorStop(1,'#23180900')
@@ -89,7 +98,7 @@ export function ruralMaterials(coating,clock={value:0}){
    `)
  }
  return new Map([
-   [lawn,surface(84,true)],[earth,surface(17,false)],
+   [lawn,pasture(ground)],[earth,surface(17,false)],
    [tuft,blades],
    [contact,new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false})],
    [block,new T.MeshStandardMaterial({roughness:.87})],

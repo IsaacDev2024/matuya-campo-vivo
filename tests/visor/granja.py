@@ -15,6 +15,51 @@ def expose(filename, source):
 
 
 INSPECT = """
+// Patio aislado en memoria. Cambiar la tarea dentro de un corte en pausa
+// debe actualizar la postura sin adelantar el reloj de las articulaciones.
+window.inspectCare=()=>{
+  const check=(yes,why)=>{if(!yes)throw Error(why)}
+  let parked=null
+  const routes={revision:0,blocked:(x,y)=>parked&&Math.hypot(x-parked.x,y-parked.y)<.103}
+  const physics={routes,crossing:()=>false}
+  const farm=farmyard(new T.Scene(),{height:()=>0},{...grid,physics,land:{...grid.land,streets:[]}})
+  const lens={centered:()=>true,pixels:()=>280}
+  const area={intersectsSphere:()=>true}
+  const step=()=>farm.frame([],lens,camera,area,512,true,false)
+  const plot={x:8.2,y:4.1,use:'potrero'}
+  const home={id:1,x:0,y:0,animals:{gallinas:10,vacas:2},pasture:0,rural:true}
+  function draw(action,x=1,y=1,extra={},minute=990){
+    farm.draw({lab:{flags:{sinMagia:true}},homes:[home],plots:[plot],minute,
+      farmers:[{home:1,id:1,x,y,action,...extra}]})
+    step()
+  }
+  draw('En camino',1,1,{assignment:'Alimentando gallinas'})
+  const h=farm.records.get('h1'),p=farm.records.get('p0')
+  check(h.animals.length===10&&p.animals.length===2,'recuento en prueba de cuidado')
+  check(h.animals.every(a=>!a.care),'reacción anticipada')
+  draw('Alimentando gallinas',2,1)
+  check(h.animals.every(a=>!a.care),'faena demasiado lejos')
+  draw('Alimentando gallinas')
+  const nearby=h.animals.filter(a=>a.care)
+  check(nearby.length>0&&nearby.length<h.animals.length,'radio de comida')
+  check(h.animals.every(a=>!!a.care===(Math.hypot(a.cx-1,a.cy-1)<.79)),'alcance de comida')
+  physics.crossing=()=>true
+  draw('Alimentando gallinas')
+  check(h.animals.every(a=>!a.care),'reacción a través de un muro')
+  draw('Ordeñando',8,4,{},410)
+  check(p.animals[0].care===1&&p.animals[1].care===0,'ordeño fuera de su punto')
+  draw('Ordeñando',8,4,{absent:true},410)
+  check(p.animals.every(a=>!a.care),'ordeño sin trabajador')
+  draw('Descansando',1,1,{},1250)
+  check([...p.animals,...h.animals].every(a=>a.dark===1),'reposo nocturno')
+  const pieces=h.pieces,stable=h.animals.slice(1)
+  parked=h.animals[0];routes.revision++
+  step()
+  check(h.animals.length===10&&!h.animals.includes(parked),'ave bajo la moto')
+  check(stable.every(a=>h.animals.includes(a)),'desplazamiento del resto del patio')
+  check(h.pieces!==pieces,'sombras antiguas bajo la moto')
+  return nearby.length
+}
 window.inspectFarm=async()=>{
   const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   const find=type=>Array.from(yard.records.values()).find(r=>r.type===type&&r.animals.length)
@@ -94,6 +139,7 @@ def run(browser, path):
     page, errors = prepare(browser, data, PROBE + INSPECT, transform=expose, motion="no-preference")
     try:
         page.wait_for_function("window.bench?.samples.length>3")
+        print("Aves en el radio de la faena de prueba", page.evaluate("inspectCare()"))
         row = page.evaluate("inspectFarm()")
         assert not errors, errors
         print(row)
