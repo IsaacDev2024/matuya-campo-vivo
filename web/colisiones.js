@@ -198,7 +198,7 @@ export function collisionWorld(half,lots=[],floor=null){
  function parking(rows){
    parked.clear();parkingRevision++
    const result=[]
-   function assign({kind,x,y,bay},i){
+   function assign({kind,x,y,bay,uid},i){
      const size=cycleBody(kind)
      let fallback=null
      const nearCourt=(u,v,a,b)=>half&&Math.abs(u-court.x)<court.a+.49+a&&Math.abs(v-court.y)<court.b+.485+b
@@ -207,6 +207,9 @@ export function collisionWorld(half,lots=[],floor=null){
      function place(u,v,turn,a,b){
        add(parked,{name:kind+' estacionada',x:u,y:v,a,b,bottom:0,top:size.top,cos:1,sin:0,mobile:true})
        result[i]={x:u,y:v,kind,turn}
+       // Un registro sin hueco queda fuera del resultado. Conservar el
+       // identificador para que los siguientes mantengan su pintura.
+       if(uid!=null)result[i].uid=uid
        return true
      }
      function park(u,v,turn,relax=0){

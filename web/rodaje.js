@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {texture} from './superficies.js'
+import {cycleScale,cycleSize} from './medidas.js'
 
 export const finish=new T.MeshStandardMaterial({roughness:.78})
 const painted=new T.MeshStandardMaterial({roughness:.76,vertexColors:true})
@@ -16,10 +17,11 @@ export function rigid(group){
  })
  group.clear()
  for(const [geometry,items] of pieces){
-   const mesh=new T.InstancedMesh(geometry,geometry.attributes.color?painted:finish,items.length)
+   const surface=geometry.userData.cycle?items[0].material:geometry.attributes.color?painted:finish
+   const mesh=new T.InstancedMesh(geometry,surface,items.length)
    items.forEach((part,i)=>{
      mesh.setMatrixAt(i,part.matrixWorld)
-     mesh.setColorAt(i,part.material.color)
+     mesh.setColorAt(i,part.userData.enamel??part.material.color)
      const {spoke}=part.userData
      if(spoke!=null)spokes.push({mesh,i,part,spoke})
    })
@@ -93,6 +95,18 @@ export function passengers(group){
  return new T.Mesh(geom,painted)
 }
 
+// Centro de cada eje tras inclinar el cuadro, proyectado sobre el suelo.
+// Los dos lotes reciben semiejes, tanto si usan círculos como cuadrados.
+export function wheelShadows(x,y,angle,pitch,kind,stamp){
+ const s=cycleScale(kind),dx=Math.sin(angle),dy=Math.cos(angle)
+ const reach=.38*s*(pitch?Math.cos(pitch):1),advance=pitch?cycleSize.wheel*s*Math.sin(pitch):0
+ const width=kind==='Moto'?.058:.041
+ for(let j=-1;j<=1;j+=2){
+   const offset=j*reach-advance
+   stamp(x-dx*offset,y+dy*offset,width,.09,angle)
+ }
+}
+
 // Sombra de contacto compartida. No se recalcula el mapa solar al circular.
 // El suelo es el mismo que para los peatones, incluidas las plazoletas.
 export function vehicleShadows(scene,floor){
@@ -104,18 +118,25 @@ export function vehicleShadows(scene,floor){
  const mat=new T.MeshBasicMaterial({map,color:0x201806,transparent:true,opacity:.59,depthWrite:false})
  const surface=new T.PlaneGeometry()
  let mesh,last
- function shadow({x,y,a,b,angle=0,contacts}){
+ function stamp(x,y,a,b,angle){
+   matrix.makeRotationZ(angle).scale(scale.set(a*2,b*2,1))
+   matrix.setPosition(x,y,(floor?.height(x,y)??0)+.003)
+   mesh.setMatrixAt(mesh.count++,matrix)
+ }
+ function shadow({x,y,a,b,angle=0,contacts,kind,pitch=0},cycle=false){
    const z=floor?.height(x,y)??0
    matrix.makeRotationZ(angle).scale(scale.set(a*2.8,b*2.6,1)).setPosition(x,y,z+.004)
    mesh.setMatrixAt(mesh.count++,matrix)
+   if(cycle)wheelShadows(x,y,angle,pitch,kind,stamp)
    if(contacts)for(const point of contacts){
      matrix.makeRotationZ(angle).scale(scale.set(.29,.224,1)).setPosition(point.x,point.y,point.z+.004)
      mesh.setMatrixAt(mesh.count++,matrix)
    }
  }
  return (cars,parked)=>{
-   let count=cars.length+parked.length
-   for(const car of cars)count+=car.contacts?.length||0
+   const fixed=parked.length*3
+   let count=cars.length+fixed
+   for(const car of cars)count+=car.kind==='Moto'?2:car.contacts?.length||0
    if(!mesh||mesh.instanceMatrix.count<count){
      if(mesh){mesh.removeFromParent();mesh.dispose()}
      last=null
@@ -128,12 +149,13 @@ export function vehicleShadows(scene,floor){
    mesh.visible=!!count
    if(!count)return
    // La parte fija del búfer solo se actualiza al llegar otro estacionamiento.
-   mesh.count=rebuild?0:parked.length
-   if(rebuild)for(const p of parked)shadow(p)
-   for(const p of cars)shadow(p)
+   mesh.count=rebuild?0:fixed
+   if(rebuild)for(const p of parked)shadow(p,true)
+   for(const p of cars)shadow(p,p.kind==='Moto')
    if(!rebuild&&!cars.length)return
    mesh.instanceMatrix.clearUpdateRanges()
-   mesh.instanceMatrix.addUpdateRange(rebuild?0:parked.length*16,(rebuild?count:cars.length)*16)
+   // Las ruedas de camiones y buses también cambian entre dos cortes.
+   mesh.instanceMatrix.addUpdateRange(rebuild?0:fixed*16,(rebuild?count:count-fixed)*16)
    mesh.instanceMatrix.needsUpdate=true
  }
 }

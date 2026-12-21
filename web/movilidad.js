@@ -1,78 +1,11 @@
 import {chassis,glass,trim,wipers} from './chapa.js'
 import {cycleScale,cycleSize as dim,hipOnBike} from './medidas.js'
 import {roadMotion} from './ruta-vial.js'
-import * as T from 'three'
+import {cycle} from './ciclos-rurales.js'
 
-const wheel=new T.CylinderGeometry(1,1,1,24),cube=new T.BoxGeometry(),ring=new T.TorusGeometry(1,.10,8,20),materials=new Map()
-function part(root,color,x,y,z,w,d,h,geo=cube){
- if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.78}))
- const m=new T.Mesh(geo,materials.get(color))
- m.position.set(x,y,z);m.scale.set(w,d,h);root.add(m)
- return m
-}
-const dark=0x252e34,steel=0x99a5a7
-function cycle(moto){
- const g=new T.Group(),paint=moto?0xb53829:0x258799
- const bar=(y,z,b,c,r=.033,color=paint)=>{
-   const m=part(g,color,0,(y+b)/2,(z+c)/2,r,Math.hypot(b-y,c-z),r)
-   m.rotation.x=Math.atan2(c-z,b-y)
- }
- for(const y of [-.38,.38]){
-   const r=dim.wheel/1.1
-   const tire=part(g,dark,0,y,dim.wheel,r,r,moto?.56:.17,ring)
-   tire.rotation.y=Math.PI/2
-   for(let n=0;n<5;n++){
-     const spoke=part(g,steel,0,y,dim.wheel,.014,.34,moto?.021:.006)
-     spoke.userData.spoke=spoke.rotation.x=n*Math.PI/5
-   }
-   part(g,dark,0,y,dim.wheel,.058,.042,.042)
-   if(moto){
-     part(g,steel,0,y,dim.wheel,.082,.088,.082,wheel).rotation.z=Math.PI/2
-     for(let j=-2;j<=2;j++){
-       const a=j*.45
-       const side=.216*Math.sin(a)
-       if(Math.abs(y+side)<.215)continue
-       part(g,paint,0,y+side,.19+.216*Math.cos(a),.116,.104,.019).rotation.x=-a
-     }
-   }
- }
- bar(.38,.19,0,.19);bar(.38,.19,.07,.49)
- bar(.07,.49,0,.19);bar(.07,.49,-.31,.47)
- bar(0,.19,-.31,.47);bar(-.38,.19,dim.handle,dim.bar,.038,steel)
- part(g,dark,0,.033,.52,.163,moto?.396:.18,.048).userData.seat=true
- part(g,steel,0,dim.handle,dim.bar,.424,.03,.029)
- for(const k of [-1,1])part(g,dark,k*dim.grip,dim.handle,dim.bar,.098,.043,.037).name="puño"
- if(!moto){
-   part(g,steel,0,0,.19,.172,.035,.03)
-   part(g,steel,0,0,.19,.029,.022,.184).userData.crank=true
-   for(const k of [-1,1])part(g,dark,k*dim.pedal,0,.19+k*dim.crank,.063,.065,.017).userData.pedal=k
-   for(const side of [-1,1])part(g,dark,.039,.184,.19+side*.046,.008,.371,.01)
-   part(g,steel,.039,0,.19,.053,.053,.072,ring).rotation.y=Math.PI/2
-   part(g,0xc94524,0,.114,.477,.069,.027,.054)
-   part(g,0xffedb1,0,-.324,.589,.057,.039,.049)
- }else{
-   // El depósito y el motor caben entre las rodillas. Los reposapiés
-   // quedan por fuera de la caja y debajo del centro de la suela.
-   part(g,dark,0,.008,.264,.177,.352,.181)
-   part(g,paint,0,-.162,.447,.173,.251,.132).rotation.x=-.226
-   for(const side of [-1,1]){
-     part(g,steel,.09*side,0,.248,.049,.238,.114)
-     for(let n=0;n<3;n++)part(g,dark,.114*side,0,.224+n*.024,.01,.212,.009)
-     part(g,dark,.145*side,dim.pegY,dim.pegZ-.011,.101,.075,.022).name="estribo"
-     part(g,steel,.141*side,.238,.209,.049,.336,.047).rotation.x=.148
-     part(g,0xf4b33b,.087*side,.314,.45,.04,.044,.026)
-   }
-   part(g,dark,0,-.327,.525,.094,.092,.094,wheel)
-   part(g,0xffefbb,0,-.374,.525,.074,.018,.074,wheel)
-   part(g,dark,0,.27,.481,.181,.154,.066)
-   part(g,0xd83d2f,0,.341,.488,.115,.041,.052)
- }
- return g
-}
-const samples={}
-export function vehiculo(kind){
- samples[kind]??=cycle(kind==='Moto')
- return samples[kind].clone()
+const steel=0x99a5a7
+export function vehiculo(kind,compact=false,uid){
+ return cycle(kind,!compact,uid)
 }
 export function spin(model,roll,crank=0){
  for(const part of model.children){
@@ -87,7 +20,7 @@ export function spin(model,roll,crank=0){
 }
 export function mount(agent,kind,roll=0,crank=0){
  if(kind&&!agent.vehicle){
-   agent.vehicle=vehiculo(kind)
+   agent.vehicle=vehiculo(kind,agent.medium,agent.root.userData.uid)
    // El vehículo se hereda del esqueleto para dibujarlo con el mismo giro,
    // pero su tamaño es independiente del tamaño de la persona que conduce.
    agent.vehicle.scale.setScalar(cycleScale(kind)).divide(agent.root.scale)

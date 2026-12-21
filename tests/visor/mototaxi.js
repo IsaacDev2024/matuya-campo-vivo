@@ -1,8 +1,8 @@
 // Contactos sobre las matrices asentadas en el cuadro de tamaño fijo.
 // El pasajero no puede heredar el manillar y los pedales del conductor.
-import {Vector3,Line3,Matrix4} from 'three'
+import {Vector3,Line3,Matrix4,Box3,Raycaster} from 'three'
 import {taxiFrame,taxiOccupant,taxi,disposeTaxi} from '../../web/mototaxi.js'
-import {metresPerUnit,cycleScale} from '../../web/medidas.js'
+import {metresPerUnit,cycleScale,passengerSeat} from '../../web/medidas.js'
 import {shirtEnvelope} from './contactos.js'
 
 const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -26,6 +26,28 @@ export function taxiTest(){
    new Line3(position(o,0,0,-.5),position(o,0,0,.5)))
  const stats={poses:0,grip:0,foot:0,post:Infinity,roof:Infinity,shirt:Infinity}
  const v=new Vector3(),inv=new Matrix4()
+ const bounds=new Box3().setFromObject(frame)
+ for(const p of [bounds.min,bounds.max])
+   assert(Math.abs(p.x)*scale<=.17*metresPerUnit&&Math.abs(p.y)*scale<=.34*metresPerUnit&&
+     p.z*scale<=.74*metresPerUnit&&p.z>=-.00001,'El techo o algún apoyo rebasa la mototaxi')
+ const cover=frame.children.find(o=>o.geometry?.name==='Lona y respaldo de mototaxi')
+ const ray=new Raycaster(new Vector3(),new Vector3(0,0,1))
+ let roofError=0
+ for(let j=-5;j<=5;j++)for(let k=-4;k<=4;k++){
+   const x=.054*j,y=.035+.104*k
+   ray.ray.origin.set(x,y,.81)
+   const hit=ray.intersectObject(cover)[0]
+   const expected=1.284-.52*x*x-.032*(y-.035)**2
+   assert(hit,'Hueco en la lona de la mototaxi')
+   roofError=Math.max(roofError,scale*Math.abs(hit.point.z-expected))
+ }
+ assert(roofError<.003,'La lona no respeta la altura interior')
+ ray.ray.direction.z=-1
+ for(const y of [0,passengerSeat.y]){
+   ray.ray.origin.set(0,y,.65)
+   const hit=ray.intersectObject(frame.getObjectByName('Sillín'))[0]
+   assert(hit&&hit.point.z>.53&&hit.point.z<.556,'Falta tapizado en el asiento')
+ }
  for(const passenger of [false,true]){
    const grips=named(passenger?'asidero':'puño'),pegs=named(passenger?'estribo trasero':'estribo')
    assert(grips.length===2&&pegs.length===2&&rods.length===4,'Faltan apoyos de mototaxi')
@@ -58,6 +80,7 @@ export function taxiTest(){
      disposeTaxi(root)
    }
  }
+ stats.roof-=roofError
  assert(stats.grip<.001&&stats.foot<.001&&stats.shirt>0&&stats.post>.01&&stats.roof>.03,
    'Intersección o apoyo fuera de lugar '+JSON.stringify(stats))
  const g=taxi([person(2),person(4)])
@@ -71,6 +94,8 @@ export function taxiTest(){
  size(55)
  const crew=g.children.find(o=>o.geometry?.userData.privatePose)
  assert(crew?.visible&&count()<12,'Los dos ocupantes deben compartir un único lote estático')
+ const tris=g.children.reduce((n,o)=>n+(o.visible&&o.isInstancedMesh?o.geometry.index.count*o.count/3:0),0)
+ assert(tris>0&&tris<=7500,'Presupuesto de mototaxi sin ocupantes excedido')
  size(40);assert(crew.visible,'Parpadeo en el cambio de detalle')
  size(26);assert(!crew.visible&&count()===1,'Quedaron ocupantes duplicados')
  size(130);assert(crew.visible,'Se reconstruye la geometría al acercarse')

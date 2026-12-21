@@ -6,6 +6,8 @@ import * as T from 'three'
 import {appearance,character,signature} from './personajes.js'
 import {anatomyReady,anatomyMaterial} from './rostros.js'
 import {mount,wheelSupport} from './movilidad.js'
+import {cycleFinish,cycleTint} from './perfiles-ciclos.js'
+import {wheelShadows} from './rodaje.js'
 import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
 import {instances} from './instancias.js'
@@ -166,7 +168,11 @@ export function crowd(scene,sun,floor,lights,physics,passers){
      // También se distingue al conductor cuando el mapa usa siluetas.
      const y=ratio/m.root.scale.y,z=ratio/m.root.scale.z
      for(const sign of [-1,1])piece(ball,0x252e34,0,sign*.38*y,.19*z,.065,.19*y,.19*z)
-     piece(low,m.person.riding==='Moto'?0xb53829:0x258799,0,0,.315*z,.12,.385*y,.145*z)
+     if(m.enamelKind!==riding){
+       m.enamelKind=riding
+       m.enamel=cycleTint(riding,m.root.userData.uid).getHex()
+     }
+     piece(low,m.enamel,0,0,.315*z,.12,.385*y,.145*z)
    }
    if(size*reach<8){
      // Silueta de dos piezas. Solo bajo seis píxeles se refuerza el color
@@ -220,6 +226,8 @@ export function crowd(scene,sun,floor,lights,physics,passers){
  }
  function copyPart(o){
    if(!o.isMesh||o.material.transparent)return
+   if(o.geometry.userData.cycle)
+     return add(o.geometry,o.matrixWorld,o.userData.enamel??o.material.color,cycleFinish)
    add(o.geometry,o.matrixWorld,o.material.color,undefined,o.userData.joint)
    if(!floor||!(o.userData.sole||o.userData.ball))return
    const {x,y,z}=contact.setFromMatrixPosition(o.matrixWorld)
@@ -290,9 +298,8 @@ export function crowd(scene,sun,floor,lights,physics,passers){
      base=root.matrix
      piece(circle,null,0,0,.006,.36,.27,1)
      if(floor&&m.bike&&m.size>14){
-       const r=.38*cycleScale(m.person.riding),a=root.rotation.z
        const {x,y}=root.position
-       for(const k of [-1,1])shadeAt(x-r*k*Math.sin(a),y+r*k*Math.cos(a),.052,.096,a)
+       wheelShadows(x,y,root.rotation.z,close?m.bike.pitch:0,m.person.riding,shadeAt)
      }
      if(m.size>=11&&sun.intensity>.9){
        // Proyección suave sobre el suelo, sin volver a generar el mapa

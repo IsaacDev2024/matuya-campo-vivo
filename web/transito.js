@@ -4,7 +4,9 @@ import {chassis,glass,trim,wipers} from './chapa.js'
 import {cycleScale,cycleBody} from './medidas.js'
 import {ambulanceRoute,bays,parkingPosts,roadMotion} from './ruta-vial.js'
 import * as T from 'three'
-import {colectivo,vehiculo,wheelSupport} from './movilidad.js'
+import {colectivo,wheelSupport} from './movilidad.js'
+import {parked,prop} from './ciclos-rurales.js'
+import {cycleFinish,cycleTint} from './perfiles-ciclos.js'
 import {taxi,disposeTaxi} from './mototaxi.js'
 
 const cube=new T.BoxGeometry(),paint=new Map()
@@ -92,14 +94,13 @@ const tape=new T.CylinderGeometry(.036,.045,1,16).rotateX(Math.PI/2)
 const smallTire=new T.TorusGeometry(1,.16,4,8)
 function parkedModel(kind,detail){
  const moto=kind==='Moto'
- const model=detail===3?vehiculo(kind):new T.Group()
- if(detail===3)block(model,0x363933,.097,.088,.094,.017,.019,.25).rotation.y=-.73
- else{
+ const model=detail>=3?parked(kind,detail===4):new T.Group()
+ if(detail<3){
    for(const y of [-.38,.38]){
      if(detail===1)block(model,0x29343b,0,y,.188,.093,.319,.375)
      else block(model,0x29343b,0,y,.19,.164,.164,moto?.32:.168,smallTire).rotation.y=Math.PI/2
    }
-   block(model,moto?0xb9382b:0x247f91,0,0,.32,moto?.226:.077,.681,moto?.286:.19)
+   block(model,moto?0xb9382b:0x247f91,0,0,.32,moto?.226:.077,.681,moto?.286:.19).userData.enamel=true
    block(model,0x273135,0,.056,.496,.164,moto?.372:.169,.061)
    block(model,0x34444b,0,-.246,.674,.418,.047,.053)
    block(model,0x949f9e,0,-.313,.428,.046,.054,.503).rotation.x=-.228
@@ -124,7 +125,7 @@ export function transit(scene,physics,floor){
    standing=physics.parking(rows)
    for(const p of standing){
      const angle=p.turn?Math.PI/2:0
-     Object.assign(p,cycleBody(p.kind),{angle})
+     Object.assign(p,cycleBody(p.kind),{angle,enamel:cycleTint(p.kind,p.uid)})
      wheelSupport(floor,p.x,p.y,angle,p.kind,p)
      p.base=new T.Matrix4().makeRotationZ(angle).multiply(
        new T.Matrix4().makeRotationX(p.pitch)).setPosition(p.x,p.y,p.height)
@@ -143,7 +144,7 @@ export function transit(scene,physics,floor){
      let level=0
      if(frustum.intersectsSphere(sphere)){
        const size=view.pixels(p)
-       level=size>(p.detail===3?39:45)?3:size>14?2:1
+       level=size>(p.detail===4?248:284)?4:size>(p.detail>=3?39:45)?3:size>14?2:1
      }
      if(level!==p.detail){p.detail=level;changed=true}
    }
@@ -164,13 +165,21 @@ export function transit(scene,physics,floor){
      let mesh=batches.get(geo)
      if(!mesh||mesh.instanceMatrix.count<items.length){
        if(mesh){scene.remove(mesh);mesh.dispose()}
-       mesh=new T.InstancedMesh(geo,finish,Math.max(128,items.length*2))
+       mesh=new T.InstancedMesh(geo,geo.userData.cycle?cycleFinish:finish,Math.max(128,items.length*2))
        scene.add(mesh);batches.set(geo,mesh)
      }
      mesh.visible=true;mesh.count=items.length
      items.forEach(([p,part],i)=>{
-       mesh.setMatrixAt(i,matrix.multiplyMatrices(p.base,part.matrixWorld))
-       mesh.setColorAt(i,part.material.color)
+       matrix.multiplyMatrices(p.base,part.matrixWorld)
+       if(part.userData.prop&&floor){
+         // La base de la pata nace en el soporte, no en el suelo. Sólo
+         // cambia la componente vertical que separa la zapata del firme.
+         const e=matrix.elements
+         const x=e[12]+prop.x*e[0]-prop.h*e[8],y=e[13]+prop.x*e[1]-prop.h*e[9]
+         e[10]=(e[14]-floor.height(x,y))/prop.h
+       }
+       mesh.setMatrixAt(i,matrix)
+       mesh.setColorAt(i,part.userData.enamel?p.enamel:part.material.color)
      })
      for(const attribute of [mesh.instanceMatrix,mesh.instanceColor]){
        attribute.clearUpdateRanges()
@@ -217,7 +226,7 @@ export function transit(scene,physics,floor){
    motion.set(w,[[car.x,car.y]],car.end<car.start?Math.PI:0,!g.visible||g.userData.start!==car.start)
    g.userData.start=car.start
    g.visible=true
-   targets.push({g,motion,offset:Math.PI/2,collider:{name:'Mototaxi',a:.17,b:.34,top:.74}})
+   targets.push({g,motion,offset:Math.PI/2,collider:{name:'Mototaxi',kind:'Moto',a:.17,b:.34,top:.74}})
  }
  function warning(r){
    const id='warning'+r.uid
@@ -286,7 +295,7 @@ export function transit(scene,physics,floor){
          p.set(next.x,next.y,0)
          g.rotation.set(0,0,next.angle+offset,'ZXY')
          const support=wheelSupport(floor,next.x,next.y,g.rotation.z,'Moto',g.userData)
-         p.z=support.height;g.rotation.x=support.pitch
+         p.z=support.height;g.rotation.x=collider.pitch=support.pitch
        }else collider.contacts=g.userData.place(next,motion,floor,signals&&!reduced.matches?dt*.001:0)
      }
      if(cones){
