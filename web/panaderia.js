@@ -1,0 +1,276 @@
+import {counter} from './paso-libre.js'
+import {supply} from './existencias.js'
+
+// Las manos y las miradas consultan los mismos anclajes que la geometría.
+// El eje local Y crece hacia el fondo del primer toldo.
+const stand=counter({key:'horno'})
+const mouth={x:-.198,y:.104,z:.568},edge={x:.29,y:.12,z:.552}
+const world=({x,y,z})=>({x:stand.x+x,y:stand.y+y,z})
+export const bakeryTargets={oven:world(mouth),trays:world(edge)}
+const trays=[edge.x-.132,edge.x+.132],slope=.136
+function tray(x,y,h=0){
+ return [x,edge.y+y*Math.cos(slope)-h*Math.sin(slope),edge.z+y*Math.sin(slope)+h*Math.cos(slope)]
+}
+
+// Ocho paños de 128 px. La cara de la bóveda tiene dovelas individuales.
+// Las juntas del cañón, que se ven de lado, se resuelven en el atlas.
+function surfaces(texture){
+ return texture(512,256,g=>{
+   let n=6331
+   function rand(){return (n=Math.imul(n,1664525)+1013904223>>>0)/4294967296}
+   function patch(i,base,draw){
+     g.save();g.translate(i%4*128,i<4?0:128)
+     g.beginPath();g.rect(0,0,128,128);g.clip()
+     g.fillStyle=base;g.fillRect(0,0,128,128)
+     draw?.()
+     for(let j=0;j<(i===6?0:1700);j++){
+       g.fillStyle=j%2?'#60230628':'#fffad925'
+       g.fillRect(rand()*128,rand()*128,1.5+rand(),1.3)
+     }
+     g.restore()
+   }
+   patch(0,'#e6a271',()=>{
+     g.lineWidth=6
+     g.strokeStyle='#ffcf98';g.strokeRect(2,2,124,124)
+     g.strokeStyle='#b36245';g.strokeRect(0,0,133,133)
+   })
+   patch(1,'#ba9374',()=>{
+     for(let j=0;j<7;j++)for(let i=-1;i<4;i++){
+       g.fillStyle=rand()<.42?'#b35136':'#d27248'
+       g.fillRect(i*43+(j%2)*21,18.3*j,41,16.8)
+     }
+   })
+   patch(2,'#fff5d8',()=>{
+     g.strokeStyle='#c9ad83';g.lineWidth=5;g.strokeRect(1,1,126,126)
+     g.translate(64,64)
+     for(let j=0;j<4;j++){
+       g.fillStyle='#11615c';g.beginPath();g.arc(-64,-64,41,0,Math.PI/2);g.lineTo(-64,-64);g.fill()
+       g.fillStyle='#22716a';g.beginPath();g.ellipse(0,-33,12,24,0,0,Math.PI*2);g.fill()
+       g.fillStyle='#ce8343';g.beginPath();g.ellipse(28,-28,7,13,.785,0,Math.PI*2);g.fill()
+       g.rotate(Math.PI/2)
+     }
+     g.fillRect(-7,-7,14,14)
+     g.translate(-64,-64)
+   })
+   patch(3,'#fff5db',()=>{g.lineWidth=6;g.strokeStyle='#ccb897';g.strokeRect(2,2,124,124)})
+   patch(4,'#4d3531',()=>{
+     for(let i=0;i<8;i++){
+       g.fillStyle=i%2?'#332222':'#523933'
+       g.fillRect(16*i,0,14,128)
+     }
+   })
+   patch(5,'#bd8147',()=>{
+     for(let i=0;i<42;i++){
+       g.fillStyle=i%2?'#dda05a':'#98633c'
+       g.fillRect(rand()*128,rand()*128,1.5,23+rand()*70)
+     }
+   })
+   patch(6,'#110d10',()=>{
+     const glow=g.createRadialGradient(64,118,9,64,118,92)
+     glow.addColorStop(0,'#ff8b29');glow.addColorStop(.54,'#aa2913');glow.addColorStop(1,'#130d10')
+     g.fillStyle=glow;g.fillRect(0,0,128,128)
+     for(let i=0;i<144;i++){
+       g.fillStyle=['#f05418','#ffbd32','#320f01','#612619'][i%4]
+       g.beginPath();g.ellipse(rand()*128,109+rand()*20,3+5*rand(),2+2*rand(),rand()-.5,0,Math.PI*2);g.fill()
+     }
+   })
+   patch(7,'#727775',()=>{
+     for(let i=0;i<128;i++){
+       g.fillStyle=rand()<.5?'#f0eeec77':'#d6d0cb77';g.fillRect(0,i,128,1)
+     }
+     g.strokeStyle='#454644';g.lineWidth=9;g.strokeRect(2,2,124,124)
+   })
+ })
+}
+
+function oven(T,map,material){
+ const pos=[],colors=[],uv=[],faces=[],color=new T.Color()
+ function quad(tile,tint,a,b,c,d){
+   const start=pos.length/3
+   pos.push(...a,...b,...c)
+   if(d)pos.push(...d)
+   color.set(tint)
+   const u=tile%4,v=tile<4?1:0
+   for(let i=0;i<(d?4:3);i++){
+     colors.push(color.r,color.g,color.b)
+     uv.push((u+(i===1||i===2?.985:.015))/4,(v+(i>=2?.985:.015))/2)
+   }
+   faces.push(start,start+1,start+2)
+   if(d)faces.push(start,start+2,start+3)
+ }
+ function wall(tile,tint,x,y,z,w,h){
+   quad(tile,tint,[x,y,z],[x+w,y,z],[x+w,y,z+h],[x,y,z+h])
+ }
+ const {x,y}=mouth,front=y,back=.659,depth=.147,base=.399,hearth=.470
+ const rise=.551,inner=.115,r=.197,ivory=0xffffff
+ // Boca retranqueada y losa de cocción bajo el arco. La bóveda ocupa
+ // las dos columnas centrales del lado izquierdo de los cajones.
+ for(let i=0;i<6;i++)wall(3,ivory,x-r+i*r/3,front,base,r/3,hearth-base)
+ quad(4,ivory,[x-inner,front,hearth],[x+inner,front,hearth],
+   [x+inner,depth,hearth],[x-inner,depth,hearth])
+ for(const s of [-1,1]){
+   const a=x+s*inner,b=x+s*r
+   wall(3,0x897258,Math.min(a,b),front+.002,hearth,r-inner,rise-hearth)
+   for(let i=0;i<3;i++)
+     wall(0,i===1?0xffceab:0xd79775,Math.min(a,b),front,hearth+i*.027,r-inner,.026)
+   const y0=s>0?front:back,y1=s>0?back:front
+   quad(1,ivory,[b,y0,base],[b,y1,base],[b,y1,rise],[b,y0,rise])
+   const v0=s>0?depth:front,v1=s>0?front:depth
+   quad(4,ivory,[a,v0,hearth],[a,v1,hearth],[a,v1,rise],[a,v0,rise])
+ }
+ quad(1,ivory,[x+r,back,base],[x-r,back,base],[x-r,back,rise],[x+r,back,rise])
+ const polar=(a,r,y)=>[x+r*Math.cos(a),y,rise+r*Math.sin(a)]
+ for(let i=0;i<15;i++){
+   const a=i*Math.PI/15,b=(i+1)*Math.PI/15
+   const ring=(v,w,ra,rb,tile,c)=>quad(tile,c,polar(v,ra,front),polar(v,rb,front),
+     polar(w,rb,front),polar(w,ra,front))
+   ring(a,b,inner,r,3,0xb09b80)
+   const p=a+.009,q=b-.009,y0=i===7?front-.009:front-.004
+   const tint=[0xf7ae89,0xe9a285,0xffd2b5,0xe7b49e][i%4]
+   quad(0,tint,polar(p,inner,y0),polar(p,r,y0),polar(q,r,y0),polar(q,inner,y0))
+   for(const side of [p,q]){
+     const r0=side===p?inner:r,r1=side===p?r:inner
+     quad(0,tint,polar(side,r0,front),polar(side,r0,y0),polar(side,r1,y0),polar(side,r1,front))
+   }
+   quad(1,ivory,polar(a,r,y0),polar(a,r,back),polar(b,r,back),polar(b,r,y0))
+   quad(4,0x947062,polar(a,inner,y0),polar(b,inner,y0),polar(b,inner,depth),polar(a,inner,depth))
+   quad(1,ivory,polar(b,r,back),polar(a,r,back),[x,back,rise])
+ }
+ // Terminar el frente y las bandejas en la misma malla que la bóveda.
+ // El guardapolvo cubre los dos rótulos de fruta durante el turno.
+ for(let i=0;i<14;i++){
+   const u=-.546+i*.078
+   for(let k=0;k<3;k++)wall(k===1?2:3,ivory,u,.077,.126+k*.078,.078,.078)
+ }
+ for(let j=0;j<7;j++)for(let k=0;k<2;k++)
+   wall(k?3:2,ivory,.009+j*.08,.103,.399+k*.073,.08,.073)
+ // Bandejas metálicas con borde doblado e inclinación de 7,8 grados.
+ for(const u of trays){
+   const corners=[[u-.118,0],[u+.118,0],[u+.118,.202],[u-.118,.202]]
+   const ring=(inset,h)=>corners.map(([x,y])=>tray(x+Math.sign(u-x)*inset,y+(y?-inset:inset),h))
+   const outside=ring(0,-.004),rim=ring(0,.011),lip=ring(.004,.011),base=ring(.004,0)
+   quad(7,ivory,...base)
+   quad(7,0x5e584b,...outside.slice().reverse())
+   for(let i=0;i<4;i++){
+     const j=(i+1)%4
+     for(const [a,b,c] of [[outside,rim,0xcaccc6],[rim,lip,ivory],[lip,base,0xc2bfb4]])
+       quad(7,c,a[i],a[j],b[j],b[i])
+   }
+ }
+ // Rodillo torneado. Los mangos comparten eje con el cilindro.
+ const pin=[[-.188,.003],[-.183,.009],[-.117,.009],[-.107,.019],
+   [.107,.019],[.117,.009],[.183,.009],[.188,.003]]
+ function point([u,r],i){
+   const a=i*Math.PI/6
+   return [.29+u,.37+r*Math.cos(a),.5675+r*Math.sin(a)]
+ }
+ for(let i=0;i<12;i++)for(let j=1;j<pin.length;j++){
+   const a=pin[j-1],b=pin[j]
+   quad(5,j===4?0xffffe4:0xb78868,point(a,i),point(a,i+1),point(b,i+1),point(b,i))
+ }
+ // Pala de madera con el hombro estrecho junto al mango.
+ const blade=[[-.043,.474],[-.048,.482],[-.048,.57],[-.015,.597],[.015,.597],
+   [.048,.57],[.048,.482],[.043,.474]].map(([u,z])=>[-.491+u,.071,z])
+ const reverse=blade.map(([x,,z])=>[x,.083,z])
+ for(const [shape,back] of [[blade,false],[reverse,true]])for(let j=0;j<3;j++){
+   const corners=[shape[j],shape[7-j],shape[6-j],shape[j+1]]
+   quad(5,ivory,...(back?corners.reverse():corners))
+ }
+ for(let i=0;i<8;i++){
+   const j=(i+1)%8
+   quad(5,0xba906e,blade[i],blade[j],reverse[j],reverse[i])
+ }
+ const g=new T.BufferGeometry()
+ for(const [name,data,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]])
+   g.setAttribute(name,new T.Float32BufferAttribute(data,size))
+ g.setIndex(faces);g.computeVertexNormals()
+ material.map=map;material.vertexColors=true
+ const kiln=new T.InstancedMesh(g,material,1)
+ kiln.name='Horno y bandejas'
+ return kiln
+}
+
+// El calor se representa con brasas en el fondo del horno, sin luces
+// puntuales ni partículas. El estado procede de la misma señal que el pan.
+function coals(T,map){
+ const g=new T.PlaneGeometry(.23,.198)
+ const uv=g.attributes.uv
+ for(let i=0;i<4;i++)uv.setXY(i,(2.02+.96*uv.getX(i))/4,(.02+.96*uv.getY(i))/2)
+ const mesh=new T.Mesh(g,new T.MeshBasicMaterial({map}))
+ mesh.name='Brasas'
+ mesh.rotation.x=Math.PI/2;mesh.position.set(mouth.x,.146,.569)
+ return mesh
+}
+
+// Las incisiones cortan la corteza superior. El fondo plano se apoya
+// sobre el estante. Se construye una sola malla al abrir la panadería.
+function loaves({T,profile,warm}){
+ const rows=[],sides=8
+ for(let j=-8;j<=8;j++){
+   const x=j/8,r=Math.pow(1-Math.abs(x)**2.8,.48)
+   rows.push([x,r,r])
+ }
+ const bread=profile(rows,sides),p=bread.attributes.position
+ const colors=[],color=new T.Color()
+ for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   const score=z>.1&&Math.abs(x)<.6&&x%.5===0
+   p.setXYZ(i,x+.092*y,y,Math.max(-.48,z*(score?.77:1)))
+   color.set(score?0xffdf96:z>.4?0xbd5723:z>0?0xe69846:0xbb6d36)
+   colors.push(color.r,color.g,color.b)
+ }
+ bread.computeVertexNormals()
+ bread.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ const material=warm()
+ material.vertexColors=true
+ const sample=new T.InstancedMesh(bread,material,8)
+ sample.name='Muestra de pan'
+ const m=new T.Matrix4(),rotation=new T.Matrix4(),size=new T.Vector3(.046,.026,.026)
+ for(let i=0;i<8;i++){
+   const x=trays[i>>2]+(i%2?.055:-.055),y=i%4<2?.055:.146
+   m.makeRotationX(slope).multiply(rotation.makeRotationZ(.084*Math.cos(i*2))).scale(size)
+   sample.setMatrixAt(i,m.setPosition(...tray(x,y,.48*size.z)))
+   sample.setColorAt(i,new T.Color(i%3?0xfff5e1:0xdeba9a))
+ }
+ return sample
+}
+
+export function bakery(group,box,{T,texture,profile,lettering,warm}){
+ const bread=loaves({T,profile,warm})
+ const map=surfaces(texture),kiln=oven(T,map,warm()),fire=coals(T,map)
+ group.add(kiln,fire,bread)
+ box(0x160f0d,mouth.x,.151,.57,.236,.009,.2)
+ box(0x514843,mouth.x,.101,.467,.396,.027,.006)
+ for(const z of [.122,.364])box(0x98572f,0,.091,z,1.097,.035,.016)
+ for(const s of [-1,1])box(0x98572f,.546*s,.092,.243,.014,.034,.229)
+ box(0x967864,.289,.256,.472,.56,.304,.144)
+ box(0xeee4bf,.289,.253,.543,.571,.315,.011)
+ for(const x of trays)box(0x594639,x,.311,.5615,.208,.014,.026)
+ // Pala suspendida junto al ladrillo, rodillo sobre el borde posterior.
+ box(0x58351f,-.478,.102,.736,.173,.031,.027)
+ box(0xbf8152,-.491,.079,.666,.017,.015,.158)
+ box(0x413330,-.491,.078,.736,.011,.033,.011)
+ // La placa cuelga del travesaño. La guirnalda pasa por encima.
+ for(const s of [-1,1])box(0x422918,s*.286,.068,.961,.014,.112,.128)
+ box(0x603821,0,.029,.832,.729,.034,.17)
+ const sign=lettering('Panadería','#562d20')
+ sign.name='Panadería'
+ sign.position.set(0,.011,.832);sign.scale.setScalar(.947)
+ group.add(sign)
+ function notice(text){
+   const plate=lettering(text,'#165048')
+   plate.name=text;plate.scale.setScalar(.565)
+   plate.position.set(.29,.101,.469)
+   group.add(plate)
+   return plate
+ }
+ const empty=notice('Sin insumos'),unknown=notice('Sin datos')
+ group.userData.serve=(available,w)=>{
+   fire.visible=bread.visible=available
+   // Las repeticiones sin inventario no demuestran que falten alimentos.
+   // Si el comercio está desactivado se deja el mostrador sin avisos.
+   const state=available?'ready':supply(w)
+   empty.visible=state==='empty'
+   unknown.visible=state==='unknown'
+ }
+}

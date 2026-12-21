@@ -3,6 +3,7 @@ import {texture} from './superficies.js'
 import {counter,serves} from './paso-libre.js'
 import {profile} from './piezas-rurales.js'
 import {ingredients} from './bodega.js'
+import {bakery} from './panaderia.js'
 
 // Las luminarias de cada puesto se hornean en su material. El número de
 // focos que evalúan los edificios no depende de cuántas casetas estén abiertas.
@@ -50,30 +51,6 @@ function interior(){
  })
  map.wrapS=map.wrapT=T.ClampToEdgeWrapping
  return new T.MeshBasicMaterial({map})
-}
-
-// Las incisiones cortan la corteza superior. El fondo plano se apoya
-// sobre el estante. Se construye una sola malla al abrir la panadería.
-function loaves(){
- const rows=[],sides=8
- for(let j=-8;j<=8;j++){
-   const x=j/8,r=Math.pow(1-Math.abs(x)**2.8,.48)
-   rows.push([x,r,r])
- }
- const bread=profile(rows,sides),p=bread.attributes.position
- const colors=[],color=new T.Color()
- for(let i=0;i<p.count;i++){
-   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-   const score=z>.1&&Math.abs(x)<.6&&x%.5===0
-   p.setXYZ(i,x+.092*y,y,Math.max(-.48,z*(score?.77:1)))
-   color.set(score?0xffdf96:z>.4?0xbd5723:z>0?0xe69846:0xbb6d36)
-   colors.push(color.r,color.g,color.b)
- }
- bread.computeVertexNormals()
- bread.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const material=warm()
- material.vertexColors=true
- return new T.InstancedMesh(bread,material,14)
 }
 
 // Un lote de ventanas y otro de luces por puesto. No se añaden luces dinámicas.
@@ -206,33 +183,11 @@ export function nightScene(scene,panes,menu,focus){
      const empty=round.length,total=dishes.count
      group.userData.serve=available=>{dishes.count=available?total:empty}
      group.add(dishes)
-   }else if(key==='horno'){
-     // Bandeja apoyada en los dos postes del primer toldo. La pieza de
-     // pan es ilustrativa y no cuenta unidades del inventario.
-     for(const s of [-1,1]){
-       box(0x503527,.578*s,.223,.529,.049,.27,.032)
-       box(0x684024,.578*s,.108,.521,.059,.055,.067)
-       box(0xcd9751,0,.23+s*.093,.569,1.176,.012,.026)
-     }
-     box(0x89552e,0,.23,.55,1.186,.202,.022)
-     const bread=loaves()
-     bread.name='Muestra de pan'
-     for(let i=0;i<14;i++){
-       const u=(i%7-3)*.158,v=i<7?.188:.271
-       bread.setMatrixAt(i,matrix(u,v,.578,.066,.031,.036))
-       bread.setColorAt(i,new T.Color(i%3?0xfff5e1:0xdeba9a))
-     }
-     const sign=lettering('Panadería','#562d20')
-     box(0x603821,0,.123,.526,.535,.018,.117)
-     sign.position.set(0,.112,.526)
-     sign.scale.setScalar(.685)
-     group.userData.serve=available=>{bread.visible=available}
-     group.add(bread,sign)
-   }
+   }else if(key==='horno')bakery(group,box,{T,texture,profile,lettering,warm})
    const bulbs=new T.InstancedMesh(bulb,new T.MeshBasicMaterial(),13)
-   const line=t=>market?.836+.069*t*t:.801+.15*t*t
+   const line=t=>key==='horno'?.942+.026*t*t:market?.836+.069*t*t:.801+.15*t*t
    const front=market?-.065:-.347
-   if(market)for(const s of [-1,1])box(0x624031,.79*s,-.026,.949,.023,.097,.025)
+   if(market)for(const s of [-1,1])box(0x624031,.79*s,-.026,key==='horno'?1.006:.949,.023,.097,.025)
    for(let i=0;i<13;i++){
      const t=i/6-1,h=line(t)
      bulbs.setMatrixAt(i,matrix(t*width,front,h,.027,.027,.035))
@@ -303,7 +258,7 @@ export function nightScene(scene,panes,menu,focus){
      if(serves(p,ready)){
        if(!booths.has(id))booths.set(id,booth(p.key,p.x,p.y))
        const stand=booths.get(id)
-       stand.userData.serve?.(available)
+       stand.userData.serve?.(available,w)
        stand.visible=true
        if(lit<locations.length)locations[lit++].set(stand.position.x,stand.position.y,1)
      }
