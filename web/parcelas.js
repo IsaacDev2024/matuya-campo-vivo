@@ -273,7 +273,7 @@ function plantBatches(scene){
      }
    }
  }
- return {begin,include,finish}
+ return {begin,include,finish,material}
 }
 
 export function parcels(scene,zones,boot,grid){
@@ -401,5 +401,5 @@ export function parcels(scene,zones,boot,grid){
      if(cache.size<=64)break
    }
  }
- return {plots,frame,update,workLanes,dispose:base.dispose}
+ return {plots,frame,update,workLanes,dispose:base.dispose,cropMaterial:beds.material}
 }

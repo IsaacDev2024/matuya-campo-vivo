@@ -2,7 +2,7 @@
 // se construyen una vez. Solo los animales en primer plano mueven articulaciones.
 import * as T from 'three'
 import {instances} from './instancias.js'
-import {drawing,ruralMaterials,lawn,earth,tuft,timber} from './piezas-rurales.js'
+import {drawing,ruralMaterials,lawn,earth,tuft,timber,contact} from './piezas-rurales.js'
 import {wheelbarrow,milking,doorSize} from './medidas.js'
 import {random} from './plantas.js'
 import {herds} from './ganado.js'
@@ -340,5 +340,6 @@ export function farmyard(scene,floor,{physics,coating,land}){
    }
    push(roots,view,freeze)
  }
- return {draw,frame}
+ const closeups=[tuft,contact].map(g=>({material:materials.get(g)}))
+ return {draw,frame,closeups}
 }

@@ -92,7 +92,7 @@ export function colectivo(scene,floor,name='Colectivo escolar',yellow=0xf4b22b){
  })
  g.scale.set(.88,.66,.70)
  const motion=roadMotion()
- g.name=name;g.visible=false;scene.add(g)
+ g.name=name;g.visible=false;g.userData.precompile=true;scene.add(g)
  let trip
  return {
    update(w){

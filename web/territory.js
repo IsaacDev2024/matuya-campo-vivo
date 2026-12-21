@@ -1,4 +1,5 @@
 import {fountainSpace} from './surtidores.js'
+import {buildNow} from './arranque.js'
 import {finishId as surface} from './materiales.js'
 import {lamppost,marketStalls,parkBench,sportsGround,flowerBed,ruralYard} from './plaza.js'
 import {carpentry,dwellingStyle} from './carpinteria.js'
@@ -28,6 +29,9 @@ const v=(...args)=>new T.Vector3(...args)
 const soil=0xb79155, sand=0xe1c389, wood=0x75422a, white=0xffefd2, blue=0x2c5b62
 const roofs=[0xbc5132,0x99412d,0xde693e]
 export function territory(scene,world,floor=null){
+ return buildNow(territorySteps(scene,world,floor))
+}
+export function* territorySteps(scene,world,floor=null){
  const town=world.town
  const rng=random(329)
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
@@ -236,6 +240,7 @@ export function territory(scene,world,floor=null){
    block(0xa06c44,x,by,.51,.085,3.94,.09)
  }
  }
+ yield 'Trazando las calles…'
  const saplings=[]
  function tree(x,y,s){
    // Consumir siempre los cuatro valores aquí. Al descartar un adorno no
@@ -605,6 +610,7 @@ export function territory(scene,world,floor=null){
  }
  solid='Mercado'
  // Mercado cubierto, puestos de frutas y toldos.
+ yield 'Montando la plaza…'
  const market=marketStalls(craft,carver,pavingBlocks)
  market.update(world)
  scene.add(market.mesh)
@@ -723,6 +729,7 @@ export function territory(scene,world,floor=null){
  const leaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
  const fineLeaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide})
  const clock=civicBuildings(craft,carver,places,world.minute)
+ yield 'Preparando los edificios…'
  carver.install(scene)
  for(const [geo,items] of batches){
    const material=geo===stem?bark:geo===leafMass?leaves:new T.MeshStandardMaterial({flatShading:true})

@@ -28,9 +28,17 @@ export function serverUpdates(initial,boot,refresh=()=>location.reload(),names={
    timer=setTimeout(tick,1000)
  }
  function schedule(title){
-   if(deadline||closing)return
+   if(closing)return
+   const detail=layout?'Vista detenida hasta actualizar. La cámara y la parcela se conservarán.':
+     'Se conservarán la cámara y la parcela elegida.'
+   if(deadline){
+     // El mapa puede cambiar tras aplazar una actualización de código.
+     // Explicar la interrupción sin reactivar el plazo ya aplazado.
+     if(layout)open(title,detail)
+     return
+   }
    clearTimeout(timer)
-   open(title,'Se conservarán la cámara y la parcela elegida.')
+   open(title,detail)
    now.hidden=later.hidden=false
    later.setAttribute('aria-label','Aplazar la actualización')
    deadline=Date.now()+WAIT
@@ -52,6 +60,7 @@ export function serverUpdates(initial,boot,refresh=()=>location.reload(),names={
      schedule('Hay una versión nueva del servidor')
    },
    reload(reason){
+     if(layout)return
      layout=true
      schedule(reason)
    },

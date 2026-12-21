@@ -4,6 +4,9 @@
 <style>
 *{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;font:14px system-ui;color:#243e31;background:#f7f7ee}
 nav,.line{display:flex;align-items:center;gap:9px}
+#preparing{position:absolute;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;padding:12px 18px;border-radius:14px;color:#fffef3;background:#103e35f5;box-shadow:0 4px 18px #0d35282b;font-weight:650;white-space:nowrap}
+#preparing:before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:#c7ec8e}
+@media(prefers-reduced-motion:no-preference){#preparing:before{animation:preparingPulse .75s ease-in-out infinite alternate}@keyframes preparingPulse{to{opacity:.35}}}
 a{color:inherit;text-decoration:none}
 button,select{background:#fffef8;color:inherit;border:1px solid #d3d9c8;border-radius:9px;padding:9px 10px;cursor:pointer;font:inherit}button:hover{filter:brightness(.94)}button:disabled{opacity:.42;cursor:default}
 main{display:grid;grid-template-columns:minmax(0,1fr) 315px;flex:1;min-height:0}
@@ -399,13 +402,18 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
     "./recreo.js": "./recreo.js?v=toques1",
     "./plantas.js": "./plantas.js?v=caribe3",
     "three": "./vendor/three.js",
+    "./arranque.js": "./arranque.js?v=1",
+    "./actualizacion.js": "./actualizacion.js?v=arranque1",
+    "./tooltip.js": "./tooltip.js?v=abasto2",
+    "./granja.js": "./granja.js?v=abasto2",
+    "./talleres.js": "./talleres.js?v=abasto2",
     "./vida.js": "./vida.js?v=caribe3",
     "./explore.js": "./explore.js?v=caribe4",
     "./laboratory.js": "./laboratory.js?v=caribe3",
     "./banderas.js": "./banderas.js?v=abasto1",
     "./tactil.js": "./tactil.js?v=visor1",
     "./navigation.js": "./navigation.js?v=pie1",
-    "./territory.js": "./territory.js?v=plaza1",
+    "./territory.js": "./territory.js?v=arranque1",
     "./caminata.js": "./caminata.js?v=calle2",
     "./personajes.js": "./personajes.js?v=calle2",
     "./household-models.js": "./household-models.js?v=visor1",
@@ -414,7 +422,7 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
     "./obras.js": "./obras.js?v=calle2",
     "./colisiones.js": "./colisiones.js?v=plaza1",
     "./noche.js": "./noche.js?v=calle2",
-    "./ambiente.js": "./ambiente.js?v=plaza1",
+    "./ambiente.js": "./ambiente.js?v=arranque1",
     "./escala.js": "./escala.js?v=plaza1",
     "./families.js": "./families.js?v=visor1",
     "./horizonte.js": "./horizonte.js?v=plaza1",
@@ -424,8 +432,8 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
     "./residuos.js": "./residuos.js?v=aseo1",
     "./acopio.js": "./acopio.js?v=aseo1",
     "./herramientas.js": "./herramientas.js?v=aseo1",
-    "./multitud.js": "./multitud.js?v=toques1",
-    "./parcelas.js": "./parcelas.js?v=caribe3",
+    "./multitud.js": "./multitud.js?v=arranque1",
+    "./parcelas.js": "./parcelas.js?v=arranque1",
     "./paso-libre.js": "./paso-libre.js?v=calle2",
     "./resolucion.js": "./resolucion.js?v=visor2",
     "./rotulos.js": "./rotulos.js?v=visor1",
@@ -443,4 +451,4 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
     "./plaza.js": "./plaza.js?v=calle2",
     "./rodaje.js": "./rodaje.js?v=plaza1"
   }
-}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=caribe3');else await import('./campo.js?v=caribe4')</script><script src="sesion.js?v=3"></script></html>
+}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=caribe3');else await import('./campo.js?v=caribe5')</script><script src="sesion.js?v=3"></script></html>

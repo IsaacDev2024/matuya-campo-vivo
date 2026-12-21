@@ -91,7 +91,11 @@ function batches(scene,lights){
  const shirt=jointMaterial(weave)
  const skirt=skirtMaterial(weave)
  shirt.customProgramCacheKey=()=>'cuerpo:camisa'
- return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:geo.userData.hair?hair:cloth,joint){
+ // También se usan colores RGB por vértice para ojos, balones y panes.
+ // Según la hora puede no haber ninguno visible desde el plano general.
+ const closeups=[weave,hair,skin,shirt,skirt,hand,eye,leather].map(material=>({material}))
+ closeups.push({material:head,alpha:true},{material:cycleFinish,alpha:true})
+ return {begin,finish,closeups,add(geo,matrix,color,material=geo.userData.woven?weave:geo.userData.hair?hair:cloth,joint){
    const surface=geo.userData.eye?eye:geo.userData.drape?skirt:geo.userData.channels===4?head:geo.userData.channels===1?hand:joint?(geo.userData.woven?shirt:skin):material
    add(geo,matrix,color,geo.userData.ball||geo.userData.crust?leather:surface,joint)
  }}
@@ -115,7 +119,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    reach=distance
  }
  function select(uid=null){selected=uid}
- const {add,begin,finish}=batches(scene,lights)
+ const {add,begin,finish,closeups}=batches(scene,lights)
  const globe=new T.SphereGeometry(1,8,5).rotateX(Math.PI/2)
  const coat=new T.CylinderGeometry(.91,1,1,8).rotateX(Math.PI/2)
  const low=new T.IcosahedronGeometry(1)
@@ -343,7 +347,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    candidates.length=0
    finish()
  }
- return {collect,draw,quality,select,episodes:relief.update}
+ return {collect,draw,quality,select,episodes:relief.update,closeups}
 }
 
 // Prueba de selección contra el cuerpo, independiente del nivel de detalle.

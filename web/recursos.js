@@ -166,5 +166,15 @@ async function atlas(buffer,renderer){
  }
 }
 export function loadAtlas(id,renderer,{signal}={}){
+ // KTX2Loader r160 consulta estas extensiones cuando termina la descarga.
+ // Hacerlo al encargar el atlas, antes de encolar los programas del campo.
+ // Three guarda las respuestas por contexto. Una consulta tardía obliga
+ // a Metal a terminar de enlazar toda la cola antes de devolver el control.
+ for(const name of ['WEBGL_compressed_texture_astc','WEBGL_compressed_texture_etc1',
+   'WEBGL_compressed_texture_etc','WEBGL_compressed_texture_s3tc','EXT_texture_compression_bptc',
+   'WEBGL_compressed_texture_pvrtc','WEBKIT_WEBGL_compressed_texture_pvrtc']){
+   renderer.extensions.has(name)
+ }
+ renderer.capabilities.getMaxAnisotropy()
  return acquire(id,'ktx2',buffer=>atlas(buffer,renderer),signal)
 }

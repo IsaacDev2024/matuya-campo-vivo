@@ -107,5 +107,6 @@ export function freight(scene,physics,floor){
    physics.vehicles(positions)
    shade(positions,roads.standing)
  }
- return {update,frame,detail:roads.detail}
+ // La carga y los pasajeros de mototaxi usan color RGB por vértice.
+ return {update,frame,detail:roads.detail,cargoMaterial:partMat}
 }

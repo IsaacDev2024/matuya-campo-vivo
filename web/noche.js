@@ -64,6 +64,8 @@ export function nightScene(scene,panes,menu,focus){
  const windows=new T.InstancedMesh(cube,interior(),Math.max(1,panes.length))
  windows.name='Ventanas encendidas'
  windows.frustumCulled=false
+ // Reservar el atributo de color al compilar, aunque aún no haya luces.
+ windows.setColorAt(0,tones[0])
  windows.count=0
  // La luz del umbral usa las mismas ventanas y horarios que el modelo.
  const porches=new T.InstancedMesh(new T.PlaneGeometry(),new T.ShaderMaterial({
@@ -234,7 +236,6 @@ export function nightScene(scene,panes,menu,focus){
      pool.setMatrixAt(i+1,matrix(t*width,front,line(t),.39,.39,.39))
    }
    group.add(bulbs,pool)
-   scene.add(group)
    return group
  }
  menu.addEventListener('change',()=>{
@@ -260,7 +261,11 @@ export function nightScene(scene,panes,menu,focus){
      const label='☾ '+p.name+' · '+(p.staff+p.visitors)
      if(o.text!==label)o.text=label
      if(serves(p,ready)){
-       if(!booths.has(id))booths.set(id,booth(p.key,p.x,p.y))
+       if(!booths.has(id)){
+         const group=p.key==='horno'&&oven?oven:booth(p.key,p.x,p.y)
+         booths.set(id,group)
+         scene.add(group)
+       }
        const stand=booths.get(id)
        stand.userData.serve?.(available,w)
        stand.visible=true
@@ -275,5 +280,9 @@ export function nightScene(scene,panes,menu,focus){
    }
  }
  update.lights={value:locations}
+ // El horno comparte las guirnaldas, rótulos y acabados de los otros
+ // puestos. Prepararlo fuera de la escena y reutilizarlo al abrir el turno.
+ let oven
+ update.prepare=()=>booths.get('night-horno')||(oven??=booth('horno'))
  return update
 }

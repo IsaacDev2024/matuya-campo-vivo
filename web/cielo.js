@@ -143,14 +143,20 @@ export function skyDome(scene,sun,hemi,clock,sky){
    }else scene.background.copy(horizon)
    return 1-daylight
  }
+ function prepare(){
+   uniforms.clouds.value??=cloudMap()
+   dome.userData.precompile=true
+ }
  function frame(camera,level){
-   dome.visible=level>0&&camera.isPerspectiveCamera
+   // En la cámara ortográfica isPerspectiveCamera es undefined. Three
+   // solo omite objetos con visible === false.
+   dome.visible=level>0&&camera.isPerspectiveCamera===true
    uniforms.level.value=level
-   if(dome.visible)uniforms.clouds.value??=cloudMap()
+   if(dome.visible&&!uniforms.clouds.value)prepare()
  }
  function dispose(){
    dome.removeFromParent();geo.dispose();material.dispose()
    uniforms.clouds.value?.dispose()
  }
- return {light,frame,dispose,uniforms}
+ return {light,frame,prepare,dispose,uniforms}
 }

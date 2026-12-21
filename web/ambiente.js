@@ -1,4 +1,5 @@
 import {fountain} from './fuente.js'
+import {buildNow} from './arranque.js'
 import {materialMap,vertexFinish,fragmentFinish} from './materiales.js'
 import * as T from 'three'
 import {texture} from './superficies.js'
@@ -220,6 +221,7 @@ function streetlights(scene,lamps){
    glass.setMatrixAt(i,matrix.makeScale(r+.002,r+.002,h*2).setPosition(p))
  })
  bulbs.frustumCulled=false
+ bulbs.userData.precompile=glass.userData.precompile=true
  scene.add(bulbs,glass)
  const one=new T.Vector3(),scale=new T.Vector3()
  return (camera,target,darkness)=>{
@@ -249,10 +251,10 @@ function streetlights(scene,lamps){
 
 // El archivo y el paseo usan los mismos acabados sin instalar el reloj
 // ni las conexiones del campo vivo. Soltar mapas al cambiar de paisaje.
-export function surfaces(scene,grid,world){
+export function surfaces(scene,grid,world,atlas=materialMap()){
  const {ground,paths}=grid.land
  const lamps=streetlights(scene,grid.lamps)
- const atlas=materialMap(),noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
+ const noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
  const forest=forestMaps()
  const grove=grid.land.grove
  if(grove){
@@ -300,9 +302,16 @@ export function surfaces(scene,grid,world){
 }
 
 export function environment(scene,grid,world,sun,hemi,renderer,sky){
+ return buildNow(environmentSteps(scene,grid,world,sun,hemi,renderer,sky))
+}
+export function* environmentSteps(scene,grid,world,sun,hemi,renderer,sky){
  const {width,height}=grid.land.ground.geometry.parameters
  const backdrop=horizon(scene,grid.land,grid.physics,grid.floor)
- const {clock,lights,lamps,dispose,decorate}=surfaces(scene,grid,world)
+ yield 'Preparando los materiales…'
+ const atlas=materialMap()
+ yield 'Preparando la vegetación…'
+ const {clock,lights,lamps,dispose,decorate}=surfaces(scene,grid,world,atlas)
+ yield 'Iluminando el pueblo…'
  const terrain=landscape(renderer)
  grid.landscape=terrain
  lights.reflections=reflections
@@ -359,5 +368,6 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    }
    sun.position.copy(direction).add(sun.target.position)
  }
- return {light,quality,frame,weather,terrain,dispose(){spring?.dispose();dome.dispose();terrain.dispose();dispose()}}
+ function prepareSky(){if(air>0)dome.prepare()}
+ return {light,quality,frame,weather,terrain,prepareSky,dispose(){spring?.dispose();dome.dispose();terrain.dispose();dispose()}}
 }

@@ -4,7 +4,7 @@ import {serverUpdates} from '../../web/actualizacion.js'
 
 function start(t){
  const nodes=new Map()
- const element=()=>({hidden:true,replaceChildren(){},setAttribute(){},classList:{add(){},remove(){}}})
+ const element=()=>({hidden:true,replaceChildren(...items){this.children=items},setAttribute(){},classList:{add(){},remove(){}}})
  globalThis.document={title:'Matuya',createElement:element,getElementById(id){
    if(!nodes.has(id))nodes.set(id,element())
    return nodes.get(id)
@@ -40,6 +40,9 @@ test('aplazar mantiene el acceso y no permite escribir en un mapa obsoleto',t=>{
  updates.reload('Nuevo trazado')
  t.mock.timers.tick(30000)
  assert.equal(updates.pending,true)
+ assert.equal(button('Text').children[0].textContent,'Nuevo trazado')
+ assert.match(button('Text').children[1].textContent,/hasta actualizar/)
+ assert.equal(button('Later').hidden,true)
  assert.equal(button('').hidden,false)
  assert.equal(button('Now').hidden,false)
  assert.equal(reloads(),0)

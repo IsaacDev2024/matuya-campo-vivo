@@ -25,8 +25,8 @@ import {marketPanel} from './trading.js'
 import {lifePanel} from './vida.js'
 import {vereda} from './vereda.js'
 import {households} from './families.js'
-import {territory} from './territory.js'
-import {environment} from './ambiente.js'
+import {territorySteps} from './territory.js'
+import {environmentSteps} from './ambiente.js'
 import {scaleDetail} from './escala.js'
 import {resolution,viewerMeter} from './resolucion.js'
 import {presentation} from './calidad.js'
@@ -41,6 +41,7 @@ import {serverUpdates} from './actualizacion.js'
 import {herds} from './ganado.js'
 import {farmyard} from './granja.js'
 import {hover,workshopMenu} from './tooltip.js'
+import {loading,warmShaders} from './arranque.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
 const drawWorks=publicWorks(scene)
@@ -103,8 +104,11 @@ if(cut){
  $('generationsLink').href='generaciones.html?tick='+boot.tick
  for(const id of ['timebar','timeButton','pause','speed'])$(id).style.display='none'
 }
+const startup=loading(canvas)
+await startup.stage('Preparando el terreno…')
 const floor=footing()
-const grid=territory(scene,boot,floor)
+const grid=await startup.build(territorySteps(scene,boot,floor))
+await startup.stage('Trazando las parcelas…')
 const drawWaste=sanitation(scene,floor,grid.physics)
 const drawShops=shopfronts(scene,grid)
 const detail=scaleDetail(grid,sun)
@@ -176,7 +180,8 @@ function cottage(x,y){
 if(!boot.town)cottage(-7.62,5.03)
 const porch=new T.PointLight(0xffb853,0,5)
 porch.position.set(-7.62,4.05,1.39);if(!boot.town)scene.add(porch)
-const ambience=environment(scene,grid,boot,sun,hemi,renderer,$('sky'))
+await startup.stage('Preparando el horizonte…')
+const ambience=await startup.build(environmentSteps(scene,grid,boot,sun,hemi,renderer,$('sky')))
 const yard=farmyard(scene,floor,grid)
 function lighting(hour,day){
  ambience.light(hour,day)
@@ -191,6 +196,7 @@ const hm=t=>pad(Math.floor(t/60))+':'+pad(t%60)
 const phase=t=>t<300?'Noche':t<420?'Amanecer':t<720?'Mañana':t<1020?'Tarde':t<1140?'Atardecer':'Noche'
 const palette=['#0c87b3','#cb4162','#663fb4','#e58113','#105848','#b73098','#373e9d','#89391b']
 const tint=id=>palette[(id-1)%palette.length]
+await startup.stage('Preparando los habitantes…')
 const figures=crowd(scene,sun,floor,drawNight.lights,grid.physics,passers)
 const residents=householdModels(scene,figures)
 const agents=new Map()
@@ -312,10 +318,14 @@ let invalidate=true,actorsDirty=true,barriers=[]
 // Un lote puede terminar de cargarse con el mundo pausado y la cámara quieta.
 window.addEventListener('matuya-recursos',()=>{invalidate=actorsDirty=true})
 function show(){
- factoryDestinations(state)
- actorsDirty=invalidate=true
  const w=state
  if(!w)return
+ updateField(w)
+ updatePeople(w)
+}
+function updateField(w){
+ factoryDestinations(w)
+ actorsDirty=invalidate=true
  grid.clock?.(w.minute)
  ambience.weather(w.weather,w.via)
  drawTrails(w)
@@ -385,6 +395,9 @@ function show(){
    b.disabled=reader||op===current.crop||(!current.cycle&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
  })
  fields.update(w,selected,socialView?borders:null)
+}
+function updatePeople(w){
+ const overviewMode=w.speed>=144&&!w.paused
  const herd=herds(w)
  const furniture=outdoorFurniture(w,readyCounters,herd,barriers)
  const bins=drawWaste.update(w,furniture)
@@ -504,7 +517,9 @@ function restoreScene(){
  }catch{return}
  if(!saved||Date.now()-saved.at>120000)return
  if(Number.isInteger(saved.selected)&&state.plots[saved.selected])selected=saved.selected
- if(['farmTab','socialTab','lifeTab','ruralTab'].includes(saved.tab))$(saved.tab).click()
+ // Restaurar el panel sin simular un clic. Su manejador también llama a
+ // show() y reconstruiría el campo y todos los habitantes por duplicado.
+ selectTab(saved.tab)
  if(saved.target&&places.some(p=>p.id===saved.target))view.open(places.find(p=>p.id===saved.target),false)
  view.restore(saved.camera)
  requested=saved.follow||null;destination=null;address=0
@@ -521,6 +536,8 @@ function request(command){
    return Promise.resolve()
  }
  queue=queue.then(async()=>{
+   // Una respuesta anterior de la cola puede haber invalidado el trazado.
+   if(update.pending)return
    const r=await fetch('live',command?
      {method:'POST',headers:{...liveHeaders,'X-Campo':'1','Content-Type':'application/json'},body:JSON.stringify(command)}:
      {headers:version?{...liveHeaders,'X-Matuya-Version':version}:liveHeaders,signal:AbortSignal.timeout?.(15000)})
@@ -545,10 +562,11 @@ function request(command){
  })
  return queue
 }
+await startup.stage('Situando la cámara…')
 const edit=c=>request(c)
 const lab=laboratory(boot,edit,show,look,canvas,reader)
 const drawDeed=titles(edit,show)
-initSociety(edit,show)
+const selectTab=initSociety(edit,show)
 const drawShop=marketPanel(boot,edit,look)
 const drawLife=lifePanel(boot,edit)
 const drawRural=vereda(boot,edit)
@@ -697,14 +715,14 @@ if(new URLSearchParams(location.search).get('camera')==='walk'){
  $('cameraMode').value='walk'
  $('cameraMode').dispatchEvent(new Event('change'))
 }
-let timer,reading=false
+let timer,reading=false,started=false
 function schedule(){
- if(cut||document.hidden)return
+ if(cut||document.hidden||update.pending)return
  const delay=state.paused?1200:state.farmers.length>13?Math.max(450,Math.min(1100,900/state.speed)):160
  timer=setTimeout(poll,failures?Math.min(15000,1000*2**Math.min(failures-1,4)):delay)
 }
 async function poll(){
- if(reading||document.hidden||cut)return
+ if(!started||reading||document.hidden||cut||update.pending)return
  reading=true
  try{await request()}finally{reading=false;schedule()}
 }
@@ -782,10 +800,18 @@ window.matuyaSesion?.then(s=>{
 })
 state=boot
 restoreScene()
-show()
+await startup.stage('Leyendo el estado del campo…')
+updateField(boot)
+await startup.stage('Situando a los habitantes…')
+updatePeople(boot)
 focusLink()
-schedule()
 
+await startup.stage('Preparando la vista…')
+ambience.prepareSky()
+// El motor omite night al mediodía incluso con los turnos activados.
+const hasShifts=!!(boot.night||boot.town&&boot.lab?.flags?.rhythms)
+const oven=hasShifts?drawNight.prepare():null
+let firstFrame=true,precompile=true,compiling=false,releaseWarmup
 const position=vec()
 const projection=new T.Matrix4(),frustum=new T.Frustum()
 let last=0,rest=0,animationTime=0
@@ -798,9 +824,9 @@ canvas.addEventListener('webglcontextrestored',()=>{
  invalidate=true
 })
 renderer.setAnimationLoop(now=>{
- if(document.hidden){graphics.reset();return}
+ if(document.hidden||compiling){graphics.reset();return}
  const dt=Math.min(100,now-last);last=now
- const stopped=state.paused||!!state.error||!!cut
+ const stopped=state.paused||!!state.error||!!cut||update.pending
  if(!stopped){graphics.frame(now);animationTime+=dt}
  else graphics.reset()
  if(!stopped||actorsDirty){
@@ -884,6 +910,32 @@ renderer.setAnimationLoop(now=>{
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0
  contextual(camera,state,humanRoots,plots,barriers)
+ if(precompile){
+   precompile=false
+   const closeups=[...figures.closeups,{material:fields.cropMaterial}]
+   if(state.lab?.flags?.sinMagia)closeups.push(...yard.closeups)
+   if(state.traffic||state.shop)closeups.push({material:trucks.cargoMaterial,instanced:false})
+   if(oven)closeups.push({object:oven})
+   const ready=release=>{
+     releaseWarmup=release
+     compiling=false;last=performance.now()
+     invalidate=actorsDirty=true
+     graphics.reset()
+   }
+   compiling=true
+   startup.stage('Preparando luces y sombras…').then(()=>{
+     if(!warmShaders(renderer,scene,camera,ready,closeups))ready()
+   })
+   return
+ }
  renderer.render(scene,camera)
+ if(firstFrame){
+   firstFrame=false
+   releaseWarmup?.()
+   releaseWarmup=null
+   startup.done()
+   started=true
+   schedule()
+ }
  meter(stopped)
 })
