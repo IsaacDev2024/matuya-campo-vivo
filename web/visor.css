@@ -77,6 +77,16 @@ nav{left:16px;top:16px;gap:12px;min-height:39px;padding:8px 14px;pointer-events:
 #lens label{min-height:26px}
 #lens select{width:158px;max-width:100%}
 #lens input{width:16px;height:16px}
+#lens:not(.wide) > label{display:none}
+#lens[open]{overscroll-behavior:contain;scrollbar-width:thin}
+#graphics{border-bottom:1px solid var(--line);min-width:min(296px,100cqw - 27px)}
+#graphics>label{font-weight:650;margin:12px 13px 2px}
+#graphics summary{color:var(--leaf);font-size:12px;border-bottom:none}
+#graphics select{font-size:12px;min-width:0;width:min(145px,46cqw);padding-block:6px}
+#graphics details[open]{display:flex;flex-direction:column;background:#eff4ed;padding-bottom:8px}
+#graphics details[open] summary{background:var(--paper);border-bottom:none}
+#graphics output{display:block;color:var(--muted);white-space:pre-wrap;font-size:11px;margin:8px 12px}
+#graphics button{display:block;margin:12px 12px 0 auto;font-size:12px;color:var(--leaf)}
 #scale{padding:4px;gap:2px;bottom:16px;right:16px}
 #scale button{display:grid;place-items:center;width:36px;height:36px;background:transparent;box-shadow:none;padding:0;border-radius:8px}
 #scale button[aria-pressed=true]{background:var(--pine)}

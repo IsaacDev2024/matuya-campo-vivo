@@ -191,9 +191,12 @@ export function scaleDetail(grid,sun){
    }
  })
  const frustum=new T.Frustum(),projection=new T.Matrix4()
- let last=0,sx,sy,store
- return (view,camera,moved=true)=>{
-   const pixels=camera.isOrthographicCamera?view.pixels():Infinity
+ let last=0,sx,sy,store,reach=1,origin
+ const scaled={pixels:p=>origin.pixels(p)*reach}
+ return (view,camera,moved=true,distance=1)=>{
+   moved=moved||reach!==distance
+   reach=distance;origin=view
+   const pixels=camera.isOrthographicCamera?scaled.pixels():Infinity
    const active=pixels>22
    const z=Math.max(1,sun.position.z-sun.target.position.z)
    const x=Math.round(4*(sun.target.position.x-sun.position.x)/z)/4
@@ -206,8 +209,8 @@ export function scaleDetail(grid,sun){
      store=g
    }
    if(!changed&&!active)return
-   if(changed)for(const show of grid.land.forest||[])show(active?frustum:null,x,y,true,view)
-   nearby(active?frustum:null,view,changed)
+   if(changed)for(const show of grid.land.forest||[])show(active?frustum:null,x,y,true,scaled)
+   nearby(active?frustum:null,scaled,changed)
    for(const show of levels)show(pixels,active?frustum:null,x,y,changed)
    last=pixels;sx=x;sy=y
  }

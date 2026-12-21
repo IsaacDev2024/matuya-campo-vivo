@@ -15,6 +15,8 @@ import {nightScene} from './noche.js'
 import {inside} from './plantas.js'
 import {scaleDetail} from './escala.js'
 import {parcels} from './parcelas.js'
+import {resolution} from './resolucion.js'
+import {presentation} from './calidad.js'
 
 export function landscape3D(renderer,camera,controls,map,focus=null){
  const scene=new T.Scene(),floor=footing()
@@ -33,6 +35,10 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
  const ambience=environment(scene,grid,map,sun,light,renderer,null)
  const night=focus?nightScene(scene,grid.panes,document.createElement('select'),focus):null
  const figures=crowd(scene,sun,floor,night?.lights)
+ const density=resolution(ratio=>renderer.setPixelRatio(ratio))
+ const quality=presentation(renderer,sun,ambience,figures,density)
+ const canvas=renderer.domElement
+ quality.resize(canvas.clientWidth,canvas.clientHeight)
  const space=walkingSpace(grid.physics),passers=separation(grid.physics)
  const models=new Map(),visible=[]
  const point=new T.Vector3(),matrix=new T.Matrix4(),frustum=new T.Frustum()
@@ -128,8 +134,8 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
    view.scale=renderer.domElement.clientHeight/(2*Math.tan(camera.fov*Math.PI/360))
    const clock=reduced.matches?0:time
    ambience.frame(camera,target,clock,false)
-   detail(view,camera)
-   fields?.frame(view,camera,frustum,null,clock,true)
+   detail(view,camera,true,quality.value.reach)
+   fields?.frame(view,camera,frustum,null,clock,true,39,quality.value.foliage)
    for(const m of visible){
      const p=m.root.position
      const size=view.pixels(p)
@@ -155,5 +161,5 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
    })
    for(const resource of resources)resource.dispose()
  }
- return {grid,night,frame,draw,dispose}
+ return {grid,night,frame,draw,dispose,quality}
 }

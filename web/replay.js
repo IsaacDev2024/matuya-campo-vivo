@@ -53,12 +53,17 @@ function focus(x,y,d=12){
 }
 focus(0,0,32)
 let dirty=true,film,layout
+window.addEventListener('matuya-recursos',()=>{dirty=true})
 orbit.addEventListener('change',()=>{dirty=true})
 canvas.addEventListener('webglcontextrestored',()=>{dirty=true;renderer.shadowMap.needsUpdate=true})
 new ResizeObserver(()=>{
  dirty=true
  const w=canvas.clientWidth,h=canvas.clientHeight
- if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
+ if(w&&h){
+   camera.aspect=w/h;camera.updateProjectionMatrix()
+   if(film)film.quality.resize(w,h)
+   else renderer.setSize(w,h,false)
+ }
 }).observe(canvas)
 function landscape(key){
  if(key===layout)return
@@ -120,7 +125,8 @@ $('center').onclick=()=>center(0,0,24)
 $('wide').onclick=()=>center(0,0,165)
 document.addEventListener('visibilitychange',()=>{last=performance.now()})
 renderer.setAnimationLoop(now=>{
- if(!doc||document.hidden||!playing&&!dirty)return
+ if(!doc||document.hidden||!playing&&!dirty){film?.quality.reset();return}
+ if(playing)film?.quality.frame(now)
  if(playing){
    position+=Math.max(0,Math.min(250,now-last))*Number($('rate').value)/1000
    if(position>=doc.frames.length-1){
@@ -129,8 +135,8 @@ renderer.setAnimationLoop(now=>{
    }
  }
  last=now
- renderFrame()
  dirty=false
+ renderFrame()
 })
 function error(e){$('error').textContent=e.message}
 async function parse(text){

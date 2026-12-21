@@ -24,6 +24,7 @@ import {territory} from './territory.js'
 import {environment} from './ambiente.js'
 import {scaleDetail} from './escala.js'
 import {resolution,viewerMeter} from './resolucion.js'
+import {presentation} from './calidad.js'
 import {explore} from './explore.js'
 import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
@@ -542,9 +543,9 @@ function choose(i){
  selected=i;$('farmTab').click()
 }
 const view=explore(camera,controls,canvas,grid,plots,boot,choose,c=>{camera=c})
+const graphics=presentation(renderer,sun,ambience,figures,resolutionControl,$('graphics'))
 function resize(){
- resolutionControl.resize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio)
- renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+ graphics.resize(canvas.clientWidth,canvas.clientHeight)
  view.resize()
 }
 new ResizeObserver(resize).observe(canvas)
@@ -570,6 +571,7 @@ function locate(p){
  if(figure&&!$('foot').hidden)grid.physics.people(roots)
  const pos=inClass?{x:17,y:11}:figure?.position||state.homes.find(h=>h.id===p.home)
  if(pos&&(!figure||!view.face(pos.x,pos.y,pos.z+figure.scale.z*.55,figure)))look(pos.x,pos.y,4.8)
+ figures.select(p.uid)
  if(!figure){
    $('message').textContent=p.uid+(inClass?' está en el colegio · ':p.action==='Ambulancia en camino'||p.action==='En ruta escolar'?' · ':' está en casa · ')+(p.action||'En interior')
    $('message').hidden=false;clearTimeout(notice);notice=setTimeout(()=>$('message').hidden=true,3500)
@@ -581,6 +583,7 @@ function inspect(uid,house){
  const all=state.farmers.map(f=>({...f,uid:f.uid||'C'+f.id}))
  for(const h of state.homes)for(const r of h.relatives)if(r.uid)all.push({...r,home:h.id})
  const p=all.find(p=>p.uid===uid)||all.find(p=>p.home===house)||all[0]
+ figures.select(p?.uid)
  if(!dialog.open)dialog.showModal()
  portrait??=portraits($('portraits'),null,locate)
  portrait({residents:all,tick:state.tick},p,cut,uid?'single':house?'home':'sample')
@@ -590,6 +593,7 @@ let tracked=null,restSince=0
 const follow=$('follow'),caption=$('followText')
 follow.hidden=!boot.lab
 function release(){
+ figures.select()
  tracked=null;view.untrack()
  follow.value='';caption.hidden=true
  document.body.classList.remove('tracking')
@@ -771,11 +775,11 @@ canvas.addEventListener('webglcontextrestored',()=>{
  invalidate=true
 })
 renderer.setAnimationLoop(now=>{
- if(document.hidden){resolutionControl.reset();return}
+ if(document.hidden){graphics.reset();return}
  const dt=Math.min(100,now-last);last=now
  const stopped=state.paused||!!state.error||!!cut
- if(!stopped){resolutionControl.frame(now);animationTime+=dt}
- else resolutionControl.reset()
+ if(!stopped){graphics.frame(now);animationTime+=dt}
+ else graphics.reset()
  if(!stopped||actorsDirty){
    actorsDirty=false
    trucks.frame(dt,now)
@@ -786,7 +790,7 @@ renderer.setAnimationLoop(now=>{
  }
  if(!$('foot').hidden&&(!stopped||invalidate))grid.physics.people($('actors').checked?humanRoots():[])
  tourFrame(dt)
- const changed=view.frame(now,dt)
+ const changed=view.frame(now,dt)||graphics.changed()
  // Con el reloj parado la cámara, los paneles y la visita siguen respondiendo.
  // No repetir el mismo dibujo si está en pausa o en un corte del archivo.
  if(invalidate||changed||!stopped){rest=now;invalidate=false}
@@ -797,14 +801,15 @@ renderer.setAnimationLoop(now=>{
  const isolated=$('isolate').checked
  clipScenery(isolated)
  ambience.frame(camera,controls.target,animationTime,stopped||reduced.matches)
- detail(view,camera,changed)
+ const q=graphics.value
+ detail(view,camera,changed,q.reach)
  if(changed){
    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    const home=position.set(state.land?0:-7.62,5.03,1.6).project(camera)
    $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
  }
  trucks.detail(view,frustum,changed)
- fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation)
+ fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation,39,q.foliage)
  residents.frame(view,camera,visible,people,tracked)
  view.space.people(changed)
  // A poca distancia los nombres de las familias del primer plano pueden
@@ -851,7 +856,7 @@ renderer.setAnimationLoop(now=>{
    a.screenX=pos.x;a.screenY=pos.y
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
- yard.frame(people?roots:[],view,camera,frustum,animationTime,stopped||reduced.matches,changed)
+ yard.frame(people?roots:[],view,camera,frustum,animationTime,stopped||reduced.matches,changed,q.foliage)
  figures.draw(animationTime)
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0

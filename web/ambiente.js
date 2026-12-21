@@ -197,7 +197,7 @@ function finish(material,key,noise,clock,lights,fragment,atlas=null,fixed=0){
    // La tira bajo la cornisa ilumina solo el mostrador y su rótulo en la
    // noche. Se mantiene el mismo número de luces dinámicas en la escena.
    const warm=cut?'reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.12,.64,.26)*lampPickup*nightLevel;':''
-   shader.fragmentShader=grain+uv+'uniform sampler2D streetMap;uniform float nightLevel;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
+   shader.fragmentShader=grain+uv+'uniform sampler2D streetMap;uniform float nightLevel,reflections;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
      shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+fragment)
      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+evening+warm)
    coat(shader,key,lights)
@@ -311,9 +311,17 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const {clock,lights,lamps,dispose}=surfaces(scene,grid,world)
  const terrain=landscape(renderer)
  grid.landscape=terrain
+ lights.reflections={value:1}
  Object.assign(lights,terrain.uniforms)
  terrain.weather(world.weather,world.via)
- terrain.quality(512)
+ let range=1,air=2
+ function quality(q){
+   range=q.reach
+   air=q.air
+   lights.reflections.value=q.reflections
+   terrain.quality(q.texture)
+   terrain.uniforms.aoStrength.value=q.ao
+ }
  const fog=scene.fog=new T.Fog(0xc8e7e5,30,130)
  const direction=new T.Vector3()
  const shadow=sun.shadow.camera
@@ -344,8 +352,8 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    if(!paused)clock.value=now*.001
    const plan=camera.isOrthographicCamera
    const reach=plan?Math.hypot(camera.right,camera.top)/camera.zoom:camera.position.distanceTo(target)
-   fog.near=plan?387:Math.max(21,reach*.72)
-   fog.far=plan?502:Math.max(215,reach*2.05)
+   fog.near=plan?387:Math.max(air?21:64,reach*.72)
+   fog.far=plan?502:Math.max(215*range,reach*2.05)
    const padding=reach/Math.max(.32,camera.matrixWorld.elements[10])+5
    backdrop.visible=!plan||Math.abs(target.x)+padding>width*.5||Math.abs(target.y)+padding>height*.5
    lamps(camera,target,darkness)
@@ -363,5 +371,5 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    }
    sun.position.copy(direction).add(sun.target.position)
  }
- return {light,frame,weather:terrain.weather,terrain,dispose(){terrain.dispose();dispose()}}
+ return {light,quality,frame,weather:terrain.weather,terrain,dispose(){terrain.dispose();dispose()}}
 }

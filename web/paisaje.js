@@ -8,11 +8,11 @@ export function landscape(renderer){
  const neutral=new T.DataArrayTexture(new Uint8Array(4*13),1,1,13)
  neutral.needsUpdate=true
  const uniforms={localPBR:{value:neutral},pbrMix:{value:0},wetGround:{value:0},aoStrength:{value:1}}
- let token,active,size=0,wanted=0,began=0,released=false
+ let token,active,size=0,wanted=0,began=0,released=false,failed=false
  const wake=()=>window.dispatchEvent(new Event('matuya-recursos'))
  async function quality(side){
-   if(released||wanted===side)return
-   wanted=side
+   if(released||!failed&&wanted===side)return
+   wanted=side;failed=false
    token?.abort()
    if(!side){
      active?.release()
@@ -44,7 +44,8 @@ export function landscape(renderer){
      performance.measure('Matuya · carga del terreno '+side,{start,end:began})
      wake()
    }catch(error){
-     if(error.name!=='AbortError'){
+     if(!signal.aborted&&error.name!=='AbortError'){
+       failed=true
        console.warn('Matuya · se mantienen los materiales disponibles',error)
        wake()
      }
@@ -67,7 +68,7 @@ export function landscape(renderer){
  function dispose(){
    released=true;token?.abort();active?.release();neutral.dispose()
  }
- return {uniforms,quality,weather,dispose,frame,get size(){return size},get wanted(){return wanted}}
+ return {uniforms,quality,weather,dispose,frame,get size(){return size},get wanted(){return wanted},get failed(){return failed}}
 }
 
 const header=`
