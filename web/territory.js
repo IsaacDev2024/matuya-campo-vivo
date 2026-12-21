@@ -9,6 +9,7 @@ import {collisionWorld} from './colisiones.js'
 import * as T from 'three'
 import {random} from './plantas.js'
 import {trunk,crown,spray} from './arbolado.js'
+import {bank,riverSection,riverMaterial,rushes} from './ribera.js'
 
 // Coordenadas visuales locales. La posición de las parcelas sigue viniendo de Matuya.
 export const places=[
@@ -175,13 +176,45 @@ export function territory(scene,world,floor=null){
    path.receiveShadow=true;scene.add(path);paths.push(path)
  }
  const extent=town?.half||65
- const stream=Array.from({length:extent*5+1},(_,i)=>[i*.4-extent,channel(i*.4-extent)])
- ribbon(stream,3.3,-.12,0xc4b673);ribbon(stream,2.76,-.111,0x79c7bb)
- ribbon(stream,2.2,-.1,0x3fa0b1);ribbon(stream,1.15,-.09,0x398eaa)
+ // Conservar el suelo de las repeticiones sin trazado urbano. La nueva
+ // superficie visible no decide por dónde se puede caminar.
+ if(floor&&!town)for(const [width,height] of [[3.3,-.12],[2.76,-.111],[2.2,-.1],[1.15,-.09]]){
+   for(let j=1;j<=extent*5;j++){
+     const u=(j-1)*.4-extent,x=j*.4-extent,v=channel(u),y=channel(x)
+     floor.tile((u+x)/2,(v+y)/2,Math.hypot(x-u,y-v)+.018,width,height,Math.atan2(y-v,x-u))
+   }
+ }
+ // Los cuatro tramos comparten perfil, así se pueden descartar por
+ // separado sin dibujar cuatro capas superpuestas en todo el río.
+ for(let i=0;i<4;i++){
+   const start=extent*(i*.5-1),end=start+extent*.5
+   const g=riverSection(channel,extent,start,end,Math.ceil((end-start)/.4))
+   const reach=new T.Mesh(g,riverMaterial())
+   reach.receiveShadow=true;scene.add(reach);paths.push(reach)
+ }
+ const reeds=rushes(true),grass=rushes(),fringe=random(722)
  for(let i=0;i<260;i++){
-   const x=(rng()-.5)*(town?extent*2:70),y=channel(x)
-   if(i%3===0)lump(0xb4ae8e,x,y+(i%2?1:-1)*(1.28+rng()*.38),-.05,.18,.13,.15)
-   else block(0x97dcd2,x,y+rng()*1.9-.95,-.074,.13+rng()*.46,.028,.008,0,0,Math.atan(.34*Math.cos(.26*x)+.36*Math.cos(.58*x)))
+   // Tres muestras por elemento, igual que en el mapa de origen.
+   const x=(rng()-.5)*(town?extent*2:70),spread=rng(),turn=rng()*6,side=i%2?1:-1
+   const {water,edge}=bank(x,side,extent)
+   if(i%3===0){
+     const d=water-.04+(edge-water)*spread,r=.053+.098*fringe()
+     shape(rock,i%2?0x94846b:0xab9879,x,channel(x)+side*d,-.094,r,r*.78,r*.54,.23,.12,turn)
+     for(let j=0;j<3;j++){
+       const u=x+(j-1)*.22-.05*fringe(),h=.025+.043*fringe()
+       accent(rock,j?0x8f8974:0x847052,u,channel(u)+side*(d+.14*fringe()-.04),
+         -.095,h,h*.79,h*.58,turn+j)
+     }
+   }
+   if(!town&&Math.abs(x+1)<1.38)continue
+   const tall=side<0&&spread<.69
+   const count=2+Math.floor((.5+.5*Math.sin(.73*x+side))*4.2)
+   for(let j=0;j<count;j++){
+     const u=x+.62*(fringe()-.5),y=channel(u)+side*(bank(u,side,extent).water+.055+.15*fringe())
+     if(felled(u,y)||passage(u,y))continue
+     const h=tall?.29+.22*fringe():.12+.145*fringe()
+     accent(tall?reeds:grass,j?0x8d9e3d:0x5e9036,u,y,-.112,h,h,h,turn+2.4*j)
+   }
  }
  function road(pts,w=.94){
    const samples=new T.CatmullRomCurve3(pts.map(([x,y])=>v(x,y,0))).getPoints(pts.length*10).map(p=>[p.x,p.y])
@@ -213,10 +246,13 @@ export function territory(scene,world,floor=null){
    const room=physics.treeClearance(x,y,s,sites)
    if(room<0)return
    const base=floor?.height(x,y)??-.08
-   const k=new T.Color([0x508137,0x739537,0x256c48,0x668b36,0x347745][Math.floor(tint*5)])
+   const k=new T.Color([0x58834a,0x739546,0x3b7748,0x698940,0x477544][Math.floor(tint*5)])
    const a=x*2.617+y*5.32,lift=Math.max(base+.76,base+.66*s,room)
    trees.push({x,y,s,lift})
    const top=lift+(.77+.116*Math.sin(a))*s
+   // Una copa podada para despejar aleros puede conservar brotes más
+   // bajos junto al fuste si hay sitio. Comprobar antes de poner el tronco.
+   const roomBelow=lift-base>.66+.77*s?physics.treeClearance(x,y,s*.60,sites):-1
    shape(stem,0xa27958,x,y,(base+lift)/2,s*.081,s*.081,lift-base+.082)
    physics.piece('Árbol',x,y,.092*s,.092*s,base-.04,lift+.14*s,0,true)
    const color=l=>k.clone().multiplyScalar(l)
@@ -227,10 +263,21 @@ export function territory(scene,world,floor=null){
    for(let i=0;i<4;i++){
      const t=i*1.57+a+.32*Math.cos(i+x)
      const u=Math.cos(t),v=Math.sin(t)
-     accent(stem,i%2?0x926340:0xa4744e,x+.157*s*u,y+.157*s*v,lift+.017*s,
+     const z=lift+s*(.023+.052*Math.sin(t))
+     accent(stem,i%2?0x926340:0xa4744e,x+.157*s*u,y+.157*s*v,z,
        s*.054,s*.054,s*.55,t+Math.PI/2,.68)
+     const b=t+(i%2?.81:-.81)
+     accent(stem,0x936443,x+s*(.154*u+.14*Math.cos(b)),y+s*(.154*v+.14*Math.sin(b)),
+       z+.08*s,s*.029,s*.029,.34*s,b+Math.PI/2,1.03)
      accent(stem,0x825336,x+.078*s*u,y+.078*s*v,base+.053*s,
        s*.043,s*.043,.255*s,t+Math.PI/2,-.34)
+   }
+   if(roomBelow>=0&&roomBelow<lift-.77*s){
+     const t=a+.75
+     const u=Math.cos(t)*s,v=Math.sin(t)*s
+     accent(stem,0x90643d,x+.104*u,y+.104*v,lift-.47*s,s*.036,s*.036,.38*s,t+Math.PI/2,.68)
+     shape(leafMass,color(.86),x+.17*u,y+.17*v,lift-.31*s,.252*s,.247*s,.29*s,0,0,t)
+     accent(twig,color(1.15),x+.345*u,y+.345*v,lift-.284*s,.208*s,.18*s,.216*s,t,.13)
    }
    for(let i=0;i<11;i++){
      const t=i*2.4+a,rad=i<7?.536:.344
@@ -711,7 +758,7 @@ export function territory(scene,world,floor=null){
  grid.closeups=[market.mesh]
  const finish=new T.MeshStandardMaterial({flatShading:true})
  for(const {geo,items} of nearby.values()){
-   const o=new T.InstancedMesh(geo,geo===stem?bark:geo===twig?fineLeaves:finish,items.length)
+   const o=new T.InstancedMesh(geo,geo===stem?bark:geo.userData.leaf?fineLeaves:finish,items.length)
    install(o,items)
    o.computeBoundingSphere();o.userData.detail=true
    grid.closeups.push(o);scene.add(o)

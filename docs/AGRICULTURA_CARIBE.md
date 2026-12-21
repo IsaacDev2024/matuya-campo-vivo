@@ -51,6 +51,28 @@ El visor de calle usa [3,2 m por unidad](../web/medidas.js). La escala regional 
 
 Las referencias orientan la anatomía y el contexto regional. El estado recibido carece de datos de cultivar y raza. Todos los modelos se construyeron localmente a partir del código. Las fuentes se consultaron sin incorporar sus fotografías ni sus mallas.
 
+## Monte, claros y ribera
+
+El [perfil BL-131 del IGAC](https://biblioteca.igac.gov.co/janium/Documentos/BOLIVAR%20WEB.pdf#page=219) registra campano y palma de vino en María La Baja. El [samán de copa abierta](https://www.biovirtual.unal.edu.co/nombrescomunes/es/detalle/ncientifico/16905/) y la [palma de vino](https://publicaciones.fedepalma.org/index.php/palmicultor/article/view/13491) orientan dos siluetas del [arbolado](../web/arbolado.js). La distribución y abundancia de especies son ilustrativas. El motor comunica los lotes y el avance del desmonte sin identificar cada especie.
+
+- Las copas anchas tienen horquetas y follaje por estratos. Las palmas conservan doce hojas arqueadas al cambiar de distancia. En el terreno llano el arranque de las frondas está entre 9,6 y 15,4 m del suelo. Las cicatrices del tallo, las vetas y el corte de la madera comparten un mapa de 256 × 256 píxeles generado en el navegador.
+- En el [horizonte](../web/horizonte.js) cada raíz exterior se ajusta a la altura del triángulo visible. Los arbustos bajos respetan los claros, los pasos y la salida del oeste. Al alejar la cámara se descartan los detalles del suelo bajo las copas y los troncos del fondo. Los árboles del mapa y los restos de tala siguen visibles.
+- [El trazado de la tala](../web/claros.js) sigue fijando trozas y tocones. Las astillas y las sombras de contacto acompañan esas posiciones. Un lote abierto queda libre. Los anillos de la madera son una textura y carecen de valor para inferir edad o inventario.
+- La [ribera](../web/ribera.js) usa el mismo eje en el campo y su prolongación exterior. Los bancos de arena, las piedras, la enea y el gramalote toman como referencia la [vegetación de aguas dulces de la región](https://www.invemar.org.co/redcostera1/invemar/docs/zcatlantico.pdf#page=186). El ancho aparente varía dentro del margen reservado de 1,65 unidades por lado. Las ondas y el brillo se calculan en la superficie con el reloj del visor. Esta técnica no simula caudal, inundaciones ni reflejos de los objetos vecinos.
+
+### Cómo comparar el mismo paisaje
+
+[La prueba en navegador](../tests/visor/bosque.py) abre un corte local de 124 unidades de ancho en Chromium y WebKit. Conserva la hora y fija once encuadres. Con una revisión de comparación produce 44 imágenes y un índice HTML. Verifica también las coordenadas de árboles, copas y calles, los lotes y las matrices de las piezas de tala. Para repetirla se necesita el corte de lectura en gzip y la revisión indicada en el historial local de Git.
+
+```sh
+node --test tests/visor/bosque.test.mjs tests/visor/arbolado.test.mjs tests/visor/claros.test.mjs
+python tests/visor/bosque.py "$CORTE" --base a361a60 --salida /tmp/bosque
+```
+
+En la comparación con `a361a60` se conservaron 208 árboles urbanos, 1501 troncos del perímetro, 69 lotes y 372 piezas de tala. En la vista global fija de la lámina, ambos navegadores registraron 314 107 triángulos y 56 llamadas en la base, frente a 314 465 y 58 con los cambios. Los números dependen del corte y la cámara.
+
+En una medición separada con animación, se usó [el cronómetro gráfico](../tests/visor/rendimiento_agricola.py) con Chromium en un Mac M5 Pro, a 1800 × 1332 píxeles. En la vista general, tres rondas alternas de 100 intervalos por versión dieron una mediana de 2,66 ms de GPU en la base y 2,86 ms en el ensayo. El percentil 95 entre dibujos pasó de 17,4 a 17,5 ms. Las dos series se mantuvieron cerca de 60 dibujos por segundo. La muestra cubre una cámara estable con el corte servido desde memoria y sin carga de red. El coste adicional puede ser mayor en otros dispositivos.
+
 ## Coste y reproducción
 
 - [Botánica](../web/botanica.js) genera una geometría indexada por especie, fase y detalle cuando se necesita. Los niveles de distancia conservan la misma semilla y raíces compartidas. El visor recorta tramos de filas antes de enviarlos a la GPU. La vista global utiliza un atlas.
