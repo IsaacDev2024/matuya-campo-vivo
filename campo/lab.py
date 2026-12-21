@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, talleres
 
 FLAGS = dict(
     ebdi=True,
@@ -331,6 +331,7 @@ def bridge(w, data, engine):
         data["modal"],
         w.get("townRevision", 0),
         inmuebles.obstacles(w),
+        talleres.walls(w),
         flags["closure"],
         fences,
         tuple(h.get("level", 1) for h in w["homes"]),
@@ -345,6 +346,7 @@ def road_walls(w, fences):
     """Geometría compartida por BESA y las pruebas del plano del visor."""
     walls = [[h["x"], h["y"], 0.86, 0.52] for h in w["homes"]]
     walls.extend([x,y,1,.85] for x,y in inmuebles.obstacles(w))
+    walls.extend(talleres.walls(w))
     walls.extend(
         [
             [0, 0, 1.4, 1.4],

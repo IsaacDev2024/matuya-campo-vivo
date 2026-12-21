@@ -98,7 +98,7 @@ def schedule(w, people):
             if a is None or not free(w, a) or "x" not in p:
                 continue
             if t < FACTORY[1]:
-                assign(a, LABEL[p["kind"]], p["x"], p["y"])
+                assign(a, LABEL[p["kind"]], p.get("workX", p["x"]), p.get("workY", p["y"]))
             elif p.get("ready", 0) > EPS and p["kind"] in CARGO and not done(w, "entrega", name):
                 action = f"Llevando {CARGO[p['kind']]} a la tienda"
                 assign(a, action, SHOP[0] + (p["side"] * 2 - 1) * 0.8, SHOP[1])

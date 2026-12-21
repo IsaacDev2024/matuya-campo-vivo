@@ -269,6 +269,8 @@ class World:
             estates.setup(w)
             if realism and "town" in w:
                 lab.setup(w, seed)
+        for plant in w.get("fabricas", {}).get("plants", {}).values():
+            lab.talleres.locate(w, plant)
         for z in w["plots"]:
             if "waitingSeed" in z and not lab.semillas.reconcile(z):
                 lab.semillas.cancel(w, z)

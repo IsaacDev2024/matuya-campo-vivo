@@ -87,7 +87,7 @@ export function onBody(x,y,c,s,a,b,t){
    Math.abs(dy*t.cos-dx*t.sin)<t.b+q*a+p*b
 }
 
-export function collisionWorld(half){
+export function collisionWorld(half,lots=[]){
  const trucks=new Map(),parked=new Map(),stalls=new Map()
  let revision=0,history='',presentation=''
  function displays(rows){
@@ -100,6 +100,11 @@ export function collisionWorld(half){
  }
  const works=new Map(),fixed=new Map(),fences=new Map(),actors=new Map(),installed=new Set()
  const limit=half?half-6:Infinity
+ const openings=lots.filter(l=>l.home)
+ function accessible(x,y){
+   if(Math.max(Math.abs(x),Math.abs(y))<=limit)return true
+   return openings.some(l=>Math.abs(x-l.x)<=2.800001&&Math.abs(y-l.y)<=2.800001)
+ }
  function piece(name,x,y,a,b,bottom,top,angle=0,round=false){
    if(top<=.205||bottom>2.28)return
    revision++
@@ -227,7 +232,12 @@ export function collisionWorld(half){
          if(park(u,v,false,relax)||park(u,v,true,relax))return
        }
      }
-     park(x,y,false,2)
+     if(park(x,y,false,2))return
+     // Solo al agotar las opciones habituales. El radio de recogida sigue siendo 1,3.
+     for(let j=0;j<128;j++){
+       const u=x+1.29999*Math.cos(2*j*Math.PI/128),v=y+1.29999*Math.sin(2*j*Math.PI/128)
+       if(park(u,v,false,1)||park(u,v,true,1)||park(u,v,false,2)||park(u,v,true,2))return
+     }
    }
    // Una plaza asignada tiene prioridad frente a los vehículos sin plaza.
    rows.forEach((p,i)=>{if(p.bay!==null)assign(p,i)})
@@ -257,7 +267,7 @@ export function collisionWorld(half){
    }
  }
  function hit(x,y,z,from,subject){
-   if(Math.abs(x)>limit||Math.abs(y)>limit)return 'Selva cerrada · solo se sale por la carretera'
+   if(!accessible(x,y))return 'Selva cerrada · solo se sale por la carretera'
    let name=''
    contacts(x,y,(s,d)=>{
      if(subject&&s.actor===subject)return
@@ -353,5 +363,5 @@ export function collisionWorld(half){
  const routes={blocked:(x,y)=>blocked(x,y,all),crossing:(x,y,u,v)=>crossing(x,y,u,v,all),
    get revision(){return revision+parkingRevision}}
  return {routes,piece,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
-   blocked,crossing,occluded,ridingSpace,get revision(){return revision}}
+   blocked,crossing,occluded,ridingSpace,accessible,get revision(){return revision}}
 }

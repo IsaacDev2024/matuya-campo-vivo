@@ -28,7 +28,7 @@ export function territory(scene,world,floor=null){
  pole.rotateX(Math.PI/2)
  const lamps=[],panes=[],trees=[],paths=[],structures=[]
  const batches=new Map(),nearby=new Map()
- const physics=collisionWorld(town?.half)
+ const physics=collisionWorld(town?.half,Object.values(world.selva?.lots||{}))
  // Conservar solo los índices de la fachada comercial. El volumen que
  // recibe physics siempre es el de la vivienda, esté o no abierta la tienda.
  const fronts=new Map()

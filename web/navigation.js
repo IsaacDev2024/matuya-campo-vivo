@@ -44,7 +44,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
  function land(){height=vz=0;grounded=true}
  function free(){
    land()
-   if(world.town){
+   if(world.town&&!physics.accessible(t.x,t.y)){
      const edge=world.town.half-6
      t.x=clamp(t.x,-edge,edge);t.y=clamp(t.y,-edge,edge)
    }
@@ -147,7 +147,7 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
      let clear=true
      for(let d=distance;d>.18;d-=.09){
        const px=x-s*d,py=y-c*d
-       if(blocked(px,py,0,null,subject)||world.town&&Math.max(Math.abs(px),Math.abs(py))>world.town.half-6){clear=false;break}
+       if(blocked(px,py,0,null,subject)){clear=false;break}
      }
      if(clear){
        yaw=angle;pitch=Math.atan2(z-observer.eye-ground(x-s*distance,y-c*distance),distance)

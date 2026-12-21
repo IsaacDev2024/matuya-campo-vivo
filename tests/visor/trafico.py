@@ -33,7 +33,7 @@ def streets(data):
     with tempfile.TemporaryDirectory() as tmp:
         cp = os.pathsep.join([str(home / "bin/besa.jar"), str(home / "lib/*"), tmp])
         files = [str(ROOT / "campo" / (name + ".java"))
-                 for name in ["Campo", "Live", "Paths", "Rescue", "Ebdi"]]
+                 for name in ["Live", "Paths", "Rescue", "Ebdi"]]
         subprocess.run(["javac", "-encoding", "UTF-8", "-cp", cp, "-d", tmp,
                         *files, HERE / "Calzadas.java"], check=True)
         raw = subprocess.check_output(["java", "-cp", cp, "Calzadas"],
