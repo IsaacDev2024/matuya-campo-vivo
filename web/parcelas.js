@@ -250,8 +250,9 @@ export function parcels(scene,zones,boot,grid){
      const scale=view.pixels(p.center)
      if(p.fence)p.fence.visible=p.wasFenced&&scale>=7
      if(z.alert&&lab.visible(i))alerts.add(z.x+.44,z.y)
-     const layer=vegetation&&z.crop!=='empty'&&scale>=15
-     const amount=layer?smooth(scale,15,27):vegetation?0:1
+     const planted=z.crop!=='empty'&&z.cycle>0&&!z.waitingSeed&&!z.prep
+     const layer=vegetation&&planted&&scale>=15
+     const amount=layer?smooth(scale,15,27):vegetation&&planted?0:1
      base.paint(p,z,p.rim,amount)
      if(layer&&!p.field){
        p.field=planting(z.crop,p.pts,i,true)

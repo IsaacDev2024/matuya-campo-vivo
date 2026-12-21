@@ -330,5 +330,6 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
    $('centerDot').setAttribute('cx',t.x);$('centerDot').setAttribute('cy',-t.y)
    return true
  }
- return {get width(){return width},get height(){return height},space,mini,track,untrack,open,recover:nav.recover,face:nav.face,resize,focus,hit,frame,update,centered,textVisible,pixels}
+ return {get width(){return width},get height(){return height},space,mini,track,untrack,open,recover:nav.recover,face:nav.face,resize,focus,hit,frame,update,centered,textVisible,pixels,
+   snapshot:nav.snapshot,restore(s){onMap=false;flight=null;nav.restore(s)}}
 }

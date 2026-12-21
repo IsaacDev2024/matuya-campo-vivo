@@ -14,7 +14,7 @@ import {signature} from './personajes.js'
 import {portraits} from './retratos.js'
 import {places} from './territory.js'
 import {householdModels} from './household-models.js'
-import {laboratory} from './laboratory.js'
+import {laboratory,flags as scenarioNames} from './laboratory.js'
 import {titles} from './estates.js'
 import {marketPanel} from './trading.js'
 import {lifePanel} from './vida.js'
@@ -80,6 +80,16 @@ if(!startResponse.ok){
  throw Error('Corte no disponible')
 }
 const boot=await startResponse.json()
+const reader=!!cut||(await window.matuyaSesion)?.rol==='lector'
+document.body.classList.toggle('read-only',reader)
+if(reader){
+ for(const id of ['duration','until','speed','pause'])$(id).disabled=true
+ $('timeRead').hidden=false
+ $('timeButton').setAttribute('aria-label','Consultar duración del día')
+}
+$('timebar').addEventListener('toggle',e=>{
+ if(e.newState==='closed'&&document.activeElement===document.body)$('timeButton').focus({preventScroll:true})
+})
 if(boot.lab){
  const link=document.createElement('a')
  link.href='generaciones.html'+(cut?'?tick='+boot.tick:'')
@@ -207,6 +217,26 @@ function farmer(f){
 }
 let state,selected=4,previous=''
 const names={yam:'Ñame',rice:'Arroz',banana:'Plátano',corn:'Maíz',beans:'Fríjol',empty:'Sin cultivo'}
+const kg=new Intl.NumberFormat('es-CO',{maximumFractionDigits:2})
+function fieldStatus(w,z){
+ const grazing=z.use==='potrero',pending=z.waitingSeed>0,preparing=z.prep>0
+ const animals=grazing?w.homes?.find(h=>h.pasture===selected)?.animals?.vacas||0:0
+ const title=grazing?'Potrero'+(animals?' · '+animals+(animals===1?' vaca':' vacas'):''):names[z.crop]
+ const stage=pending?'Pendiente de semilla':preparing?'Preparando terreno':z.stage+' · Día '+z.age+'/'+z.cycle
+ const details=pending?'Faltan '+kg.format(z.waitingSeed)+' kg de '+title.toLowerCase()+
+   (w.lab?.flags?.sinMagia?' · Próxima búsqueda a las 06:00':' · Búsqueda desactivada'):
+   preparing?kg.format(z.prep)+' min de trabajo pendientes':'Biomasa '+kg.format(z.biomass)+' kg'
+ const reserve=Object.entries(z.savedSeed||{}).map(([crop,n])=>kg.format(n)+' kg de '+(names[crop]||crop).toLowerCase())
+ if(z.unidentifiedSeedKg)reserve.push(kg.format(z.unidentifiedSeedKg)+' kg sin identificar')
+ const hint=reader?'Solo el administrador puede editar la parcela.':grazing&&animals?
+    'El potrero tiene ganado. Cambiar el uso afecta al hogar.':w.lab?.flags?.sinMagia?
+    'La siembra usa semilla disponible. La reserva anterior queda en esta parcela.':''
+ setText($('editHint'),hint);$('editHint').hidden=!hint
+ setText($('cropTitle'),title)
+ setText($('stage'),z.crop==='empty'?'':stage)
+ setText($('biomass'),z.crop==='empty'?'':details)
+ return reserve.length?'Semilla guardada · '+reserve.join(' · '):''
+}
 function job(f){
  return f.titles?f.titles+' en propiedad':f.employer?'Jornal con C'+f.employer:'Sin tierra · comunal'
 }
@@ -308,7 +338,8 @@ function show(){
    w.harvests+(w.harvests===1?' cosecha':' cosechas')
  ].join(' · ')
  const status=$('status')
- if(cut)status.textContent='Archivo · Día '+w.day+' · '+hm(w.minute)
+ if(update.pending)status.textContent='Mapa pendiente de actualizar'
+ else if(cut)status.textContent='Archivo · Día '+w.day+' · '+hm(w.minute)
  else if(w.error)status.textContent=w.error==='Reloj detenido'?'⚠ Reloj detenido':'⚠ BESA desconectado'
  else if(w.jumpTo)status.textContent='Avanzando a '+hm(w.jumpTo)
  else status.textContent=w.paused?'Ⅱ En pausa':'● En vivo · BESA'
@@ -327,25 +358,23 @@ function show(){
  }
  $('title').textContent='Parcela '+(selected+1)
  const parish=w.society?.groups[current.community]?.name
- setText($('cropTitle'),names[current.crop])
+ const reservation=fieldStatus(w,current)
  setText($('community'),[parish,current.soil?(current.frontier?'Selva abierta · ':'')+'suelo '+current.soil+(current.soilFit===false?' (no apto)':''):''].filter(Boolean).join(' · '))
  const empty=current.crop==='empty'
  $('growing').hidden=empty
- setText($('stage'),empty?'':current.stage+' · Día '+current.age+'/'+current.cycle)
  for(const [id,name,v] of [['waterLabel','Agua',current.water],['fertilityLabel','Fertilidad',current.fertility]]){
    setText($(id),empty?'':name+' '+Math.round(v)+'%')
    $(id).style.setProperty('--level',Math.max(0,Math.min(100,v||0))+'%')
  }
- setText($('biomass'),empty?'':'Biomasa '+current.biomass.toFixed(1)+' kg')
  const warning=empty?'':current.urgent?'Alerta urgente':current.alert&&lab.visible(selected)?'Alerta':''
- const note=[warning,current.blocked?'Espera turno de riego':''].filter(Boolean).join(' · ')
+ const note=[warning,current.blocked?'Espera turno de riego':'',reservation].filter(Boolean).join(' · ')
  setText($('fieldNote'),note);$('fieldNote').hidden=!note
  $('alert').textContent=current.alert?'Quitar alerta':'Crear alerta'
  $('alert').dataset.op=current.alert?'clear':'alert'
  document.querySelectorAll('[data-op]').forEach(b=>{
    const op=b.dataset.op
    b.classList.toggle('active',op===current.crop)
-   b.disabled=op===current.crop||(current.crop==='empty'&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
+   b.disabled=reader||op===current.crop||(!current.cycle&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
  })
  fields.update(w,selected,socialView?borders:null)
  grid.physics.displays(outdoorFurniture(w,readyCounters))
@@ -433,13 +462,38 @@ function displayRate(rate){
 // La primera respuesta ya contiene la escena y su versión. Reutilizarla
 // evita descargar el pueblo dos veces al abrir el visor.
 let version=startResponse.headers.get('X-Matuya-Version')||'',failures=0
-const update=serverUpdates(startResponse.headers.get('X-Matuya-Build')||'',boot)
+const sceneKey='matuya.vista:'+location.pathname+location.search
+const update=serverUpdates(startResponse.headers.get('X-Matuya-Build')||'',boot,()=>{
+ try{
+   sessionStorage.setItem(sceneKey,JSON.stringify({
+     at:Date.now(),camera:view.snapshot(),selected,tab:document.querySelector('#tabs [aria-pressed=true]')?.id,
+     target:$('destinations').value,follow:follow.value
+   }))
+ }catch{}
+ location.reload()
+},scenarioNames)
+function restoreScene(){
+ if(cut)return
+ let saved
+ try{
+   saved=JSON.parse(sessionStorage.getItem(sceneKey))
+   sessionStorage.removeItem(sceneKey)
+ }catch{return}
+ if(!saved||Date.now()-saved.at>120000)return
+ if(Number.isInteger(saved.selected)&&state.plots[saved.selected])selected=saved.selected
+ if(['farmTab','socialTab','lifeTab','ruralTab'].includes(saved.tab))$(saved.tab).click()
+ if(saved.target&&places.some(p=>p.id===saved.target))view.open(places.find(p=>p.id===saved.target),false)
+ view.restore(saved.camera)
+ requested=saved.follow||null;destination=null;address=0
+}
 function request(command){
+ if(command&&(reader||update.pending)){
+   $('message').hidden=false
+   $('message').textContent=update.pending?'Actualiza el mapa antes de editar.':cut?'Corte histórico de solo lectura':'Solo un administrador puede cambiar la simulación.'
+   clearTimeout(notice);notice=setTimeout(()=>$('message').hidden=true,2800)
+   return Promise.resolve()
+ }
  if(cut){
-   if(command){
-     $('message').hidden=false;$('message').textContent='Corte histórico de solo lectura'
-     setTimeout(()=>$('message').hidden=true,2500)
-   }
    state=boot;show();focusLink()
    return Promise.resolve()
  }
@@ -452,7 +506,12 @@ function request(command){
    version=r.headers.get('X-Matuya-Version')||""
    const w=await r.json()
    if(!r.ok)throw Error(w.error)
-   if((w.townRevision||0)!==(boot.townRevision||0)){update.reload('Cambió el trazado del pueblo');return}
+   if((w.townRevision||0)!==(boot.townRevision||0)){
+     failures=0
+     $('status').textContent='Mapa pendiente de actualizar'
+     update.reload('Cambió el trazado del pueblo')
+     return
+   }
    update.state(w)
    failures=0;state=w;show();focusLink()
  }).catch(e=>{
@@ -464,7 +523,7 @@ function request(command){
  return queue
 }
 const edit=c=>request(c)
-const lab=laboratory(boot,edit,show,look,canvas)
+const lab=laboratory(boot,edit,show,look,canvas,reader)
 const drawDeed=titles(edit,show)
 initSociety(edit,show)
 const drawShop=marketPanel(boot,edit,look)
@@ -687,6 +746,7 @@ window.matuyaSesion?.then(s=>{
  },500)
 })
 state=boot
+restoreScene()
 show()
 focusLink()
 schedule()

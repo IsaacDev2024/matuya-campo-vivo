@@ -241,7 +241,28 @@ export function navigation(plan,controls,canvas,change,cancel,world,physics,floo
  function recover(){
    if(mode==='walk'&&blocked(t.x,t.y,height).startsWith('Cerca'))free()
  }
- return {set,zoom,face,locate,resize,move,recover,frame(dt){
+ function snapshot(){
+   const c=controls.object
+   return {mode,target:t.toArray(),position:c.position.toArray(),zoom:c.zoom,yaw,pitch,fov:lens.fov}
+ }
+ function restore(s){
+   if(!s||!['plan','orbit','walk'].includes(s.mode)||
+      ![s.target,s.position].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite))||
+      ![s.zoom,s.yaw,s.pitch,s.fov].every(Number.isFinite))return
+   set(s.mode)
+   t.fromArray(s.target)
+   if(mode==='walk'){
+     yaw=s.yaw;pitch=s.pitch;lens.fov=clamp(s.fov,35,90)
+     resize();free();walk()
+   }else{
+     const c=controls.object
+     c.position.fromArray(s.position)
+     if(mode==='plan')c.zoom=clamp(s.zoom,controls.minZoom,controls.maxZoom)
+     c.updateProjectionMatrix();controls.update()
+   }
+   controls.object.updateMatrixWorld()
+ }
+ return {set,zoom,face,locate,resize,move,recover,snapshot,restore,frame(dt){
    for(const key of held.values())command(key,dt/1000)
    if(mode==='walk'){
      if(performance.now()>until)indicator.hidden=true

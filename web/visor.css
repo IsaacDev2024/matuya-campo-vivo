@@ -363,3 +363,41 @@ header #sesionSlot a:hover{background:#ffffff17}
  html[data-rol=admin] .brand strong{font-size:17px}
  html[data-rol=admin] #status{font-size:9px;min-width:0;max-width:54px;white-space:nowrap}
 }
+
+/* El reloj acompaña al día aun con la barra de enlaces desplazada. */
+nav #timeButton{pointer-events:auto;display:inline-flex;align-items:center;gap:5px;color:var(--pine);background:#e6efd7;border:0;min-height:29px;padding:4px 8px;margin-block:-4px;border-radius:8px;font-size:12px}
+nav #timeButton svg{width:16px;height:16px}
+nav:has(#timeButton:focus-visible){outline:2px solid var(--pine)}
+#timebar[popover]{width:min(410px,calc(100vw - 24px));max-height:calc(100dvh - 120px);overflow:auto}
+#timeRead:not([hidden]){display:block;color:#eef8cf;margin:0 0 10px}
+#editHint:not([hidden]){display:block;line-height:1.45;margin:0 0 9px;color:#496458}
+#serverUpdate.pending{max-width:calc(100vw - 26px);width:fit-content;top:auto;bottom:16px;padding:5px}
+#serverUpdate.pending>:not(#serverUpdateNow){display:none}
+#serverUpdate[hidden],#serverUpdate button[hidden]{display:none}
+#serverUpdate{box-sizing:border-box}
+@media(max-width:1180px){
+ nav #timeBrief{display:none}
+ nav #timeButton{padding:4px 6px}
+ nav{gap:6px}
+}
+@media(max-width:810px){
+ nav{max-width:calc(100% - 178px)}
+ nav #timeButton{margin-right:-5px}
+ nav #clock{max-width:none}
+ #serverUpdate{width:calc(100% - 20px);max-width:550px;flex-wrap:wrap;gap:7px;justify-content:center}
+ #serverUpdateText{flex:1 1 76%}
+ #timebar[popover]{inset:94px auto auto 10px;transform:none}
+}
+@media(max-width:425px){
+ nav{max-width:calc(100% - 145px);gap:3px}
+ nav #timeButton{min-width:24px;padding-inline:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ #serverUpdate.flash{animation:none}
+}
+.read-only #timebar #until,.read-only #timebar #duration,.read-only #timebar .line:last-child small:not(#equiv){display:none}
+.read-only #timebar #equiv{display:block;margin-top:8px}
+@media(max-width:370px){
+ nav #clock{white-space:normal;max-width:92px;line-height:1.16}
+ #tools #destinations{max-width:90px}
+}
