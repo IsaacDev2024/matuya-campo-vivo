@@ -55,12 +55,12 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
  })),map,grid):null
  if(fields)for(const p of fields.plots)floor.plot(p.box,(x,y)=>inside(x,y,p.pts,0))
 
- function frame(i,minute,actors,crops){
+ function frame(i,minute,actors,crops,day){
    const adjacent=i===previous+1&&previous!==-1
    if(!adjacent)now=-1
    previous=i
    grid.clock?.(minute)
-   ambience.light(minute/60)
+   ambience.light(minute/60,day)
    if(fields)fields.update({plots:crops.map(([crop,growth,dry])=>({crop,growth,dry}))},-1)
    for(const m of visible)m.root.visible=false
    visible.length=0

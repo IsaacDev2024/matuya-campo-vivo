@@ -96,6 +96,7 @@ const header=`
    // por igual los huecos del material y las crestas de las piedras.
    pool=wet*(1.-smoothstep(.19,.71,p.b));
    localRough=mix(localRough,.25,pool*.87);
+   if(layer==2.)localRough=max(.84,localRough);
    return mix(base,result*(1.-.22*wet-.16*pool),detail);
  }
 `
@@ -126,6 +127,7 @@ const built=`
    float wet=wetGround*mix(.34,.97,track);
    vec2 uv=roadUV/mix(2.1,1.,narrow)+.065*vec2(fine.g,fine.g);
    vec3 path=sampleLand(diffuseColor.rgb,mix(4.,0.,narrow),uv,wet,.35,grain);
+   localRough=max(.71-.26*pool,localRough);
    vec3 sand=groundColor(3.,mat2(.8,.6,-.6,.8)*roadUV/3.5);
    path=mix(path,sand,.15*grain*(1.-track));
    vec3 verge=groundColor(1.,roadUV/2.1);

@@ -70,7 +70,7 @@ renderer.setAnimationLoop(now=>{
      if(id===uid)$('activity').textContent=gait||(x!==u||y!==v?'Caminando':'En pausa')
    }
    const minute=data.minute+i
-   film.frame(i,minute,actors)
+   film.frame(i,minute,actors,undefined,data.day)
    $('minute').textContent='Día '+data.day+' · '+Math.floor(minute/60)+':'+String(minute%60).padStart(2,'0')
  }
  dirty=false

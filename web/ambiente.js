@@ -5,6 +5,8 @@ import {random} from './plantas.js'
 import {horizon} from './horizonte.js'
 import {forestMaps} from './arbolado.js'
 import {landscape,coat} from './paisaje.js'
+import {skyDome} from './cielo.js'
+import {reflections} from './chapa.js'
 
 const smooth=T.MathUtils.smoothstep
 const C=hex=>new T.Color(hex)
@@ -311,7 +313,7 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const {clock,lights,lamps,dispose}=surfaces(scene,grid,world)
  const terrain=landscape(renderer)
  grid.landscape=terrain
- lights.reflections={value:1}
+ lights.reflections=reflections
  Object.assign(lights,terrain.uniforms)
  terrain.weather(world.weather,world.via)
  let range=1,air=2
@@ -326,34 +328,26 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const direction=new T.Vector3()
  const shadow=sun.shadow.camera
  let span=0,darkness=0
- function light(hour){
-   const day=smooth(hour,5,7)*(1-smooth(hour,17,19))
-   darkness=1-day
+ const dome=skyDome(scene,sun,hemi,clock,sky)
+ let conditions=world.weather
+ function weather(next,via){
+   conditions=next
+   terrain.weather(next,via)
+ }
+ function light(hour,day=world.day){
+   darkness=dome.light(hour,day,conditions,direction)
    lights.nightLevel.value=darkness
-   const dusk=4*day*darkness
-   const angle=(hour-6)*Math.PI/12
-   direction.set(-18*Math.cos(angle),-8,Math.max(4,16*Math.sin(angle))).setLength(185)
-   sun.color.copy(C(0x99bcf9)).lerp(C(0xfff3d8),day).lerp(C(0xff9e5a),dusk)
-   sun.intensity=.45+2.08*day+1.22*dusk
-   hemi.color.copy(C(0x9aadeb)).lerp(C(0xe2f4ff),day).lerp(C(0xffdcc6),dusk*.5)
-   hemi.groundColor.copy(C(0x797998)).lerp(C(0xe9d8b8),day)
-   hemi.intensity=1.39+.27*day
-   const horizon=C(0x233a6a).lerp(C(0xc3e6f1),day).lerp(C(0xffbe84),dusk)
-   const zenith=C(0x051123).lerp(C(0x63b8ed),day).lerp(C(0x785e97),dusk)
-   fog.color.copy(horizon).lerp(C(0x81bacc),day*.38)
-   if(sky){
-     sky.parentElement.style.background='linear-gradient(#'+zenith.getHexString()+',#'+horizon.getHexString()+' 53%)'
-     sky.style.opacity=darkness
-   }else scene.background.copy(horizon)
    renderer.shadowMap.needsUpdate=true
  }
  function frame(camera,target,now,paused){
    terrain.frame()
    if(!paused)clock.value=now*.001
    const plan=camera.isOrthographicCamera
+   dome.frame(camera,air)
    const reach=plan?Math.hypot(camera.right,camera.top)/camera.zoom:camera.position.distanceTo(target)
-   fog.near=plan?387:Math.max(air?21:64,reach*.72)
-   fog.far=plan?502:Math.max(215*range,reach*2.05)
+   const humid=dome.uniforms.cover.value
+   fog.near=plan?387:Math.max(air?15-5*humid:64,reach*.72)
+   fog.far=plan?502:Math.max(air?(189-71*humid)*range:260,reach*2.05)
    const padding=reach/Math.max(.32,camera.matrixWorld.elements[10])+5
    backdrop.visible=!plan||Math.abs(target.x)+padding>width*.5||Math.abs(target.y)+padding>height*.5
    lamps(camera,target,darkness)
@@ -371,5 +365,5 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    }
    sun.position.copy(direction).add(sun.target.position)
  }
- return {light,quality,frame,weather:terrain.weather,terrain,dispose(){terrain.dispose();dispose()}}
+ return {light,quality,frame,weather,terrain,dispose(){dome.dispose();terrain.dispose();dispose()}}
 }

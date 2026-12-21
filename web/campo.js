@@ -177,8 +177,8 @@ const porch=new T.PointLight(0xffb853,0,5)
 porch.position.set(-7.62,4.05,1.39);if(!boot.town)scene.add(porch)
 const ambience=environment(scene,grid,boot,sun,hemi,renderer,$('sky'))
 const yard=farmyard(scene,floor,grid)
-function lighting(hour){
- ambience.light(hour)
+function lighting(hour,day){
+ ambience.light(hour,day)
  const change=T.MathUtils.smoothstep
  const lit=change(hour,17.8,19)*(1-change(hour,20.8,21.1))+change(hour,5,5.25)*(1-change(hour,6,6.5))
  porch.intensity=lit*6
@@ -299,7 +299,7 @@ function drawTrails(w){
  const paths=w.footpaths||[],key=JSON.stringify(paths)
  if(key===trailKey)return
  trailKey=key
- const {points,uv,triangles}=trailSurface(paths,floor.height)
+ const {points,uv,triangles}=trailSurface(paths,floor.height,floor.trailGaps)
  senderos.geometry.dispose()
  const geo=senderos.geometry=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -313,9 +313,9 @@ window.addEventListener('matuya-recursos',()=>{invalidate=actorsDirty=true})
 function show(){
  actorsDirty=invalidate=true
  const w=state
+ if(!w)return
  grid.clock?.(w.minute)
  ambience.weather(w.weather,w.via)
- if(!w)return
  drawTrails(w)
  drawShops(w)
  readyCounters=availableCounters(w,roots,$('foot').hidden?null:controls.target,readyCounters)
@@ -358,7 +358,7 @@ function show(){
  $('home').textContent=home.filter(f=>f.action==='Durmiendo').length===home.length?'☾ '+home.length+' durmiendo':'⌂ '+home.length+' en casa'
  if(lastTick!==(overviewMode?-2:w.tick)){
    lastTick=overviewMode?-2:w.tick
-   lighting(overviewMode?11:w.minute/60)
+   lighting(overviewMode?11:w.minute/60,w.day)
  }
  $('title').textContent='Parcela '+(selected+1)
  const parish=w.society?.groups[current.community]?.name

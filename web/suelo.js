@@ -19,16 +19,27 @@ function level(bucket,x,y,z){
    if(s.z<=z)continue
    const dx=x-s.x,dy=y-s.y
    if(Math.abs(dx*s.cos+dy*s.sin)>s.a||Math.abs(dy*s.cos-dx*s.sin)>s.b)continue
-   if(!s.contains||s.contains(x,y))z=s.z
+   if(s.width){
+     // Bisel rectangular. En diagonal, los dos triángulos coinciden en
+     // la misma altura de esquina que se modela en la malla visible.
+     const edge=Math.min(s.a-Math.abs(dx),s.b-Math.abs(dy))
+     z=Math.max(z,s.base+(s.z-s.base)*Math.min(1,edge/s.width))
+   }else if(!s.contains||s.contains(x,y))z=s.z
  }
  return z
 }
 
 export function footing(){
- const fixed=new Map()
+ const fixed=new Map(),trailGaps=[]
  let base=null
  function tile(x,y,w,d,z,angle){
    add(fixed,rectangle(x,y,w,d,z,angle))
+ }
+ function ramp(x,y,w,d,z,width,base=-.081){
+   const s=rectangle(x,y,w+width*2,d+width*2,z)
+   s.width=width;s.base=base
+   add(fixed,s)
+   trailGaps.push(s)
  }
  function plot({min,max},contains){
    const s=rectangle((min.x+max.x)/2,(min.y+max.y)/2,max.x-min.x,max.y-min.y,0)
@@ -53,12 +64,12 @@ export function footing(){
    const k=key(cell(x),cell(y))
    return .002+level(fixed.get(k),x,y,base?base(x,y):-.13)
  }
- return {tile,plot,terrain,height}
+ return {tile,plot,ramp,terrain,height,trailGaps}
 }
 
 // Una traza de pisadas es desgaste, no un escalón. Solo cambia cuando el
 // servidor comunica un conjunto de rutas distinto. Todas comparten malla.
-export function trailSurface(rows,height){
+export function trailSurface(rows,height,trailGaps=[]){
  const points=[],uv=[],triangles=[]
  for(const [x,y,a,b,n] of rows){
    const d=Math.hypot(a-x,b-y)
@@ -71,7 +82,16 @@ export function trailSurface(rows,height){
      const k=points.length/3
      points.push(px,py,height(px,py)-.001)
      uv.push(u,v)
-     if(i&&j)triangles.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
+     if(!i||!j)continue
+     // Probar la celda completa, también si la traza solo roza una
+     // esquina de la cancha. El camino registrado se conserva en BESA.
+     if(trailGaps.length){
+       const centerX=(points[3*(k-cols-2)]+px)/2,centerY=(points[3*(k-cols-2)+1]+py)/2
+       const ex=(Math.abs(c)*(d+.2)/cols+Math.abs(s)*w/lines)/2
+       const ey=(Math.abs(s)*(d+.2)/cols+Math.abs(c)*w/lines)/2
+       if(trailGaps.some(g=>Math.abs(centerX-g.x)<g.a+ex&&Math.abs(centerY-g.y)<g.b+ey))continue
+     }
+     triangles.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1)
    }
  }
  return {points,uv,triangles}

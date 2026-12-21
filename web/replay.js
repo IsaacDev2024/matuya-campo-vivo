@@ -98,7 +98,7 @@ function renderFrame(){
      const [uid,age,sex]=a,[x,y]=from,[u,v]=next.get(uid)||from
      actors.push({uid,age,sex,x,y,u,v,action:a[6],reason:a[7],gait:a[10],effect:a[12]})
    }
-   film.frame(i,f.minute,actors,f.crops)
+   film.frame(i,f.minute,actors,f.crops,f.day)
    track()
    previous=i
  }
