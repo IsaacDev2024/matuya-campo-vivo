@@ -1,17 +1,19 @@
 import {units,flightTime,arcHeight} from './medidas.js'
 import * as T from 'three'
-import {routine,usesHands as occupied} from './oficios.js'
+import {routine,speaking,usesHands as occupied} from './oficios.js'
 
 // Coordenadas locales del personaje. El frente es −Y y el suelo Z=0.
 const hoop=new T.TorusGeometry(.085,.012,6,20)
 const up=new T.Vector3(0,0,1)
 const kinds=new Map([
  ['Regando','agua'],['Inspeccionando','lupa'],['Revisando','lupa'],
- ['Preparando terreno','azada'],['Volteando compost','azada'],['Tumbando monte','azada'],
+ ['Preparando terreno','azada'],['Volteando compost','azada'],['Tumbando monte','azada'],['Manteniendo vía','azada'],
  ['Cosechando','cosecha'],['En la huerta','azada'],['Sembrando','siembra'],
  ['Juego compartido','pelota'],['En la cancha','pelota'],['Explorando','salto']
 ])
 export const usesHands=action=>kinds.has(action)||occupied(action)
+const games=new Set(['Juego compartido','En la cancha','Explorando'])
+export const holding=action=>usesHands(action)&&!speaking(action)&&!games.has(action)
 export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance}){
  let props,kind,items
  const occupation=stance?routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}):null
@@ -80,7 +82,8 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    if(!name||age<2||moving&&name!=='pelota'&&name!=='salto'&&name!=='cometa')return
    if(name!==kind)setup(name)
    props.visible=true
-   const cycle=(clock/1750+n*.037)%1,phase=cycle*2*Math.PI
+   const period=1580+47*(n%9)
+   const cycle=(clock/period+n*.037)%1,phase=cycle*2*Math.PI
    const bend=(1-Math.cos(phase))*.5
    if(kind==='cometa'){
      arms[0].rotation.x=-1.74-.12*Math.sin(phase)
@@ -115,7 +118,7 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    if(kind==='salto'){
      if(!moving){
        const peak=units(.198),duration=flightTime(peak)
-       const u=Math.max(0,1-(1-cycle)*1.75/duration)
+       const u=Math.max(0,1-(1-cycle)*period*.001/duration)
        const jump=arcHeight(u,1),dz=peak*jump/root.scale.z
        body.position.z+=dz
        for(let i=0;i<2;i++){

@@ -3,6 +3,9 @@ import {cycleScale,walkCycle,cycleSize as dim,hipOnBike} from './medidas.js'
 const TAU=2*Math.PI
 const thigh=.238,calf=.227,ankle=.043
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+const resting=new Set(['Descansando','Recuperándose','Recuperándose de una caída','Descanso voluntario',
+ 'Pausa fisiológica','Siesta','Durmiendo','Esperando auxilio','Esperando traslado','Inconsciente'])
+export const atRest=action=>resting.has(action)
 
 // Una vuelta representa dos apoyos. Se mide el avance en el suelo después
 // de ceder el paso. A velocidades aceleradas se limita la cadencia visual.
@@ -20,7 +23,11 @@ export function pace(m,dt,paused){
    const roll=d/(dim.wheel*cycleScale(riding))
    m.roll=((m.roll||0)+roll)%TAU
    if(riding==='Bicicleta')m.crank=((m.crank||0)+Math.min(roll/2.35,dt*.016))%TAU
- }else m.phase=((m.phase||0)+Math.min(d*TAU/length,dt*.014))%TAU
+ }else{
+   // Al andar despacio también se acorta el paso. Si se dividiera el
+   // avance entre una zancada completa, la suela resbalaría sobre el piso.
+   m.phase=((m.phase||0)+Math.min(d*TAU/(length*amount),dt*.014))%TAU
+ }
 }
 
 // Cinemática inversa en el plano de la marcha. El tobillo es el objetivo de
@@ -38,17 +45,32 @@ export function bendLeg(leg,knee,foot,hip,y,z,pitch=0){
 // El mismo ciclo se usa en las figuras cercanas y en las del otro lado
 // de la plaza. Cambiar de detalle no reinicia ni invierte la pisada.
 export function ankleAt(out,t,stride,strength,running){
- const u=2*t-1
- const lift=u>0?Math.sin(u*Math.PI)*strength:0
- out.y=t<.5?stride*(4*t-1):stride*(1-2*u*u*(3-2*u))
- out.z=ankle+(running?.137:.072)*lift
- out.pitch=.19*lift*Math.cos(u*Math.PI)
+ if(t<.5||!strength){
+   out.y=stride*(4*t-1)
+   out.z=ankle
+   out.pitch=0
+   return out
+ }
+ // Al caminar, la transferencia del peso ocupa dos breves intervalos.
+ // Se apoya la punta al despegar y el talón al aterrizar. Corregir la
+ // altura por la forma de la suela evita enterrar la puntera al girar.
+ const u=2*t-1,roll=running?0:.09
+ const v=clamp((u-roll)/(1-2*roll),0,1)
+ const pitch=strength*Math.sin(u*Math.PI)*(.18+.69*Math.cos(u*Math.PI))
+ const c=Math.cos(pitch),s=Math.sin(pitch)
+ const surface=s<0?ankle*c-.036*s:Math.max(ankle*c+.074*s,.042*c+.095*s,.038*c+.106*s)
+ out.y=stride*(1+2*u-4*v*v*(3-2*v))+(s<0?.036:-.074)*(1-c)-ankle*s
+ out.z=surface+(running?.132:.058)*strength*Math.sin(Math.PI*v)**2
+ out.pitch=pitch
  return out
 }
 
-export function pelvisHeight(cycle,stride){
- const step=((cycle*2)%1*2-1)*stride
- return ankle+Math.sqrt(.46**2-step*step)
+export function pelvisHeight(cycle,stride,running=false){
+ // La pelvis baja justo antes del cambio de apoyo y sube al pasar sobre
+ // el pie que soporta la carga, con velocidad continua en ambas cumbres.
+ const turn=Math.cos(TAU*(cycle+(running?.018:.042)))
+ const reach=running?.37+.77*turn*turn:.45+.99*turn*turn
+ return ankle+Math.sqrt(.4643**2-reach*stride*stride)
 }
 
 // El pivote de los gestos es la pelvis. Mantenerla en el mismo punto al
@@ -67,9 +89,15 @@ function joints(root){
  const q=root.quaternion.clone()
  return (a,b,length,width,target,x,y,z)=>{
    const d=clamp(target.length(),Math.abs(length-width)+.0001,length+width)
-   axis.copy(target).normalize()
+   if(target.lengthSq()<1e-14)axis.copy(down)
+   else axis.copy(target).normalize()
    bend.set(x,y,z)
-   bend.addScaledVector(axis,-bend.dot(axis)).normalize()
+   bend.addScaledVector(axis,-bend.dot(axis))
+   if(bend.lengthSq()<1e-12){
+     if(Math.abs(axis.z)<.8)bend.set(-axis.y,axis.x,0)
+     else bend.set(0,-axis.z,axis.y)
+   }
+   bend.normalize()
    const along=(length*length-width*width+d*d)/(2*d)
    bend.multiplyScalar(Math.sqrt(Math.max(0,length*length-along*along))).addScaledVector(axis,along)
    end.copy(axis).multiplyScalar(d).sub(bend)
@@ -80,8 +108,40 @@ function joints(root){
  }
 }
 
+// Las mezclas actúan sólo sobre articulaciones libres. Pies, herramientas,
+// pasamanos y bastón conservan el contacto que resolvió la cinemática inversa.
+function transition(head,arms,elbows,cane){
+ const bones=[head,arms[0],arms[1],elbows[0],elbows[1]]
+ const last=bones.map(b=>b.quaternion.clone())
+ const from=last.map(q=>q.clone())
+ let time,mode,start
+ return (clock,current,holding)=>{
+   const changed=mode!==current
+   if(!clock||time==null||clock<time||clock-time>180||changed&&time===clock){
+     start=null
+   }else if(changed){
+     start=time
+     for(let i=0;i<bones.length;i++)from[i].copy(last[i])
+   }
+   if(start!=null&&clock-start>=220)start=null
+   const u=start==null?1:(clock-start)/220
+   const weight=1-u*u*(3-2*u)
+   for(let i=0;i<bones.length;i++){
+     const q=bones[i].quaternion
+     if(weight&&(!i||!holding&&(i%2||!cane?.visible)))q.slerp(from[i],weight)
+     last[i].copy(q)
+   }
+   mode=current
+   time=clock
+ }
+}
+
 export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,child,id,n,caneStick,usesHands}){
  const from=elder?.76:1
+ const finish=transition(head,arms,elbows,caneStick)
+ const restStep=.023*Math.sin(.9*n),restLean=.018*Math.cos(1.3*n)
+ const breath=(elder?.00152:.00174)+.00015*(n%5)
+ let previous,sitting=0
  const reach=joints(root),goal=root.position.clone(),inverse=root.quaternion.clone()
  function grasp(i,x,y,z){
    const arm=arms[i]
@@ -125,9 +185,9 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
  function stand(height,adjust){
    // Si un pie baja del andén, flexionar la rodilla que queda arriba.
    // Limitar la altura de la pelvis a la longitud de la pierna extendida.
-   if(adjust&&ground){
+   if(adjust){
      height+=(ankleTargets[0].step+ankleTargets[1].step)*.5
-     for(const {y,z} of ankleTargets)height=Math.min(height,z+Math.sqrt((thigh+calf-.001)**2-y*y))
+     for(const {y,z} of ankleTargets)height=Math.min(height,z+Math.sqrt((thigh+calf-.0005)**2-y*y))
    }
    pelvis(body,height)
    for(let i=0;i<2;i++){
@@ -143,21 +203,32 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    ground=floor
    const cycle=((phase+n)%TAU)/TAU
    const stride=walkCycle*(running?1.27:from)*.25*strength
-   const calm=Math.sin(clock*.0029+n)
-   const crouch=action==='Atendiendo accidente'&&strength<.1
+   const calm=Math.sin(clock*breath+n)
+   const crouch=(action==='Atendiendo accidente'||action==='Dando primeros auxilios'||action==='Ayudando a un herido')&&strength<.1
    const pushing=action?.startsWith('Llevando ')
+   const sleep=action==='Siesta'||action==='Durmiendo'||action==='Inconsciente'
+   const dt=clock-previous
+   const target=seated&&!riding?1:0
+   if(!clock||!(dt>=0&&dt<=180)||riding||crouch||work||!seated&&(strength>.03||usesHands(action)))sitting=target
+   else sitting=clamp(sitting+clamp(target-sitting,-dt/520,dt/620),0,1)
+   previous=clock
+   const sit=sitting*sitting*(3-2*sitting)
    const factor=riding?cycleScale(riding):0
-   const seat=riding?factor*hipOnBike(riding,root.scale.z)/root.scale.z:seated?.057:crouch?.307:0
-   const hip=seat||pelvisHeight(cycle,stride)
+   const seat=riding?factor*hipOnBike(riding,root.scale.z)/root.scale.z:crouch?.307:0
+   const hip=seat||(.057*sit+(1-sit)*pelvisHeight(cycle,stride,running))
    const swing=Math.cos(cycle*TAU)*strength
+   const idle=seat||work||pushing?0:(1-strength)*(1-sit)
    body.scale.z=.938+(!riding&&!work&&!crouch?.006*calm*(1-strength):0)
-   body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):seated?.19:crouch?.43:pushing?.209:work?.28:elder?.092:.015+strength*(running?.15:.046)
+   const upright=elder?.092:.015+strength*(running?.15:.046)
+   body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):crouch?.43:pushing?.209:work?.28:
+     upright*(1-sit)+(sleep?.31:.19)*sit+.65*sit*(1-sit)
    body.rotation.z=seat?0:(pushing?.038:.102)*swing
-   body.rotation.y=seat?0:.024*Math.sin(cycle*TAU)*strength+.006*calm*(1-strength)
+   body.rotation.y=seat?0:.024*Math.sin(cycle*TAU)*strength+(.006*calm+restLean)*idle
    if(riding)pelvis(body,hip)
-   head.rotation.z=clock?Math.sin(clock*.0014+n)*.087-.56*body.rotation.z:0
-   head.rotation.x=-(riding?.24:seated?.14:.55*body.rotation.x)
-   head.rotation.y=-.7*body.rotation.y
+   const scan=clock*.00087+n
+   head.rotation.z=clock&&!sleep?.083*Math.sin(scan)+.143*idle*Math.tanh(2.6*Math.sin(scan*.71+.62*Math.cos(scan*2)))-.56*body.rotation.z:0
+   head.rotation.x=sleep?.19:-(riding?.24:seated?.14:.55*body.rotation.x)+.012*calm
+   head.rotation.y=sleep?.125*Math.cos(n):-.7*body.rotation.y
    for(let i=0;i<2;i++){
      const t=(cycle+i*.5)%1,k=i?1:-1,arm=arms[i],elbow=elbows[i]
      const cane=elder&&id%3!==0&&i===1
@@ -168,25 +239,23 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
      if(riding){
        ride(i,hip,riding,crank,factor,action==='Pasajero')
        continue
-     }else if(seated){
-       y=child?-.316:-.371;z=ankle
+     }else if(sit){
+       y=(child?-.316:-.371)*sit+k*restStep*idle;z=ankle
      }else if(crouch){
        y=i?-.297:.23;z=ankle
      }else{
-       // Primer medio ciclo en el piso. En el segundo el pie vuelve por
-       // delante con una curva suave y algo de flexión en la punta.
        const target=ankleAt(ankleTargets[i],t,stride,strength,running)
-       y=target.y;z=target.z;pitch=target.pitch
+       y=target.y+k*restStep*idle;z=target.z;pitch=target.pitch
      }
      support(i,y,z,pitch)
-     arm.rotation.x=crouch?-1.16:seated?-.62:cane?-.075:
-       -.02-k*swing*(running?.77:.53)+.023*calm
-     elbow.rotation.x=crouch?-.3:seated?-.79:cane?-.13:
-       -.13-strength*(running?.98:.32)-.061*Math.abs(swing)
+     arm.rotation.x=crouch?-1.16:cane&&!sit?-.075:
+       (-.016-k*swing*(running?.77:.49)+.023*calm+k*restStep*idle)*(1-sit)-.62*sit
+     elbow.rotation.x=crouch?-.3:cane&&!sit?-.13:
+       (-.14-strength*(running?.98:.28)-.061*Math.abs(swing))*(1-sit)-.79*sit
    }
-   if(!riding)stand(hip,!seated&&!crouch)
+   if(!riding)stand(hip,!crouch)
    if(caneStick){
-     caneStick.visible=!riding&&!seated&&!crouch&&!work&&!usesHands(action)
+     caneStick.visible=!riding&&!sit&&!seated&&!crouch&&!work&&!usesHands(action)
      if(caneStick.visible){
        const lift=Math.max(0,-Math.sin(cycle*TAU))*strength
        const u=.18,v=-.097-.052*swing,lean=.107*swing
@@ -207,5 +276,5 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    }
    stand(.503,true)
  }
- return {pose,plant,grasp,kick}
+ return {pose,plant,grasp,kick,finish}
 }

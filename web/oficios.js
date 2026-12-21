@@ -8,19 +8,22 @@ for(const [name,actions] of [
  ['ordeño',['Ordeñando']],
  ['corral',['Alimentando gallinas']],
  ['taller',['Trabajando en la bloquera','Prensando palma','Haciendo queso','Moliendo maíz']],
- ['mesa',['Comiendo','Almorzando']],
+ ['mesa',['Comiendo','Almorzando','Desayunando','Cenando']],
  ['vaso',['Bebiendo agua']],
- ['clase',['Estudios']],
+ ['clase',['Estudios','En la escuela','Coordinando clases','Gestionando solicitudes']],
  ['escoba',['Barriendo']],
- ['diálogo',['Compartiendo saberes','Enseñando','En familia','Visita vecinal','Compartiendo en la plaza','En encuentro vecinal','Minga de Semillas']],
+ ['diálogo',['Conversando','En reunión','Compartiendo saberes','Enseñando','En familia','Visita vecinal',
+              'Compartiendo en la plaza','En encuentro vecinal','Minga de Semillas','Acompañando comunidad','Organizando comunidad']],
  ['ritmo',['Escuchando música']],
- ['venta',['Atendiendo tienda','Comprando pan','Vendiendo en la madrugada','Mercando temprano','Horneando pan']],
+ ['venta',['Atendiendo tienda','Comprando pan','Vendiendo en la madrugada','Mercando temprano','Horneando pan','Administrando mercado']],
  ['café',['Atendiendo el café']],
  ['bandeja',['Sirviendo comidas']],
- ['ayuda',['Atendiendo accidente','Atendiendo consulta']],
+ ['ayuda',['Atendiendo accidente','Atendiendo consulta','Asistiendo pacientes','Apoyando cuidados',
+           'Dando primeros auxilios','Ayudando a un herido']],
  ['caja',['Transportando mercancía','Abasteciendo tienda']]
 ])for(const action of actions)activity.set(action,name)
 
+export const speaking=action=>activity.get(action)==='diálogo'||activity.get(action)==='venta'
 export const usesHands=action=>activity.has(action)&&action!=='Escuchando música'||!!action?.startsWith('Llevando ')
 
 export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}){
@@ -147,7 +150,8 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    g.visible=true
    const h=legs[0].position.z,t=clock*.001+n
    const service=job==='café'||job==='bandeja'
-   const lift=(1-Math.cos(t*(service?1.59+.137*(n%5):2.23)))*.5
+   const tempo=1.99+.077*(n%7)
+   const lift=(1-Math.cos(t*(service?1.59+.137*(n%5):tempo)))*.5
    if(name==='ordeño'){
      const {distance,side,halfGrip,height}=milking
      const y=(side-distance)/root.scale.y
@@ -259,11 +263,12 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    }else{
      const selling=name==='venta'
      const i=n%2
-     const phase=Math.sin(t*1.35)
-     stance.grasp(i,(i?.16:-.16)+.063*phase,-.161-.084*lift,h+.128+.119*lift)
+     const phase=Math.sin(t*tempo*.6)
+     const emphasis=lift*(.45+.55*Math.sin(t*.77)**2)
+     stance.grasp(i,(i?.16:-.16)+.063*phase,-.135-.094*lift,h+.11+.145*emphasis)
      if(selling)stance.grasp(1-i,i?-.142:.142,-.19,h+.128)
-     head.rotation.x=.087*Math.sin(t*3.15)
-     head.rotation.z=.141*phase
+     head.rotation.x=.069*Math.sin(t*tempo*1.45)*emphasis-.042*phase
+     head.rotation.z=.171*phase+.056*Math.sin(t*.41)
    }
  }
 }
