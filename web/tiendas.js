@@ -9,6 +9,8 @@ const products={
  milk:{row:1,name:'LECHE',ink:'#205077',trim:0x3179a4},
  eggs:{row:2,name:'HUEVOS',ink:'#91451e',trim:0xc26424}
 }
+// El toldo y el interior usan la misma gama, también al cambiar el producto.
+export const shopTrim=good=>products[good]?.trim
 function signs(){
  return texture(512,512,ctx=>{
    ctx.fillStyle='#fff';ctx.fillRect(0,0,512,512)
@@ -213,7 +215,7 @@ export function shopfronts(scene,grid){
  let last=''
  const undo=[]
  return w=>{
-   const homes=w.lab?.flags?.infrastructure&&w.village?w.homes.filter(h=>h.store&&products[h.store.good]&&grid.fronts.has(h.id)):[]
+   const homes=w.lab?.flags?.infrastructure&&w.village?w.homes.filter(h=>h.store&&shopTrim(h.store.good)&&grid.fronts.has(h.id)):[]
    const key=homes.map(h=>h.id+h.store.good).join(',')
    if(key===last)return
    last=key

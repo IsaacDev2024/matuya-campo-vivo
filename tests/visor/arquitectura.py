@@ -1,0 +1,148 @@
+"""Pruebas de geometría dinámica en una página real, sin servidor ni escritura de partidas."""
+
+import argparse
+from pathlib import Path
+
+from medir import chromium, prepare, snapshots, sync_playwright
+
+
+PROBE = """
+window.checkBuildings=()=>{
+ const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
+ const original=JSON.stringify(boot)
+ const {fronts,physics,panes,counters}=grid
+ const drawings=scene.getObjectByName('Carpintería y rótulos')
+ const positions=drawings.geometry.attributes.position,colours=drawings.geometry.attributes.color
+ const houses=boot.homes.map(({store,buildPlan,unfinished,...h})=>({...h,condition:60}))
+ const state={...boot,lab:{...boot.lab,shifts:[],flags:{...boot.lab.flags,infrastructure:true}},
+   homes:houses,village:{...boot.village,tasks:{},vacant:[]}}
+ const works=(village,homes=houses)=>{
+   const w={...state,village,homes}
+   const before=JSON.stringify(w)
+   drawWorks(w,physics,panes,fronts)
+   assert(JSON.stringify(w)===before,'Se modificó el corte al dibujar la obra')
+   const m=scene.getObjectByName('Obras y toldos')
+   assert(m.count<=m.instanceMatrix.count,'El lote de obras perdió elementos')
+   assert(m.instanceMatrix.array.every(Number.isFinite),'Medida de obra no finita')
+   return m
+ }
+ const changed=(a,b)=>a.reduce((sum,value,i)=>sum+Number(value!==b[i]),0)
+ drawShops(state)
+ works(state.village)
+ for(const attr of Object.values(drawings.geometry.attributes))
+   assert(attr.array.every(Number.isFinite),'Coordenadas de fachada no finitas')
+ for(const mesh of [...grid.structures,...grid.closeups])
+   assert(mesh.instanceMatrix.array.every(Number.isFinite),'Transformación no finita')
+ // Comparar dos horas sin depender del orden de los paños ni de su color.
+ grid.clock(0)
+ const noon=positions.array.slice()
+ grid.clock(195)
+ assert(positions.updateRanges.length===1&&positions.updateRanges[0].count===24,
+   'El reloj debe subir solo las dos agujas')
+ const start=positions.updateRanges[0].start
+ const dx=i=>positions.array[start+3*i]-1.5
+ const dz=i=>positions.array[start+3*i+2]-3.13
+ const angle=(i,j)=>Math.atan2(dx(i)+dx(j),dz(i)+dz(j))
+ assert(Math.abs(angle(2,3)-195*Math.PI/360)<1e-4&&Math.abs(angle(6,7)-Math.PI/2)<1e-4,
+   'Las agujas no muestran las 03:15')
+ assert(changed(noon,positions.array)<=16,'El reloj desplazó otras piezas')
+ const version=positions.version
+ grid.clock(undefined);grid.clock(195.75)
+ assert(positions.version===version,'Se perdió la hora sin un nuevo minuto')
+ grid.clock(720)
+ assert(noon.every((v,i)=>Math.abs(v-positions.array[i])<1e-5),'El reloj no admite saltos')
+ grid.clock(boot.minute)
+
+ const before=colours.array.slice(),stamp=physics.revision
+ works(state.village,houses.map((h,i)=>i?h:{...h,condition:100}))
+ assert(changed(before,colours.array)===36,'La conservación afecta solo a las tres bandas de una casa')
+ works(state.village)
+ assert(changed(before,colours.array)===0&&stamp===physics.revision,
+   'El mantenimiento no debe modificar el paso ni acumular color')
+ const examples=new Map()
+ for(const h of houses){
+   const f=fronts.get(h.id)
+   if(!examples.has(f.style))examples.set(f.style,h)
+ }
+ assert(examples.size===5,'Faltan tipologías en el mundo de ensayo')
+ for(const [style,h] of examples){
+   const f=fronts.get(h.id)
+   const closed=f.parts.map(({mesh,i})=>mesh.instanceMatrix.array.slice(i*16,i*16+16))
+   for(const good of ['oil','milk','eggs']){
+     const active=houses.map(q=>q===h?{...q,store:{id:q.id,good}}:q)
+     drawShops({...state,homes:active})
+     const {position:p,uv}=counters.geometry.attributes
+     const all=f.parts.filter(q=>q.remove)
+     if(style!==0){
+       assert(all.length>=13,'Faltan lamas en el recorte comercial')
+       for(const {i,mesh} of all)assert(Math.abs(mesh.instanceMatrix.array[i*16])<.001,'Quedó una lama en el vano')
+     }
+     let marked=0
+     for(let i=0;i<p.count;i++){
+       if(uv.getX(i)===.5&&uv.getY(i)===.125)continue
+       const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+       assert(x>=f.left&&x<=f.right&&y>=f.face&&y<=f.back&&z>f.base&&z<=f.top,'Rótulo fuera del vano')
+       if(style===1)assert(z>.5,'Pasamanos tapando el rótulo del corredor')
+       marked++
+     }
+     assert(marked===6,'Se esperaba una sola placa comercial')
+     drawShops(state)
+     f.parts.forEach(({mesh,i},row)=>{
+       assert(closed[row].every((v,j)=>v===mesh.instanceMatrix.array[i*16+j]),'Fachada alterada al cerrar')
+     })
+   }
+ }
+ assert(stamp===physics.revision,'Una tienda alteró el paso')
+ const lot={x:42,y:37}
+ const base={tasks:{},vacant:[]}
+ const roof=work=>{
+   const m=works({...base,tasks:{'Construcción':{x:lot.x,y:lot.y-1.5,work}}})
+   assert(physics.blocked(lot.x,lot.y)==='Obra','Lote sin reserva')
+   let top=-Infinity
+   const p=m.instanceMatrix.array
+   for(let i=0;i<m.count*16;i+=16)
+     top=Math.max(top,p[i+14]+(Math.abs(p[i+2])+Math.abs(p[i+6])+Math.abs(p[i+10]))/2)
+   return top
+ }
+ const levels=[0,22,150,290,352].map(roof)
+ assert(levels[0]<levels[1]&&levels[1]<levels[2]&&levels[2]<levels[3]&&levels[3]<=levels[4],
+   'Una fase de construcción retrocedió')
+ const barrier=work=>works({...base,tasks:{'Mecánica':{x:1,y:8,work},'Electricidad':{x:2,y:8,work}}})
+ const barrierStamp=barrier(1).instanceMatrix.version
+ assert(barrier(14).instanceMatrix.version===barrierStamp,'Se rehizo una barrera sin cambios de geometría')
+ // Carga sintética deliberadamente mayor que la reserva habitual del motor.
+ const many=Array.from({length:25},(_,i)=>({x:i*3-36,y:27,condition:i*4}))
+ const expanded=works({...base,vacant:many})
+ assert(expanded.count>320&&expanded.geometry.attributes.finishId.count>=expanded.count,'Se truncó el lote ampliado')
+ assert(expanded.instanceColor.array.every(Number.isFinite),'El nuevo lote perdió colores')
+ const size=expanded.count
+ const single=works({...base,vacant:[many[0]]})
+ assert(size===25*single.count,'Al ampliar el lote se omitieron viviendas')
+ assert(scene.children.filter(m=>m.name==='Obras y toldos').length===1,'Se acumuló geometría obsoleta')
+ assert(works(base).count===0,'Obra no retirada')
+ drawWorks(boot,physics,panes,fronts);drawShops(boot)
+ assert(original===JSON.stringify(boot),'La representación modificó el estado del motor')
+ return {tipos:examples.size,tiendas:examples.size*3,etapas:levels.length,piezas:size}
+}
+"""
+
+
+def check(browser, data):
+    page, errors = prepare(browser, data, PROBE)
+    page.wait_for_function("!!window.checkBuildings")
+    result = page.evaluate("checkBuildings()")
+    page.close()
+    assert not errors, errors
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--corte", type=Path, help="Corte opcional de /live comprimido con gzip")
+    parser.add_argument("--webkit", action="store_true")
+    args = parser.parse_args()
+    data = {0: args.corte.read_bytes()} if args.corte else snapshots(381, 80, 80)
+    with sync_playwright() as pw:
+        browser = pw.webkit.launch() if args.webkit else chromium(pw, None)
+        print(check(browser, data))
+        browser.close()
