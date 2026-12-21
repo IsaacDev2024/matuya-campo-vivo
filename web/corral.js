@@ -38,7 +38,7 @@ export function coats(materials){
    shader.vertexShader='attribute float coat;\n'+v+shader.vertexShader
      .replace('#include <color_vertex>',`
        #include <color_vertex>
-       if (coat<.5||coat>5.5) vColor.xyz=color.xyz;
+       if (coat<.5) vColor.xyz=color.xyz;
        coatType=coat;
        accent=instanceColor;
        patternOffset=dot(instanceMatrix[3].xy,vec2(1.37,2.03));
@@ -60,7 +60,7 @@ export function coats(materials){
        float mane=1.-smoothstep(.064,.15,p.x);
        diffuseColor.rgb=mix(diffuseColor.rgb,tint,mane*smoothstep(limit,limit+.12,hide));
      }
-     if (coatType>4.5 && coatType<5.5 && accent.g<.26) {
+     if (coatType>4.5 && accent.g<.26) {
        float stripe=abs(p.y+.004*sin(107.*p.x))+.005*scatter.y+.002*speckle.g;
        float white=(1.-smoothstep(.011,.016,stripe+abs(.056-p.z)*.54))*smoothstep(.023,.042,p.z);
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.71,.55),white);
@@ -73,18 +73,25 @@ export function coats(materials){
        float fade=1.-smoothstep(.1,.55,fwidth(p.z*160.));
        diffuseColor.rgb*=1.+fade*(.115*smoothstep(.65,.9,barb)-.06);
      }
-     if (coatType>5.5) {
-       // Fosas y labio sobre la superficie del morro, sin discos superpuestos.
-       float sideNose=abs(p.y);
-       vec2 nasal=vec2(sideNose-.024,(p.x-.148+.37*(sideNose-.024))*1.92);
-       float opening=(1.-smoothstep(.006,.012,length(nasal)))*smoothstep(.005,.014,p.z);
-       float lip=smoothstep(.122,.147,p.x);
-       diffuseColor.rgb*=1.-lip*(.38+.09*scatter.g);
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.019,.011,.008),opening);
-     } else if (coatType>.5) diffuseColor.rgb*=1.+.22*speckle.x+.10*scatter.y;
+     if (coatType>.5) diffuseColor.rgb*=1.+.22*speckle.x+.10*scatter.y;
+     if (coatType>4.5) {
+       float sideNose=abs(p.y)-.024;
+       vec2 nasal=vec2(sideNose,(p.x-.148+.37*sideNose)*1.92);
+       float r=length(nasal);
+       float opening=(1.-smoothstep(.006,.011,r))*smoothstep(.005,.014,p.z);
+       // El pelaje se va afinando en el hocico y cede a la piel húmeda.
+       float skin=smoothstep(.117,.134,p.x+.14*p.z+.004*scatter.y);
+       float line=abs(p.z+.016+.21*(p.x-.149));
+       float lip=(1.-smoothstep(.0009,.0034,line))*smoothstep(.103,.125,p.x);
+       vec3 nose=mix(vec3(.072,.043,.034),vec3(.35,.16,.124),smoothstep(.07,.38,accent.g));
+       nose*=1.+.46*speckle.x+.11*scatter.g+.21*smoothstep(.005,.024,p.z);
+       diffuseColor.rgb=mix(diffuseColor.rgb,nose,skin)*(1.-lip*.87);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.004,.003),opening);
+     }
    `).replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
      if (coatType<.5) roughnessFactor=.64;
+     if (coatType>4.5) roughnessFactor-=.42*smoothstep(.117,.134,coatPoint.x);
    `)
  }
  const bending=jointMaterial(base)
@@ -105,7 +112,7 @@ export function cow(part,id,level,time,care=0,dark=0){
  const phase=id*2.399+time*(.71+(id%5)*.052)
  const low=(.5+.5*sin(phase))**1.6
  const graze=low*(1-.63*care)*(1-.54*dark)
- const pitch=-.09+1.17*graze,nod=.64+.705*graze+.024*sin(phase*5)
+ const pitch=-.09+1.25*graze,nod=.64+.705*graze+.024*sin(phase*5)
  const {x,z,reach,rise}=bovineNeck
  const u=x+reach*cos(pitch)+rise*sin(pitch),h=z-reach*sin(pitch)+rise*cos(pitch)
  part(contact,0xffffff,0,0,.001,.84,.34,1)
@@ -115,7 +122,8 @@ export function cow(part,id,level,time,care=0,dark=0){
  }
  neck.quaternion.setFromAxisAngle(side,pitch)
  part(shapes.cow,skin,x,0,0,1,1,1,0,0,0,neck)
- part(shapes.skull,skin,u,0,h,1,1,1,0,nod,.026*sin(phase*1.84))
+ const glance=.073*sin(phase*.74)*(1-graze)
+ part(shapes.skull,skin,u,0,h,1,1,1,glance,nod,.026*sin(phase*1.84))
  const swing=(.21*sin(phase*2.1)+.086*sin(phase*4.2))*(1-.45*dark)
  part(shapes.tail,skin,-.245,0,.377,1,1,1,0,0,swing)
 }
