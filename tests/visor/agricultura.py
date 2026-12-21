@@ -4,6 +4,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from granja import expose
 from medir import PROBE, chromium, prepare, snapshots
 
 INSPECT = """
@@ -82,6 +83,23 @@ window.inspectPlants=async()=>{
  }
  check(!draw(old,false).length,'control de vegetación')
  farm.dispose()
+ // En los hogares con gallinas, el contorno de cada ave debe quedar
+ // libre de muros, otras aves y diferencias de nivel entre sus apoyos.
+ if(state.lab?.flags?.sinMagia){
+   let actual=0
+   for(const r of yard.records.values())if(r.type==='patio'){
+     for(const [i,a] of r.animals.entries()){
+       actual++
+       check(!grid.physics.blocked(a.x+.042*Math.cos(a.a),a.y+.042*Math.sin(a.a)),'pico en un muro')
+       for(const b of r.animals.slice(0,i))check(Math.hypot(a.cx-b.cx,a.cy-b.cy)>=.24,'aves superpuestas')
+       for(const u of [-.055,.055])for(const v of [-.055,.055]){
+         check(Math.abs(floor.height(a.x+u,a.y+v)-a.z-.0015)<=.0021,'apoyo inestable')
+       }
+     }
+   }
+   const total=state.homes.reduce((n,h)=>n+(h.animals?.gallinas||0),0)
+   check(actual===total,'faltan gallinas '+actual+'/'+total)
+ }
  // Vista real en primera persona. Se conserva la posición y la fila tras
  // alternar niveles de detalle y seleccionar otra parcela.
  const target=state.plots.find(p=>names.includes(p.crop)&&p.growth>=50&&!p.waitingSeed&&!p.prep)
@@ -111,7 +129,7 @@ window.inspectPlants=async()=>{
 
 
 def run(browser, data):
-    page, errors = prepare(browser, data, PROBE + INSPECT)
+    page, errors = prepare(browser, data, PROBE + INSPECT, transform=expose)
     try:
         page.wait_for_function("window.bench?.samples.length>3")
         counts = page.evaluate("inspectPlants()")
