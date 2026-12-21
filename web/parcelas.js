@@ -4,6 +4,7 @@ import {planting,foliage,inside,cropMaterial,gridOf} from './plantas.js'
 import {phaseOf,cropLevel,development,moistureOf} from './fenologia.js'
 import {cropAtlas,crops,soilDetail} from './superficies.js'
 import {finishId} from './materiales.js'
+import {coatSoil} from './paisaje.js'
 
 const color=new T.Color()
 const smooth=T.MathUtils.smoothstep
@@ -17,7 +18,7 @@ export function hitPlot(ray,plots){
 
 // Bordes, laterales y tierra comparten una geometría. El índice contiene solo
 // parcelas dentro de la vista y el atributo cultivo cambia sin recrear mallas.
-function terrain(scene,plots){
+function terrain(scene,plots,grid){
  const xyz=[],uv=[],tint=[],state=[]
  for(const p of plots){
    const {pts,center,box}=p
@@ -99,6 +100,7 @@ function terrain(scene,plots){
      #include <normal_fragment_maps>
      normal=normalize(normal+mat3(viewMatrix)*vec3(slopeBed,0.));
    `)
+   if(grid?.landscape)coatSoil(shader,grid.landscape.uniforms)
  }
  const mesh=new T.Mesh(geo,material)
  mesh.receiveShadow=true
@@ -249,7 +251,7 @@ export function parcels(scene,zones,boot,grid){
    const bounds=new T.Sphere(new T.Vector3(center.x,center.y,.65),Math.hypot(box.min.distanceTo(center),1.25))
    return {pts,box,center,bounds,district:boot.plots[i].district||0}
  })
- const base=terrain(scene,plots),alerts=flags(scene,plots.length)
+ const base=terrain(scene,plots,grid),alerts=flags(scene,plots.length)
  const label=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xfff8b1}))
  scene.add(label)
  const cache=new Set(),beds=plantBatches(scene)

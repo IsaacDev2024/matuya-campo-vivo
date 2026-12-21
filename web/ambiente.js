@@ -4,6 +4,7 @@ import {texture} from './superficies.js'
 import {random} from './plantas.js'
 import {horizon} from './horizonte.js'
 import {forestMaps} from './arbolado.js'
+import {landscape,coat} from './paisaje.js'
 
 const smooth=T.MathUtils.smoothstep
 const C=hex=>new T.Color(hex)
@@ -199,6 +200,7 @@ function finish(material,key,noise,clock,lights,fragment,atlas=null,fixed=0){
    shader.fragmentShader=grain+uv+'uniform sampler2D streetMap;uniform float nightLevel;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
      shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+fragment)
      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+evening+warm)
+   coat(shader,key,lights)
  }
 }
 
@@ -307,6 +309,11 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const {width,height}=grid.land.ground.geometry.parameters
  const backdrop=horizon(scene,grid.land,grid.physics,grid.floor)
  const {clock,lights,lamps,dispose}=surfaces(scene,grid,world)
+ const terrain=landscape(renderer)
+ grid.landscape=terrain
+ Object.assign(lights,terrain.uniforms)
+ terrain.weather(world.weather,world.via)
+ terrain.quality(512)
  const fog=scene.fog=new T.Fog(0xc8e7e5,30,130)
  const direction=new T.Vector3()
  const shadow=sun.shadow.camera
@@ -333,6 +340,7 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    renderer.shadowMap.needsUpdate=true
  }
  function frame(camera,target,now,paused){
+   terrain.frame()
    if(!paused)clock.value=now*.001
    const plan=camera.isOrthographicCamera
    const reach=plan?Math.hypot(camera.right,camera.top)/camera.zoom:camera.position.distanceTo(target)
@@ -355,5 +363,5 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    }
    sun.position.copy(direction).add(sun.target.position)
  }
- return {light,frame,dispose}
+ return {light,frame,weather:terrain.weather,terrain,dispose(){terrain.dispose();dispose()}}
 }

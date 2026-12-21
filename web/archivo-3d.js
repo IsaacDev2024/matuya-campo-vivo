@@ -53,6 +53,7 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
    const adjacent=i===previous+1&&previous!==-1
    if(!adjacent)now=-1
    previous=i
+   grid.clock?.(minute)
    ambience.light(minute/60)
    if(fields)fields.update({plots:crops.map(([crop,growth,dry])=>({crop,growth,dry}))},-1)
    for(const m of visible)m.root.visible=false

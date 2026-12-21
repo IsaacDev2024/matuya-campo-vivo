@@ -312,6 +312,8 @@ window.addEventListener('matuya-recursos',()=>{invalidate=actorsDirty=true})
 function show(){
  actorsDirty=invalidate=true
  const w=state
+ grid.clock?.(w.minute)
+ ambience.weather(w.weather,w.via)
  if(!w)return
  drawTrails(w)
  drawShops(w)

@@ -125,3 +125,46 @@ async function model(buffer){
 }
 
 export function loadModel(id,{signal}={}){return acquire(id,'glb',model,signal)}
+
+// Una visita suele pedir un solo atlas. Compartir el transcodificador en
+// cambios rápidos de perfil y soltar la memoria WASM al terminar la ráfaga.
+const readers=new WeakMap()
+async function atlas(buffer,renderer){
+ const {KTX2Loader}=await import('./vendor/loaders/KTX2Loader.js')
+ const {RepeatWrapping,NoColorSpace}=await import('three')
+ let reader=readers.get(renderer)
+ if(!reader){
+   const loader=new KTX2Loader().detectSupport(renderer)
+   loader.setTranscoderPath(here('vendor/libs/basis/').href)
+   // Un trabajador por archivo concurrente, con margen para la aplicación
+   // y la simulación. Los atlas de 13 capas se transcodifican de una vez.
+   const cores=navigator.hardwareConcurrency||2
+   loader.setWorkerLimit(Math.max(1,Math.min(2,Math.floor(cores/4))))
+   readers.set(renderer,reader={loader,consumers:0})
+ }
+ clearTimeout(reader.stop)
+ reader.consumers++
+ let timer
+ try{
+   // En r160 la entrada que acepta el ArrayBuffer verificado es interna.
+   // Evitar un segundo fetch de un blob y otra copia de hasta 16 MiB.
+   // Revisar junto a tests/visor/materiales.py al actualizar Three.
+   const texture=await Promise.race([
+     reader.loader._createTexture(buffer),
+     new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo agotado al abrir KTX2')),20000)})
+   ])
+   texture.wrapS=texture.wrapT=RepeatWrapping
+   texture.colorSpace=NoColorSpace
+   texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())
+   return {value:{texture},dispose:()=>texture.dispose()}
+ }finally{
+   clearTimeout(timer)
+   if(!--reader.consumers)reader.stop=setTimeout(()=>{
+     reader.loader.dispose()
+     readers.delete(renderer)
+   },2500)
+ }
+}
+export function loadAtlas(id,renderer,{signal}={}){
+ return acquire(id,'ktx2',buffer=>atlas(buffer,renderer),signal)
+}

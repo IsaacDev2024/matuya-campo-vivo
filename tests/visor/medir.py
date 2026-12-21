@@ -92,6 +92,10 @@ def prepare(browser, data, probe, revision=None, *, touch=False, transform=None,
     def local(route):
         request = route.request
         parsed = urlsplit(request.url)
+        if request.url.startswith("blob:http://127.0.0.1/"):
+            # URL local en memoria del mismo documento (trabajador de Basis
+            # o imagen incrustada en GLB). WebKit sí la pasa por el interceptor.
+            return route.continue_()
         path = parsed.path.lstrip("/")
         if request.method != "GET" or parsed.hostname != "127.0.0.1" or ".." in Path(path).parts:
             errors.append(request.url)
