@@ -99,6 +99,7 @@ function decorate({part,origin},r){
 export function farmyard(scene,floor,{physics,coating}){
  const root=new T.Group();root.name='Granja y fábricas';scene.add(root)
  const signs=new Map(),clock={value:0},materials=ruralMaterials(coating,clock)
+ workshop.materials?.(materials)
  let animalsReady=false
  const plain=new T.MeshStandardMaterial({roughness:.91})
  const color=new T.Color(),point=new T.Vector3()

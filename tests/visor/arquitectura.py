@@ -7,9 +7,38 @@ from medir import chromium, prepare, snapshots, sync_playwright
 
 
 PROBE = """
-window.checkBuildings=()=>{
+window.checkBuildings=async()=>{
  const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
  const original=JSON.stringify(boot)
+ const {workshops,workshop,barrow}=await import('./talleres.js')
+ const {drawing,wheel}=await import('./piezas-rurales.js')
+ const {doorSize,wheelbarrow}=await import('./medidas.js')
+ const shapes=[]
+ const {part}=drawing((geo,matrix,color)=>{
+   assert(matrix.elements.every(Number.isFinite)&&Number.isFinite(color),'Pieza del taller sin escala o color')
+   if(!geo.boundingBox)geo.computeBoundingBox()
+   shapes.push({geo,p:new T.Vector3().setFromMatrixPosition(matrix),
+     box:geo.boundingBox.clone().applyMatrix4(matrix)})
+ })
+ for(const kind of Object.keys(workshops)){
+   for(const detail of [true,false]){
+     shapes.length=0
+     workshop(part,kind,detail)
+     const bodies=shapes.filter(({box:{min,max}})=>min.z<.076+doorSize.height&&max.z>.07601&&
+       max.x>.475&&min.y<doorSize.workWidth/2&&max.y>-doorSize.workWidth/2)
+     assert(!bodies.length,'Una pieza invade el acceso de '+kind)
+   }
+ }
+ const grip=wheelbarrow.gripReach*.5,height=wheelbarrow.gripHeight*.534
+ for(const item of ['bloques','harina','aceite','compost','abono']){
+   shapes.length=0
+   barrow(part,item,Math.PI*.25,grip,height,true)
+   const tyre=shapes.find(v=>v.geo===wheel)
+   assert(Math.abs(tyre.box.min.z)<.00001&&Math.abs(tyre.p.z-wheelbarrow.radius)<.00001,
+     'La rueda no apoya en el suelo')
+   for(const s of [-1,1])assert(shapes.some(({p})=>p.x===grip&&p.y===s*wheelbarrow.halfGrip&&p.z===height),
+     'Un mango se separó de la mano')
+ }
  const {fronts,physics,panes,counters}=grid
  const drawings=scene.getObjectByName('Carpintería y rótulos')
  const positions=drawings.geometry.attributes.position,colours=drawings.geometry.attributes.color
@@ -181,7 +210,8 @@ window.checkBuildings=()=>{
  assert(works(base).count===0,'Obra no retirada')
  drawWorks(boot,physics,panes,fronts);drawShops(boot)
  assert(original===JSON.stringify(boot),'La representación modificó el estado del motor')
- return {tipos:examples.size,tiendas:examples.size*3,etapas:levels.length,piezas:size,mercado:full/3}
+ return {tipos:examples.size,tiendas:examples.size*3,etapas:levels.length,piezas:size,
+   mercado:full/3,talleres:Object.keys(workshops).length}
 }
 """
 
