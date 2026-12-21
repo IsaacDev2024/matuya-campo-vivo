@@ -17,7 +17,9 @@ import {workSpace} from './frente.js'
 import {rowStep} from './faena.js'
 import {approach,atCounter} from './filas.js'
 import {rescue,carriedPatient} from './rescate.js'
-import {practice,recreation} from './recreo.js'
+import {practice,recreation,hasBall} from './recreo.js'
+import {ballStep,radius as ballRadius} from './balon.js'
+import {jugglingFoot} from './dominadas.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -141,7 +143,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
  }
  const leg=new T.Object3D(),knee=new T.Object3D(),foot=new T.Object3D()
  const target={y:0,z:0,pitch:0}
- function silhouette(m){
+ function silhouette(m,clock){
    const {n,skin,hair,shirt,trim,hat,pants,baby,skirt,elder,age}=m.look
    const {strength=0,seated,size}=m
    const near=size*reach>=13
@@ -150,11 +152,15 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    const stride=seated?0:walkCycle*(running?1.27:elder?.76:1)*.25*strength
    const phase=n+(m.phase||0),cycle=phase/(2*Math.PI)%1
    const ratio=riding?cycleScale(riding):0
-   const hip=riding?ratio*hipOnBike(riding,scale.z)/scale.z:seated?.057:pelvisHeight(cycle,stride,running)
+   // Cuando se libera la cara y el esqueleto, conservar el mismo vuelo
+   // y la misma zancada. A unos píxeles de diámetro basta la esfera del lote.
+   const play=near&&hasBall(m)?ballStep(m.juggle??={},m.root,clock,m.moving,n,floor):null
+   const hip=play?.485:riding?ratio*hipOnBike(riding,scale.z)/scale.z:seated?.057:pelvisHeight(cycle,stride,running)
    const lift=hip-.503
    // Mantener la zancada y los brazos en la banda extendida, sin enviar
    // 64 caras por cada segmento que ocupa uno o dos píxeles.
    const ball=near&&size>=13?globe:low
+   if(play)piece(ball,0xf3f1e5,play.x,play.y,play.z,ballRadius/scale.x,ballRadius/scale.y,ballRadius/scale.z)
    if(baby){
      const s=age===0?.86:1
      // Misma posición y tamaño de la manta reclinada de vestuario.js.
@@ -195,6 +201,8 @@ export function crowd(scene,sun,floor,lights,physics,passers){
        target.y=(bike?-side*cycleSize.crank*Math.sin(turn):cycleSize.pegY)*ratio/scale.y+.026
        target.z=(bike?cycleSize.wheel+side*cycleSize.crank*Math.cos(turn)+.0085:cycleSize.pegZ)*ratio/scale.z+.043
        target.pitch=0
+     }else if(play){
+       jugglingFoot(target,side<0?play.turn:(play.turn+.5)%1,play.stride)
      }else if(seated){
        target.y=-.371;target.z=.043;target.pitch=0
      }else ankleAt(target,side<0?cycle:(cycle+.5)%1,stride,strength,running)
@@ -244,6 +252,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
      full.add(m)
    }
    const rig=m.rig
+   rig.root.userData.juggle=hasBall(m)?m.juggle??={}:null
    rig.root.userData.service=m.service
    rig.root.userData.cleanup=m.cleanup
    rig.root.position.copy(m.root.position)
@@ -320,7 +329,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
        m.close=true
      }else{
        m.close=false
-       silhouette(m)
+       silhouette(m,clock)
      }
    }
    // También soltar referencias cuando desaparece una familia de la vista.

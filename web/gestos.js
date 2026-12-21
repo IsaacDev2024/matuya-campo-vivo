@@ -78,7 +78,8 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    return palm.set(0,0,-.151).applyMatrix4(elbows[i].matrix).applyMatrix4(arms[i].matrix).applyMatrix4(body.matrix)
  }
  return (clock,moving,action,packed=false,floor)=>{
-   const name=action==='Explorando'&&age>=5?['cometa','pelota','salto'][n%3]:kinds.get(action)
+   const name=age<5&&action==='Juego compartido'?'salto':
+     action==='Explorando'&&age>=5?['cometa','pelota','salto'][n%3]:kinds.get(action)
    if(!stance)head.rotation.x=0
    if(props)props.visible=false
    occupation?.(clock,moving,age>=2?action:null,floor)
@@ -115,8 +116,8 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      return
    }
    if(kind==='pelota'){
-     play(props,root,stance,clock,moving,n,floor)
-     head.rotation.x=.27
+     const cycle=play(props,root,stance,clock,moving,n,floor)*2*Math.PI
+     head.rotation.set(.37+.058*Math.cos(2*cycle),0,-.093*Math.cos(cycle))
      return
    }
    if(kind==='salto'){

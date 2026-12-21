@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {units,arcHeight,flightTime,ballRadius} from './medidas.js'
+import {arcHeight,ballRadius} from './medidas.js'
+import {bootForward,reach,lateral,contactHeight,peak,interval,maxStride} from './dominadas.js'
 
 // Circunferencia de 68,49 cm en la escala de calle. Las proporciones
 // individuales del jugador nunca se transmiten al balón.
@@ -71,30 +72,38 @@ export function football(){
  return g
 }
 
-// Con el jugador quieto, el impulso alterna entre ambos empeines. En
-// marcha, el giro depende de la distancia recorrida y se detiene con él.
+// Iniciar o frenar la marcha cambia cuánto avanza el pie entre toques.
+// El reloj de vuelo, el giro y el pie que sigue permanecen continuos.
+const point=new T.Vector3()
+export function ballStep(state,root,clock,moving,n,floor){
+ const {scale,position}=root
+ const time=interval(n),dt=clock-state.at
+ if(dt>0&&dt<=180){
+   const d=Math.hypot(position.x-state.px,position.y-state.py)
+   const desired=moving?Math.min(maxStride,d*time*500/(dt*scale.y)):0
+   state.stride+=(desired-state.stride)*(1-Math.exp(-dt/84))
+ }else if(dt!==0)state.stride=0
+ state.px=position.x;state.py=position.y;state.at=clock
+ const turn=(clock*.001/(2*time)+n*.013)%1
+ const u=turn*2%1,side=turn<.5?-1:1
+ state.turn=turn
+ state.x=side*lateral*(1-2*u)
+ state.y=-reach(state.stride)-bootForward(scale)
+ state.z=radius/scale.z+contactHeight+arcHeight(u,peak(n))/scale.z
+ if(floor){
+   point.set(state.x,state.y,0).multiply(scale).applyQuaternion(root.quaternion).add(position)
+   state.z+=(floor.height(point.x,point.y)-position.z)/scale.z
+ }
+ return state
+}
 export function ballMotion(){
- const point=new T.Vector3(),last=new T.Vector3()
- let rolling=false,spin=0,previous
+ const local={}
  return (props,root,stance,clock,moving,n,floor)=>{
-   const {scale}=root,ball=props.children[0],p=props.position
-   props.scale.setScalar(radius).divide(scale)
-   const peak=units(.35+.034*(n%5))
-   const turn=(clock*.001/(2*flightTime(peak))+n*.013)%1
-   const u=turn*2%1
-   if(moving)p.set(0,-.335-props.scale.y,props.scale.z)
-   else{
-     stance?.kick(turn)
-     const side=turn<.5?-1:1
-     p.set(side*.061*(1-2*u),-.2075,props.scale.z+.088+arcHeight(u,peak)/scale.z)
-   }
-   point.copy(p).multiply(scale).applyQuaternion(root.quaternion).add(root.position)
-   if(floor)p.z+=(floor.height(point.x,point.y)-root.position.z)/scale.z
-   if(moving&&rolling&&clock>previous&&clock-previous<250){
-     spin+=Math.hypot(point.x-last.x,point.y-last.y)/radius
-   }
-   if(!moving)spin=turn*Math.PI*2
-   ball.rotation.set(spin,moving?0:.46*Math.sin(2*Math.PI*turn),n*.57)
-   last.copy(point);previous=clock;rolling=moving
+   const {turn,stride,x,y,z}=ballStep(root.userData.juggle??local,root,clock,moving,n,floor)
+   stance?.kick(turn,stride)
+   props.scale.setScalar(radius).divide(root.scale)
+   props.position.set(x,y,z)
+   props.children[0].rotation.set(turn*Math.PI*2,.46*Math.sin(2*Math.PI*turn),n*.57)
+   return turn
  }
 }

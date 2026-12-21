@@ -1,4 +1,5 @@
 import {units,cycleScale,walkCycle,cycleSize as dim,passengerSeat as rear,hipOnBike} from './medidas.js'
+import {jugglingFoot} from './dominadas.js'
 
 const TAU=2*Math.PI
 const thigh=.238,calf=.227,ankle=.043
@@ -437,15 +438,19 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
      }
    }
  }
- function kick(u){
+ function kick(u,stride=0){
+   if(caneStick)caneStick.visible=false
+   const wave=Math.cos(TAU*u)
+   body.rotation.set(.109+.029*wave*wave,.057*wave,-.086*wave)
    for(let i=0;i<2;i++){
      const t=(u+i*.5)%1
-     const push=Math.max(0,Math.cos(TAU*t))**5
-     support(i,-.137*push,ankle+.035*push,-.09*push)
-     arms[i].rotation.x=.28*Math.cos(TAU*t)
-     elbows[i].rotation.x=-.36
+     const {y,z,pitch}=jugglingFoot(ankleTargets[i],t,stride)
+     support(i,y,z,pitch,t)
+     const swing=Math.cos(TAU*t-.24)
+     arms[i].rotation.set(.29*swing,(i?-1:1)*(.42-.10*swing),0)
+     elbows[i].rotation.x=-.54+.15*swing
    }
-   stand(.503,true)
+   stand(.492+.009*wave*wave,true)
  }
  // Flexión bajo carga. Conservar posición, inclinación y fase de cada pie.
  function brace(height){stand(Math.min(height,legs[0].position.z),false)}

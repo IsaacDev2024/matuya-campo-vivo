@@ -1,7 +1,10 @@
 import {court,ballRadius as reach} from './medidas.js'
+import {reach as step,bootForward,lateral,maxStride} from './dominadas.js'
 
 const game='En la cancha',play='Juego compartido',outing='Explorando'
 export const recreation=action=>action===game||action===play||action===outing
+export const hasBall=m=>!m.watch&&!m.person.riding&&(m.person.age??18)>=5&&
+ (m.person.action===game||m.person.action===play||m.person.action===outing&&m.look.n%3===1)
 const centerDistance=({root:{position:p}})=>(p.x-court.x)**2+(p.y-court.y)**2
 const onPitch=(p,margin=0)=>Math.abs(p.x-court.x)<=court.a+margin&&Math.abs(p.y-court.y)<=court.b+margin
 const yaw=(p,q)=>Math.atan2(q.x-p.x,p.y-q.y)
@@ -28,12 +31,17 @@ export function practice(passers,physics,floor){
  let player=null
  function free(m,angle){
    const {position:p,scale}=m.root
-   const d=m.moving?.335*scale.y+reach:.2075*scale.y
+   const d=(step(maxStride)+bootForward(scale))*scale.y
    const x=p.x+Math.sin(angle)*d,y=p.y-Math.cos(angle)*d
-   const r=reach+(m.moving?0:.061*scale.x)
+   const r=reach+lateral*scale.x
    if(m.person.action===game&&!onPitch({x,y},-r))return false
-   return !route?.blocked(x,y)&&!route?.crossing?.(p.x,p.y,x,y)&&!passers.occupied(m,x,y,r)&&
-     (!floor||Math.abs(floor.height(x,y)-p.z)<.027)
+   if(route?.blocked(x,y)||route?.crossing?.(p.x,p.y,x,y)||passers.occupied(m,x,y,r))return false
+   if(!floor)return true
+   // No arrancar una dominada sobre un escalón, ni siquiera si afecta
+   // sólo a uno de los dos empeines. El giro tampoco permite atajos.
+   const dx=Math.cos(angle)*lateral*scale.x,dy=Math.sin(angle)*lateral*scale.x
+   return Math.abs(floor.height(x,y)-p.z)<.027&&
+     Math.abs(floor.height(x+dx,y+dy)-p.z)<.027&&Math.abs(floor.height(x-dx,y-dy)-p.z)<.027
  }
  function forward(m,target,clock){
    const {rotation}=m.root
@@ -44,6 +52,7 @@ export function practice(passers,physics,floor){
    m.turnAt=clock
  }
  function placeBall(m){
+   if(m.moving)return free(m,m.root.rotation.z)?m.root.rotation.z:undefined
    // Buscar la zona libre hacia el centro de la cancha. El titular del
    // balón conserva el frente si el espacio sigue libre.
    if(m===player&&free(m,m.ballAngle))return m.ballAngle
@@ -52,7 +61,7 @@ export function practice(passers,physics,floor){
    for(const delta of angles)if(free(m,start+delta))return start+delta
  }
  function eligible(m){
-   return m.person.action===game&&!m.person.riding&&!m.moving&&
+   return m.person.action===game&&!m.person.riding&&
      (m.person.age??18)>=5&&onPitch(m.root.position,.02)
  }
  function frame(clock){
@@ -79,7 +88,7 @@ export function practice(passers,physics,floor){
        m.watch=m!==player||!free(m,m.root.rotation.z)
      }else if(action===outing&&m.person.age>=5&&m.look?.n%3===0){
        m.watch=onPitch(p,.35)||!clearSky(m,physics)
-     }else if(action===play||action===outing&&m.look?.n%3===1){
+     }else if((action===play||action===outing&&m.look?.n%3===1)&&m.person.age>=5){
        // Los juegos de los niños en otros lugares nunca añaden
        // balones a la cancha, ni atraviesan muros o transeúntes.
        m.watch=onPitch(p,.35)||!free(m,m.root.rotation.z)
