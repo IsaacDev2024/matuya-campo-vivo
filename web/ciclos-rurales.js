@@ -50,7 +50,7 @@ function controls(m,moto,near){
      tube(satin,[x,-.275,.56],[0,-.275,.56],.012)
    }
    tube(chrome,[k*.068,-.297,z-.028],[k*.12,y,z],.009)
-   tube(rubber,[k*(grip-.049),y,z],[k*(grip+.049),y,z],.011,near?10:5,.011,true)
+   tube(rubber,[k*(grip-.049),y,z],[k*(grip+.049),y,z],.011,near?12:8,.011,true)
    if(!near)continue
    for(const dx of [-.047,.046])
      tube(satin,[k*(grip+dx-.003),y,z],[k*(grip+dx+.003),y,z],.013,8)
