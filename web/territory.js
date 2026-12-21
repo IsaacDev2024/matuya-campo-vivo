@@ -599,7 +599,7 @@ export function territory(scene,world,floor=null){
    for(const k of [-1,1])block(white,x-.42,y-1.24,.78,1.72,.05,.067,0,k*.77)
    post(0xe6d5ae,x+1.65,y,1.06,.65,2.08)
    for(let j=0;j<4;j++)post(c,x+1.65,y,.38+.47*j,.68,.1)
-   lump(c,x+1.65,y,2.09,.76,.76,.5)
+   lump(c,x+1.65,y,2.532,.131,.131,.058)
    for(let i=0;i<5;i++)clad(surface.plank,0xaf6a32,x-2.22,y-.57+(i%3)*.44,.28+.32*Math.floor(i/3),.32,.36,.31)
  }
  // Equipamientos de las dos veredas.
@@ -640,9 +640,11 @@ export function territory(scene,world,floor=null){
  clad(surface.lime,0xf7e6cb,-6,-16,.91,3.2,2.6,1.94)
  roof(-6,-16,1.86,3.62,3,0x654e70)
  block(wood,-6,-17.31,.72,.91,.09,1.4)
- block(0xfff1dc,-6,-16.8,2.35,1,1.13,1.25)
+ // El hueco alto del campanario se modela en equipamientos.js. Mantener
+ // el mismo sólido del visor que tenía la torre antes de abrir el arco.
+ physics.piece(solid,-6,-16.8,.5,.565,1.725,2.975)
  roof(-6,-16.8,2.93,1.3,1.37,0x654e70)
- lump(0xb58f42,-6,-17.39,2.62,.23,.09,.25)
+ lump(0x915324,-6,-17.132,2.35,.035,.035,.037)
  solid='Farol'
  for(const p of places){
    const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)

@@ -2,6 +2,54 @@
 // lugares existentes. Las piezas de acabado no modifican las reservas.
 const cream=0xf6e1b8,timber=0x875132,mahogany=0x5f3928
 
+// Perfiles de revolución. Cada hilera pertenece al mismo lote de paños
+// que las placas y las celosías, incluso cuando la cámara está lejos.
+function revolve(quad,x,y,profile){
+ const point=(i,[r,z])=>[x+r*Math.cos(i*Math.PI/8),y+r*Math.sin(i*Math.PI/8),z]
+ for(let i=0;i<16;i++)for(let j=1;j<profile.length;j++){
+   const a=profile[j-1],b=profile[j]
+   quad('plain',[point(i,a),point(i+1,a),point(i+1,b),point(i,b)],b[2])
+ }
+}
+
+// Nicho del campanario dentro del mismo volumen reservado. El arco tiene
+// espesor y la campana cuelga del yugo, con el badajo libre por debajo.
+function tower({accent,pole},{quad,edge},x){
+ const face=-17.365,rear=-16.235,back=-16.909
+ const low=1.725,high=2.975,sill=2.299,spring=2.527,r=.279
+ const stone=0xfff1dc
+ function wall(a,b,z,h,y=face,color=stone){
+   quad('plain',[[x+a,y,z],[x+b,y,z],[x+b,y,h],[x+a,y,h]],color)
+ }
+ function jamb(u,z,h,y0,y1,color){
+   quad('plain',[[x+u,y0,z],[x+u,y1,z],[x+u,y1,h],[x+u,y0,h]],color)
+ }
+ wall(.5,-.5,low,high,rear)
+ wall(-.5,-r,low,high);wall(r,.5,low,high);wall(-r,r,low,sill)
+ wall(-r,r,sill,spring+r,back,0x714733)
+ jamb(-.5,low,high,rear,face,stone);jamb(.5,low,high,face,rear,stone)
+ jamb(-r,sill,spring,face,back,cream);jamb(r,sill,spring,back,face,cream)
+ quad('plain',[[x-r,face,sill],[x+r,face,sill],[x+r,back,sill],[x-r,back,sill]],timber)
+ const arc=(i,y,radius=r)=>[x-radius*Math.cos(i*Math.PI/12),y,spring+radius*Math.sin(i*Math.PI/12)]
+ for(let i=0;i<12;i++){
+   const a=arc(i,face),b=arc(i+1,face)
+   quad('plain',[a,b,[b[0],face,high],[a[0],face,high]],stone)
+   quad('plain',[a,arc(i,back),arc(i+1,back),b],0xdeb378)
+   const ring=face-.006
+   quad('plain',[arc(i,ring),arc(i+1,ring),arc(i+1,ring,r+.047),arc(i,ring,r+.047)],
+     i%2?0xe7c07d:0xefcb91)
+ }
+ for(const k of [-1,1])edge(0xe7c07d,x+k*(r+.024),face,spring-.114,.047,.024,.233)
+ edge(cream,x,face,sill-.029,.738,.112,.059)
+ edge(mahogany,x,-17.132,2.678,.531,.081,.057)
+ accent(pole,0x55412f,x,-17.132,2.409,.012,.012,.152)
+ revolve(quad,x,-17.132,[
+   [0,2.477],[.092,2.432,0x54371f],[.132,2.37,0x90622c],[.145,2.376,0xd49e49],
+   [.147,2.397,0xffc974],[.119,2.422,0xc28033],[.083,2.533,0xb67936],
+   [.081,2.562,0xeeb456],[.074,2.59,0xb37e35],[.027,2.625,0xca944a],[.027,2.666,0x925519]
+ ])
+}
+
 // Pliegues y caída desde la driza. Conservar las franjas de la tela
 // aunque se vea desde el otro lado de la plaza.
 function cloth(quad,x,y,z,width,height,bands){
@@ -97,13 +145,17 @@ export function civicBuildings(craft,carver,places,minute){
  for(const {id,x,y,group} of places.filter(p=>p.group!=null)){
    const color=group?0x704584:0x246b62
    closeRoof(x-.42,y,1.68,3.2,2.78,mahogany)
-   sign(id,x-.42,y-1.196,1.545,1.205,.172)
+   sign(id,x-.42,y-1.441,1.546,1.205,.172)
    panel('slats',x-.42,y+1.166,1.279,2.492,.298,Math.PI)
+   edge(mahogany,x-.42,y-1.224,.78,.037,.02,1.32)
    for(const k of [-1,1]){
      const u=x-.42+k*1.127
+     edge(mahogany,x-.42+k*.495,y-1.414,1.646,.031,.059,.158)
      panel('screen',u,y-1.166,1.282,.65,.234)
      edge(color,u,y-1.171,.239,.94,.033,.231)
      edge(mahogany,x-.42+k*.725,y-1.207,.806,.087,.074,1.353)
+     edge(0xd8ac6b,x-.42+k*.074,y-1.238,.501,.042,.054,.115)
+     for(const z of [.55,1.008])edge(0x4b3930,x-.42+k*.622,y-1.239,z,.209,.052,.043)
    }
    panel('slats',x-2.027,y,1.338,1.824,.242,-Math.PI/2)
    for(let i=0;i<5;i++){
@@ -111,7 +163,15 @@ export function civicBuildings(craft,carver,places,minute){
      for(const k of [-1,1])edge(timber,x-2.22,v,z+k*.105,.332,.375,.046)
      edge(mahogany,x-2.22,v-.184,z+.057,.118,.014,.041)
    }
-   // Registros de la escalera exterior del silo.
+   // Cubierta de chapa, collar de ventilación y escalera exterior del silo.
+   revolve(quad,x+1.65,y,[
+     [.684,2.068],[.72,2.096,color],[.72,2.14,color],[.105,2.506,color],[.105,2.53,mahogany]
+   ])
+   accent(pole,cream,x+1.65,y,2.493,.135,.135,.032)
+   for(let i=0;i<8;i++){
+     const dx=Math.cos(i*Math.PI/4),dy=Math.sin(i*Math.PI/4)
+     beam(color,[x+1.65+dx*.719,y+dy*.719,2.143],[x+1.65+dx*.121,y+dy*.121,2.5],.018)
+   }
    for(const s of [-1,1])edge(mahogany,x+1.65+s*.115,y-.678,1.045,.029,.039,1.919)
    for(let j=1;j<20;j++)edge(cream,x+1.65,y-.682,.032+j*.099,.25,.035,.018)
  }
@@ -162,7 +222,6 @@ export function civicBuildings(craft,carver,places,minute){
    panel('screen',chapel+k*1.608,-16,1.594,1.992,.226,k*Math.PI/2)
  }
  panel('slats',chapel,-14.692,1.519,2.28,.235,Math.PI)
- edge(0x6e503c,chapel,-17.386,2.855,.704,.052,.059)
- accent(pole,0xc18c42,chapel,-17.415,2.467,.227,.078,.059)
+ tower(craft,carver,chapel)
  return clock
 }
