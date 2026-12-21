@@ -9,6 +9,7 @@ const fixtures=Array.from({length:20},(_,i)=>({
 }))
 const portable=['Preparando terreno','Regando','Inspeccionando','Cosechando','Sembrando']
 const children=['Comiendo','Bebiendo agua','En la escuela','Conversando','Descansando',
+ 'Pidiendo ayuda','Aseándose','Torneo de fútbol','Fiesta del pueblo','Desvelo',
  'Explorando','Corriendo','Caminando']
 const adults=[...portable,'Barriendo','Ordeñando','Alimentando gallinas','Trabajando en la bloquera',
  'Atendiendo tienda','Atendiendo el café','Sirviendo comidas','Atendiendo accidente',
@@ -16,8 +17,14 @@ const adults=[...portable,'Barriendo','Ordeñando','Alimentando gallinas','Traba
  'Coordinando clases','Atendiendo consulta','Asistiendo pacientes','Apoyando cuidados',
  'Administrando mercado','Abasteciendo tienda','Transportando mercancía','Construyendo',
  'Reparando vivienda','Reparando equipos','Manteniendo vía','Reparando red','Gestionando solicitudes',
- 'Clasificando residuos','Organizando comunidad','Acompañando comunidad','Moto','Bicicleta',...children]
-const walking=new Set(['Corriendo','Caminando','Transportando mercancía','Recogiendo residuos','Llevando maíz'])
+ 'Clasificando residuos','Organizando comunidad','Acompañando comunidad','Moto','Bicicleta',
+ 'Vigilando la plaza','Escuchando el clima','En consulta','Enseñando','Asesorando cultivos',
+ 'Transporte','En junta','Buscando compañía','Esperando al personal de salud',
+ 'Acompañando a un herido','Cargando a un herido al puesto','Trasladado al puesto de salud','Feria de semillas',
+ 'Taller','En taller vecinal','Prensando palma','Moliendo maíz','Haciendo queso',
+ 'Organizando la despensa',...children]
+const walking=new Set(['Corriendo','Caminando','Transportando mercancía','Recogiendo residuos','Llevando maíz',
+ 'Cargando a un herido al puesto','Trasladado al puesto de salud'])
 const resting=new Set(['Descansando','Comiendo','En la escuela'])
 const names=['azada','agua','lupa','cosecha','siembra']
 
@@ -114,7 +121,10 @@ export function contacts(records=fixtures,samples=16){
      verify(result.head>0,'cabeza o sombrero')
    }
    function tool(prop,transfer){
-     prop.traverseVisible(o=>{if(o.isMesh)measure(o,'tool')})
+     prop.traverseVisible(o=>{
+       if(o.isMesh)measure(o,'tool')
+       if(o.userData.handIndex!=null)grip(o.userData.handIndex,o)
+     })
      switch(prop.name){
        case 'azada':case 'escoba':shaft(prop,prop.name==='azada',transfer);break
        case 'agua':
@@ -154,7 +164,7 @@ export function contacts(records=fixtures,samples=16){
          const packed=transfer&&u>=.23&&u<=.77
          const moving=walking.has(action)||transfer&&u>=.37&&u<=.65
          animate(clock,moving,action==='Corriendo',resting.has(action),i%2===0,
-           riding,action,phase,moving?1:0,phase,null,packed)
+           riding,action,phase,moving?1:0,phase,null,packed,action==='Trasladado al puesto de salud'&&u>=.5)
          root.updateMatrixWorld()
          inv.copy(body.matrixWorld).invert()
          result.poses++

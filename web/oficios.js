@@ -3,42 +3,16 @@
 import * as T from 'three'
 import {wheelbarrow,milking} from './medidas.js'
 import {workshop,tools} from './herramientas.js'
-
-const activity=new Map()
-for(const [name,actions] of [
- ['ordeño',['Ordeñando']],
- ['corral',['Alimentando gallinas']],
- ['taller',['Trabajando en la bloquera','Prensando palma','Haciendo queso','Moliendo maíz']],
- ['mesa',['Comiendo','Almorzando','Desayunando','Cenando']],
- ['vaso',['Bebiendo agua']],
- ['clase',['Estudios','En la escuela','Coordinando clases','Gestionando solicitudes','Revisando cuentas del hogar',
-           'Estudio campesino','En formación','Consultando precios','Formación práctica']],
- ['escoba',['Barriendo']],
- ['diálogo',['Conversando','En reunión','Compartiendo saberes','Enseñando','En familia','Visita vecinal',
-              'Compartiendo en la plaza','En encuentro vecinal','Minga de Semillas','Minga de Agua',
-              'Minga de Energía','Acompañando comunidad','Organizando comunidad']],
- ['carpintería',['Construyendo','Reparando vivienda','Autoconstrucción','Reparación concertada',
-                 'Reparación por encargo','Conservando la vivienda']],
- ['mecánica',['Reparando equipos']],
- ['electricidad',['Reparando red']],
- ['reciclaje',['Clasificando residuos','Recogiendo residuos']],
- ['teléfono',['Llamando por ayuda','Llamando al personal de salud']],
- ['ritmo',['Escuchando música']],
- ['venta',['Atendiendo tienda','Comprando pan','Vendiendo en la madrugada','Mercando temprano','Horneando pan','Administrando mercado']],
- ['café',['Atendiendo el café']],
- ['bandeja',['Sirviendo comidas']],
- ['ayuda',['Atendiendo accidente','Atendiendo consulta','Asistiendo pacientes','Apoyando cuidados',
-           'Dando primeros auxilios','Ayudando a un herido']],
- ['caja',['Transportando mercancía','Abasteciendo tienda']]
-])for(const action of actions)activity.set(action,name)
-
-export const speaking=action=>activity.get(action)==='diálogo'||activity.get(action)==='venta'
-export const usesHands=action=>activity.has(action)&&action!=='Escuchando música'||!!action?.startsWith('Llevando ')
+import {utensils,implementsFor} from './utensilios.js'
+import {gesticulate,emptyGestures} from './actitudes.js'
+import {activity} from './ocupaciones.js'
+export {occupation,openHands,speaking,usesHands} from './ocupaciones.js'
 
 export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}){
  const props=new Map()
+ const cane=root.getObjectByName('apoyo')
  const axis=new T.Vector3(0,0,1),goal=new T.Vector3(),tip=new T.Vector3()
- let showing,kit
+ let showing,kit,wares
  function create(name){
    const g=new T.Group()
    g.name=name
@@ -46,6 +20,9 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    if(tools.has(name)){
      kit??=workshop({root,body,head,legs,part,tube,box,n,stance,hand})
      kit.create(g)
+   }else if(implementsFor.has(name)){
+     wares??=utensils({root,part,tube,box,n,stance,hand,head,legs,body,arms,elbows})
+     wares.create(g)
    }else if(name==='ordeño'||name==='corral'){
      part(g,tube,0x7595a0,0,0,.069,.081,.081,.134)
      for(const z of [.013,.131])part(g,tube,0xc4d1d0,0,0,z,.087,.087,.013)
@@ -148,16 +125,20 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    return goal.set(0,0,-.151).applyMatrix4(elbows[i].matrix).applyMatrix4(arms[i].matrix).applyMatrix4(body.matrix)
  }
  return (clock,moving,action)=>{
-   if(showing)showing.visible=false
+   if(showing){
+     showing.visible=false
+     if(implementsFor.has(showing.name))wares.reset()
+     showing=null
+   }
    if(action?.startsWith('Llevando ')){
      for(let i=0;i<2;i++)stance.grasp(i,(i?1:-1)*wheelbarrow.halfGrip/root.scale.x,
        -wheelbarrow.gripReach,wheelbarrow.gripHeight)
      head.rotation.x=.033
      return
    }
-   const job=activity.get(action)
+   const job=activity(action)
    const name=job==='café'&&n%4>1?'pocillos':job
-   if(!name||moving&&name!=='caja'&&action!=='Recogiendo residuos')return
+   if(!name||moving&&name!=='caja'&&action!=='Recogiendo residuos'&&name!=='porte')return
    const g=showing=props.get(name)||create(name)
    g.visible=true
    const h=legs[0].position.z,t=clock*.001+n
@@ -165,6 +146,8 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    const tempo=1.99+.077*(n%7)
    const lift=(1-Math.cos(t*(service?1.59+.137*(n%5):tempo)))*.5
    if(tools.has(name))kit.animate(g,clock,action,lift)
+   else if(implementsFor.has(name))wares.animate(g,clock,lift)
+   else if(emptyGestures.has(name))gesticulate(name,stance,head,body,h,clock,n,lift)
    else if(name==='ordeño'){
      const {distance,side,halfGrip,height}=milking
      const y=(side-distance)/root.scale.y
@@ -194,12 +177,6 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
      }
      head.rotation.x=.165+.098*toss
      head.rotation.z=.21*toss
-   }else if(name==='taller'){
-     for(let i=0;i<2;i++){
-       const k=i?1:-1,u=Math.sin(t*2.71+i)
-       stance.grasp(i,k*.134,-.212-.041*u,h+.105+.06*u)
-     }
-     head.rotation.x=.216
    }else if(name==='mesa'){
      const u=lift*lift*(3-2*lift)
      g.position.copy(hand(0,-.099,-.246,h+.123))
@@ -274,7 +251,8 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    }else if(name==='ritmo'){
      head.rotation.x=.059*Math.sin(t*6)
      head.rotation.y=.108*Math.sin(t*3)
-     for(const [i,arm] of arms.entries())arm.rotation.x=-.13+.14*Math.sin(t*3+i*Math.PI)
+     arms[0].rotation.x=-.13+.14*Math.sin(t*3)
+     if(!cane?.visible)arms[1].rotation.x=-.13-.14*Math.sin(t*3)
    }else{
      const selling=name==='venta'
      const i=n%2
