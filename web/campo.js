@@ -393,6 +393,7 @@ function show(){
  trucks.update(w)
  sample(w,performance.now(),sidewalks)
  residents.update(w)
+ figures.episodes(w.traffic?.alerts)
  const activeIds=new Set(w.farmers.map(f=>f.id))
  for(const [id,a] of agents)if(!activeIds.has(id)){
 

@@ -144,13 +144,13 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
  const breath=(elder?.00152:.00174)+.00015*(n%5)
  let previous,sitting=0
  const reach=joints(root),goal=root.position.clone(),inverse=root.quaternion.clone()
- function grasp(i,x,y,z,out=.86,back=-.205,down=-.77){
+ function grasp(i,x,y,z,out=.86,back=-.205,down=-.77,forearm=.151){
    const arm=arms[i]
    goal.set(x,y,z).sub(body.position).applyQuaternion(inverse.copy(body.quaternion).invert())
    goal.divide(body.scale).sub(arm.position)
    // Llevar el codo por fuera de la caja torácica incluso si la mano
    // cruza la línea media. El polo también adelanta el antebrazo.
-   reach(arm,elbows[i],.166,.151,goal,i?out:-out,back,down)
+   reach(arm,elbows[i],.166,forearm,goal,i?out:-out,back,down)
  }
  // Cota máxima de la cadera que deja la mano al alcance de su apoyo.
  // Es la intersección entre la vertical y la esfera de alcance del hombro.
@@ -447,5 +447,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    }
    stand(.503,true)
  }
- return {pose,plant,grasp,kick,finish,surface,reachHeight}
+ // Flexión bajo carga. Conservar posición, inclinación y fase de cada pie.
+ function brace(height){stand(Math.min(height,legs[0].position.z),false)}
+ return {pose,plant,grasp,kick,finish,surface,reachHeight,brace}
 }

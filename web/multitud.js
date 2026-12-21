@@ -13,6 +13,7 @@ import {jointMaterial,threads,legSmall,tunicSmall} from './cuerpo.js'
 import {skirtMaterial} from './faldas.js'
 import {workSpace} from './frente.js'
 import {rowStep} from './faena.js'
+import {rescue,carriedPatient} from './rescate.js'
 import {practice,recreation} from './recreo.js'
 
 export function anchor(person){
@@ -98,6 +99,7 @@ const levels=[
 ]
 export function crowd(scene,sun,floor,lights,physics,passers){
  const tools=workSpace(physics,floor,passers)
+ const relief=rescue(floor,physics)
  const sports=practice(passers,physics,floor)
  let profile=levels[2],selected=null
  function quality(q=1){profile=levels[q<.27?0:q<.78?1:q<1.16?2:3]}
@@ -237,6 +239,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    }
    if(riding)rig.kind=riding
    mount(rig,riding,m.roll||0,m.crank||0)
+   if(relief.defer(m))return
    const carry=p.action==='En camino'&&p.assignment?.startsWith('Llevando ')&&!riding
    // El efecto de cosechar no confirma que la próxima siembra ya haya empezado.
    const watching=m.watch&&recreation(p.action)
@@ -249,7 +252,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
  function collect(m,size,tracked){
    size*=m.root.scale.z
    m.size=size
-   m.seated=!!m.person.riding||!m.moving&&(m.resting||atRest(m.person.action))
+   m.seated=!!m.person.riding||m.person.action===carriedPatient||!m.moving&&(m.resting||atRest(m.person.action))
    m.focused=m===tracked||!!selected&&m.root.userData.uid===selected
    const weight=(m.person.riding?1.55:1)*(m.rig?(m.rig.medium?1.03:1.065):1)
    m.priority=m===tracked?Infinity:m.focused?Number.MAX_VALUE:size*weight
@@ -309,10 +312,11 @@ export function crowd(scene,sun,floor,lights,physics,passers){
        full.delete(m)
      }
    }
+   relief.draw(clock,copyPart)
    candidates.length=0
    finish()
  }
- return {collect,draw,quality,select}
+ return {collect,draw,quality,select,episodes:relief.update}
 }
 
 // Prueba de selección contra el cuerpo, independiente del nivel de detalle.
