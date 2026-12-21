@@ -4,6 +4,7 @@ import {roads,doorSize} from './medidas.js'
 import {collisionWorld} from './colisiones.js'
 import * as T from 'three'
 import {random} from './plantas.js'
+import {trunk,crown,spray} from './arbolado.js'
 
 // Coordenadas visuales locales. La posición de las parcelas sigue viniendo de Matuya.
 export const places=[
@@ -27,6 +28,7 @@ export function territory(scene,world,floor=null){
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
  pole.rotateX(Math.PI/2)
  const lamps=[],panes=[],trees=[],paths=[],structures=[]
+ const stem=trunk(),leafMass=crown(),twig=spray()
  const batches=new Map(),nearby=new Map()
  const physics=collisionWorld(town?.half,Object.values(world.selva?.lots||{}))
  // Conservar solo los índices de la fachada comercial. El volumen que
@@ -90,10 +92,10 @@ export function territory(scene,world,floor=null){
    if(floor&&geo===box&&!rx&&!ry&&w>.13&&d>.13&&z+h/2<=.205){
      floor.tile(x,y,w,d,z+h/2,rz)
    }
-   if(geo===box||geo===pole){
+   if(geo===box||geo===pole||geo===stem){
      const e=m.elements
      const extent=i=>(Math.abs(e[i])+Math.abs(e[i+4])+Math.abs(e[i+8]))*.5
-     if(geo===pole&&rx===0&&ry===0)physics.piece(solid,x,y,w,w,z-h/2,z+h/2,0,true)
+     if((geo===pole||geo===stem)&&rx===0&&ry===0)physics.piece(solid,x,y,w,w,z-h/2,z+h/2,0,true)
      else if(rx===0&&ry===0)physics.piece(solid,x,y,w/2,d/2,z-h/2,z+h/2,rz)
      else physics.piece(solid,x,y,extent(0),extent(1),z-extent(2),z+extent(2))
    }
@@ -109,6 +111,8 @@ export function territory(scene,world,floor=null){
  const lots=Object.values(world.selva?.lots||{}).filter(l=>l.home||l.work>0||l.stage!=='tala')
    .map(l=>({...l,cut:l.stage==='tala'?Math.min(1,l.work/(l.need||9600)):1}))
  const clearing=(x,y)=>lots.find(l=>Math.abs(x-l.x)<=2.8&&Math.abs(y-l.y)<=2.8)
+ const passage=(x,y)=>lots.some(l=>l.home&&Math.abs(x-l.x)<3.06&&Math.abs(y-l.y)<3.06&&
+    Math.min(Math.abs(x-l.x),Math.abs(y-l.y))<.57)
  const felled=(x,y)=>{const l=clearing(x,y);if(!l)return false
    const h=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;return h<l.cut}
  const base=town?new T.PlaneGeometry(town.half*2,town.half*2,160,160):new T.PlaneGeometry(130,110,180,150)
@@ -192,27 +196,27 @@ export function territory(scene,world,floor=null){
    const k=new T.Color([0x508137,0x739537,0x256c48,0x668b36,0x347745][Math.floor(rng()*5)])
    const a=x*2.617+y*5.32,lift=Math.max(.73,.66*s)
    const top=lift+(.77+.116*Math.sin(a))*s
-   post(wood,x,y,(lift-.106)/2,s*.081,lift+.174)
+   shape(stem,0xa27958,x,y,(lift-.106)/2,s*.081,s*.081,lift+.174)
    physics.piece('Árbol',x,y,.092*s,.092*s,0,Math.max(1.04,s*1.32),0,true)
    solid=prev
    const color=l=>k.clone().multiplyScalar(l)
    const dx=Math.cos(a)*.27*s,dy=Math.sin(a)*.27*s
-   lump(k,x+dx,y+dy,lift+.43*s,.568*s,.494*s,.45*s)
-   lump(color(.85),x-dx,y-dy,lift+.386*s,.578*s,.528*s,.4*s)
-   lump(color(1.34),x+dy*.49,y-dx*.49,top,.533*s,.495*s,.428*s)
+   shape(leafMass,k,x+dx,y+dy,lift+.43*s,.568*s,.494*s,.45*s,0,0,rng()*6)
+   shape(leafMass,color(.85),x-dx,y-dy,lift+.386*s,.578*s,.528*s,.4*s,0,0,rng()*6)
+   shape(leafMass,color(1.34),x+dy*.49,y-dx*.49,top,.533*s,.495*s,.428*s,0,0,rng()*6)
    for(let i=0;i<4;i++){
      const t=i*1.57+a+.32*Math.cos(i+x)
      const u=Math.cos(t),v=Math.sin(t)
-     accent(box,i%2?0x60391f:0x7d4929,x+.157*s*u,y+.157*s*v,lift+.017*s,
-       s*.085,s*.085,s*.55,t+Math.PI/2,.68)
-     accent(box,0x5c391f,x+.078*s*u,y+.078*s*v,.047,
-       s*.058,s*.063,.255*s,t+Math.PI/2,-.34)
+     accent(stem,i%2?0x926340:0xa4744e,x+.157*s*u,y+.157*s*v,lift+.017*s,
+       s*.054,s*.054,s*.55,t+Math.PI/2,.68)
+     accent(stem,0x825336,x+.078*s*u,y+.078*s*v,.047,
+       s*.043,s*.043,.255*s,t+Math.PI/2,-.34)
    }
    for(let i=0;i<11;i++){
      const t=i*2.4+a,rad=i<7?.536:.344
      const z=i<7?lift+(.29+.105*Math.sin(t*3))*s:top+.115*s
      const c=i<7?.89+.19*Math.cos(t):1.3+.27*Math.sin(t)
-     accent(rock,color(c),x+Math.cos(t)*rad*s,y+Math.sin(t)*rad*s,z,.326*s,.239*s,.218*s,t)
+     accent(twig,color(c),x+Math.cos(t)*rad*s,y+Math.sin(t)*rad*s,z,.315*s,.285*s,.31*s,t,.21*Math.cos(t))
    }
 
  }
@@ -438,7 +442,11 @@ export function territory(scene,world,floor=null){
      const x=(rng()-.5)*(2*edge+5), y=(rng()-.5)*(2*edge+5)
      if(Math.abs(y-channel(x))<1.62)continue
      // El corte de la carretera del oeste queda libre: el árbol se corre al lado.
-     if(Math.max(Math.abs(x),Math.abs(y))>edge&&!felled(x,y))tree(x,x<0&&Math.abs(y)<4.5?y+(y<0?-5:5):y,.85+rng()*1.25)
+     if(Math.max(Math.abs(x),Math.abs(y))>edge&&!felled(x,y)){
+       const ty=x<0&&Math.abs(y)<4.5?y+(y<0?-5:5):y,s=.85+rng()*1.25
+       if(!passage(x,ty))tree(x,ty,s)
+       else for(let j=0;j<4;j++)rng()
+     }
      else if(Math.max(Math.abs(x),Math.abs(y))<c-1&&Math.abs(x)>23&&Math.abs(y)>8){
        // En la ampliación lateral hay lotes a x = ±25. Conservar la arboleda
        // en el borde exterior, lejos de las fachadas actuales y futuras.
@@ -622,8 +630,12 @@ export function territory(scene,world,floor=null){
    const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)
    lamp(x,y,false)
  }
+ const bark=new T.MeshStandardMaterial({roughness:1})
+ const leaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
+ const fineLeaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide})
  for(const [geo,items] of batches){
-   const obj=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true}),items.length)
+   const material=geo===stem?bark:geo===leafMass?leaves:new T.MeshStandardMaterial({flatShading:true})
+   const obj=new T.InstancedMesh(geo,material,items.length)
    if(geo===box){
      // El lote principal se ordena por tamaño. El acabado viaja con cada
      // pieza. Las mallas de detalles comparten la caja original sin datos extra.
@@ -654,12 +666,12 @@ export function territory(scene,world,floor=null){
  grid.closeups=[]
  const finish=new T.MeshStandardMaterial({flatShading:true})
  for(const {geo,items} of nearby.values()){
-   const o=new T.InstancedMesh(geo,finish,items.length)
+   const o=new T.InstancedMesh(geo,geo===stem?bark:geo===twig?fineLeaves:finish,items.length)
    install(o,items)
    o.computeBoundingSphere();o.userData.detail=true
    grid.closeups.push(o);scene.add(o)
  }
- grid.land={ground,trees,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled}
+ grid.land={ground,trees,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled,passage}
  grid.structures=structures
  grid.lamps=lamps
  grid.panes=panes

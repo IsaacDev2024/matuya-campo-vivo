@@ -3,6 +3,7 @@ import * as T from 'three'
 import {texture} from './superficies.js'
 import {random} from './plantas.js'
 import {horizon} from './horizonte.js'
+import {forestMaps} from './arbolado.js'
 
 const smooth=T.MathUtils.smoothstep
 const C=hex=>new T.Color(hex)
@@ -32,7 +33,12 @@ function meadow({ground,trees,lots=[]},w){
    for(const h of w.homes||[])patch(h.x,h.y,2.15,1.65,'#302a23cd')
    for(const z of w.plots)patch(z.x,z.y,3.26,3.24,'#36251696')
    // Monte tumbado (campo/selva.py): hojarasca y palos secos.
-   for(const l of lots)if(l.stage!=='abierto')for(let k=0;k<3;k++)patch(l.x,l.y,3.2,3.2,'#7a4f22c0')
+   for(const l of lots)if(l.stage!=='abierto'&&l.cut>0){
+     for(let k=0;k<6;k++){
+       const a=(k+l.x)*2.4+l.y
+       patch(l.x+Math.cos(a)*1.17,l.y+Math.sin(a)*1.17,.8+1.05*l.cut,1.46,'#c39b6866')
+     }
+   }
  })
 }
 
@@ -251,6 +257,13 @@ export function surfaces(scene,grid,world){
  const {ground,paths}=grid.land
  const lamps=streetlights(scene,grid.lamps)
  const atlas=materialMap(),noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
+ const forest=forestMaps()
+ const grove=grid.land.grove
+ if(grove){
+   grove.leaves.map=forest.leaves
+   grove.leaves.color.setScalar(2.12)
+   grove.bark.map=forest.bark
+ }
  // Las cercas y los talleres aparecen también después de la carga inicial.
  // Reutilizar el atlas y la iluminación de las viviendas para esas piezas.
  const rural=new Map()
@@ -271,12 +284,19 @@ export function surfaces(scene,grid,world){
    handled.add(o.material)
    const built=!!o.geometry.attributes.finishId||o===grid.counters
    const finishCode=architecture+(built?fragmentFinish:'')+(world.town?fountain:'')
-   const crown=o.geometry.type==='DodecahedronGeometry'&&grid.structures.includes(o)
-   finish(o.material,o===grid.counters?'counter':built?'buildings':crown?'trees':'architecture',noise,clock,lights,finishCode,built?atlas:null)
+   const {foliage,leaf,bark}=o.geometry.userData
+   if(bark)o.material.map=forest.bark
+   if(foliage&&!leaf){
+     o.material.map=forest.leaves
+     o.material.color.setScalar(1.78)
+   }
+   finish(o.material,o===grid.counters?'counter':built?'buildings':foliage?'trees':'architecture',noise,clock,lights,finishCode,built?atlas:null)
  }
  function dispose(){
    for(const m of rural.values())m.dispose()
    atlas.dispose()
+   forest.bark.dispose()
+   forest.leaves.dispose()
    noise.dispose()
    lights.streetMap.value.dispose()
  }
@@ -285,7 +305,7 @@ export function surfaces(scene,grid,world){
 
 export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const {width,height}=grid.land.ground.geometry.parameters
- const backdrop=horizon(scene,grid.land)
+ const backdrop=horizon(scene,grid.land,grid.physics,grid.floor)
  const {clock,lights,lamps,dispose}=surfaces(scene,grid,world)
  const fog=scene.fog=new T.Fog(0xc8e7e5,30,130)
  const direction=new T.Vector3()
