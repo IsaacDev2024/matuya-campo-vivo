@@ -2,30 +2,11 @@ import * as T from 'three'
 import {texture} from './superficies.js'
 
 export const finish=new T.MeshStandardMaterial({roughness:.78})
-const rim=new T.CylinderGeometry(1,1,1,20)
-const matrix=new T.Matrix4(),scale=new T.Vector3(),tint=new T.Color()
+const matrix=new T.Matrix4(),scale=new T.Vector3()
 
-// Construir los ejes, tapacubos y pernos con el mismo cilindro. Las
-// coordenadas son locales. En los autobuses compensar la escala del chasis.
-export function axles(add,xs,y,r,width,stretch=1){
- for(const x of xs)for(const s of [-1,1]){
-   const edge=s*(y+width*.5)
-   add(0x242d35,x,s*y,r,r*stretch,width,r,rim)
-   add(0xa1afb0,x,edge,r,r*.59*stretch,.012,r*.59,rim)
-   add(0x455158,x,edge+s*.007,r,r*.227*stretch,.012,r*.227,rim)
-   for(let i=0;i<5;i++){
-     const a=i*Math.PI*.4,d=r*.414
-     const m=add(0x38434a,x+d*Math.cos(a)*stretch,edge+s*.009,r+d*Math.sin(a),
-       r*.076*stretch,.01,r*.076,rim)
-     m.userData.bolt={x,r,d,a,stretch}
-   }
- }
-}
-
-// Agrupar también los pasajeros de una mototaxi y las ventanillas del
-// colectivo. Las piezas que giran siguen formando parte de su lote.
+// Lotes estáticos para las señales y la mototaxi con sus ocupantes.
 export function rigid(group){
- const pieces=new Map(),spokes=[],bolts=[],beacons=[]
+ const pieces=new Map(),spokes=[]
  group.updateMatrixWorld()
  group.traverseVisible(part=>{
    if(!part.isMesh||part.material.transparent)return
@@ -38,39 +19,23 @@ export function rigid(group){
    items.forEach((part,i)=>{
      mesh.setMatrixAt(i,part.matrixWorld)
      mesh.setColorAt(i,part.material.color)
-     const {spoke,bolt,beacon}=part.userData
+     const {spoke}=part.userData
      if(spoke!=null)spokes.push({mesh,i,part,spoke})
-     if(bolt)bolts.push({mesh,i,...bolt})
-     if(beacon)beacons.push({mesh,i,color:part.material.color,beacon})
    })
    mesh.computeBoundingSphere()
    group.add(mesh)
  }
- if(bolts.length||spokes.length||beacons.length){
-   let roll=0,elapsed=0
-   group.userData.roll=(d,radius,seconds=0)=>{
-     if(d>.000001&&d<1.6){
-       roll=(roll+d/radius)%(Math.PI*2)
-       for(const {mesh,i,part,spoke} of spokes){
-         part.rotation.x=spoke+roll
-         part.updateMatrix()
-         mesh.setMatrixAt(i,part.matrix)
-       }
-       for(const {mesh,i,x,r,a,d,stretch} of bolts){
-         const arr=mesh.instanceMatrix.array
-         arr[i*16+12]=x+d*stretch*Math.cos(a-roll)
-         arr[i*16+14]=r+d*Math.sin(a-roll)
-       }
-       if(bolts.length)bolts[0].mesh.instanceMatrix.needsUpdate=true
-       if(spokes.length)spokes[0].mesh.instanceMatrix.needsUpdate=true
+ if(spokes.length){
+   let roll=0
+   group.userData.roll=(distance,radius)=>{
+     if(!distance)return
+     roll=(roll+distance/radius)%(Math.PI*2)
+     for(const {mesh,i,part,spoke} of spokes){
+       part.rotation.x=spoke+roll
+       part.updateMatrix()
+       mesh.setMatrixAt(i,part.matrix)
      }
-     if(beacons.length&&seconds){
-       elapsed+=seconds
-       const glow=Math.sin(elapsed*Math.PI*1.55)
-       for(const {mesh,i,color,beacon} of beacons)
-         mesh.setColorAt(i,tint.copy(color).multiplyScalar(1.78+.71*beacon*glow))
-       beacons[0].mesh.instanceColor.needsUpdate=true
-     }
+     spokes[0].mesh.instanceMatrix.needsUpdate=true
    }
  }
  return group
@@ -87,13 +52,18 @@ export function vehicleShadows(scene,floor){
  const mat=new T.MeshBasicMaterial({map,color:0x201806,transparent:true,opacity:.59,depthWrite:false})
  const surface=new T.PlaneGeometry()
  let mesh,last
- function shadow({x,y,a,b,angle=0}){
+ function shadow({x,y,a,b,angle=0,contacts}){
    const z=floor?.height(x,y)??0
    matrix.makeRotationZ(angle).scale(scale.set(a*2.8,b*2.6,1)).setPosition(x,y,z+.004)
    mesh.setMatrixAt(mesh.count++,matrix)
+   if(contacts)for(const point of contacts){
+     matrix.makeRotationZ(angle).scale(scale.set(.29,.224,1)).setPosition(point.x,point.y,point.z+.004)
+     mesh.setMatrixAt(mesh.count++,matrix)
+   }
  }
  return (cars,parked)=>{
-   const count=cars.length+parked.length
+   let count=cars.length+parked.length
+   for(const car of cars)count+=car.contacts?.length||0
    if(!mesh||mesh.instanceMatrix.count<count){
      if(mesh){mesh.removeFromParent();mesh.dispose()}
      last=null

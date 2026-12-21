@@ -76,6 +76,27 @@ test('repetir, pausar, rebobinar o cambiar de viaje no añade movimiento fantasm
  assert.equal(m.frame(1).x,1)
 })
 
+test('el giro de rueda acumula solo el recorrido y no la distancia entre cortes',()=>{
+ const v=roadMotion()
+ v.set({tick:0},[[-11,0]],0)
+ v.set({tick:1},[[-9.5,0],[-9.5,1.5]],Math.PI/2)
+ let travelled=0,peak=0
+ for(let i=0;i<150;i++){
+   v.frame(16)
+   travelled+=v.distance
+   peak=Math.max(peak,v.steer)
+ }
+ assert.ok(Math.abs(travelled-3)<1e-8)
+ assert.ok(peak>0&&peak<=.15)
+ assert.equal(v.steer,0)
+ for(const tick of [57,0,100]){
+   v.set({tick},[[12+tick,3]],0)
+   v.frame(16)
+   assert.equal(v.distance,0)
+   assert.equal(v.steer,0)
+ }
+})
+
 test('las doce plazas conservan el índice y dejan espacio para bus y camión',()=>{
  const w=collisionWorld(62)
  const rows=[-22,-6,17].flatMap(x=>[-1.5,-.5,.5,1.5].map(i=>({x:x+.62*i,y:5.53})))
