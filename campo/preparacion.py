@@ -14,10 +14,10 @@ pide otra preparación.
 from .evidence import event
 
 ACTION = "Preparando terreno"
-WORK = 56 * 60
+WORK = 56 * 60  # minutos para preparar una hectárea (tesis: PrepareLandTask, 56 h)
 WINDOW = (420, 960)  # 07:00 a 16:00 (D)
 COMMONS_CREW = 3  # adultos por parcela comunal en minga (D)
-REACH = 2.0  # media parcela: a esta distancia del centro se está trabajando en ella
+REACH = 2.0  # (D) media parcela: a esta distancia del centro se está trabajando en ella
 
 
 def enabled(w):
@@ -63,6 +63,10 @@ def schedule(w, people):
         home = holder_home(w, z)
         if home:
             crew = [a for a in faenas.adults(w, home) if a.get("age", 30) >= 15]
+            # Minga convocada por el hogar (metasbdi.LookForCollaborationGoal).
+            from .metasbdi import helpers, HELPERS
+            for other in helpers(w, home):
+                crew += [a for a in faenas.adults(w, int(other)) if a.get("age", 30) >= 15][:HELPERS]
         else:
             # Parcela comunal: la preparan, en minga, hasta COMMONS_CREW adultos libres de
             # su comunidad (D).
@@ -94,7 +98,19 @@ def observe(w):
         crew = [a for a in workers if abs(a["x"] - z["x"]) <= REACH and abs(a["y"] - z["y"]) <= REACH]
         if not crew:
             continue
-        z["prep"] -= len(crew)
+        # Tesis (recursos): cada quien trabaja con una herramienta del hogar titular.
+        from . import recursos
+        crew = recursos.crew(w, z, crew)
+        if not crew:
+            if z.get("toolsDay") != w["day"]:
+                z["toolsDay"] = w["day"]
+                event(w, "faltante", f"P{i + 1} sin herramientas para preparar", 0,
+                      recursos.home_of(w, z), i)
+            continue
+        recursos.wear(w, z, len(crew))
+        # Tesis: el factor de productividad escala el avance del trabajo (emociones.py).
+        from .emociones import productivity
+        z["prep"] -= sum(productivity(w, a["uid"]) if "uid" in a else 1.0 for a in crew)
         if z["prep"] <= 0:
             z.pop("prep")
             from .agro import Agronomy

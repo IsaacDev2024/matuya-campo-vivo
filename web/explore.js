@@ -2,7 +2,7 @@ import {navigation} from './navigation.js'
 import * as T from 'three'
 import {places} from './territory.js'
 import {labels as labelSpace} from './rotulos.js'
-import {crops,tints} from './superficies.js'
+import {crops,tints,cell} from './superficies.js'
 
 const $=id=>document.getElementById(id)
 const vec=(...xyz)=>new T.Vector3(...xyz)
@@ -174,7 +174,7 @@ export function explore(camera,controls,canvas,grid,plots,boot,choose,onCamera){
  function mini(w,chosen){
    for(let i=0;i<miniPlots.length;i++){
      const {crop,dry}=w.plots[i]
-     const fill=i===chosen?'#fff699':dry?'#d7a45f':tints[crops.indexOf(crop)]||tints[0]
+     const fill=i===chosen?'#fff699':dry?'#d7a45f':tints[cell(crop)]||tints[0]
      const node=miniPlots[i]
      if(node.getAttribute('fill')!==fill)node.setAttribute('fill',fill)
    }

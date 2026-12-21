@@ -11,7 +11,7 @@ button.main{background:#126349;color:#fff}.off{color:#8a8a8a}
 .scroll{max-height:460px;overflow:auto}</style>
 <link rel="stylesheet" href="cabecera.css?v=1">
 <header data-page="admin"><a href="campo.html">Matuya</a></header>
-<script src="cabecera.js?v=1"></script>
+<script src="cabecera.js?v=2"></script>
 <main><h1>Administración</h1>
 <p>El <b>lector</b> ve el pueblo, el observatorio, las fichas y descarga datos. El <b>admin</b> además cambia el pueblo (pausa, velocidad, laboratorio, banderas) y gestiona cuentas.</p>
 <h2>Cuentas</h2>
@@ -28,7 +28,7 @@ button.main{background:#126349;color:#fff}.off{color:#8a8a8a}
 <p><button id="reload">Actualizar</button> <small>Últimos 300 eventos: entradas, intentos fallidos, páginas vistas, descargas y cambios al pueblo.</small></p>
 <div class="scroll"><table><thead><tr><th>Momento</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead><tbody id="log"></tbody></table></div>
 </main>
-<script src="sesion.js?v=2"></script>
+<script src="sesion.js?v=3"></script>
 <script>
 const H={'X-Campo':'1','Content-Type':'application/json'}
 const when=t=>t?new Date(t*1000).toLocaleString('es-CO'):'—'

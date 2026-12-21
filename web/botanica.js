@@ -280,6 +280,26 @@ function yam({blade,strand,tube},phase,level){
  // El tubérculo se desarrolla bajo el suelo y no se dibuja en la enredadera.
 }
 
+// Yuca. El porte cambia con el crecimiento de la parcela. Desde lejos
+// reducimos los lóbulos y el número de hojas, sin añadir mallas por hoja.
+function cassava({blade,strand,tube},phase,level){
+ const near=level===3,far=level===1
+ const crown=vec(.04,0,1.94)
+ tube([vec(),vec(.024,-.02,1.02),crown],[.032,.022,.012],0x8a6a45,near?7:4)
+ const n=phase===0?4:far?5:near?12:8
+ for(let i=0;i<n;i++){
+   const a=i*golden,h=i/n,p=vec(.024+.016*h,-.02*(1-h),1.02+.92*h)
+   const end=at(p,a,.27-.12*h,.065+.11*h)
+   strand(p,end,far?.012:.006,0xa0453a,a+1.57)
+   const count=far?1:near?3:2
+   const tint=phase===3&&i<2?0x9f963f:i%2?0x3f7d3c:0x5f9a3e
+   for(let j=-count;j<=count;j++){
+     const angle=a+j*1.36/count
+     blade(end,angle,.238-.085*Math.abs(j)/count,far?.082:.032,-.074+.057*h,.052,tint,near?5:3,1,.12*j)
+   }
+ }
+}
+
 function beans({blade,strand,tube},phase,level){
  const near=level===3,far=level===1,sprout=phase===0
  const n=sprout?2:far?3:near?7:5
@@ -330,7 +350,7 @@ function stake({tube}){
  tube([vec(),vec(0,0,metresPerUnit)],[metresPerUnit,metresPerUnit],0xf2ecc9,6,-1)
 }
 
-const recipes={banana:plantain,corn:maize,rice,yam,beans,verge,stake}
+const recipes={banana:plantain,corn:maize,rice,yam,cassava,beans,verge,stake}
 const cache=new Map()
 export function botanicalMesh(kind,phase,level){
  const name='agricultura/'+kind+'/'+phase+'/'+level

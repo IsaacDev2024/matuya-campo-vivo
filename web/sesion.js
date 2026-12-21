@@ -36,6 +36,7 @@
       panel.append(a)
     }
     link('Mi cuenta','cuenta.html')
+    link('Parámetros','parametros.html')
     if(s.rol==='admin')link('Administrar','admin.html')
     const out=document.createElement('button')
     out.type='button';out.textContent='Salir'

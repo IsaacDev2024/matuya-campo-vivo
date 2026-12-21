@@ -3,7 +3,7 @@ import {buildFence} from './estates.js'
 import {planting,foliage,inside,cropMaterial,gridOf,workRows} from './plantas.js'
 import {laneOptions,noLanes} from './surcos.js'
 import {phaseOf,cropLevel,development,moistureOf,ripening} from './fenologia.js'
-import {cropAtlas,crops,soilDetail} from './superficies.js'
+import {cropAtlas,cell,soilDetail} from './superficies.js'
 import {finishId} from './materiales.js'
 import {coatSoil} from './paisaje.js'
 
@@ -160,7 +160,7 @@ function terrain(scene,plots,grid){
      soil.needsUpdate=true
    }
    p.phase=growth;p.flags=flags;p.coverage=coverage;p.kind=z.crop
-   const id=phase<0?0:Math.max(0,crops.indexOf(z.crop))
+   const id=phase<0?0:Math.max(0,cell(z.crop))
    for(let i=0;i<p.pts.length;i++)crop.setXYZW(p.start+i*4+3,id,growth/100,flags,coverage)
    crop.needsUpdate=true
  }

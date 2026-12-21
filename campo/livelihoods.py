@@ -265,9 +265,9 @@ def exchange(w):
             continue
         b = buyers[j]
         h["channel"] = b["name"]
-        for crop in sorted(BASE, key=h["pantry"].get, reverse=True):
+        for crop in sorted(BASE, key=lambda k: h["pantry"].get(k, 0.0), reverse=True):
             price = w["society"]["market"]["prices"][crop] * b["rate"]
-            qty = min(surplus, h["pantry"][crop], left[j], b["cash"] / price)
+            qty = min(surplus, h["pantry"].get(crop, 0.0), left[j], b["cash"] / price)
             if qty < 0.001:
                 continue
             amount = qty * price
@@ -295,6 +295,10 @@ def exchange(w):
             )
 
 
+ASK_DAYS = 3  # días que dura un pedido de ayuda (D)
+ASKED_SOLIDARITY = 0.4  # solidaridad mínima ante un pedido directo (D)
+
+
 def share(w):
     """Transferencia en especie antes del autoconsumo y las ventas."""
     l = w["lab"]
@@ -305,13 +309,17 @@ def share(w):
         if not h["members"] or not h["food"]:
             continue
         p = profile(w, people[h["members"][0]])
-        if p["solidarity"] < 0.55:
+        # Tesis (SearchForHelpAndNecessityGoal): quien pidió ayuda en los últimos días se atiende
+        # primero, y un pedido directo basta con menos solidaridad (D).
+        asked = [int(k) for k, day in h.get("asked", {}).items() if day >= w["day"] - ASK_DAYS]
+        if p["solidarity"] < (ASKED_SOLIDARITY if asked else 0.55):
             continue
         excess = sum(h["pantry"].values()) - h["reserveDays"] * h["food"]["need"]
         if excess <= 0:
             continue
-        for i in p["contacts"]:
-            other = w["homes"][people[i]["home"] - 1]
+        homes = asked + [people[i]["home"] for i in p["contacts"] if i in people]
+        for home in homes:
+            other = w["homes"][home - 1]
             if h is other or not other["food"]:
                 continue
             crop = max(h["pantry"], key=h["pantry"].get)
@@ -323,9 +331,11 @@ def share(w):
             )
             if qty < 0.01:
                 continue
-            other["pantry"][crop] += qty
+            other["pantry"][crop] = other["pantry"].get(crop, 0) + qty
             h["pantry"][crop] -= qty
             l["economics"]["shared"] += qty
+            from .emociones import helped
+            helped(w, other["id"])
             event(
                 w,
                 "alimentos",

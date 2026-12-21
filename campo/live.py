@@ -17,7 +17,7 @@ from time import perf_counter, process_time
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get("CAMPO_STATE", ROOT / "campo/world.json"))
 MAX_FARMERS = 50
-CROPS = (*PROFILES, "empty")
+CROPS = tuple(k for k in PROFILES if k != lab.yuca.CROP) + ("empty",)
 
 
 class Bridge:
@@ -376,7 +376,15 @@ class World:
             if type(i) != int or not 0 <= i < len(w["plots"]):
                 raise ValueError("Parcela inválida")
             z = w["plots"][i]
-            if op in CROPS:
+            # La yuca se registra después de importar este módulo. Respetar
+            # la opción de este mundo aunque otro la tenga activada.
+            crops = CROPS
+            if w.get("lab", {}).get("flags", {}).get("yuca"):
+                crops = (*CROPS, lab.yuca.CROP)
+                if op == lab.yuca.CROP:
+                    lab.yuca.ensure(w)
+                    w["yucaReady"] = True
+            if op in crops:
                 if z["crop"] == op:
                     raise ValueError("La parcela ya está así")
                 lab.semillas.cancel(w, z)
@@ -395,6 +403,7 @@ class World:
                     lab.semillas.reserve(w, z, self.agro)
                 label = dict(
                     yam="Ñame",
+                    cassava="Yuca",
                     rice="Arroz",
                     corn="Maíz",
                     banana="Plátano",
@@ -439,7 +448,7 @@ class World:
             else:
                 raise ValueError("Acción no disponible")
             self.note(f"{label} · P{i + 1}")
-            if "lab" in w and op in ("urgent", "alert", "clear", *CROPS):
+            if "lab" in w and op in ("urgent", "alert", "clear", *crops):
                 lab.perception.close(w, i, outcome="edición")
                 if z["alert"]:
                     lab.perception.register(w, i, "operador")
@@ -688,6 +697,10 @@ class World:
                 self.agro.stage(z)
             if effect == "harvest":
                 kg = self.agro.harvest(z)
+                if "lab" in w:
+                    kg = lab.capacitacion.harvest(w, z, kg)
+                if "lab" in w:
+                    lab.indices.harvest(w, z, kg)
                 w["yieldKg"] += kg
                 yields = w["yieldByCrop"]
                 yields[z["crop"]] = yields.get(z["crop"], 0) + kg
@@ -696,10 +709,12 @@ class World:
                     lab.fabricas.residues(w, z, kg)
                     # Sin magia: la semilla de la próxima siembra sale de esta cosecha.
                     kg = lab.semillas.after_harvest(w, z, kg, self.agro)
+            if "lab" in w:
+                lab.emociones.effect(w, a, z, effect, pest=bool(z["pest"]))
             if effect == "inspect":
                 z.update(alert=False, urgent=False)
                 if z["pest"] and ("lab" not in w or lab.semillas.control(w, z, a)):
-                    z.update(pest=False, protection=30)
+                    z.update(pest=False, protection=lab.capacitacion.protection(w, z, 30) if "lab" in w else 30)
                     if lab.ebdi.enabled(w):
                         lab.event(
                             w,
@@ -765,6 +780,11 @@ class World:
             lab.bonds.finish(w, self.bridge)
             lab.gobierno.cycle(w, self.bridge)
             lab.ebdi.observe(w)
+            lab.emociones.observe(w)
+            lab.indices.day(w)
+            lab.perturbaciones.day(w)
+            if w["minute"] == 0:
+                lab.capacitacion.morning(w)
             lab.memoria.update(w)
             lab.memoria.observe(w)
             if self.history:

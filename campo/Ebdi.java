@@ -6,7 +6,9 @@ final class Ebdi {
         String id, action, family, metric;
         Double alignment, priorBase, target, prob, benefit, cost, risk, social, observed;
         Integer workHome, samples;
+        Integer plot, peer; // parcela u hogar de la meta (metasbdi.py)
         Double recall, socialSignal, adjustment;
+        Double lambda; // susceptibilidad emocional de la meta (tesis, SMCS ec. 10)
         String witness, conversation;
         int tier;
         boolean active;
@@ -14,6 +16,7 @@ final class Ebdi {
     }
     static final class Agenda {
         double happiness, security, hope;
+        boolean fuzzy; double phi; // opción `difuso`: ϕ del operador de 13 reglas (emociones.py)
         Option[] options;
         double temperature, draw, stressBefore;
         String selected, fallback;
@@ -29,8 +32,15 @@ final class Ebdi {
                         hope>.1 && happiness>-.2 ? 1.25 : hope<-.5 || happiness<-.5 ? .65 : 1;
                     default -> 1;
                 };
-                o.factor=1+emotion*(raw-1);
-                o.score=o.base*o.factor;
+                if(fuzzy){
+                    // Tesis: c̃ = (1−λ)c + λϕ. Sin peso emocional, λ = 0 para todas (ablación limpia).
+                    double lam=emotion>0 && o.lambda!=null ? o.lambda : 0;
+                    o.factor=1;
+                    o.score=(1-lam)*o.base+lam*phi;
+                }else{
+                    o.factor=1+emotion*(raw-1);
+                    o.score=o.base*o.factor;
+                }
                 if(o.tier>1 && o.recall!=null){
                     o.adjustment=.18*o.recall+.06*(o.socialSignal==null?0:o.socialSignal);
                     o.score=Math.max(0,o.score+o.adjustment);
@@ -39,7 +49,8 @@ final class Ebdi {
                 if(o.active)tier=Math.min(tier,o.tier);
             }
             for(Option o:options) if(o.active && o.tier==tier && (best==null || o.score>best.score)) best=o;
-            temperature=variability*(.18+.24*emotion*stress/100);
+            // Con `difuso` la emoción entra solo por λ y ϕ: la temperatura no depende de ella.
+            temperature=fuzzy ? variability*.18 : variability*(.18+.24*emotion*stress/100);
             double total=0;
             for(Option o:options) {
                 o.probability=!o.active || o.tier!=tier ? 0 : temperature==0 ? (o==best ? 1 : 0)

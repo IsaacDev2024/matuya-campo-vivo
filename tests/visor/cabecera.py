@@ -23,7 +23,7 @@ PAGES = {
     "generaciones": "generaciones.html", "red": "vida-red.html", "estudio": "estudio.html",
     "metas": "observacion.html", "fuentes": "fuentes.html", "novedades": "novedades.html",
     "cuenta": "cuenta.html", "admin": "admin.html", "repeticion": "campo.html?replay=last",
-    "archivo": "campo.html?tick=1", "login": "login.html",
+    "archivo": "campo.html?tick=1", "parametros": "parametros.html", "login": "login.html",
 }
 
 
@@ -115,6 +115,7 @@ def use_header(page, key, role):
     profile = bar.locator("#sesionSlot")
     if role:
         assert profile.locator('a[href="cuenta.html"]').count() == 1
+        assert profile.locator('a[href="parametros.html"]').count() == 1
         assert profile.locator('a[href="admin.html"]').count() == int(role == "admin")
         assert profile.locator('button').text_content() == 'Salir'
         profile.locator("summary").click()
@@ -123,6 +124,14 @@ def use_header(page, key, role):
         assert page.evaluate("document.activeElement.getAttribute('href')") == "cuenta.html"
         page.keyboard.press("Escape")
         assert not profile.locator("button").is_visible()
+    if key == "parametros":
+        page.wait_for_selector("#groups input", state="attached")
+        assert page.locator("#groups input").first.is_disabled() == (role == "lector")
+        assert page.locator("#flags input").first.is_disabled() == (role == "lector")
+        page.fill("#q", "palabra_que_no_existe_23797")
+        assert page.locator("#groups input").count() == 0
+        page.fill("#q", "")
+        assert page.locator("#groups input").count() > 0
     if key == "red":
         assert "uid=" in targets["generaciones"] and "&day=" in targets["generaciones"]
         page.evaluate("window.print=()=>window.impreso=true")

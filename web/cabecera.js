@@ -12,7 +12,7 @@
    metas:['Metas entre cierres','observacion.html','M4 20V4c5-4 10 4 16 0v10c-6 4-11-4-16 0'],
    novedades:['Novedades','novedades.html','M5 20h14a2 2 0 0 0 2-2V8h-4 M5 20a2 2 0 0 1-2-2V4h14v14c0 1 .5 2 2 2 M7 8h6 M7 12h6 M7 16h3'],
    fuentes:['Fuentes y supuestos','fuentes.html','M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h4'],
-   cuenta:['Mi cuenta'],admin:['Administración'],archivo:['Archivo']
+   parametros:['Parámetros'],cuenta:['Mi cuenta'],admin:['Administración'],archivo:['Archivo']
  }
  const groups=[
    ['Recorridos',['campo','paseo','repeticion']],

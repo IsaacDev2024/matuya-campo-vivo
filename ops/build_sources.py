@@ -16,8 +16,8 @@ h1,h2{font-family:Georgia;color:#174c39;line-height:1.2}h2{margin-top:2em;border
 table{border-collapse:collapse;font-size:.88em}td,th{border:1px solid #b8c8be;padding:8px;text-align:left;vertical-align:top}th{background:#e3ecdf}code{font-size:.86em}</style>
 <link rel="stylesheet" href="cabecera.css?v=1">
 <header data-page="fuentes"><a href="campo.html">Matuya</a></header>
-<script src="cabecera.js?v=1"></script>
+<script src="cabecera.js?v=2"></script>
 <main>"""
     + body
-    + '</main>\n<script src="sesion.js?v=2" defer></script></html>'
+    + '</main>\n<script src="sesion.js?v=3" defer></script></html>'
 )

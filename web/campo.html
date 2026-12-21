@@ -189,7 +189,7 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
  <button id="resourceButton" popovertarget="resources" aria-label="Ver rendimiento del visor y del servidor"><svg width="18" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 9h4l3-7 4 12 3-7h4" stroke="currentColor" fill="none" stroke-width="2"/></svg> <span id="resourceBrief">Servidor</span></button>
  <button id="pause">Pausar</button><select id="speed" aria-label="Velocidad"><option value="0.4">60 min por día</option><option value="0.8">30 min por día</option><option value="1" selected>24 min por día</option><option value="2">12 min por día</option><option value="4">6 min por día</option><option value="8">3 min por día</option><option value="24">1 min por día</option><option value="48">30 s por día</option><option value="144">10 s por día</option><option value="288">5 s por día</option><option value="1440">1 s por día</option><option value="custom" disabled>Personalizado</option></select>
 </div></header>
-<script src="cabecera.js?v=1"></script>
+<script src="cabecera.js?v=2"></script>
 <div id="resources" popover aria-label="Rendimiento del visor y del servidor">
 <div class="resHead"><strong>Rendimiento</strong><button popovertarget="resources" popovertargetaction="hide" aria-label="Cerrar recursos">×</button></div>
 <div class="resRate">Este navegador <b id="visorFPS">Midiendo…</b></div>
@@ -380,7 +380,7 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
 <small>El aporte crea dinero nuevo en el experimento.</small>
 </details></div>
 <h3>Editar cultivo</h3><small id="editHint" hidden></small>
-<div class="grid"><button data-op="corn">Maíz</button><button data-op="banana">Plátano</button><button data-op="beans">Fríjol</button><button data-op="yam">Ñame</button><button data-op="rice">Arroz</button><button data-op="empty">Retirar cultivo</button></div>
+<div class="grid"><button data-op="corn">Maíz</button><button data-op="banana">Plátano</button><button data-op="beans">Fríjol</button><button data-op="yam">Ñame</button><button data-op="cassava" hidden>Yuca</button><button data-op="rice">Arroz</button><button data-op="empty">Retirar cultivo</button></div>
 <div class="grid"><button data-op="alert" id="alert">Crear alerta</button><button data-op="dry">Secar suelo</button></div><button data-op="urgent" style="width:100%;margin-top:6px">Marcar alerta urgente</button>
 <h3>Campesinos · BESA</h3>
 <div id="people"></div>
@@ -397,11 +397,12 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
     "./dominadas.js": "./dominadas.js?v=toques1",
     "./balon.js": "./balon.js?v=toques1",
     "./recreo.js": "./recreo.js?v=toques1",
-    "./plantas.js": "./plantas.js?v=calle2",
+    "./plantas.js": "./plantas.js?v=caribe3",
     "three": "./vendor/three.js",
-    "./vida.js": "./vida.js?v=aseo1",
-    "./explore.js": "./explore.js?v=calle2",
-    "./laboratory.js": "./laboratory.js?v=barra1",
+    "./vida.js": "./vida.js?v=caribe3",
+    "./explore.js": "./explore.js?v=caribe3",
+    "./laboratory.js": "./laboratory.js?v=caribe3",
+    "./banderas.js": "./banderas.js?v=tesis3",
     "./tactil.js": "./tactil.js?v=visor1",
     "./navigation.js": "./navigation.js?v=pie1",
     "./territory.js": "./territory.js?v=plaza1",
@@ -424,12 +425,12 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
     "./acopio.js": "./acopio.js?v=aseo1",
     "./herramientas.js": "./herramientas.js?v=aseo1",
     "./multitud.js": "./multitud.js?v=toques1",
-    "./parcelas.js": "./parcelas.js?v=plaza1",
+    "./parcelas.js": "./parcelas.js?v=caribe3",
     "./paso-libre.js": "./paso-libre.js?v=calle2",
     "./resolucion.js": "./resolucion.js?v=visor2",
     "./rotulos.js": "./rotulos.js?v=visor1",
     "./separacion.js": "./separacion.js?v=calle2",
-    "./superficies.js": "./superficies.js?v=visor1",
+    "./superficies.js": "./superficies.js?v=caribe3",
     "./suelo.js": "./suelo.js?v=calle2",
     "./ruta-vial.js": "./ruta-vial.js?v=visor5",
     "./transito.js": "./transito.js?v=plaza1",
@@ -442,4 +443,4 @@ section:has(#isolate:checked) canvas{mask-image:linear-gradient(to right,transpa
     "./plaza.js": "./plaza.js?v=calle2",
     "./rodaje.js": "./rodaje.js?v=plaza1"
   }
-}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=barra1');else await import('./campo.js?v=aseo1')</script><script src="sesion.js?v=2"></script></html>
+}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=caribe3');else await import('./campo.js?v=caribe3')</script><script src="sesion.js?v=3"></script></html>

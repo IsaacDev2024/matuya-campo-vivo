@@ -1,7 +1,10 @@
 """Escenario exploratorio de María la Baja. Parámetros hipotéticos, no censales."""
 
+from . import recursos
 from .society import RATION, record
 from . import externo
+
+DECAY = dict(banana=0.04, yam=0.008, rice=0.002, corn=0.002, beans=0.003)  # daño diario de lo guardado
 
 ROUTES = ("assembly", "farm", "fair", "association")
 CHANNELS = {
@@ -118,7 +121,8 @@ def prepare(w):
     for i, z in enumerate(w["plots"]):
         z["ownerHome"] = people[z["owner"]]["home"] if z["owner"] else 0
         z["blocked"] = bool(z["dry"] and z["crop"] != "empty")
-        if z["blocked"]:
+        # Tesis (recursos): el turno solo sirve si el hogar compró el agua para regar.
+        if z["blocked"] and recursos.can_irrigate(w, z):
             queues[z["community"]].append((z["water"], i))
     for q in queues:
         q.sort(reverse=True)
@@ -183,6 +187,7 @@ def account(w):
             r["stored"] -= 1
             r["used"] += 1
             r["total"] += 1
+            recursos.irrigated(w, z)
         if z["ownerHome"] == a["home"] and z["owner"] not in (a["id"], a["employer"]):
             a["familyTasks"] += 1
             r["familyTasks"] += 1
@@ -207,12 +212,7 @@ def pantry(w, own_food=None):
     for g, ch in zip(w["society"]["groups"], w["rural"]["channels"]):
         g["privateNet"] = 0
         for crop, kg in g["stock"].items():
-            loss = (
-                kg
-                * dict(banana=0.04, yam=0.008, rice=0.002, corn=0.002, beans=0.003)[
-                    crop
-                ]
-            )
+            loss = kg * DECAY[crop]
             g["stock"][crop] -= loss
             ch["loss"] += loss
     return needs

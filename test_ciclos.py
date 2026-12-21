@@ -29,6 +29,40 @@ class Cycle(TestCase):
     def edit(self, op):
         self.engine.edit(dict(op=op, plot=0))
 
+    def test_besa_partial_purchase_and_morning_share_one_reserve(self):
+        from campo import metasbdi
+        self.w["lab"]["flags"]["metasTesis"] = True
+        self.stock["corn"] = 3
+        self.w["shop"]["stock"]["corn"] = 20
+        a = self.w["farmers"][0]
+        self.edit("corn")
+        semillas.morning(self.w, self.a)
+        self.assertEqual(a["cash"], 10)
+        metasbdi.seeds(self.w, a)
+        self.assertEqual((self.z["seedKg"], self.z["waitingSeed"]), (13, 7))
+        self.assertEqual(a["cash"], 0)
+        self.stock["corn"] = 7
+        semillas.morning(self.w, self.a)
+        metasbdi.seeds(self.w, a)
+        self.assertEqual(self.w["shop"]["stock"]["corn"], 10)
+        self.assertFalse({"waitingSeed", "seedCrop", "seedVersion", "seedKg"} & self.z.keys())
+        self.assertGreater(self.z["cycle"], 0)
+
+    def test_cassava_editor_respects_world_flag_and_preserves_previous_seed(self):
+        from campo import yuca
+        self.addCleanup(yuca.unregister)
+        yuca.register()
+        with self.assertRaises(ValueError):
+            self.edit("cassava")
+        self.w["lab"]["flags"]["yuca"] = True
+        self.edit("cassava")
+        self.assertTrue(self.w["yucaReady"])
+        self.assertEqual(self.z["crop"], "cassava")
+        self.assertGreater(self.z["cycle"], 0)
+        self.assertNotIn("waitingSeed", self.z)
+        self.assertAlmostEqual(self.z["savedSeed"]["yam"], 14.05224439452)
+        self.assertIn("cassava", self.w["homes"][0]["pantry"])
+
     def test_editor_debits_only_new_crop_once(self):
         self.edit("corn")
         self.assertEqual(self.stock["corn"], 1980)

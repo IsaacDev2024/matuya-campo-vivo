@@ -99,6 +99,18 @@ class Web(TestCase):
         self.c.close()
         self.tmp.cleanup()
 
+    def test_parameters_panel_reader_sees_admin_edits(self):
+        self.world.state["lab"] = dict(flags=dict(baldios=True), params={"via.CUT": 120.0})
+        self.login("beto", "clave-segura-2")
+        d = self.client.get("/parametros").get_json()
+        self.assertFalse(d["admin"])
+        cut = next(p for p in d["params"] if p["key"] == "via.CUT")
+        self.assertEqual((cut["value"], cut["changed"], cut["default"]), (120.0, True, 80.0))
+        self.assertTrue(d["flags"]["baldios"])
+        self.client.post("/logout", headers=self.H)
+        self.login("ana", "clave-segura-1")
+        self.assertTrue(self.client.get("/parametros").get_json()["admin"])
+
     def login(self, user, password):
         return self.client.post("/login", json=dict(usuario=user, clave=password), headers=self.H)
 

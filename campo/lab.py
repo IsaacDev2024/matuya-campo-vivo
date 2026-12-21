@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, talleres
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros, emociones, indices, poblacion, perturbaciones, capacitacion, yuca, talleres
 
 FLAGS = dict(
     ebdi=True,
@@ -66,6 +66,21 @@ FLAGS = dict(
     viaLluvia=False,
     anegamiento=False,
     interesInformal=False,
+    baldios=False,
+    indicesTesis=False,
+    productividad=False,
+    apreciacion=False,
+    difuso=False,
+    poblacionTesis=False,
+    recursos=False,
+    metasTesis=False,
+    perturbaciones=False,
+    capacitacion=False,
+    lluviaTesis=False,
+    angstrom=False,
+    pAjustada=False,
+    biomasaTesis=False,
+    yuca=False,
 )
 
 
@@ -78,6 +93,7 @@ def setup(w, seed=381):
         dynamics.setup(w)
         lifecourse.setup(w)
         bonds.setup(w)
+        parametros.apply(w)
         return
     w["lab"] = dict(
         mode="C",
@@ -121,6 +137,8 @@ def configure(w, c):
                 case["known"] = {a: m for a, m in case["known"].items() if not m["via"]}
     elif k == "policy" and v in ("current", "turns", "emergency"):
         l[k] = v
+    elif k == "param":
+        return parametros.configure(w, c.get("name"), v)
     elif k in FLAGS and type(v) == bool:
         l["flags"][k] = v
         if k == "closure" and "via" in w:
@@ -151,14 +169,23 @@ def configure(w, c):
 
 def before(w):
     l = w["lab"]
+    parametros.apply(w)
     flags = l["flags"]
     risk.advance(w)
     transporte.advance(w)
+    if flags.get("yuca") or w.get("yucaReady"):
+        # Un mundo que ya tuvo yuca la conserva (parcelas y despensas la tienen), también tras
+        # reiniciar el servidor o apagar la opción. Inventarios al día cada medianoche.
+        yuca.register()
+        if w["minute"] == 0 or not w.get("yucaReady"):
+            yuca.ensure(w)
+            w["yucaReady"] = True
     if w["minute"] == 0 and flags["climate"]:
         w["weather"] = clima.weather(w) if flags.get("clima") else climate(w)
         w["weather"].update(fao56=bool(flags.get("fao56")), gdd=bool(flags.get("gradosDia")),
                             contagio=bool(flags.get("contagio")), radiacion=bool(flags.get("radiacion")),
-                            anegamiento=bool(flags.get("anegamiento")))
+                            anegamiento=bool(flags.get("anegamiento")),
+                            pAjustada=bool(flags.get("pAjustada")), biomasaTesis=bool(flags.get("biomasaTesis")))
         choques.day(w)
         via.day(w)
         if flags.get("fao56"):
@@ -168,6 +195,7 @@ def before(w):
     if w["minute"] == 540:
         credito.day(w)  # horario del banco: cuotas y solicitudes
         adjudicacion.day(w)
+        baldios.day(w)
     if flags["relations"] and w["minute"] % 60 == 0:
         dynamics.reconcile(w)
     tension = {}
@@ -198,6 +226,7 @@ def before(w):
         l["titlesInitialized"]=True
     oficios.prepare(w, people)
     ebdi.update(w)
+    emociones.prepare(w)
     commons.day(w, people)
     households.day(w, people)
     if w["minute"] == 330:
@@ -280,6 +309,7 @@ def after(w, accounts):
     faenas.observe(w)
     preparacion.observe(w)
     peligros.observe(w)
+    baldios.observe(w)
     pueblo.after(w)
     movilidad.settle(w)
     oficios.account(w)

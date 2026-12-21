@@ -1,7 +1,7 @@
 // Lectura del estado confirmado. Esta escala solo parametriza las mallas.
 // Umbrales de etapa de Agronomy.stage en campo/agro.py. Los archivos de
 // repetición conservan cultivo, crecimiento y sequedad, sin ciclo ni humedad.
-const supported=new Set(['corn','banana','rice','yam','beans'])
+const supported=new Set(['corn','banana','rice','yam','cassava','beans'])
 export function phaseOf(z){
  if(!supported.has(z.crop)||z.use==='potrero'||z.prep||z.waitingSeed||
     (z.cycle!=null&&!(z.cycle>0))||!Number.isFinite(z.growth)||z.growth<=0)return -1

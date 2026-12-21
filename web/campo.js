@@ -218,7 +218,7 @@ function farmer(f){
  agents.set(id,a);return a
 }
 let state,selected=4,previous=''
-const names={yam:'Ñame',rice:'Arroz',banana:'Plátano',corn:'Maíz',beans:'Fríjol',empty:'Sin cultivo'}
+const names={yam:'Ñame',cassava:'Yuca',rice:'Arroz',banana:'Plátano',corn:'Maíz',beans:'Fríjol',empty:'Sin cultivo'}
 const kg=new Intl.NumberFormat('es-CO',{maximumFractionDigits:2})
 function fieldStatus(w,z){
  const grazing=z.use==='potrero',pending=z.waitingSeed>0,preparing=z.prep>0
@@ -378,6 +378,7 @@ function show(){
  $('alert').dataset.op=current.alert?'clear':'alert'
  document.querySelectorAll('[data-op]').forEach(b=>{
    const op=b.dataset.op
+   if(op==='cassava')b.hidden=!w.lab?.flags?.yuca
    b.classList.toggle('active',op===current.crop)
    b.disabled=reader||op===current.crop||(!current.cycle&&['dry','alert','clear','urgent'].includes(op))||(op==='add'&&w.farmers.length>=(w.capacity??50))
  })

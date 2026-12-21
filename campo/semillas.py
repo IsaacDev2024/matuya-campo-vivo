@@ -90,8 +90,13 @@ def cancel(w, z):
     clear_pending(z)
 
 
-def obtain(w, z, kg):
-    """Busca `kg` de semilla del cultivo de la parcela. Devuelve lo conseguido."""
+def obtain(w, z, kg, shop=None):
+    """Busca `kg` de semilla del cultivo de la parcela. Devuelve lo conseguido.
+
+    Con la opción `metasTesis` la compra en la tienda es una decisión (ObtainSeedsGoal):
+    sin `shop=True` se usan las reservas de la parcela, la despensa y el fondo de la comunidad."""
+    if shop is None:
+        shop = not w.get("lab", {}).get("flags", {}).get("metasTesis", False)
     crop = z["crop"]
     bank = z.get("savedSeed", {})
     got = min(bank.get(crop, 0.0), kg)
@@ -116,7 +121,7 @@ def obtain(w, z, kg):
             stock[crop] -= take
             got += take
     s = w.get("shop")
-    if got < kg - EPS and s and a is not None:
+    if shop and got < kg - EPS and s and a is not None:
         price = s.get("prices", {}).get(crop, 0.0) * choques.factor(w, "seeds")
         take = min(kg - got, s["stock"].get(crop, 0.0), a["cash"] / price if price > 0 else 0.0)
         if take > EPS:
@@ -161,6 +166,21 @@ def fallow(w, z, lacking, agro):
           a["id"] if a else 0, a["home"] if a else 0, w["plots"].index(z), amount=lacking)
 
 
+def complete(w, z, shop=None):
+    """Completar una única orden, desde la rutina o la decisión BESA."""
+    if not reconcile(z):
+        cancel(w, z)
+        return False
+    lacking = z["waitingSeed"]
+    got = obtain(w, z, lacking, shop=shop)
+    lacking -= got
+    if lacking > EPS:
+        z.update(waitingSeed=lacking, seedKg=z["seedKg"] + got)
+        return False
+    clear_pending(z)
+    return True
+
+
 def morning(w, agro):
     """Cada mañana, las parcelas sin semilla vuelven a buscarla."""
     if not enabled(w):
@@ -168,16 +188,8 @@ def morning(w, agro):
     for z in w["plots"]:
         if "waitingSeed" not in z:
             continue
-        if not reconcile(z):
-            cancel(w, z)
+        if not complete(w, z):
             continue
-        lacking = z["waitingSeed"]
-        got = obtain(w, z, lacking)
-        lacking -= got
-        if lacking > EPS:
-            z.update(waitingSeed=lacking, seedKg=z["seedKg"] + got)
-            continue
-        clear_pending(z)
         ferreteria.fertilize(w, z, holder(w, z))
         agro.plant(z)
         event(w, "siembra", f"P{w['plots'].index(z) + 1} sembrada con semilla conseguida",
@@ -189,6 +201,16 @@ def control(w, z, a):
     if not enabled(w):
         return True
     payer = holder(w, z) or a
+    if w["lab"]["flags"].get("metasTesis"):
+        # Tesis: el insumo se compra antes (ObtainPesticidesGoal) y se guarda en la casa.
+        h = w["homes"][payer["home"] - 1]
+        if h.get("inputs", 0) >= 1:
+            h["inputs"] -= 1
+            return True
+        h["needInput"] = True
+        event(w, "faltante", f"P{w['plots'].index(z) + 1} sin insumo guardado para la plaga",
+              payer["id"], payer["home"], w["plots"].index(z), amount=INPUT_PRICE)
+        return False
     s = w.get("shop")
     if s is None or payer["cash"] < INPUT_PRICE:
         event(w, "faltante", f"P{w['plots'].index(z) + 1} sin insumo para la plaga",

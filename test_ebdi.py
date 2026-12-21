@@ -17,7 +17,8 @@ class Cognitive(TestCase):
         self.assertTrue(
             set(ebdi.ACTIONS.values()).union(ebdi.EVENTS.values()) <= set(c)
         )
-        self.assertEqual(c["ObtainLivestockGoal"]["status"], "Pendiente")
+        self.assertEqual(c["ObtainLivestockGoal"]["status"], "Elección")
+        self.assertFalse([k for k, v in c.items() if v["status"] == "Pendiente"])
 
     def decide(self, hope, urgent=False, duty=False):
         b = Bridge()

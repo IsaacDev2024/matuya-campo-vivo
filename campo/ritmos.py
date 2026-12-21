@@ -381,7 +381,8 @@ def food(w, a, p):
     s["cash"] += amount
     s["stock"][product] -= qty
     if market:
-        w["homes"][a["home"] - 1]["pantry"][product] += qty
+        pantry = w["homes"][a["home"] - 1]["pantry"]
+        pantry[product] = pantry.get(product, 0) + qty
     else:
         p["snack"] = True
     p["purchase"] = {

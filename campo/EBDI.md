@@ -18,7 +18,7 @@ El archivo incluye escenas a las 16:00 y a las 18:00. Para auditar una tarde ter
 
 [metas.py](metas.py) transcribe los identificadores, nombres, categorías y niveles del archivo peasant_goals_catalog.dart de TensioSim, revisión 803f12d6bcbdb7ff3303221c85d79d071cba7bfa. Hay 7 metas de deber, 26 estratégicas y 8 abiertas. Su conjunto supportedGoalIds enumera 13 en aquel programa. Aquí la cobertura se determina por las conexiones propias de Matuya. Los costos en pesos y horas de TensioSim quedan fuera de esta adaptación en unidades monetarias simuladas y minutos.
 
-El antecedente académico es [Serrano y González, 2024](https://doi.org/10.1007/978-3-031-75233-9_8). Se consultaron los archivos de TensioSim y el resumen académico. El texto completo de la tesis sigue pendiente de cotejo. Las reglas siguientes constituyen una adaptación experimental.
+El antecedente académico es [Serrano y González, 2024](https://doi.org/10.1007/978-3-031-75233-9_8). En diciembre de 2026 se cotejaron el texto de la tesis, el artículo de IEEE SMCS 2026 y el código de WellProdSim. Lo que se trajo de ahí (emociones por eventos, operador difuso, factor de productividad y las 16 metas que faltaban) está en [TESIS.md](TESIS.md) y funciona con sus opciones. Sin ellas rigen las reglas de esta página, que son una adaptación experimental.
 
 ## Un agente, varias capacidades
 
@@ -53,9 +53,9 @@ Los multiplicadores brutos siguen las condiciones de ebdi_emotional_axes.dart. P
 
 ## Evidencia y cobertura
 
-Las 41 filas se generan con [catalog](ebdi.py). Ocho son elecciones, ocho se asocian a actividades y nueve a eventos. Las 16 restantes figuran como pendientes. Este recuento clasifica cada fila una sola vez aunque aporte varias mediciones. Los minutos de actividad incluyen a familiares, así como acciones independientes del turno. Un diálogo con asesoría aceptada puede aportar evidencia en dos dimensiones. El catálogo distingue las acciones de las transacciones y de las intenciones terminadas.
+Las 41 filas se generan con [catalog](ebdi.py). Veinte son elecciones, once se asocian a actividades y diez a eventos; ninguna queda pendiente. Las doce elecciones que agregó [metasbdi.py](metasbdi.py) solo se ofrecen con la opción `metasTesis`. Este recuento clasifica cada fila una sola vez aunque aporte varias mediciones. Los minutos de actividad incluyen a familiares, así como acciones independientes del turno. Un diálogo con asesoría aceptada puede aportar evidencia en dos dimensiones. El catálogo distingue las acciones de las transacciones y de las intenciones terminadas.
 
-Los registros son aproximaciones observables. Por ejemplo, la contratación agrícola se mide por jornal pagado, la asistencia técnica por asesoría aceptada y el control fitosanitario por plaga retirada. Una visita puede aportar evidencia de vida social. Un abono no demuestra que toda la deuda se haya pagado. El suministro de agua como decisión de adquisición queda pendiente aunque ya se modele el riego. El panel no atribuye beneficios a las metas pendientes.
+Los registros son aproximaciones observables. Por ejemplo, la contratación agrícola se mide por jornal pagado, la asistencia técnica por asesoría aceptada y el control fitosanitario por plaga retirada. Una visita puede aportar evidencia de vida social. Un abono no demuestra que toda la deuda se haya pagado. Con la opción `recursos`, el agua de riego se compra (meta ObtainWater) y el turno del reservorio solo se usa con agua comprada.
 
 **Experimento sugerido.** En copias con estado y semilla comunes, comparar pesos emocionales 0 y 70 %, manteniendo los demás controles y repitiendo con distintas semillas. El peso también modifica la temperatura de otros selectores. Para aislar el efecto de los multiplicadores hay que fijar la variabilidad en cero y contrastar agentes con idénticas percepciones. Comparar elecciones, hogares alcanzados, minutos en destino, tasa de realización y estrés. El cambio de estrés solo incluye a quienes finalizaron y está sujeto a selección. Registrar también viajes interrumpidos y quienes no pudieron deliberar. Los coeficientes y horarios no están calibrados con una muestra de campo.
 
