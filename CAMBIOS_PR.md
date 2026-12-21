@@ -9,7 +9,7 @@
 
 *Panadería del mercado, día 1028 a la 01:31. Ambos visores muestran el mismo estado. En la segunda entrega se distinguen el horno y el lugar donde trabaja el panadero.*
 
-[32 comparaciones visuales](#comparaciones-visuales) · [Motor](#cambios-en-el-motor) · [Visor](#cambios-en-el-visor) · [Integración](#integración-con-el-trabajo-del-profesor) · [Rendimiento](#rendimiento) · [Pruebas](#cómo-verificar-la-entrega)
+[33 comparaciones visuales](#comparaciones-visuales) · [Motor](#cambios-en-el-motor) · [Visor](#cambios-en-el-visor) · [Integración](#integración-con-el-trabajo-del-profesor) · [Rendimiento](#rendimiento) · [Pruebas](#cómo-verificar-la-entrega)
 
 ## Qué se puede comprobar
 
@@ -59,6 +59,7 @@ La escala de calle se mantiene en **3,2 m por unidad gráfica**. Esta [medida de
 | [Bosque y ribera](web/arbolado.js) | Las copas y el fondo repetían siluetas. | Ramas, hojas, palmas, laderas, claros de tala y orillas comparten el trazado del mapa. Al colocar árboles se reserva paso junto a vías, aleros y talleres. |
 | [Granja](web/granja.js) | Era difícil relacionar el animal con su hogar y la faena. | Gallinas y reses reflejan los datos de patios y potreros. El picoteo, el pastoreo, el ordeño y la alimentación se coordinan con el cuidador y los apoyos del suelo. |
 | [Casas, obras y servicios](docs/ARQUITECTURA_CARIBE.md) | Paredes y remates se superponían al mover la cámara. | Se ajustan techos, fachadas, rejas, puertas y escalones. Las obras reflejan su avance, la luz doméstica sigue al suministro y el reloj usa la hora del campo. Se despejan accesos al puesto de salud y la escuela. |
+| [Banderas](web/astas.js) | El asta de la Alcaldía atravesaba el alero y tres bloques rígidos formaban la bandera. | Las astas de la Alcaldía y la escuela tienen bases propias y dejan paso. La brisa del visor mueve la tela desde los amarres hasta la punta. A contraluz, el sol ilumina los pliegues por ambas caras. |
 | [Puestos y talleres](web/turnos.js) | Los personajes podían quedar lejos del horno o del mostrador. | El panadero se acerca al horno, a las bandejas y al despacho. Se separan caja, fila y entrega. Los rótulos y el surtido ayudan a distinguir un local atendido, uno sin existencias y una repetición sin datos. |
 | [Plaza y aseo](web/plaza.js) | Agua uniforme, flores geométricas y recogida poco visible. | La fuente tiene piedra, mosaicos, chorros, gotas, espuma y ondas. Ocho jardineras con cayenas y bordes de 22 cm dejan libres los bancos. Papeleras, escoba y bolsas permiten seguir la limpieza. Se dibujan hasta 32 residuos por lugar. |
 
@@ -129,7 +130,7 @@ Cada celda sigue el orden **base → segunda entrega**. CPU p95 indica el tiempo
 
 [Parcelas y bosque](#el-trabajo-de-la-tierra) · [Animales y talleres](#animales-casas-rurales-y-producción) · [Personas, mercado y plaza](#personas-y-vida-en-el-pueblo)
 
-La primera de las **32 comparaciones** muestra la panadería al inicio del documento. En cada pareja se mantienen el mismo estado de la simulación y la misma cámara en ambas columnas. El comparador pausa el reloj, oculta los controles y verifica el encuadre y la proyección. Se puede ampliar cada foto pulsando sobre ella. Tras descargar el repositorio, se puede abrir [la galería interactiva](docs/comparacion/caribe/index.html) sin arrancar el servidor.
+La primera de las **33 comparaciones** muestra la panadería al inicio del documento. En cada pareja se mantienen el mismo estado de la simulación y la misma cámara en ambas columnas. El comparador pausa el reloj, oculta los controles y verifica el encuadre y la proyección. Se puede ampliar cada foto pulsando sobre ella. Tras descargar el repositorio, se puede abrir [la galería interactiva](docs/comparacion/caribe/index.html) sin arrancar el servidor.
 
 El día 1015 se tomaron las vistas de animales y talleres a las 07:00, las diurnas a las 13:00 y las nocturnas a las 19:00. Las tres fases del maíz corresponden a parcelas distintas del mismo día. El número de plantas dibujadas es una muestra visual y la cosecha se registra en el motor.
 
@@ -169,6 +170,7 @@ La panadería corresponde al día 1028 a la 01:31. Ambos visores muestran el mis
 | **Habitantes**<br>Proporciones, cara, vestuario, calzado y apoyos para distintas edades. | ![Habitantes antes](docs/comparacion/caribe/personas-cara-antes.jpg) | ![Habitantes después](docs/comparacion/caribe/personas-cara-despues.jpg) |
 | **Moto y conductor**<br>Postura, casco, manillar y ruedas. La posición del viaje procede del mismo estado del motor. | ![Moto y conductor antes](docs/comparacion/caribe/personas-moto-pie-antes.jpg) | ![Moto y conductor después](docs/comparacion/caribe/personas-moto-pie-despues.jpg) |
 | **Calle a pie**<br>Fachadas, rejas, aleros, piso, cielo y vegetación al fondo. | ![Calle a pie antes](docs/comparacion/caribe/pueblo-calle-antes.jpg) | ![Calle a pie después](docs/comparacion/caribe/pueblo-calle-despues.jpg) |
+| **Bandera de la Alcaldía**<br>El asta queda separada del alero. La tela conserva las tres franjas y los pliegues cambian con la brisa y la luz del sol. | ![Asta junto al alero en la base](docs/comparacion/caribe/pueblo-bandera-antes.jpg) | ![Asta separada del techo y tricolor con pliegues](docs/comparacion/caribe/pueblo-bandera-despues.jpg) |
 | **Cancha**<br>La demarcación y el terreno siguen la superficie de juego. El desgaste de los caminos no atraviesa la cancha. | ![Cancha antes](docs/comparacion/caribe/pueblo-cancha-antes.jpg) | ![Cancha después](docs/comparacion/caribe/pueblo-cancha-despues.jpg) |
 | **Mercado y aseo**<br>Puestos, rótulos, balanza y papelera. El producto disponible depende del inventario. | ![Mercado y aseo antes](docs/comparacion/caribe/pueblo-mesa-antes.jpg) | ![Mercado y aseo después](docs/comparacion/caribe/pueblo-mesa-despues.jpg) |
 | **Entrega de pan**<br>El mostrador separa a quienes esperan de quien despacha el pan. | ![Entrega de pan antes](docs/comparacion/caribe/pan-pan-antes.jpg) | ![Entrega de pan después](docs/comparacion/caribe/pan-pan-despues.jpg) |
@@ -183,7 +185,7 @@ La panadería corresponde al día 1028 a la 01:31. Ambos visores muestran el mis
 
 ## Cómo verificar la entrega
 
-Se aprobaron **523 pruebas de Python y 187 del visor**. Las siguientes comprobaciones complementan esas dos suites.
+Se aprobaron **523 pruebas de Python y 190 del visor**. Las siguientes comprobaciones complementan esas dos suites.
 
 | Comprobación | Resultado y alcance |
 | --- | --- |
@@ -193,12 +195,13 @@ Se aprobaron **523 pruebas de Python y 187 del visor**. Las siguientes comprobac
 | [Semillas y ciclos](test_ciclos.py) | Se probaron el cambio de especie, las entregas parciales, las reservas antiguas, el paso a potrero, la preparación pendiente, el drenaje diario y el cierre manual de la vía. |
 | [Aseo](test_municipal.py) | En 610 minutos de prueba, 169 estados coincidieron al excluir los campos de diagnóstico. Se conservaron los sorteos y las reglas de limpieza. |
 | [Navegación](tests/visor/cabecera.py) | Se verificaron los accesos de lector y administrador, el uso del teclado y las ventanas entre 320 y 1920 píxeles. |
+| [Banderas](tests/visor/astas.test.mjs) | Se comprobaron los amarres, el largo de la tela, la pausa y la iluminación. En [la prueba de paso](tests/visor/arquitectura.py), solo cambiaron 144 de 1.343.712 puntos frente a la versión previa al ajuste de las astas. Todos corresponden a las posiciones anteriores y nuevas de las dos bases. |
 
 ### Recorrido breve para la revisión
 
 1. En **Parcelas**, comparar la especie, la fase y el suelo con lo que se ve en el mapa. En **A pie**, acercarse al trabajo entre surcos y probar **C** y **Mayús**.
 2. Seguir el turno de panadería desde el horno hasta la caja. En una copia de prueba, interrumpir la atención antes de completar el cobro y comprobar el saldo, las existencias y el recibo.
-3. Caminar desde la plaza hasta la cancha. Observar el apoyo de los pies, la continuidad de las dominadas y el paso entre bancos y jardineras. Repetir la vista de noche.
+3. Mirar desde la plaza el espacio entre el asta y el techo de la Alcaldía. Rodear la bandera para verla a contraluz y seguir hasta la cancha. Observar el apoyo de los pies, la continuidad de las dominadas y el paso entre bancos y jardineras. Repetir la vista de noche.
 4. Probar **Actualizar mapa** y comprobar que se recuperan la cámara y la parcela. Abrir Parámetros, el laboratorio, las descargas y la repetición con los permisos de cada rol.
 
 <details>
@@ -209,6 +212,8 @@ Usar el entorno de pruebas del proyecto desde la raíz del repositorio con el hi
 ```sh
 python -m unittest discover
 node --test tests/visor/*.test.mjs
+python tests/visor/arquitectura.py
+python ops/arquitectura/inventario.py --check
 python tests/visor/acciones.py --detalle
 python tests/visor/personas.py --poses --contacts
 python tests/visor/personas.py --webkit --poses --contacts
@@ -227,14 +232,14 @@ python tests/visor/recorrido.py manana.gz --base dd2c71f --rondas 3 --cuadros 12
 </details>
 
 <details>
-<summary><strong>Regenerar las 32 parejas de imágenes</strong></summary>
+<summary><strong>Regenerar las 33 parejas de imágenes</strong></summary>
 
 [El comparador](tests/visor/comparacion.py) carga la base `dd2c71f` desde Git y la segunda entrega desde el directorio de trabajo. Se usa un corte local para cada hora indicada en la galería.
 
 ```sh
 python tests/visor/comparacion.py manana.gz --salida fotos --escenas gallinero vacas-pie ganado molino quesera trapiche
 python tests/visor/comparacion.py tarde.gz --salida fotos --escenas tierra maiz-inicio maiz-medio maiz-alto espigas arroz-pie platano-pie frijol-pie name-pie terreno selva
-python tests/visor/comparacion.py tarde.gz --salida fotos --escenas cara moto-pie calle cancha mesa fuente flores jardin jardineras vereda
+python tests/visor/comparacion.py tarde.gz --salida fotos --escenas cara moto-pie calle bandera cancha mesa fuente flores jardin jardineras vereda
 python tests/visor/comparacion.py noche.gz --salida fotos-noche --escenas fuente jardineras plaza
 python tests/visor/comparacion.py pan.gz --salida fotos --escenas horno pan
 ```

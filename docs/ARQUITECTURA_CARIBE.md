@@ -17,10 +17,19 @@ Son referencias de contexto. Las geometrías y los dibujos del atlas se generan 
 | Viviendas | Cinco familias de fachada con cubierta a dos aguas, corredor, balcón, azotea o tablas. La pintura y la cubierta dependen del identificador del predio. La condición registrada matiza el zócalo en intervalos de cinco puntos. Hay celosías, herrajes, remates, canaletas y depósitos según la variante. |
 | Fincas | Cercas laterales con el centro libre, bases bajo los postes y cinco canteros apoyados en el suelo. La cobertura vegetal de los canteros es ambiental. |
 | Plaza y edificios públicos | Baldosas, gradas y accesos se apoyan en la misma superficie que los pies. Hay bancos con anclajes, faroles, señalización, campanario y un reloj de alcaldía que lee el minuto simulado. Si falta la hora, conserva la anterior. |
+| [Banderas](../web/astas.js) | El eje del asta de la Alcaldía queda 80 cm más allá del extremo lateral del alero. En la escuela, el arbolado deja espacio para el movimiento de la tela. Cada pedestal comparte la posición de su obstáculo en la vista a pie. |
 | Cancha | Losa verde con líneas pintadas, áreas y porterías. El bisel perimetral guía el descenso de los pies. Su contorno también recorta los senderos de tierra. |
 | Obras | El solar reservado, la cimentación, los paños de bloque, la cubierta y los remates se distinguen según el avance. El andamio de una ampliación acompaña el plan de obra de la vivienda. |
 | Talleres | Bloquera, compostera, quesera, molino y trapiche conservan libre el vano de entrada. Carretillas con rueda, eje, empuñaduras y carga diferenciada para bloques, harina, aceite, compost y abono. |
 | Noche | Las ventanas siguen la presencia de campesinos despiertos en casa y respetan un corte de suministro conocido. Los reflejos y guirnaldas se agrupan sin añadir un foco dinámico por bombilla. |
+
+### Banderas de la Alcaldía y la escuela
+
+En la escala de calle, el asta de la Alcaldía mide 10 m y el tricolor mide 3 × 2 m. La franja amarilla ocupa la mitad de la altura. La azul y la roja ocupan un cuarto cada una. La escuela conserva su bandera amarilla de 2,25 × 1,20 m sobre un asta de 8,5 m.
+
+La brisa es una animación del visor que sigue la dirección de la vegetación. Los amarres se mantienen fijos y cada hilera conserva su longitud cuando la tela se pliega. Al mirar hacia el sol, la luz atraviesa más el centro que los dobladillos. La pausa y la preferencia de movimiento reducido detienen la animación.
+
+Ambas telas comparten una llamada de dibujo. Se omite la que queda fuera del encuadre. En dos rondas de 120 intervalos por vista en Chromium a 1920 × 1257, la Alcaldía, la escuela y la vista general mantuvieron unos 60 FPS antes y después de mover las astas. El mayor intervalo con la animación fue de 16,8 ms. Esta comprobación usa como referencia la revisión inmediatamente anterior al ajuste, `cb534bf`. La [comparación de la segunda entrega](../CAMBIOS_PR.md#rendimiento) usa la base del profesor.
 
 ## Cómo leer los mostradores
 
@@ -86,14 +95,14 @@ Las piezas comparten geometría y al vender se ajusta el número de instancias v
 | Cuatro en cocción y once disponibles | 8 | 6371 |
 | Muestra de un corte sin recuento | 7 | 4579 |
 
-El [inventario procedimental](../web/assets/arquitectura/inventario.json) contiene 65 muestras de geometría y 11 recetas de textura. Las dimensiones incluyen aleros, bases y, en el mostrador doméstico, el recorte del muro. Los bytes cuentan los búferes de cada muestra. Las piezas compartidas hacen que la suma de filas sobrestime el coste de la escena. Las recetas locales se distribuyen bajo la [licencia MIT del proyecto](../LICENSE).
+El [inventario procedimental](../web/assets/arquitectura/inventario.json) contiene 66 muestras de geometría y 11 recetas de textura. Las dimensiones incluyen aleros, bases y, en el mostrador doméstico, el recorte del muro. La muestra de las banderas abarca los dos paños y la distancia que los separa al iniciar la escena. Los bytes cuentan los búferes de cada muestra. Las piezas compartidas hacen que la suma de filas sobrestime el coste de la escena. Las recetas locales se distribuyen bajo la [licencia MIT del proyecto](../LICENSE).
 
 ## Repetir la comprobación
 
 Desde la raíz del repositorio, con las dependencias de pruebas de Matuya y Chromium de Playwright instalados, se puede usar un escenario temporal en memoria.
 
 ```sh
-node --test tests/visor/turno-tienda.test.mjs tests/visor/existencias.test.mjs tests/visor/turnos.test.mjs
+node --test tests/visor/astas.test.mjs tests/visor/turno-tienda.test.mjs tests/visor/existencias.test.mjs tests/visor/turnos.test.mjs
 python tests/visor/fachadas.py
 python tests/visor/arquitectura.py
 python tests/visor/hastiales.py

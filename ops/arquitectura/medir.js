@@ -95,6 +95,10 @@ async () => {
    const sample=model(key,file,['MeshStandardMaterial'],'común',[key==='panos'?'rotulos':'alimentos'])
    sample.group(mesh);await sample.save()
  }
+ // Los dos paños comparten un solo lote. Medirlo antes de animar o recortar.
+ const flags=model('banderas','astas.js',['MeshStandardMaterial'],'ambas banderas en el instante inicial')
+ flags.group(grid.flags.mesh)
+ await flags.save()
  const rows=[...grid.structures,...grid.closeups].filter(mesh=>
    mesh!==produce&&!mesh.geometry.userData.bark&&!mesh.geometry.userData.foliage)
  async function region(name,x,y,a,b){

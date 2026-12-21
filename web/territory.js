@@ -5,6 +5,7 @@ import {lamppost,marketStalls,parkBench,sportsGround,ruralYard} from './plaza.js
 import {bouquet,flowerBed} from './jardines.js'
 import {carpentry,dwellingStyle} from './carpinteria.js'
 import {civicBuildings} from './equipamientos.js'
+import {flagSites,flagCloth} from './astas.js'
 import {paving,civicFloor,warehouseFloor} from './accesos.js'
 import {roads,doorSize} from './medidas.js'
 import {collisionWorld} from './colisiones.js'
@@ -618,8 +619,8 @@ export function* territorySteps(scene,world,floor=null){
  scene.add(market.mesh)
  // Alcaldía porticada con reloj, asta y bandera.
  solid='Alcaldía'
- const cx=1.5
- pavingBlocks.terrace(cx,10.65,6.4,5.3,.12,0xdbcead)
+ const cx=1.5,hallRoof=5.45,hallFloor=.12
+ pavingBlocks.terrace(cx,10.65,6.4,5.3,hallFloor,0xdbcead)
  // Seis peldaños hasta el pórtico. Las contrahuellas altas comparten
  // el contorno sólido de la escalinata, la de arranque es transitable.
  for(let j=-1;j<5;j++){
@@ -638,12 +639,11 @@ export function* territorySteps(scene,world,floor=null){
    post(white,x,9.64,1.17,.135,1.63);post(0xe0c897,x,9.64,.49,.19,.25)
  }
  block(0xf7e6c5,cx,9.58,1.98,5.1,.36,.28)
- roof(cx,11.2,2.06,5.45,3.94,0x385969)
+ roof(cx,11.2,2.06,hallRoof,3.94,0x385969)
  clad(surface.lime,white,cx,11.2,2.78,1.53,1.47,1.67)
  roof(cx,11.2,3.62,1.86,1.83,0x385969)
  shape(pole,blue,cx,10.43,3.13,.36,.36,.09,Math.PI/2)
  shape(pole,white,cx,10.37,3.13,.3,.3,.055,Math.PI/2)
- post(wood,cx+2.71,9.4,1.6,.038,3.25)
  solid='Casa comunal'
  // Casa comunal abierta y graneros cooperativos.
  pavingBlocks.apron(9.3,10.3,5.1,4.5,civicFloor,.74,0xd3bc8b,0xc8b18a)
@@ -698,7 +698,7 @@ export function* territorySteps(scene,world,floor=null){
  }
  block(white,-16,9.73,1.87,1.13,.12,1.08)
  for(const k of [0,1])block(0x217f74,-16,9.64,1.87,k?.24:.78,.08,k?.78:.24)
- post(wood,19.2,9,1.36,.04,2.72)
+ const masts=flagSites(cx+hallRoof/2,hallFloor,civicFloor)
  for(const dx of [-1,1])parkBench(craft,17+dx,9,1,civicFloor,1.35,-dx*.277)
  solid='Cancha'
  sportsGround(craft,carver,floor,baseLevel)
@@ -720,6 +720,7 @@ export function* territorySteps(scene,world,floor=null){
  // Los talleres se dibujan después de la arquitectura fija. Reservar de
  // antemano su alero, chimenea y lugar de trabajo, incluso en el archivo.
  const reserved=streets.slice()
+ for(const mast of masts)reserved.push(mast.space)
  for(const p of Object.values(world.fabricas?.plants||{})){
    if(p.x==null)continue
    reserved.push({x:p.x,y:p.y,a:.69,b:.59,top:p.kind==='trapiche'?1.57:1.22})
@@ -730,7 +731,9 @@ export function* territorySteps(scene,world,floor=null){
  const bark=new T.MeshStandardMaterial({roughness:1})
  const leaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
  const fineLeaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide})
- const clock=civicBuildings(craft,carver,places,world.minute)
+ const clock=civicBuildings(craft,carver,places,world.minute,masts)
+ const flags=flagCloth(masts)
+ scene.add(flags.mesh)
  yield 'Preparando los edificios…'
  carver.install(scene)
  for(const [geo,items] of batches){
@@ -790,6 +793,7 @@ export function* territorySteps(scene,world,floor=null){
  grid.lamps=lamps
  grid.panes=panes
  grid.clock=clock
+ grid.flags=flags
  grid.fronts=fronts
  return grid
 }

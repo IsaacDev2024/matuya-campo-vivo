@@ -277,7 +277,7 @@ export function surfaces(scene,grid,world,atlas=materialMap()){
  paths.forEach(({material},i)=>finish(material,i<4?'water':'dirt',noise,clock,lights,i<4?water:road))
  const handled=new Set()
  for(const o of scene.children){
-   if(!o.userData.detail||handled.has(o.material))continue
+   if(!o.userData.detail||o===grid.flags.mesh||handled.has(o.material))continue
    handled.add(o.material)
    const built=!!o.geometry.attributes.finishId||o===grid.counters
    const finishCode=architecture+(built?fragmentFinish:'')
@@ -344,6 +344,7 @@ export function* environmentSteps(scene,grid,world,sun,hemi,renderer,sky){
  function frame(camera,target,now,paused){
    terrain.frame()
    if(!paused)clock.value=now*.001
+   grid.flags.frame(clock.value,camera)
    const plan=camera.isOrthographicCamera
    dome.frame(camera,air)
    spring?.frame(camera,range)

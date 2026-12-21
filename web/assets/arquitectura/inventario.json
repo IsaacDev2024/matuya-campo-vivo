@@ -49,9 +49,9 @@
         3.728,
         3.4224
       ],
-      "triangles": 1536,
-      "bytes": 17584,
-      "sha256": "4d1d623c0bc5abd4fd4169761c8e388d2bddc04dedcaadcfde5c9972e490830e"
+      "triangles": 1176,
+      "bytes": 15184,
+      "sha256": "b8463c3a085e42ce5c9169b80145ef6b0096598f07da8d423b3852a823873955"
     },
     {
       "id": "arquitectura/taller/compostera/lejos",
@@ -91,9 +91,9 @@
         3.728,
         3.4224
       ],
-      "triangles": 1800,
-      "bytes": 21840,
-      "sha256": "1445d4d605902356718cb0e30ac161c0f1b84900b18e99e628161931df47c7cf"
+      "triangles": 1440,
+      "bytes": 16944,
+      "sha256": "2d1b6238bb30125de88179df712e59eac018a1cfffbb7655f91394fb4d8e0a0a"
     },
     {
       "id": "arquitectura/taller/quesera/lejos",
@@ -131,9 +131,9 @@
         3.728,
         3.4224
       ],
-      "triangles": 2344,
-      "bytes": 22224,
-      "sha256": "8f3f00992b1ad2dab4b0a3b236e2ca9ce27fd85478baa3840ac4432a673a17e3"
+      "triangles": 1760,
+      "bytes": 21184,
+      "sha256": "c77f6b92f88845cb139604adeb95c41d6fe2d1f1d4a5030e066e59ad46edb317"
     },
     {
       "id": "arquitectura/taller/molino/lejos",
@@ -173,9 +173,9 @@
         3.728,
         3.4224
       ],
-      "triangles": 2076,
-      "bytes": 21568,
-      "sha256": "e90786b5901795b2561bd9dd3dbcc2026e6f528adbe2dd769e69731de27ddb69"
+      "triangles": 1476,
+      "bytes": 17248,
+      "sha256": "644fc50c4e4c5a343ae2e589e3002cac2ede26f5abf76b64dcbc41b852507ee8"
     },
     {
       "id": "arquitectura/taller/trapiche/lejos",
@@ -213,9 +213,9 @@
         3.728,
         4.7072
       ],
-      "triangles": 1916,
-      "bytes": 21824,
-      "sha256": "ad8e6f48ccd8c1efc6e87ee6cf207d01761c8350594c334fee15209f1271380c"
+      "triangles": 1928,
+      "bytes": 21904,
+      "sha256": "71bceaf5373b0ebefb25f4167e91380673975e7f6387002c30e55222f2c2734d"
     },
     {
       "id": "arquitectura/carretilla/bloques/lejos",
@@ -365,11 +365,11 @@
       "dimensionsM": [
         1.5598,
         0.7151,
-        0.9851
+        1.0046
       ],
-      "triangles": 648,
-      "bytes": 13464,
-      "sha256": "687017f9519d2d4dd7ed2df8f88807b328e15b60404dfcea9d3d96ce71aac135"
+      "triangles": 688,
+      "bytes": 13768,
+      "sha256": "f67ba69ba893e9c8ccf067675328aa5edf0fc9206fac807df4ea093ba4368a87"
     },
     {
       "id": "arquitectura/carretilla/abono/lejos",
@@ -403,11 +403,11 @@
       "dimensionsM": [
         1.5598,
         0.7151,
-        0.9851
+        1.0046
       ],
-      "triangles": 648,
-      "bytes": 13464,
-      "sha256": "667d0d319144353b25cee6a962f70f9f26d08b487b2dc486b155513e477cd06a"
+      "triangles": 688,
+      "bytes": 13768,
+      "sha256": "e70c809ecc33fe883b8a8805249dda17ea125c65a92913706d88a0f7f6b41019"
     },
     {
       "id": "arquitectura/panos",
@@ -424,9 +424,9 @@
         217.5008,
         11.1232
       ],
-      "triangles": 2276,
-      "bytes": 214024,
-      "sha256": "7eca77d22d5c7472d81b0bbfae0410569a15bbe6717ef0558d2182c992419ab5"
+      "triangles": 2916,
+      "bytes": 274184,
+      "sha256": "1e6f4850ecbfae401297523c59651e05142c2584d15aa976d6f9c810f74557de"
     },
     {
       "id": "arquitectura/surtido",
@@ -446,6 +446,23 @@
       "triangles": 28980,
       "bytes": 981656,
       "sha256": "6fe4539deb09533633b874fa79be61a592b45e32ee13be4967dd2813b2bf221e"
+    },
+    {
+      "id": "arquitectura/banderas",
+      "source": "astas.js",
+      "lod": "ambas banderas en el instante inicial",
+      "materials": [
+        "MeshStandardMaterial"
+      ],
+      "textures": [],
+      "dimensionsM": [
+        49.1091,
+        1.1139,
+        3.7688
+      ],
+      "triangles": 1024,
+      "bytes": 27608,
+      "sha256": "200743235d2f8b8f422467872db7f421e0686c8bac2272f234ed5362af0d5d6e"
     },
     {
       "id": "arquitectura/vivienda/dos-aguas",
@@ -619,9 +636,9 @@
         18.9952,
         13.645
       ],
-      "triangles": 2376,
-      "bytes": 17824,
-      "sha256": "08cf52cc846b744a2a0b2a544cbdd5e320f8ff9d79e9a1b3f8e40be74098496d"
+      "triangles": 2380,
+      "bytes": 17984,
+      "sha256": "65c248ab0d276e368dd00b91bec90f136257dcc60372225b56e0ee9e95885a47"
     },
     {
       "id": "arquitectura/casa-comunal",
@@ -719,11 +736,11 @@
       "dimensionsM": [
         17.92,
         14.72,
-        9.1648
+        8.7593
       ],
-      "triangles": 2376,
-      "bytes": 21424,
-      "sha256": "dd5e4bb3ffad389b11cc829a1bf56e1a01e16859d6cbc728a96fc940319ae8c7"
+      "triangles": 2380,
+      "bytes": 21584,
+      "sha256": "a7e5abcb947188df1249251436f4f44d80218f7126a6cca0e0f1853e49379788"
     },
     {
       "id": "arquitectura/templo",
@@ -1235,12 +1252,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        1.7568,
+        3.1008,
         2.9152
       ],
-      "triangles": 4551,
-      "bytes": 81894,
-      "sha256": "f824b0732c4cc927e9a1c991fa5da60cb3123070d66d6e9d8ffb755cfd246d5d"
+      "triangles": 4495,
+      "bytes": 82278,
+      "sha256": "b6b7be06c7007091e88e99a6e561b0861d328d4fa267aa32ad2557e143df4f7a"
     },
     {
       "id": "arquitectura/puesto/horno/sin-insumos",
@@ -1259,12 +1276,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        1.7568,
+        3.1008,
         2.9152
       ],
-      "triangles": 2503,
-      "bytes": 74822,
-      "sha256": "b191251af5d6d7ba9ea44d854d3b8f866f6b6d2ebb3a0bd8ba2aeaa7a6653f3b"
+      "triangles": 2575,
+      "bytes": 75302,
+      "sha256": "10328cab80f62fd3678e79fc0d63a54fb0ff3d3a64790337e5c6d47caacbe887"
     },
     {
       "id": "arquitectura/puesto/horno/sin-datos",
@@ -1283,12 +1300,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        1.7568,
+        3.1008,
         2.9152
       ],
-      "triangles": 2503,
-      "bytes": 74822,
-      "sha256": "b191251af5d6d7ba9ea44d854d3b8f866f6b6d2ebb3a0bd8ba2aeaa7a6653f3b"
+      "triangles": 2575,
+      "bytes": 75302,
+      "sha256": "10328cab80f62fd3678e79fc0d63a54fb0ff3d3a64790337e5c6d47caacbe887"
     },
     {
       "id": "arquitectura/puesto/horno/tanda-4",
@@ -1306,12 +1323,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        1.7568,
+        3.1008,
         2.9152
       ],
-      "triangles": 3527,
-      "bytes": 81574,
-      "sha256": "20ddf9860d974a0e5b8ed1869e2df7e0ef8468ae3c57e83fe73caa3d5a84402b"
+      "triangles": 3535,
+      "bytes": 81958,
+      "sha256": "34dcd07e78df5f75aa84686aa58404fb3b1554c2cf76d600a211bfd9f43dd0c1"
     },
     {
       "id": "arquitectura/puesto/horno/mostrador-15",
@@ -1329,12 +1346,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        1.7568,
+        3.1008,
         2.9152
       ],
-      "triangles": 6341,
-      "bytes": 82234,
-      "sha256": "ac2c63587d9f6c8a0ae7f9c39d952b58f09cd37486f865fed366509247d5b934"
+      "triangles": 6173,
+      "bytes": 82618,
+      "sha256": "0ded7811322f1940a2a9b9b2eb8eedffb3b6959e7490b2c7983c7397755cb407"
     },
     {
       "id": "arquitectura/puesto/horno/tanda-4-mostrador-11",
@@ -1352,12 +1369,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        1.7568,
+        3.1008,
         2.9152
       ],
-      "triangles": 6343,
-      "bytes": 82454,
-      "sha256": "172ab5e43bf2bd1a45906f2fc156b5445a1e73dad519e96789b8830fd162d83c"
+      "triangles": 6175,
+      "bytes": 82838,
+      "sha256": "289f4b4dd584c38cade9679a4af1f9bb8c344ed2323f0c59545a18286ba0e618"
     }
   ],
   "textures": [
@@ -1395,7 +1412,7 @@
       ],
       "bytes": 524288,
       "generator": "skins",
-      "sha256": "ae9ea377e4d36f751d8147ecb5bce1fb00144e77727e0e11c2ac445a8ff02407"
+      "sha256": "787f06b4e58d4d4be070b8a181cbe9acf6896e5bd5f14b78286a5210e502e86a"
     },
     {
       "id": "arquitectura/productos",
@@ -1455,7 +1472,7 @@
       ],
       "bytes": 524288,
       "generator": "surfaces",
-      "sha256": "2c556af3774711bbaf84717a0b8776a4a0a174d2a09fcc82b76a24b28e8bcd1d"
+      "sha256": "46236b1c6a1e7642a35ee4f7d377c793d2e2bf21e4ee0d085615159381e00329"
     },
     {
       "id": "arquitectura/cartel/horno",

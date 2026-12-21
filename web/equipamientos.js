@@ -1,4 +1,5 @@
 import {civicFloor,warehouseFloor} from './accesos.js'
+import {units} from './medidas.js'
 
 // Elementos que comparten las dos veredas. Las placas solo identifican
 // lugares existentes. Las piezas de acabado no modifican las reservas.
@@ -52,16 +53,24 @@ function tower({accent,pole},{quad,edge},x){
  ])
 }
 
-// Pliegues y caída desde la driza. Conservar las franjas de la tela
-// aunque se vea desde el otro lado de la plaza.
-function cloth(quad,x,y,z,width,height,bands){
- const point=(u,v)=>[x+u*width,y+.068*u*Math.sin(10*u+1.4*v),z-height*v-u*u*.083]
- for(let j=0;j<12;j++){
-   const a=j/12,b=(j+1)/12
-   for(const [lo,hi,c] of bands){
-     const strip=[point(a,hi),point(b,hi),point(b,lo),point(a,lo)]
-     quad('plain',strip,c);quad('plain',strip.reverse(),c)
-   }
+// Un solo eje para el zócalo, el asta troncocónica y sus colisiones.
+function flagpole({physics},{quad,beam},m){
+ const {name,x,y,base,top,high,drop,tie,radius,foot}=m
+ const brass=0xe1ac55,iron=0x325054,stone=0xd6bf97
+ const plinth=base+units(.36),tip=units(.049)
+ physics.solid(name,x,y,foot,foot,base,plinth,0,true)
+ physics.solid(name,x,y,radius,radius,plinth,top,0,true)
+ revolve(quad,x,y,[
+   [foot,base],[foot,base+units(.10),stone],[foot*.83,base+units(.14),cream],
+   [foot*.83,plinth-units(.05),stone],[foot*.73,plinth,cream],[radius,plinth,cream],
+   [radius,plinth+units(.11),iron],[radius,plinth+units(.15),brass],
+   [tip,top-units(.13),iron],[tip,top-units(.08),brass],[units(.081),top-.018,brass],
+   [units(.081),top,brass],[units(.056),top+.018,brass],[0,top+.025,brass]
+ ])
+ const rope=tie-units(.012)
+ beam(cream,[rope,y,high],[rope,y,high-drop],units(.013))
+ for(const z of [high,high-drop]){
+   beam(brass,[x,y,z],[tie,y,z],units(.033),units(.045))
  }
 }
 
@@ -111,7 +120,7 @@ function kiosk({accent,pole},{edge,quad,sign,beam},x,y){
  }
 }
 
-export function civicBuildings(craft,carver,places,minute){
+export function civicBuildings(craft,carver,places,minute,masts){
  const {accent,pole}=craft
  const {edge,sign,beam,panel,closeRoof,dial,quad}=carver
  const site=id=>places.find(p=>p.id===id)
@@ -136,7 +145,7 @@ export function civicBuildings(craft,carver,places,minute){
  panel('screen',hall,12.909,1.621,4.48,.193,Math.PI)
  sign('government',hall,9.18,1.897,1.36,.202)
  for(const k of [-1,1])edge(mahogany,hall+.555*k,9.297,1.922,.044,.21,.047)
- cloth(quad,hall+2.71,9.41,3.19,1,.6,[[0,.5,0xf9cf2d],[.5,.75,0x2353a6],[.75,1,0xc33b32]])
+ for(const m of masts)flagpole(craft,carver,m)
  const clock=dial(hall,10.334,3.13,minute)
 
  const {x,y}=site('network')
@@ -201,7 +210,6 @@ export function civicBuildings(craft,carver,places,minute){
        edge(cream,x+.723*k,9.075,civicFloor+.141,.159,.158,.288)
        beam(mahogany,[x+.723*k,9.074,1.193],[x+.401*k,9.074,1.574],.065)
      }
-     cloth(quad,19.2,9,2.67,.78,.38,[[0,1,0xf2c540]])
    }else{
      sign('clinic',x,8.753,1.461,1.706,.186)
      for(const k of [-1,1]){

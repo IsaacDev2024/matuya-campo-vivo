@@ -52,6 +52,26 @@ window.checkBuildings=async()=>{
    // alejarse. Unir los intervalos verticales de sus soportes permanentes.
    const box=grid.structures.find(o=>o.geometry.type==='BoxGeometry')
    const pieces=[],matrix=new T.Matrix4()
+   if(grid.flags){
+     // El tubo y el pedestal deben quedar en la terraza y al aire libre.
+     // Medir contra todas las cajas, incluso las ocultas a este nivel de zoom.
+     const cube=new T.Box3(new T.Vector3(-.5,-.5,-.5),new T.Vector3(.5,.5,.5))
+     const bounds=new T.Box3()
+     for(const [x,y,z,name] of [[4.475,8.84,.12,'Alcaldía'],[19.2,8.82,.005,'Escuela']]){
+       assert(physics.builtAt(x,y)===name,'Falta la colisión del asta en '+name)
+       for(const d of [-.074,.074])for(const e of [-.074,.074]){
+         assert(Math.abs(grid.floor.height(x+d,y+e)-.002-z)<1e-5,'Base del asta fuera de la terraza en '+name)
+       }
+       for(let i=0;i<box.instanceMatrix.count;i++){
+         box.getMatrixAt(i,matrix)
+         bounds.copy(cube).applyMatrix4(matrix)
+         if(bounds.max.z<z+.001||bounds.min.z>3.3)continue
+         const dx=Math.max(0,bounds.min.x-x,x-bounds.max.x),dy=Math.max(0,bounds.min.y-y,y-bounds.max.y)
+         assert(Math.hypot(dx,dy)>.074,'El asta atraviesa la construcción en '+name)
+       }
+     }
+     assert(!physics.builtAt(4.21,9.4)&&!physics.builtAt(19.2,9),'Quedó un poste invisible en el recorrido anterior')
+   }
    for(let i=0;i<box.instanceMatrix.count;i++){
      box.getMatrixAt(i,matrix)
      const e=matrix.elements
@@ -343,7 +363,7 @@ window.checkPassage=()=>{
  scan('Centro',0,9,490,100,.043)
  scan('Parque',0,0,490,100,.043)
  scan('Cancha y templo',-10,-16,490,100,.043)
- return {samples,count,wedge:grid.physics.blocked(-16,9.1)==='Puesto de salud'}
+ return {samples,count,wedge:grid.physics.blocked(-16,9.1)==='Puesto de salud',masts:!!grid.flags}
 }
 """
 
@@ -374,15 +394,15 @@ def check(browser, data, ref=None):
 
 
 def compare(base, current):
-    """Solo la antigua cuña inclinada del puesto de salud deja de ser pared."""
+    """Comprobar cada cambio contra el acceso de salud y las dos bases de las astas."""
     assert base["count"] == current["count"], "Cambiaron las regiones muestreadas"
     before, after = dict(base["samples"]), dict(current["samples"])
     assert before.keys() == after.keys(), "Cambiaron las viviendas muestreadas"
-    released = 0
+    released = moved = 0
     for key, old in before.items():
         if old == after[key]:
             continue
-        assert key == "Centro" and base["wedge"] and not current["wedge"], f"Cambió el paso en {key}"
+        assert key == "Centro", f"Cambió el paso en {key}"
         # Caja de 1,76 x 1,16 x 0,134 inclinada 0,107 radianes en X.
         # Su proyección se dilata con el radio del observador, también en esquinas.
         depth = .58 * cos(.107) + .067 * sin(.107)
@@ -395,10 +415,17 @@ def compare(base, current):
                 i = n * 8 + bit
                 x = (i // 200 - 490) * .043
                 y = 9 + (i % 200 - 100) * .043
+                if not base["masts"] and current["masts"]:
+                    old_post = hypot(x - 4.21, y - 9.4) < .138 or hypot(x - 19.2, y - 9) < .14
+                    new_post = min(hypot(x - 4.475, y - 8.84), hypot(x - 19.2, y - 8.82)) < .1 + .235 / 3.2
+                    if old_post != new_post:
+                        assert bool(a & (1 << bit)) == old_post, f"Colisión invertida en {x}, {y}"
+                        moved += 1
+                        continue
                 gap = hypot(max(0, abs(x + 16) - .88), max(0, abs(y - 9.24) - depth))
-                assert a & (1 << bit) and gap < .1, f"Cambio de paso inesperado en {x}, {y}"
+                assert base["wedge"] and not current["wedge"] and a & (1 << bit) and gap < .1, f"Cambio de paso inesperado en {x}, {y}"
                 released += 1
-    print(f"Coinciden {base['count'] - released} muestras de paso. Acceso al puesto de salud recuperado en {released}.")
+    print(f"Coinciden {base['count'] - released - moved} muestras de paso. Acceso de salud recuperado en {released}. Astas reubicadas en {moved}.")
 
 
 if __name__ == "__main__":

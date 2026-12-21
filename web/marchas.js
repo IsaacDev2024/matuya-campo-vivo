@@ -411,7 +411,12 @@ export function advance(model,now){
 export function sightline(scene){
  const range={value:0}
  for(const m of new Set(scene.children.filter(o=>o.userData.detail).map(o=>o.material))){
-   m.onBeforeCompile=shader=>{
+   // El recorte se suma al acabado que ya trae la pieza. Conservar también
+   // su clave evita que Three reutilice el programa de otro material.
+   const before=m.onBeforeCompile,key=m.customProgramCacheKey()
+   m.customProgramCacheKey=()=>key+'-sightline'
+   m.onBeforeCompile=(shader,renderer)=>{
+     before.call(m,shader,renderer)
      shader.uniforms.personDepth=range
      shader.vertexShader='varying float sceneryHeight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
        #include <project_vertex>
