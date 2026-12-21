@@ -156,16 +156,17 @@ function segments(field,kind,dx){
  return result
 }
 
-export function planting(kind,pts,index,centered=false,buildings=[],sparse=false){
- if(!Object.hasOwn(layout,kind))return buffer(0).finish()
- const [,,,step,within]=layout[kind]
+// Las instancias y los tramos de trabajo comparten la misma secuencia.
+// Se puede consultar la distribución completa antes del primer dibujo,
+// incluso con el detalle reducido o la capa de vegetación oculta.
+function seedbed(kind,pts,buildings){
  const box=new T.Box2().setFromPoints(pts),center=box.getCenter(new T.Vector2())
- const {dx,dy,margin,nx,ny,x0,y0}=gridOf(kind,box)
- const plans=access(pts,buildings)
  const inner=pts.map(p=>new T.Vector2(center.x+(p.x-center.x)*.93,center.y+(p.y-center.y)*.90))
- const capacity=sparse?Math.ceil(nx/step)*Math.ceil(ny/within):nx*ny
- const wood=kind==='yam'&&!sparse?support(capacity):null
- const parts=buffer(capacity),obj=new T.Object3D(),shade=new T.Color()
+ return {kind,pts,box,inner,plans:access(pts,buildings),...gridOf(kind,box)}
+}
+function eachRoot(bed,index,centered,sparse,put){
+ const {kind,pts,box,inner,plans,dx,dy,margin,nx,ny,x0,y0}=bed
+ const [,,,step,within]=layout[kind]
  const rng=random(29+index),jitter=Math.min(.023,dy*.15)
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
    // Consumir siempre la misma secuencia. A media distancia permanecen
@@ -175,6 +176,40 @@ export function planting(kind,pts,index,centered=false,buildings=[],sparse=false
    const x=(centered?x0:box.min.x+margin)+i*dx+(kind==='yam'?0:u*jitter)
    const y=(centered?y0:box.min.y+margin)+j*dy+v*jitter
    if(!inside(x,y,inner,.042)||!inside(x,y,pts,margin*.96)||occupied(x,y,margin,plans))continue
+   put(x,y,turn,size,value,i,j)
+ }
+}
+// Resumir por fila sin construir mallas, matrices ni atributos de color.
+// Conservar los cortes en los que falta una raíz por una fachada o un acceso.
+export function workRows(kind,pts,index,buildings=[]){
+ if(!Object.hasOwn(layout,kind))return null
+ const bed=seedbed(kind,pts,buildings)
+ const {inner,dx,dy,nx}=bed
+ const rows=Array.from({length:nx},()=>({min:Infinity,max:-Infinity,runs:[]}))
+ let prev=-1,last=-1,run
+ eachRoot(bed,index,true,false,(x,y,turn,size,value,i,j)=>{
+   const row=rows[i]
+   // La posición en la GPU se guarda en las matrices de 32 bits.
+   x=Math.fround(x);y=Math.fround(y)
+   row.min=Math.min(row.min,x);row.max=Math.max(row.max,x)
+   if(prev!==i||j!==last+1){
+     run={start:y,end:y}
+     row.runs.push(run)
+   }else run.end=y
+   prev=i;last=j
+ })
+ return {inner,dx,dy,rows}
+}
+
+export function planting(kind,pts,index,centered=false,buildings=[],sparse=false){
+ if(!Object.hasOwn(layout,kind))return buffer(0).finish()
+ const [,,,step,within]=layout[kind]
+ const bed=seedbed(kind,pts,buildings)
+ const {inner,plans,dx,nx,ny}=bed
+ const capacity=sparse?Math.ceil(nx/step)*Math.ceil(ny/within):nx*ny
+ const wood=kind==='yam'&&!sparse?support(capacity):null
+ const parts=buffer(capacity),obj=new T.Object3D(),shade=new T.Color()
+ eachRoot(bed,index,centered,sparse,(x,y,turn,size,value)=>{
    obj.position.set(x,y,0)
    // Las hojas del maíz siguen dos hileras en cada caña. Tanto el
    // ángulo como el lado de la mazorca varían dentro del mismo surco.
@@ -185,7 +220,7 @@ export function planting(kind,pts,index,centered=false,buildings=[],sparse=false
    shade.setRGB(.84+.21*value,.86+.22*value,.76+.23*(1-value))
    parts.add(obj,shade)
    if(wood)wood.add(x,y)
- }
+ })
  const field=parts.finish()
  if(wood)field.guides=wood.finish()
  if(!sparse){
