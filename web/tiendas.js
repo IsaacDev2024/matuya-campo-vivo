@@ -144,7 +144,7 @@ function furniture(f,b,good){
    part(dark,side*.47,.5,ceiling/2,.06,1,ceiling)
    part(honey,side*.47,.027,ceiling/2,.019,.046,ceiling)
  }
- part(oak,0,.50,ceiling,.91,1,.048)
+ part(oak,0,base?.54:.50,ceiling,.91,base?.92:1,.048)
  part(dark,0,.29,.127,.91,.45,.286)
  for(let i=-4;i<=4;i++)part(i%2?0xb86b36:0xc68345,i*.099,.057,.135,.095,.046,.229)
  part(dark,0,.055,.023,.94,.088,.041)

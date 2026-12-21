@@ -1,5 +1,6 @@
 import {finishId as surface} from './materiales.js'
 import {lamppost,marketStalls,parkBench,sportsGround,flowerBed} from './plaza.js'
+import {carpentry,dwellingStyle} from './carpinteria.js'
 import {roads,doorSize} from './medidas.js'
 import {collisionWorld} from './colisiones.js'
 import * as T from 'three'
@@ -259,25 +260,28 @@ export function territory(scene,world,floor=null){
    for(const k of [-1,1]){
      windowFrame(x+k*.59*s,y-.687*s,.56*s,.34*s,.35*s)
      accent(box,wood,x+k*.895*s,y-.65*s,.47*s,.065,.068,.94*s)
-     accent(box,blue,x+k*.55*s,y+.634*s,.53*s,.37,.045,.33)
-     windowFrame(x+k*.55*s,y+.673*s,.53*s,.37,.33)
+     if(!front){
+       accent(box,blue,x+k*.55*s,y+.634*s,.53*s,.37,.045,.33)
+       windowFrame(x+k*.55*s,y+.673*s,.53*s,.37,.33)
+     }
    }
    accent(box,0x936948,x,y,.077,1.96*s,1.34*s,.13)
-   for(let i=-7;i<=7;i++)accent(box,wood,x+i*.136*s,y,.959*s,.043,1.57*s,.047)
+   for(let i=-3;i<=3;i++)accent(box,wood,x+i*.306*s,y,.923*s,.041,1.57*s,.043)
    clad(surface.lime,wall,x,y,.42*s,1.9*s,1.26*s,1.02*s)
    roof(x,y,.95*s,2.16*s,1.6*s,c)
+   if(!front)carver.closeRoof(x,y,.95*s,1.9*s,1.6*s,wood)
    block(wood,x,y-.64*s,doorSize.height/2,doorSize.width,.06,doorSize.height)
    for(const k of [-1,1])clad(surface.glass,blue,x+k*.59*s,y-.64*s,.56*s,.34*s,.07,.35*s)
  }
  // Tipologías sintéticas. La planta de la casa permanece dentro de su lote.
- function dwelling(h,s,c,wall){
+ function dwelling(h,s,palette){
    const {x,y,id}=h
-   const style=h.rural?(id%2?1:4):[0,2,3,1,4][(id*3+Math.floor(id/7))%5]
-   front={id,x,y,s,parts:[],base:style===1?.093*s:0,left:x+s*(style===3?-.17:.225),
+   const {style,wall,paint,roof:c}=palette
+   front={id,x,y,s,style,parts:[],base:style===1?.093*s:0,left:x+s*(style===3?-.17:.225),
      right:x+s*[.86,.785,.87,.814,.789][style],back:y-.155*s,
      face:y-s*[.63,.488,.63,.647,.615][style],top:s*(style===2?.843:.877)}
    fronts.set(id,front)
-   const paint=[0x19514a,0x236693,0x9c3824,0xd28b23][(id*7)%4]
+   carver.home(h,front,palette)
    const b=(color,u,v,z,w,d,t,rx=0,ry=0,skin=0)=>
      clad(skin,color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
    const pane=(u,z,w=.31,hh=.38,wallY=-.644)=>{
@@ -287,7 +291,7 @@ export function territory(scene,world,floor=null){
      windowFrame(x+u*s,y+(wallY-.035)*s,z*s,w*s,hh*s)
      for(const k of [-1,1]){
        const dx=u+k*(w/2+.055)
-       b(paint,dx,wallY-.028,z,.093,.051,hh+.027)
+       b(paint,dx,wallY-.028,z,.093,.051,hh+.027,0,0,surface.wood)
        // Los cantos paralelos a la fachada se recortan junto con el vano.
        // Una lama girada quedaba suspendida sobre la mercancía de la tienda.
        for(let i=-2;i<=2;i++)accent(box,new T.Color(paint).multiplyScalar(1.27),
@@ -306,11 +310,6 @@ export function territory(scene,world,floor=null){
      }
      accent(rock,0xdfaa53,x+(u+w*.33)*s,y+(v-.032)*s,z*s+doorSize.handle,.014,.02,.016)
    }
-   function tiles(z,color){
-     roof(x,y,z*s,2.22*s,1.62*s,color)
-     for(const k of [-1,1])for(let j=-6;j<=6;j++)
-       b(new T.Color(color).multiplyScalar(1.12),j*.165,k*.405,z+.25,.039,.914,.043,-k*.44)
-   }
    function railing(z,color){
      b(color,0,-.902,z+.3,1.92,.055,.045)
      for(let j=-7;j<=7;j++)b(color,j*.13,-.9,z+.15,.028,.035,.301)
@@ -319,28 +318,29 @@ export function territory(scene,world,floor=null){
      house(x,y,c,s,wall)
      for(const k of [-1,1])panes.push({id,x:x+k*.59*s,y:y-.64*s-.042,z:.56*s,width:.34*s,height:.35*s})
      b(paint,0,-.65,.129,1.91,.044,.211)
-     b(wood,.62,.18,1.255,.247,.237,.53)
-     b(c,.62,.18,1.54,.31,.31,.071)
+     b(wall,.62,.18,1.255,.247,.237,.53,0,0,surface.lime)
+     b(c,.62,.18,1.54,.31,.31,.071,0,0,surface.metal)
+     for(const z of [1.411,1.461])accent(box,0x45372b,x+.62*s,y+.18*s,z*s,.254*s,.244*s,.028*s)
      return
    }
    if(style===1){
      // Corredor de finca, postes y tejado profundo.
-     b(0xfff0cb,0,.072,.487,1.82,1.12,1.047,0,0,surface.lime)
+     b(wall,0,.072,.487,1.82,1.12,1.047,0,0,surface.lime)
      b(paint,0,-.50,.153,1.82,.055,.275)
      b(wood,0,-.52,.093+doorSize.height/(2*s),doorSize.width/s,.064,doorSize.height/s)
      door(x,y-.56*s,doorSize.width,.093*s+doorSize.height,.093*s)
      for(const k of [-1,1]){
        pane(.56*k,.587,.311,.374,-.517)
-       b(paint,k*.84,-.865,.522,.078,.077,1.014)
+       b(paint,k*.84,-.865,.522,.078,.077,1.014,0,0,surface.wood)
        b(wood,k*.735,-.862,.825,.062,.062,.345,0,-k*.72)
-       b(paint,k*.62,-.865,.371,.50,.055,.056)
+       b(paint,k*.62,-.865,.371,.50,.055,.056,0,0,surface.wood)
      }
      b(wood,0,-.867,.994,1.98,.086,.102)
      b(0xb17351,0,-.66,.035,2.02,.662,.116)
      roof(x,y-.103*s,1.03*s,2.24*s,1.98*s,c)
    }else if(style===2){
      // Casa de dos niveles, balcón de madera y contraventanas.
-     b(0xfff4d9,0,0,.89,1.87,1.26,1.86,0,0,surface.lime)
+     b(wall,0,0,.89,1.87,1.26,1.86,0,0,surface.lime)
      b(paint,0,0,.12,1.9,1.28,.201)
      for(const k of [-1,1]){
        pane(k*.551,.53);pane(k*.55,1.424,.311,.451)
@@ -350,9 +350,9 @@ export function territory(scene,world,floor=null){
        b(wood,0,-.654,z+doorSize.height/(2*s),doorSize.width/s,.061,doorSize.height/s)
        joinery(0,-.688,z,doorSize.width/s,doorSize.height/s,wood)
      }
-     b(paint,0,-.775,.917,1.968,.361,.11)
+     b(paint,0,-.775,.917,1.968,.361,.11,0,0,surface.wood)
      railing(.95,paint)
-     tiles(1.868,c)
+     roof(x,y,1.868*s,2.22*s,1.62*s,c)
    }else if(style===3){
      // Fachada de ladrillo con azotea, tanque y escalera lateral.
      b(0xb96444,0,0,.554,1.85,1.294,1.161,0,0,surface.brick)
@@ -361,30 +361,32 @@ export function territory(scene,world,floor=null){
      for(const k of [-1,1])b(0x85412d,k*.887,0,1.315,.10,1.281,.214)
      post(0x324d58,x+.451*s,y+.119*s,1.446*s,.258*s,.491*s)
      post(0x202e37,x+.451*s,y+.119*s,1.71*s,.277*s,.061*s)
-     b(0x294442,-.51,-.663,doorSize.height/(2*s),doorSize.width/s,.061,doorSize.height/s)
+     b(0x294442,-.51,-.663,doorSize.height/(2*s),doorSize.width/s,.061,doorSize.height/s,0,0,surface.wood)
      pane(.32,.602,.61,.493,-.672)
      joinery(-.51,-.697,0,doorSize.width/s,doorSize.height/s,0x294442)
      for(const k of [-1,1])b(wood,.964,.164*k,.773,.041,.041,1.55)
      for(let j=0;j<8;j++)b(wood,.967,0,.136+j*.174,.035,.358,.041)
    }else{
      // Tablas verticales, caballete perpendicular a la calle y buhardilla.
-     b(0x75432c,0,0,.497,1.687,1.23,1.054,0,0,surface.plank)
+     b(wall,0,0,.497,1.687,1.23,1.054,0,0,surface.plank)
+     const light=new T.Color(wall).multiplyScalar(1.055)
      for(let j=-8;j<=8;j++){
        const top=1.544-Math.abs(j)*.064
-       b(j%2?0xb16c3c:0x9b5934,j*.098,-.626,top/2,.096,.072,top,0,0,surface.wood)
+       b(j%2?light:wall,j*.098,-.626,top/2,.096,.072,top,0,0,surface.wood)
      }
      for(const k of [-1,1]){
-       b(0x466964,k*.494,0,1.257,1.213,1.568,.095,0,k*.578,surface.metal)
+       b(c,k*.494,0,1.257,1.213,1.568,.095,0,k*.578,surface.metal)
        b(white,k*.494,-.797,1.257,1.217,.061,.078,0,k*.578)
        pane(k*.497,.552,.257,.363,-.694)
      }
-     b(paint,0,-.68,.012+doorSize.height/(2*s),doorSize.width/s,.063,doorSize.height/s)
+     b(paint,0,-.68,.012+doorSize.height/(2*s),doorSize.width/s,.063,doorSize.height/s,0,0,surface.wood)
      joinery(0,-.716,.012,doorSize.width/s,doorSize.height/s,paint)
      b(0x30464b,0,-.667,1.173,.262,.061,.21,0,0,surface.glass)
      windowFrame(x,y-.71*s,1.173*s,.26*s,.21*s)
    }
  }
  const craft={physics,box,rock,pole,accent,block,clad,post,lump,roof,shape}
+ const carver=carpentry(craft)
  function lamp(x,y,high){
    const previous=solid
    solid='Farol'
@@ -420,13 +422,15 @@ export function territory(scene,world,floor=null){
    for(const h of world.homes){
      const {x,y,rural}=h
      solid='Vivienda H'+h.id
-     const wall=[0xffe3ad,0xfff5d7,0xf5c998,0xbce1ce,0xfbedc8][h.id%5]
      clad(surface.path,0xbfa66b,x,y,-.065,rural?4.4:2.55,rural?4.4:2.1,.08)
-     const color=roofs[Math.floor(rng()*3)]
-     dwelling(h,rural?1.12:.87+rng()*.16,color,wall)
+     const palette=dwellingStyle(h,roofs[Math.floor(rng()*3)])
+     dwelling(h,rural?1.12:.87+rng()*.16,palette)
      if(h.level>=2){
-       clad(surface.lime,wall,x+.72,y,.31,.65,.9,.66)
-       block(0x386d60,x+.72,y,.69,.79,1.08,.12)
+       clad(surface.lime,palette.wall,x+.72,y,.31,.65,.9,.66)
+       // En la casa de corredor, el zinc interior atravesaba el vidrio
+       // derecho. Conservar el alero exterior y terminar en la medianera.
+       const start=palette.style===1?.91*front.s-.006:.325
+       clad(surface.metal,0x56746e,x+(start+1.115)/2,y,.69,1.115-start,1.08,.12)
        block(wood,x+.78,y-.46,.24,.25,.05,.5)
      }
      front=null
@@ -629,6 +633,7 @@ export function territory(scene,world,floor=null){
    const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)
    lamp(x,y,false)
  }
+ carver.install(scene)
  for(const [geo,items] of batches){
    const obj=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true}),items.length)
    if(geo===box){
