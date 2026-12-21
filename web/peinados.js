@@ -17,50 +17,59 @@ function geometry(points,uv,indices){
 }
 
 function cap(style,medium){
- const key=style+medium
+ const key='base:'+style+medium
  if(styles.has(key))return styles.get(key)
  const points=[],uv=[],indices=[]
- const columns=medium?24:52,steps=medium?8:16
+ const columns=medium?24:64,steps=medium?8:18
  const curl=style==='rizado',short=style==='corto',fine=style==='fino'
  const long=style==='suelto',waves=style==='ondas'
- const grey=style==='entradas'
+ const grey=style==='entradas',pulled=style==='trenza'||style==='recogido'
  for(let i=0;i<=steps+1;i++){
    for(let j=0;j<columns;j++){
      const angle=TAU*j/columns
      const side=Math.cos(angle),front=-Math.sin(angle)
      const u=Math.max(0,(i-1)/steps)
-     const back=smooth(-front,-.35,.58)
-     const bangs=smooth(front,.18,.92)
-     const temple=ring(front,.33,.155)*(fine?.011:.042)
-     const hairline=.023+.082*bangs-.131*back-temple
-       +.003*Math.cos(9*angle)+.004*Math.sin(5*angle)
-       +(grey?.044*ring(front,.71,.245):fine?.028*bangs:0)
-     const t=Math.acos((hairline-.017)/.193)*(1-u)+u*.001
+     const back=smooth(-front,-.32,.63)
+     const bangs=smooth(front,.14,.9)
+     const temple=ring(front,.29,.214)*(fine?.009:.036)
+     const ear=ring(front,-.058,.211)*(long?.006:.033)
+     const wisps=.0036*Math.cos(9*angle)+.0042*Math.sin(5*angle)+.0015*Math.sin(27*angle)
+     const part=ring(side,-.28,.084)*bangs
+     const hairline=.02+.073*bangs-.125*back-temple+ear+wisps
+       +(grey?.041*ring(front,.71,.245):fine?.029*bangs:pulled?.012*bangs:0)
+       +(curl?.0057*Math.cos(12*angle)-.009*bangs:waves?.01*part-.013*bangs*side:0)
+     const t=Math.acos((hairline-.017)/.193)*(1-u)+u*.0001
      const crest=Math.sin(Math.PI*u)
-     const comb=angle+(waves?-.34:curl?.13:.21)*Math.sin(t)
-     const strand=Math.cos(14*comb+1.78*Math.sin(4*t))
-     const clump=Math.sin(23*comb+.68*Math.sin(17*t))*Math.sin(21*t+2*Math.sin(3*comb))
-     const volume=fine?.001:short||grey?.003:curl?.021+.011*clump:waves?.013:.008
-     const swell=volume*(.31+.72*crest)+.0026*strand*(short||fine?.38:1)
-     const thickness=(i?1:.78)
+     // La dirección del peinado varía al pasar de la sien a la coronilla.
+     // Los cabellos recogidos convergen sobre la nuca. La raya y las ondas
+     // usan el mismo campo de dirección para el volumen y la fibra.
+     const comb=angle+(waves?-.41:curl?.15:long?.09:.2)*Math.sin(t)
+       +.049*Math.sin(7*angle+3*t)+.032*Math.sin(5*angle-7*t)
+       +(pulled?.46*side*crest:0)
+     const strand=Math.cos(13*comb+1.71*Math.sin(4*t))
+     const clump=Math.sin(15*comb+.68*Math.sin(11*t))*Math.sin(13*t+1.8*Math.sin(3*comb))
+     const volume=fine?.001:short||grey?.003:curl?.023+.009*clump:waves?.017:.008
+     const swell=(volume+.0042*strand*(short||fine?.35:1))*(.29+.72*crest)
+       +(waves?-.009*part*crest:0)
+     const thickness=i?1:.78
      const r=Math.sin(t)*thickness
-     const tail=long&&i>0?back*(1-smooth(u,0,.45)):0
-     let x=(.144+swell)*r*side
-     let y=.007-(.169+swell)*r*front
-     let z=.017+(.203+swell)*Math.cos(t)
+     const tail=long&&i>0?back*(1-smooth(u,0,.44)):0
+     let x=(.14+swell)*r*side
+     let y=.008-(.164+swell)*r*front
+     let z=.017+(.194+swell)*Math.cos(t)
      if(waves){
-       x-=.018*crest*bangs
+       x-=.019*crest*bangs
        z+=.018*crest*ring(front,.89,.29)
      }
-     if(curl)z+=.011*clump*crest
+     if(curl)z+=.008*clump*crest
      if(tail){
-       x+=.046*side*tail
-       y+=.042*tail
-       z-=tail*(.179+.028*Math.sin(5*angle))
+       x+=(.054+.011*Math.sin(7*angle+9*u))*side*tail
+       y+=(.068+.015*strand)*tail
+       z-=tail*(.163+.02*Math.sin(5*angle)+.016*strand)
      }
-     if(!i)z-=.007
+     if(!i)z-=.002
      points.push(x,y,z)
-     uv.push(j/columns,u)
+     uv.push(comb/TAU+.008*Math.sin(4.8*t),u)
      if(i){
        const a=i*columns+j,b=i*columns+(j+1)%columns
        indices.push(a-columns,b-columns,a,b-columns,b,a)
@@ -72,28 +81,32 @@ function cap(style,medium){
  return g
 }
 
+// El contorno de la trenza tiene clave propia y no reutiliza la de la
+// base de la cabeza. Los tres cabos recorren una sección que se afina
+// hasta el amarre y deja una pequeña punta suelta debajo.
+const tie=new T.Vector3(.015,.129,.02)
 function braid(medium){
- const key='trenza'+medium
+ const key='trenza:'+medium
  if(styles.has(key))return styles.get(key)
  const points=[],uv=[],indices=[]
- const steps=medium?14:32,sides=medium?5:8
+ const steps=medium?15:36,sides=medium?5:7
  const center=new T.CatmullRomCurve3([
-   new T.Vector3(.02,.131,.038),new T.Vector3(.066,.196,-.049),
-   new T.Vector3(.104,.168,-.135),new T.Vector3(.114,.13,-.246),
-   new T.Vector3(.14,.166,-.369)
+   tie,new T.Vector3(.053,.188,-.055),new T.Vector3(.075,.194,-.149),
+   new T.Vector3(.088,.206,-.244),new T.Vector3(.121,.239,-.352),
+   new T.Vector3(.149,.257,-.459)
  ])
  for(let n=0;n<3;n++){
    const offset=points.length/3
    for(let i=0;i<=steps;i++){
      const u=i/steps
-     const pos=center.getPoint(u),angle=TAU*(n/3+u*2.83)
-     const radius=.037*(1-.69*u)
-     pos.x+=radius*.7*Math.sin(angle)
-     pos.y+=radius*.54*Math.sin(2*angle)
+     const pos=center.getPoint(u).sub(tie),angle=TAU*(n/3+Math.min(u,.85)*2.48)
+     const radius=.031*(1-.49*u)*(1-.48*ring(u,.859,.039))*(1-.97*smooth(u,.937,1))
+     pos.x+=radius*.92*Math.sin(angle)
+     pos.y+=radius*.61*Math.sin(2*angle)
      for(let j=0;j<sides;j++){
        const a=TAU*j/sides
        points.push(pos.x+radius*Math.cos(a),pos.y+radius*Math.sin(a),pos.z)
-       uv.push(j/sides,1-u)
+       uv.push(j/(sides*5)+.026*Math.sin(angle),1-u)
        if(i){
          const k=offset+i*sides+j,l=offset+i*sides+(j+1)%sides
          indices.push(k-sides,k,l-sides,l-sides,k,l)
@@ -107,17 +120,29 @@ function braid(medium){
 }
 
 function knot(medium){
- const key='moño'+medium
+ const key='moño:'+medium
  if(styles.has(key))return styles.get(key)
- const g=new T.TorusGeometry(.056,.043,medium?6:12,medium?12:23)
- const p=g.attributes.position
- for(let i=0;i<p.count;i++){
-   const z=p.getZ(i),a=Math.atan2(p.getY(i),p.getX(i))
-   p.setZ(i,z+.008*Math.sin(7*a+z*39))
+ const points=[],uv=[],indices=[]
+ const sides=medium?14:28,rows=medium?7:13
+ for(let i=0;i<=rows;i++){
+   const theta=Math.PI*(i+.001)/(rows+.002)
+   const radius=.092*Math.sin(theta)**.84
+   for(let j=0;j<sides;j++){
+     const a=TAU*j/sides
+     const twist=a+theta*.74
+     const locks=.84+.05*Math.sin(8*twist)+.07*Math.cos(3*twist)
+     const x=radius*locks*Math.cos(a)
+     const z=radius*locks*Math.sin(a)
+     const y=.064*Math.cos(theta)+.008*locks-.024*ring(theta,0,.29)
+     points.push(x,y,z)
+     uv.push(twist/(TAU*2),1-i/rows)
+     if(i){
+       const k=i*sides+j,l=i*sides+(j+1)%sides
+       indices.push(k-sides,l-sides,k,l-sides,l,k)
+     }
+   }
  }
- g.computeVertexNormals()
- g.rotateX(Math.PI/2)
- g.userData.hair=true
+ const g=geometry(points,uv,indices)
  styles.set(key,g)
  return g
 }
@@ -133,6 +158,12 @@ export function hairModel(look,head,part,medium){
  const style=hairStyle(look)
  const cut=part(head,cap(style,medium),look.hair,0,0,0,1,1,look.hat?.905:1)
  cut.name='cabello'
- if(style==='recogido')part(head,knot(medium),look.hair,0,.139,.082,.81,1,.83)
- if(style==='trenza')part(head,braid(medium),look.hair,0,0,0,1,1,1)
+ if(style==='recogido')part(head,knot(medium),look.hair,0,.162,.088,1,1,.94).name='moño'
+ if(style==='trenza'){
+   const plait=part(head,braid(medium),look.hair,tie.x,tie.y,tie.z,1,1,1)
+   plait.name='trenza'
+   // El amarre sigue a la cabeza. La punta conserva la caída sobre la
+   // espalda durante un giro o al mirar al suelo.
+   return ()=>plait.rotation.set(-.78*head.rotation.x,-.65*head.rotation.y,-.69*head.rotation.z)
+ }
 }

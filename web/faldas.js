@@ -18,8 +18,9 @@ function lining(leg){
  const {position}=leg.attributes
  const indices=leg.index.array
  const knee=indices.findIndex((id,i)=>i%3===0&&position.getZ(id)>-.24)
- return [indices.slice(0,knee),indices.slice(knee)].map(part=>{
+ return [indices.slice(0,knee),indices.slice(knee)].map((part,j)=>{
    const mesh=leg.clone()
+   mesh.userData.woven=!!j
    mesh.setIndex(new T.BufferAttribute(part,1))
    return mesh
  })
@@ -38,8 +39,7 @@ export function skirtMaterial(base){
        #include <beginnormal_vertex>
        float fall=clamp(-position.z,0.,1.);
        float slope=mix(jointRotation.x,jointRotation.y,smoothstep(-.48,.48,position.x));
-       bool bike=jointRotation.w>2.;
-       float tilt=jointRotation.w-(bike?3.:1.);
+       float tilt=jointRotation.w-1.;
        float twist=mix(tilt,clamp(slope,-1.45,.6),smoothstep(.01,.49,fall));
        float c=cos(twist),s=sin(twist);
        objectNormal.yz=mat2(c,s,-s,c)*objectNormal.yz;
@@ -54,7 +54,7 @@ export function skirtMaterial(base){
        float knee=smoothstep(1.42,1.9,-slope)*smoothstep(.2,.75,fall)*max(0.,-position.y);
        float bend=knee*smoothstep(.81,1.,fall);
        float hip=smoothstep(.1,.94,-slope)*max(0.,position.y)*smoothstep(0.,.24,fall)*(1.-smoothstep(.39,.73,fall));
-       float width=mix(.174,bike?.206:.185,smoothstep(.12,.77,fall));
+       float width=mix(.174,.185,smoothstep(.12,.77,fall));
        transformed.x=(width-.033*fold*fall)*position.x;
        transformed.y=reach*sin(slope)+depth*c-lip+.074*back-.087*bend+.092*hip;
        transformed.z=max(.003-jointRotation.z,.017*(1.-fall)-reach*cos(slope)+depth*s-hem+.119*back+.029*knee-.062*bend);
@@ -72,13 +72,16 @@ export function fitSkirt(parent,part,color,medium,batched){
  if(batched)mesh.userData.joint={quaternion:pose}
  else mesh.geometry.userData.privatePose=true
  return (legs,riding,body)=>{
+   // En moto o bicicleta la prenda se reparte entre ambos muslos.
+   mesh.visible=seat.visible=!riding
+   if(riding)return
    const a=legs[0].rotation.x,b=legs[1].rotation.x,h=legs[0].position.z
    const tilt=body.rotation.x
    mesh.position.z=seat.position.z=h
    seat.rotation.x=.5*tilt
    seat.scale.y=.91-.18*T.MathUtils.smoothstep(tilt,.2,.75)
    seat.scale.z=Math.min(1,(h-.003)/.063)
-   if(batched){pose.set(a,b,h,tilt+(riding?3:1));return}
+   if(batched){pose.set(a,b,h,tilt+1);return}
    const p=source.attributes.position,out=mesh.geometry.attributes.position
    for(let i=0;i<p.count;i++){
      const x=p.getX(i),fall=-p.getZ(i)
@@ -92,7 +95,7 @@ export function fitSkirt(parent,part,color,medium,batched){
      const knee=T.MathUtils.smoothstep(-slope,1.42,1.9)*T.MathUtils.smoothstep(fall,.2,.75)*Math.max(0,-p.getY(i))
      const bend=knee*T.MathUtils.smoothstep(fall,.81,1)
      const hip=T.MathUtils.smoothstep(-slope,.1,.94)*Math.max(0,p.getY(i))*T.MathUtils.smoothstep(fall,0,.24)*(1-T.MathUtils.smoothstep(fall,.39,.73))
-     const width=T.MathUtils.lerp(.174,riding?.206:.185,T.MathUtils.smoothstep(fall,.12,.77))
+     const width=T.MathUtils.lerp(.174,.185,T.MathUtils.smoothstep(fall,.12,.77))
      const y=.247*fall*Math.sin(slope)+depth*Math.cos(twist)-lip+.074*back-.087*bend+.092*hip
      const z=.017*(1-fall)-.247*fall*Math.cos(slope)+depth*Math.sin(twist)-hem+.119*back+.029*knee-.062*bend
      out.setXYZ(i,(width-.033*fold*fall)*x,y,Math.max(.003-h,z))

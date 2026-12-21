@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {finishCheck} from './acabados.js'
 import {anatomyReady,requestAnatomy} from '../../web/rostros.js'
 import {appearance,character,signature} from '../../web/personajes.js'
 import {anchor,crowd} from '../../web/multitud.js'
@@ -240,6 +241,6 @@ async function audit(){
  check(tracked.rig.root.getObjectByName('cosecha')?.visible,'Una cosecha no equivale a una nueva siembra')
  check(renderer.getContext().getError()===0,'Error de WebGL')
  renderer.dispose()
- return {ranges,budgets,draws:[a.calls,b.calls,c.calls],geometries:c.geometries,motion:[motionCheck(),motionCheck(true)],work:workCheck()}
+ return {ranges,budgets,draws:[a.calls,b.calls,c.calls],geometries:c.geometries,motion:[motionCheck(),motionCheck(true)],work:workCheck(),finishing:finishCheck()}
 }
 window.auditPeople=audit()
