@@ -31,6 +31,16 @@ window.inspectFarm=async()=>{
     await frame()
   }
   const cows=count('potrero'),hens=count('patio')
+  const trees=grid.land.trees
+  for(const p of Object.values(state.fabricas.plants)){
+    if(p.x==null)continue
+    for(const t of trees){
+      const gap=Math.hypot(Math.max(0,Math.abs(t.x-p.x)-.69),Math.max(0,Math.abs(t.y-p.y)-.59))
+      if(gap<t.s*.13)throw Error('Tronco en '+p.kind)
+      if(gap<t.s&&t.lift-.25*t.s<(p.kind==='trapiche'?1.57:1.22))throw Error('Copa en '+p.kind)
+      if(Math.hypot(t.x-p.workX,t.y-p.workY)<.27+.13*t.s)throw Error('Acceso ocupado en '+p.kind)
+    }
+  }
   const house=state.homes.find(h=>h.animals?.gallinas>1)
   const n=house.animals.gallinas
   const bad=Array.from(yard.records.values()).flatMap(r=>r.animals)
@@ -62,13 +72,13 @@ window.inspectFarm=async()=>{
   await viewAt({x:house.x+.9,y:house.y+1.1})
   await frame()
   const before=mem()
-  for(let i=0;i<20;i++){
+  for(let i=0;i<100;i++){
     house.animals.gallinas=i%2?n:n-1
     yard.draw(state)
     await frame()
     if(count('patio')!==hens+(i%2?0:-1))throw Error('Recuento incorrecto')
   }
-  return {cows,hens,bad,moving,frozen,before,after:mem(),crossings:plants.length}
+  return {cows,hens,bad,moving,frozen,before,after:mem(),crossings:plants.length,trees:trees.length}
 }
 """
 

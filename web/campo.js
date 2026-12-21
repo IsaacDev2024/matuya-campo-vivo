@@ -510,7 +510,7 @@ function request(command){
    version=r.headers.get('X-Matuya-Version')||""
    const w=await r.json()
    if(!r.ok)throw Error(w.error)
-   if((w.townRevision||0)!==(boot.townRevision||0)){
+   if((w.townRevision||0)!==(boot.townRevision||0)||grid.treeConflict(w)){
      failures=0
      $('status').textContent='Mapa pendiente de actualizar'
      update.reload('Cambió el trazado del pueblo')
