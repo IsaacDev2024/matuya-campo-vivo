@@ -1,6 +1,8 @@
 """Pruebas de geometría dinámica en una página real, sin servidor ni escritura de partidas."""
 
 import argparse
+from base64 import b64decode
+from math import cos, hypot, sin
 from pathlib import Path
 import subprocess
 
@@ -41,10 +43,31 @@ window.checkBuildings=async()=>{
      'Un mango se separó de la mano')
  }
  const {fronts,physics,panes,counters}=grid
+ for(const [x,name] of [[-16,'Puesto de salud'],[17,'Escuela']]){
+   assert(!physics.crossing(x,7.12,x,9.63),'Acceso bloqueado en '+name)
+   assert(physics.blocked(x,9.88)===name,'Se abrió el muro de '+name)
+ }
  // Los cortes anteriores a la integración del bisel carecen de ramp().
  // Verificar aquí el enlace real con la losa y el dibujante de senderos.
  if(boot.town&&grid.floor?.ramp){
    const surface=grid.floor
+   for(const x of [-16,17]){
+     for(let i=0;i<=108;i++){
+       const y=7.12+i*.01,z=-.081+.086*i/108
+       assert(Math.abs(surface.height(x,y)-z-.002)<1e-5,'Rampa discontinua en '+x+','+y)
+     }
+   }
+   // A ambos lados de cada junta y hasta la fachada, ninguna contrahuella
+   // transitable de la plaza o de los equipamientos debe exceder 17,3 cm.
+   for(const [x,y0,y1] of [[-6,6.8,8.7],[1.5,7.3,8.4],[9.3,7,9.7],
+     [-6,-18.4,-17.33],[14.88,0,.7],[0,2,6.55],[5,0,5.7]]){
+     let last=surface.height(x,y0)
+     for(let y=y0+.01;y<y1;y+=.01){
+       const z=surface.height(x,y)
+       assert(Math.abs(z-last)<=.0541,'Desnivel en '+x+','+y)
+       last=z
+     }
+   }
    const gap=surface.trailGaps.find(s=>s.x===-13&&s.y===-16)
    assert(gap&&Math.abs(gap.a-3.155)<1e-6&&Math.abs(gap.b-1.905)<1e-6,
      'El recorte del sendero debe incluir el bisel de la cancha')
@@ -261,7 +284,7 @@ window.checkPassage=()=>{
  scan('Centro',0,9,490,100,.043)
  scan('Parque',0,0,490,100,.043)
  scan('Cancha y templo',-10,-16,490,100,.043)
- return {samples,count}
+ return {samples,count,wedge:grid.physics.blocked(-16,9.1)==='Puesto de salud'}
 }
 """
 
@@ -291,6 +314,34 @@ def check(browser, data, ref=None):
     return result
 
 
+def compare(base, current):
+    """Solo la antigua cuña inclinada del puesto de salud deja de ser pared."""
+    assert base["count"] == current["count"], "Cambiaron las regiones muestreadas"
+    before, after = dict(base["samples"]), dict(current["samples"])
+    assert before.keys() == after.keys(), "Cambiaron las viviendas muestreadas"
+    released = 0
+    for key, old in before.items():
+        if old == after[key]:
+            continue
+        assert key == "Centro" and base["wedge"] and not current["wedge"], f"Cambió el paso en {key}"
+        # Caja de 1,76 x 1,16 x 0,134 inclinada 0,107 radianes en X.
+        # Su proyección se dilata con el radio del observador, también en esquinas.
+        depth = .58 * cos(.107) + .067 * sin(.107)
+        for n, (a, b) in enumerate(zip(b64decode(old), b64decode(after[key]), strict=True)):
+            if a == b:
+                continue
+            for bit in range(8):
+                if not (a ^ b) & (1 << bit):
+                    continue
+                i = n * 8 + bit
+                x = (i // 200 - 490) * .043
+                y = 9 + (i % 200 - 100) * .043
+                gap = hypot(max(0, abs(x + 16) - .88), max(0, abs(y - 9.24) - depth))
+                assert a & (1 << bit) and gap < .1, f"Cambio de paso inesperado en {x}, {y}"
+                released += 1
+    print(f"Coinciden {base['count'] - released} muestras de paso. Acceso al puesto de salud recuperado en {released}.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corte", type=Path, help="Corte opcional de /live comprimido con gzip")
@@ -305,9 +356,5 @@ if __name__ == "__main__":
         if args.comparar:
             base = passage(browser, data, args.comparar)
             current = passage(browser, data, args.revision)
-            assert base["count"] == current["count"], "Cambiaron las regiones muestreadas"
-            before, after = dict(base["samples"]), dict(current["samples"])
-            changed = [key for key in before.keys() | after.keys() if before.get(key) != after.get(key)]
-            assert not changed, f"Se modificó el paso en {changed}"
-            print(f"Coinciden {base['count']} muestras de paso")
+            compare(base, current)
         browser.close()

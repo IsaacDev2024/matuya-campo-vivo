@@ -2,7 +2,7 @@ import {finishId as surface} from './materiales.js'
 import {lamppost,marketStalls,parkBench,sportsGround,flowerBed} from './plaza.js'
 import {carpentry,dwellingStyle} from './carpinteria.js'
 import {civicBuildings} from './equipamientos.js'
-import {paving} from './accesos.js'
+import {paving,civicFloor,warehouseFloor} from './accesos.js'
 import {roads,doorSize} from './medidas.js'
 import {collisionWorld} from './colisiones.js'
 import * as T from 'three'
@@ -524,22 +524,21 @@ export function territory(scene,world,floor=null){
      }
    }
    // Plaza porticada con jardines, bancas y fuente de piedra.
-   block(0xbd8859,0,0,-.03,17.5,12,.12)
-   block(0xe7c99a,0,0,.037,17.1,11.6,.035)
+   const pavingTop=.0545,garden=.105
+   pavingBlocks.terrace(0,0,17.1,11.6,pavingTop,0xe7c99a)
    for(const x of [-5,5])for(const y of [-3.12,3.12]){
-     block(0xf7deae,x,y,.092,5.58,3.46,.095)
-     clad(surface.grass,0x74a04b,x,y,.15,5.26,3.14,.08)
+     pavingBlocks.apron(x,y,5.26,3.14,garden,.16,0x74a04b,0xf7deae,surface.grass,pavingTop)
      for(const dx of [-1.71,1.71]){
        tree(x+dx,y,1.34+rng()*.27)
-       flowerBed(craft,rng,x+dx,y+Math.sign(y)*.95)
+       flowerBed(craft,rng,x+dx,y+Math.sign(y)*.95,garden)
      }
      // Bancos dentro del jardín, lejos del puesto del café.
-     parkBench(craft,x,Math.sign(y)*2.34,Math.sign(y),.19)
+     parkBench(craft,x,Math.sign(y)*2.34,Math.sign(y),garden)
 
    }
    solid='Fuente'
-   post(0xb98958,0,0,.093,2.08,.09)
-   post(0xf5ddad,0,0,.24,1.67,.28)
+   post(0xb98958,0,0,.025,2.08,.067)
+   post(0xf5ddad,0,0,.21,1.67,.34)
    post(0x49adbb,0,0,.394,1.48,.035)
    post(0xf9e5be,0,0,.78,.22,.8)
    post(0xedcc9c,0,0,1.16,.79,.14)
@@ -578,14 +577,20 @@ export function territory(scene,world,floor=null){
  }
  solid='Mercado'
  // Mercado cubierto, puestos de frutas y toldos.
- const market=marketStalls(craft,carver)
+ const market=marketStalls(craft,carver,pavingBlocks)
  market.update(world)
  scene.add(market.mesh)
  // Alcaldía porticada con reloj, asta y bandera.
  solid='Alcaldía'
  const cx=1.5
- block(0xdbcead,cx,10.65,.015,6.4,5.3,.21)
- for(let j=0;j<3;j++)block(0xf2e0bb,cx,9+j*.19,.15+j*.099,4.4-j*.29,1.31,.16)
+ pavingBlocks.terrace(cx,10.65,6.4,5.3,.12,0xdbcead)
+ // Seis peldaños hasta el pórtico. Las contrahuellas altas comparten
+ // el contorno sólido de la escalinata, la de arranque es transitable.
+ for(let j=-1;j<5;j++){
+   const z=.12+(j+2)*(.428-.12)/6,trim=j>0&&j%2 ? .095 : 0
+   block(0xf2e0bb,cx,9+j*.095-trim/2,z-.08,4.4-j*.145,1.31-trim,.16)
+ }
+ carver.edge(0xf2e0bb,cx,10.167,.264,3.82,.27,.328)
  clad(surface.lime,white,cx,11.6,1,4.85,2.6,1.94)
  for(const dx of [-2,-1,1,2])windowFrame(cx+dx*.96,10.21,1.17,.54,.91)
  door(cx,10.21,.95,1.65,.428)
@@ -605,63 +610,65 @@ export function territory(scene,world,floor=null){
  post(wood,cx+2.71,9.4,1.6,.038,3.25)
  solid='Casa comunal'
  // Casa comunal abierta y graneros cooperativos.
- block(0xd3bc8b,9.3,10.1,0,5.1,4.1,.25)
- for(let i=0;i<8;i++)post(wood,9.3+1.69*Math.cos(i*Math.PI/4),10.5+1.69*Math.sin(i*Math.PI/4),.91,.08,1.65)
- post(wood,9.3,10.5,.42,.76,.57)
- for(const x of [8,10.6])clad(surface.wood,0x905732,x,10.5,.32,.39,1.7,.42)
+ pavingBlocks.apron(9.3,10.3,5.1,4.5,civicFloor,.74,0xd3bc8b,0xc8b18a)
+ for(let i=0;i<8;i++)post(wood,9.3+1.69*Math.cos(i*Math.PI/4),10.5+1.69*Math.sin(i*Math.PI/4),.841,.08,1.788)
+ post(wood,9.3,10.5,civicFloor+.149,.76,.298)
+ for(const x of [8,10.6])clad(surface.wood,0x905732,x,10.5,civicFloor+.146,.39,1.7,.292)
  for(const site of places.slice(3,5)){
    const {x,y,group}=site,c=group?0x794990:0x247e76
    solid=site.name
    // La plataforma termina en la puerta. La calzada de y=0 y la de
    // y=3.5 conservan su rasante al pasar frente a la cooperativa.
-   block(0xcdb17a,x,y-.05,.005,5,2.44,.23)
-   block(0xd7b477,x-.42,y-1.35,-.012,1.63,.16,.151)
-   block(0xb88857,x-.42,y-1.51,-.046,1.72,.16,.099)
-   clad(surface.lime,0xf0cb89,x-.42,y,.89,3.2,2.32,1.6)
+   pavingBlocks.apron(x,y-.05,5,2.44,warehouseFloor,.272,0xcdb17a,0xcca574)
+   clad(surface.lime,0xf0cb89,x-.42,y,.78,3.2,2.32,1.82)
    roof(x-.42,y,1.68,3.62,2.78,c)
-   clad(surface.plank,c,x-.42,y-1.17,.78,1.34,.09,1.35)
-   for(const k of [-1,1])block(white,x-.42,y-1.24,.78,1.72,.05,.067,0,k*.77)
-   post(0xe6d5ae,x+1.65,y,1.06,.65,2.08)
+   clad(surface.plank,c,x-.42,y-1.17,.71,1.34,.09,1.49)
+   for(const k of [-1,1])block(white,x-.42,y-1.24,.71,1.72,.05,.067,0,k*.77)
+   post(0xe6d5ae,x+1.65,y,1.031,.65,2.138)
    for(let j=0;j<4;j++)post(c,x+1.65,y,.38+.47*j,.68,.1)
    lump(c,x+1.65,y,2.532,.131,.131,.058)
-   for(let i=0;i<5;i++)clad(surface.plank,0xaf6a32,x-2.22,y-.57+(i%3)*.44,.28+.32*Math.floor(i/3),.32,.36,.31)
+   for(let i=0;i<5;i++)clad(surface.plank,0xaf6a32,x-2.22,y-.57+(i%3)*.44,
+     warehouseFloor+.155+.31*Math.floor(i/3),.32,.36,.31)
  }
  // Equipamientos de las dos veredas.
  for(const x of [-16,17]){
    road([[x,6.3],[x,10]],.75)
-   block(0xd4b78b,x,10.5,.01,5.6,4.6,.22)
+   // La antigua cuña de acceso al consultorio sobresalía del límite
+   // transitable y se registraba como pared. El bisel salva 27,52 cm
+   // en 3,46 m desde la calle y deja un descansillo a ras de la puerta.
+   pavingBlocks.apron(x,10.5,5.6,4.6,civicFloor,1.08,0xd4b78b,0xcbb68e)
    solid=x<0?'Puesto de salud':'Escuela'
-   clad(surface.lime,x<0?0xe4f7ee:0xffcc6e,x,11,.88,4.5,2.3,1.54)
+   clad(surface.lime,x<0?0xe4f7ee:0xffcc6e,x,11,.765,4.5,2.3,1.77)
    if(x<0){
      // Puesto de salud con marquesina y terraza técnica.
      block(0x29867f,x,11,1.718,4.87,2.68,.192)
      block(white,x,11,1.87,4.6,2.47,.16)
      block(0x268887,x,9.36,1.49,2.04,1.17,.136)
-     for(const k of [-1,1])post(white,x+k*.928,8.86,.784,.064,1.461)
+     for(const k of [-1,1])post(white,x+k*.928,8.86,.743,.064,1.543)
      block(0x306764,x+1.31,11.1,2.138,1.06,.79,.412)
-     block(0xe4e4db,x,9.24,.081,1.76,1.16,.134,.107)
    }else{
      // Escuela con hastial de entrada, alero y pilares.
      roof(x,11,1.68,4.98,2.86,0x9c4330)
      for(const k of [-1,1]){
        block(0xc66735,x+k*.43,9.426,1.866,1.02,1.097,.108,0,k*.489)
        block(0x99482f,x+k*.723,9.075,.811,.113,.118,1.681)
-       block(0x257478,x+k*1.52,9.837,.22,1.44,.086,.31)
+       block(0x257478,x+k*1.52,9.837,.18,1.44,.086,.38)
      }
    }
-   door(x,9.773,.75,1.28,.095)
+   door(x,9.773,.75,1.28,civicFloor)
    for(const dx of [-1.7,-.94,.94,1.7])windowFrame(x+dx,9.761,1.06,.54,.68)
-   block(wood,x,9.83,.69,.75,.08,1.19)
+   block(wood,x,9.83,.64,.75,.08,1.29)
    for(const dx of [-1.7,-.94,.94,1.7])clad(surface.glass,blue,x+dx,9.82,1.06,.54,.09,.68)
  }
  block(white,-16,9.73,1.87,1.13,.12,1.08)
  for(const k of [0,1])block(0x217f74,-16,9.64,1.87,k?.24:.78,.08,k?.78:.24)
  post(wood,19.2,9,1.36,.04,2.72)
- for(const dx of [-1,1])parkBench(craft,17+dx,9,1,.12,1.35,-dx*.277)
+ for(const dx of [-1,1])parkBench(craft,17+dx,9,1,civicFloor,1.35,-dx*.277)
  solid='Cancha'
  sportsGround(craft,carver,floor,baseLevel)
  solid='Templo'
- clad(surface.lime,0xf7e6cb,-6,-16,.91,3.2,2.6,1.94)
+ pavingBlocks.terrace(-6,-17.47,1.58,.45,.09,0xd6b38c)
+ clad(surface.lime,0xf7e6cb,-6,-16,.87,3.2,2.6,2.02)
  roof(-6,-16,1.86,3.62,3,0x654e70)
  block(wood,-6,-17.31,.72,.91,.09,1.4)
  // El hueco alto del campanario se modela en equipamientos.js. Mantener

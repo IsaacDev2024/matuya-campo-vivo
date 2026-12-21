@@ -41,7 +41,7 @@ export function lamppost({box,pole,post,accent},x,y,high){
  const c=high?iron:0x564336,z=high?1.73:1.294,r=high?.1:.077
  const h=1.12*r
  post(c,x,y,(z-h-.1)*.5,high?.039:.033,z-h+.1)
- post(c,x,y,.116,high?.093:.073,.282)
+ post(c,x,y,.06,high?.093:.073,.394)
  post(0xae7945,x,y,.232,high?.095:.075,.03)
  post(0xae7945,x,y,z-h-.137,r*.55,.039)
  post(c,x,y,z-h-.03,r*1.13,.065)
@@ -54,25 +54,23 @@ export function lamppost({box,pole,post,accent},x,y,high){
  return {z,r,h}
 }
 
-export function flowerBed({rock,accent,lump},rng,x,y){
+export function flowerBed({rock,accent,lump},rng,x,y,z){
  for(let i=0;i<6;i++){
    const u=x+(i-2.5)*.189,v=y+(rng()-.5)*.136
    // Una extracción del generador del territorio por mata.
-   lump(i%2?0x517a31:0x3b7041,u,v,.223,.134,.139,.083)
+   lump(i%2?0x517a31:0x3b7041,u,v,z+.033,.134,.139,.083)
    for(let j=0;j<4;j++){
-     const a=(i*5+j)*1.59,h=.268+.043*Math.abs(Math.sin(a*3))
+     const a=(i*5+j)*1.59,h=z+.078+.043*Math.abs(Math.sin(a*3))
      const dx=.064*Math.cos(a),dy=.074*Math.sin(a)
-     accent(rock,0x689137,u+dx,v+dy,.247,.071,.039,.066,a)
+     accent(rock,0x689137,u+dx,v+dy,z+.057,.071,.039,.066,a)
      accent(rock,[0xef6945,0xffb12e,0xffe09b,0xe6573c][(i+j)%4],u+dx,v+dy,h,.033,.029,.026,a)
    }
  }
 }
 
-export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,sign}){
+export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,sign},{terrace}){
  const trays=[]
- block(0xc9a172,-6,10,.001,6.4,4.9,.19)
- // Dos peldaños en el acceso entre suelo y losa.
- for(let i=0;i<2;i++)block(i?0xe5c28e:0xcaa577,-6,7.3+i*.17,-.09+i*.036,6.22,.175,.101+i*.072)
+ terrace(-6,10,6.4,4.9,.096,0xc9a172)
  for(const y of [10.38,12]){
    // Apoyar ambas vertientes de la galera sobre las vigas de carga.
    const soffit=1.57+2.65*.115+(.6625-Math.abs(y-11))*Math.tan(.44)-.053/Math.cos(.44)

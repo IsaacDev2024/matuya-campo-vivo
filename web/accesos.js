@@ -1,5 +1,8 @@
 import {finishId as surface} from './materiales.js'
 
+// Cotas compartidas por las bases, mostradores, herrajes y columnas.
+export const civicFloor=.005,warehouseFloor=-.021
+
 // Un bisel consta de cuatro trapecios. Su punto más alto es el borde
 // interior y cada diagonal coincide con las esquinas de floor.ramp().
 export function border(quad,x,y,w,d,z,rise,width,color){

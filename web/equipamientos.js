@@ -1,3 +1,5 @@
+import {civicFloor,warehouseFloor} from './accesos.js'
+
 // Elementos que comparten las dos veredas. Las placas solo identifican
 // lugares existentes. Las piezas de acabado no modifican las reservas.
 const cream=0xf6e1b8,timber=0x875132,mahogany=0x5f3928
@@ -81,7 +83,7 @@ function kiosk({accent,pole},{edge,quad,sign,beam},x,y){
    const [px,py]=point(i,1.69,0)
    accent(pole,mahogany,px,py,1.758,.086,.086,.331)
    accent(pole,timber,px,py,1.525,.105,.105,.079)
-   accent(pole,timber,px,py,.226,.103,.103,.213)
+   accent(pole,timber,px,py,civicFloor+.1,.103,.103,.213)
    beam(mahogany,point(i,1.69,1.687),point(i+1,1.69,1.687),.097,.108)
    beam(mahogany,point(i,2.42,1.56),point(i,.1,2.729),.071,.105)
    beam(timber,point(i,1.69,1.363),point(i,2.218,1.64),.05,.083)
@@ -93,18 +95,18 @@ function kiosk({accent,pole},{edge,quad,sign,beam},x,y){
  for(const k of [-1,1])edge(mahogany,x+.506*k,y-2.173,1.527,.026,.036,.139)
 
  // Mostrador octogonal y armarios comunales, dentro de los cuerpos actuales.
- for(const z of [.153,.647,.702])accent(pole,z<.2?mahogany:timber,x,y,z,.766,.766,.036)
+ for(const z of [.021,.249,.303])accent(pole,z<.2?mahogany:timber,x,y,civicFloor+z,.766,.766,.036)
  for(let i=0;i<8;i++){
    const [cx,cy]=point(i,.755,0)
-   edge(timber,cx,cy,.397,.044,.043,.493,i*Math.PI/4)
+   edge(timber,cx,cy,civicFloor+.15,.044,.043,.294,i*Math.PI/4)
  }
  for(const k of [-1,1]){
    const sx=x+k*1.3
-   edge(mahogany,sx,y,.539,.395,1.704,.036)
+   edge(mahogany,sx,y,civicFloor+.301,.395,1.704,.036)
    for(let j=-1;j<=1;j++){
-     edge(timber,sx-k*.195,y+j*.541,.328,.022,.504,.302)
-     edge(mahogany,sx-k*.212,y+j*.541,.328,.022,.436,.246)
-     edge(0xc28f57,sx-k*.23,y+j*.541,.378,.028,.093,.022)
+     edge(timber,sx-k*.195,y+j*.541,civicFloor+.15,.022,.504,.236)
+     edge(mahogany,sx-k*.212,y+j*.541,civicFloor+.15,.022,.436,.19)
+     edge(0xc28f57,sx-k*.23,y+j*.541,civicFloor+.183,.028,.093,.022)
    }
  }
 }
@@ -147,19 +149,19 @@ export function civicBuildings(craft,carver,places,minute){
    closeRoof(x-.42,y,1.68,3.2,2.78,mahogany)
    sign(id,x-.42,y-1.441,1.546,1.205,.172)
    panel('slats',x-.42,y+1.166,1.279,2.492,.298,Math.PI)
-   edge(mahogany,x-.42,y-1.224,.78,.037,.02,1.32)
+   edge(mahogany,x-.42,y-1.224,.708,.037,.02,1.461)
    for(const k of [-1,1]){
      const u=x-.42+k*1.127
      edge(mahogany,x-.42+k*.495,y-1.414,1.646,.031,.059,.158)
      panel('screen',u,y-1.166,1.282,.65,.234)
-     edge(color,u,y-1.171,.239,.94,.033,.231)
-     edge(mahogany,x-.42+k*.725,y-1.207,.806,.087,.074,1.353)
-     edge(0xd8ac6b,x-.42+k*.074,y-1.238,.501,.042,.054,.115)
-     for(const z of [.55,1.008])edge(0x4b3930,x-.42+k*.622,y-1.239,z,.209,.052,.043)
+     edge(color,u,y-1.171,warehouseFloor+.116,.94,.033,.231)
+     edge(mahogany,x-.42+k*.725,y-1.207,.721,.087,.074,1.49)
+     edge(0xd8ac6b,x-.42+k*.074,y-1.238,warehouseFloor+.35,.042,.054,.115)
+     for(const z of [.415,.997])edge(0x4b3930,x-.42+k*.622,y-1.239,z,.209,.052,.043)
    }
    panel('slats',x-2.027,y,1.338,1.824,.242,-Math.PI/2)
    for(let i=0;i<5;i++){
-     const z=.28+.32*Math.floor(i/3),v=y-.57+i%3*.44
+     const z=warehouseFloor+.155+.31*Math.floor(i/3),v=y-.57+i%3*.44
      for(const k of [-1,1])edge(timber,x-2.22,v,z+k*.105,.332,.375,.046)
      edge(mahogany,x-2.22,v-.184,z+.057,.118,.014,.041)
    }
@@ -172,8 +174,8 @@ export function civicBuildings(craft,carver,places,minute){
      const dx=Math.cos(i*Math.PI/4),dy=Math.sin(i*Math.PI/4)
      beam(color,[x+1.65+dx*.719,y+dy*.719,2.143],[x+1.65+dx*.121,y+dy*.121,2.5],.018)
    }
-   for(const s of [-1,1])edge(mahogany,x+1.65+s*.115,y-.678,1.045,.029,.039,1.919)
-   for(let j=1;j<20;j++)edge(cream,x+1.65,y-.682,.032+j*.099,.25,.035,.018)
+   for(const s of [-1,1])edge(mahogany,x+1.65+s*.115,y-.678,.992,.029,.039,2.026)
+   for(let j=1;j<=20;j++)edge(cream,x+1.65,y-.682,warehouseFloor+j*.099,.25,.035,.018)
  }
 
  for(const id of ['school','clinic']){
@@ -196,14 +198,14 @@ export function civicBuildings(craft,carver,places,minute){
      sign('school',x,8.852,1.675,1.205,.187)
      panel('slats',x,8.87,1.878,.467,.106)
      for(const k of [-1,1]){
-       edge(cream,x+.723*k,9.075,.263,.159,.158,.288)
+       edge(cream,x+.723*k,9.075,civicFloor+.141,.159,.158,.288)
        beam(mahogany,[x+.723*k,9.074,1.193],[x+.401*k,9.074,1.574],.065)
      }
      cloth(quad,19.2,9,2.67,.78,.38,[[0,1,0xf2c540]])
    }else{
      sign('clinic',x,8.753,1.461,1.706,.186)
      for(const k of [-1,1]){
-       accent(pole,color,x+.928*k,8.86,.22,.083,.083,.21)
+       accent(pole,color,x+.928*k,8.86,civicFloor+.103,.083,.083,.21)
        accent(pole,color,x+.928*k,8.86,1.387,.089,.089,.088)
      }
      panel('slats',x+1.31,10.694,2.134,.899,.285)
