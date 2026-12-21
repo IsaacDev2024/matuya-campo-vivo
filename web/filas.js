@@ -43,6 +43,13 @@ for(let i=0;i<4;i++){
  }
 }
 const home=new Map([['horno',bakery],['pedido',customers],['venta',vendors],['compra',orders]])
+// Mantener libres los puestos incluso antes de abrir la caja. Una bolsa
+// colocada de madrugada no puede ocupar una fila que se formará después.
+const reserved=[...bakery,...vendors,...customers,...soloLine,...orders]
+export function inMarketQueue(x,y,r=.08){
+ if(y<7.36||y>9.94||x< -9.2||x> -2.91)return false
+ return reserved.some(p=>(x-p.x)**2+(y-p.y)**2<(r+.107)**2)
+}
 const id=p=>p.uid||'C'+p.id
 const near=(p,site)=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&
  Math.abs(p.x-site.x)<=2.51&&Math.abs(p.y-site.y)<=2.51
@@ -111,7 +118,7 @@ export function seating(w,duties,previous){
 // al mostrador a pie. El reloj de marcha y las colisiones son los mismos
 // que en la calle. Los cortes estáticos presentan la postura final.
 export function approach(m,dt,stopped){
- const s=m.service,seat=s?.seat,pos=m.root.position
+ const s=m.service,seat=s?.seat??m.cleanup,pos=m.root.position
  if(s)s.settled=false
  if(m.indoor||m.unplaced||m.person.riding||m.interrupted||m.path?.length>1||m.moving||m.row){
    m.approach=null

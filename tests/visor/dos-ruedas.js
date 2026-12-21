@@ -146,22 +146,22 @@ function parking(){
 function sanitation(){
  const flat={height:()=>0},physics=collisionWorld(62,[],flat)
  const traffic=transit(new T.Scene(),physics,flat)
- const bags=wasteSites({Mercado:{x:-6,y:8,bags:4}},flat)
- const {x,y}=bags[0]
+ const bins=wasteSites({Mercado:{x:-6,y:8,bags:4}},flat)
+ const {x,y}=bins[0]
  // La primera fila no cabe. La segunda sí, en el centro de recogida.
  physics.piece('Casa',-40,0,3,3,0,3)
  for(const kind of ['Moto','Bicicleta']){
    const rows=[{kind,uid:'C3',x:-40,y:0,bay:null},{kind,uid:'C5',x,y}]
    const old=JSON.stringify(rows)
    const {a,b}=cycleBody(kind)
-   for(const items of [[],bags,[]]){
+   for(const items of [[],bins,[]]){
      physics.displays(items)
      traffic.update({traffic:{parked:rows,cars:[],alerts:[]}})
      const [p]=traffic.standing
      check(traffic.standing.length===1&&p.uid==='C5'&&p.enamel===cycleTint(kind,'C5'),
        'Una fila descartada cambió la identidad de la siguiente')
      check(items.length?!items.some(o=>onBody(p.x,p.y,p.turn?0:1,p.turn?1:0,a,b,o)):
-       p.x===x&&p.y===y,'No se respetó la llegada o la retirada de las bolsas')
+       p.x===x&&p.y===y,'No se respetó el volumen del contenedor de aseo')
      check(old===JSON.stringify(rows),'Se modificó el estacionamiento recibido')
    }
  }

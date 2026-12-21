@@ -289,7 +289,8 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
 <label class="line">Cupos escolares<select id="seats"><option value="-1">Todos · 7 a 12</option><option>0</option><option>6</option><option>12</option><option>20</option></select></label></div>
 <div class="routeBox" id="serviceBlock"><b>Servicios municipales</b>
 <small id="crew"></small><small id="payroll"></small>
-<b>Aseo del pueblo</b><small id="waste"></small></div>
+<b>Aseo del pueblo</b><small id="waste"></small>
+<details><summary>Origen de los residuos</summary><small id="wasteOrigin"></small></details></div>
 <div class="routeBox" id="sportBlock"><b>Esparcimiento</b><small id="sportData"></small></div>
 <div class="routeBox" id="faithBlock"><b>Religión y vida vecinal</b><small id="faithData"></small></div>
 <h3>Por persona</h3><label class="line">Agente<select id="person"></select></label>
@@ -395,7 +396,7 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
     "./gestos.js": "./gestos.js?v=calle2",
     "./plantas.js": "./plantas.js?v=calle2",
     "three": "./vendor/three.js",
-    "./vida.js": "./vida.js?v=metas8",
+    "./vida.js": "./vida.js?v=aseo1",
     "./explore.js": "./explore.js?v=calle2",
     "./laboratory.js": "./laboratory.js?v=visor1",
     "./tactil.js": "./tactil.js?v=visor1",
@@ -414,7 +415,12 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
     "./families.js": "./families.js?v=visor1",
     "./horizonte.js": "./horizonte.js?v=plaza1",
     "./marchas.js": "./marchas.js?v=calle2",
-    "./multitud.js": "./multitud.js?v=plaza1",
+    "./frente.js": "./frente.js?v=aseo1",
+    "./filas.js": "./filas.js?v=aseo1",
+    "./residuos.js": "./residuos.js?v=aseo1",
+    "./acopio.js": "./acopio.js?v=aseo1",
+    "./herramientas.js": "./herramientas.js?v=aseo1",
+    "./multitud.js": "./multitud.js?v=aseo1",
     "./parcelas.js": "./parcelas.js?v=plaza1",
     "./paso-libre.js": "./paso-libre.js?v=calle2",
     "./resolucion.js": "./resolucion.js?v=visor2",
@@ -425,12 +431,12 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
     "./ruta-vial.js": "./ruta-vial.js?v=visor5",
     "./transito.js": "./transito.js?v=plaza1",
     "./archivo-3d.js": "./archivo-3d.js?v=calle2",
-    "./aseo.js": "./aseo.js?v=calle2",
+    "./aseo.js": "./aseo.js?v=aseo1",
     "./materiales.js": "./materiales.js?v=calle2",
     "./medidas.js": "./medidas.js?v=pie1",
-    "./oficios.js": "./oficios.js?v=calle2",
+    "./oficios.js": "./oficios.js?v=aseo1",
     "./pisada.js": "./pisada.js?v=calle2",
     "./plaza.js": "./plaza.js?v=calle2",
     "./rodaje.js": "./rodaje.js?v=plaza1"
   }
-}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=calle2');else await import('./campo.js?v=plaza1')</script><script src="sesion.js"></script></html>
+}</script><script type="module">if(new URLSearchParams(location.search).has('replay'))await import('./replay.js?v=calle2');else await import('./campo.js?v=aseo1')</script><script src="sesion.js"></script></html>

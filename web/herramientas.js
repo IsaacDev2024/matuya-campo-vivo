@@ -132,9 +132,29 @@ export function workshop({root,body,head,legs,part,tube,box,n,stance,hand}){
    }else if(g.name==='reciclaje'){
      const sorting=action==='Clasificando residuos'
      const item=g.children[2]
+     item.visible=sorting
+     g.scale.copy(scale)
+     const post=root.userData.cleanup
+     if(!sorting&&post?.settled&&post.job==='Recolección'){
+       // Pasar el nudo por encima del labio antes de traerlo hacia el
+       // cuerpo. La mano lleva la bolsa y la cadera limita el alcance.
+       const t=post.pull||0,raise=tilt(t,.24,.52),back=tilt(t,.53,.79),down=tilt(t,.79,1)
+       const reach=tilt(t,0,.15)*(1-back)
+       const {position:p}=root,bin=post.bin
+       const level=(bin.bottom-p.z)/units(1)
+       const distance=Math.hypot(bin.x-p.x,bin.y-p.y)/units(1)
+       const x=-.19-.112*back
+       const y=-.148-(Math.sqrt(distance*distance-.19*.19)-.32)*reach
+       const z=level+1.107-.185*tilt(t,.15,.24)+.486*raise-.451*down
+       body.rotation.set(.065+reach*(.392-.245*raise),0,.044*reach)
+       head.rotation.set(.154+.231*reach,0,-.166)
+       g.position.copy(grip(0,x,y,z)).multiply(scale)
+       g.scale.multiplyScalar(.49)
+       g.visible=post.open>.86&&t>=.24
+       return
+     }
      const bag=grip(0,-.301,-.197,h+.091+.044*lift)
      g.position.copy(bag).multiply(scale)
-     item.visible=sorting
      if(sorting){
        item.position.copy(grip(1,.149-.121*lift,-.326,h+.194+.103*lift))
        item.position.sub(target.copy(g.position).divide(scale))

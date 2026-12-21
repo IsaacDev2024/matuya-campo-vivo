@@ -36,7 +36,7 @@ export function step(m,now,space,dt,floor,stopped){
  m.root.userData.absent=m.absent
  if(m.absent){m.rowOffset=null;return}
  if(m.row||m.rowOffset||m.rowStep||m.rowAngle!=null)rowStep(m,dt,stopped,space)
- if(m.service?.seat||m.approach)approach(m,dt,stopped)
+ if(m.service?.seat||m.cleanup||m.approach)approach(m,dt,stopped)
  space.place(m,stopped?0:dt,floor)
  m.root.userData.bike=m.bike
  pos.z=m.bike?
@@ -49,6 +49,7 @@ export function step(m,now,space,dt,floor,stopped){
    pace(m,dt,stopped)
  }
  if(m.service)atCounter(m)
+ if(m.cleanup)m.cleanup.settled=!m.moving&&Math.hypot(pos.x-m.cleanup.x,pos.y-m.cleanup.y)<.081
 }
 
 // Un lote por geometría. No se duplica la geometría de los retratos, ni se
@@ -244,6 +245,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    }
    const rig=m.rig
    rig.root.userData.service=m.service
+   rig.root.userData.cleanup=m.cleanup
    rig.root.position.copy(m.root.position)
    rig.root.quaternion.copy(m.root.quaternion)
    if(m.bike?.pitch)rig.root.rotateX(m.bike.pitch)
@@ -260,8 +262,9 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    // El efecto de cosechar no confirma que la próxima siembra ya haya empezado.
    const watching=m.watch&&recreation(p.action)
    const action=carry?p.assignment:watching?(p.action==='En la cancha'&&!m.moving?'Torneo de fútbol':null):p.action
+   const approaching=m.cleanup&&!m.cleanup.settled
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
-     action,m.phase||0,m.strength,m.crank||0,floor,m.confined)
+     approaching?null:action,m.phase||0,m.strength,m.crank||0,floor,m.confined)
    rig.root.updateMatrixWorld()
    rig.root.traverseVisible(copyPart)
  }

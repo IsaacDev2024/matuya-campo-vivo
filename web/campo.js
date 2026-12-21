@@ -7,6 +7,8 @@ import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
 import {shopfronts} from './tiendas.js'
 import {sanitation} from './aseo.js'
+import {cleanupPosts} from './residuos.js'
+import {inMarketQueue} from './filas.js'
 import {separation} from './separacion.js'
 import {fieldWork} from './faena.js'
 import {walkingSpace,outdoorFurniture,availableCounters} from './paso-libre.js'
@@ -389,7 +391,8 @@ function show(){
  fields.update(w,selected,socialView?borders:null)
  const herd=herds(w)
  const furniture=outdoorFurniture(w,readyCounters,herd,barriers)
- grid.physics.displays(furniture.concat(drawWaste(w.municipal,furniture)))
+ const bins=drawWaste.update(w,furniture)
+ grid.physics.displays(furniture.concat(bins))
  yard.draw(w,herd)
  trucks.update(w)
  sample(w,performance.now(),sidewalks)
@@ -403,6 +406,7 @@ function show(){
  riders.length=walkers.length=movingWalkers.length=0
  harvesters.begin()
  const service=shifts(w,grid.fronts,readyCounters,arrivals)
+ const cleaning=cleanupPosts(w.municipal,bins,grid.physics,floor,inMarketQueue)
  w.farmers.forEach(person=>{
    const waiting=roadsideAlert(person,w.traffic)
    const f=waiting?{...person,indoors:false,waitingSince:waiting.since??w.tick}:person
@@ -432,6 +436,9 @@ function show(){
    const cow=f.action==='Ordeñando'&&herd.get(w.homes?.[f.home-1]?.pasture)?.[0]
    a.milking=cow?cow.udder:null
    a.service=service(f)
+   const post=cleaning.get(f.uid)
+   a.cleanup=post&&post.action===f.action&&!f.riding&&!f.indoors?post:null
+   if(a.cleanup)drawWaste.attend(a)
    const label=waiting?f.action:a.resting?f.action+' · hasta las 14:00':f.action==='En espera'?'En espera':f.action==='Recuperándose'?'Recuperando energía':''
    setText(a.tag,'C'+f.id+(label?' · '+label:f.reason==='Alerta urgente'?' !':''))
    const caseFile=f.action==='Atendiendo accidente'&&w.traffic?.alerts?.find(r=>r.medic===f.uid)
@@ -819,6 +826,7 @@ renderer.setAnimationLoop(now=>{
  const isolated=$('isolate').checked
  clipScenery(isolated)
  ambience.frame(camera,controls.target,animationTime,stopped||reduced.matches)
+ drawWaste.frame(dt,stopped,reduced.matches)
  const q=graphics.value
  detail(view,camera,changed,q.reach)
  if(changed){
