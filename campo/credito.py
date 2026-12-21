@@ -15,12 +15,24 @@ from .evidence import event
 from .trading import wallet, pay
 from . import externo
 
-COP = 12_500  # pesos por UM (D)
-ASK_BELOW = 300_000 / COP  # pfagent.lookforloan
-AMOUNT = 2_000_000 / COP  # LookForLoanTask
-TERMS = 12
-MONTH = 30
-CAPITAL = 1_000_000_000 / COP  # bank.money.initial
+COP = 12_500  # pesos por UM; jornal rural de unos 50.000 COP entre 4 UM de land.WAGE (D)
+ASK_COP = 300_000  # pide préstamo con esta caja o menos (tesis: pfagent.lookforloan)
+LOAN_COP = 2_000_000  # monto del préstamo (tesis: LookForLoanTask)
+CAPITAL_COP = 1_000_000_000  # capital inicial del banco; solo cuenta al abrirlo (tesis: bank.money.initial)
+TERMS = 12  # cuotas mensuales sin interés (tesis: LoanTable)
+MONTH = 30  # días entre cuotas (tesis: cuota mensual)
+
+
+def um(cop):
+    return cop / COP
+
+
+def ask_below():
+    return um(ASK_COP)
+
+
+def amount():
+    return um(LOAN_COP)
 
 
 def enabled(w):
@@ -28,16 +40,17 @@ def enabled(w):
 
 
 def bank(w):
-    return w.setdefault("credito", dict(capital=CAPITAL, loans={}, granted=0, denied=0, late=0, closed=0))
+    return w.setdefault("credito", dict(capital=um(CAPITAL_COP), loans={}, granted=0, denied=0, late=0, closed=0))
 
 
 def ask(w, h, people):
     b = bank(w)
     key = str(h["id"])
     members = [people[i] for i in h["members"] if i in people]
-    if not members or key in b["loans"] or wallet(members) > ASK_BELOW:
+    if not members or key in b["loans"] or wallet(members) > ask_below():
         return False
-    if b["capital"] <= AMOUNT:
+    loan = amount()
+    if b["capital"] <= loan:
         b["denied"] += 1
         event(w, "crédito", "Banco sin capital: préstamo negado", home=h["id"])
         return False
@@ -45,12 +58,12 @@ def ask(w, h, people):
     if not adults:
         return False
     a = max(adults, key=lambda x: x["cash"])
-    b["capital"] -= AMOUNT
+    b["capital"] -= loan
     b["granted"] += 1
-    b["loans"][key] = dict(amount=AMOUNT, paid=0, next=w["day"] + MONTH, since=w["day"], late=0)
-    a["cash"] += AMOUNT
-    externo.entrada(w, "crédito formal", AMOUNT)
-    event(w, "crédito", f"Préstamo formal de {AMOUNT:.0f} UM a 12 cuotas", a["id"], h["id"], amount=AMOUNT)
+    b["loans"][key] = dict(amount=loan, paid=0, next=w["day"] + MONTH, since=w["day"], late=0)
+    a["cash"] += loan
+    externo.entrada(w, "crédito formal", loan)
+    event(w, "crédito", f"Préstamo formal de {loan:.0f} UM a {TERMS} cuotas", a["id"], h["id"], amount=loan)
     from . import selva
     if selva.enabled(w):
         selva.leave(w, a, 1, "Trámite de crédito en el banco de la cabecera")

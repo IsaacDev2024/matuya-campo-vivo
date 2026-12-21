@@ -84,7 +84,7 @@ class Shocks(TestCase):
 class Adjudication(TestCase):
     def world(self):
         farmers = [dict(id=1, home=1, age=50, cash=1, titles=0), dict(id=2, home=2, age=40, cash=1, titles=1)]
-        plots = [plot(owner=2), plot(owner=0), plot(owner=0, frontier=True)]
+        plots = [plot(owner=2), plot(owner=0, estado=True), plot(owner=0, frontier=True), plot(owner=0)]
         return dict(day=2, tick=1, minute=540, farmers=farmers, plots=plots, society=dict(events=[]),
                     homes=[dict(id=1, members=[1]), dict(id=2, members=[2])],
                     lab=lab(adjudicacion=True))
@@ -97,6 +97,20 @@ class Adjudication(TestCase):
         adjudicacion.day(w)
         self.assertEqual(w["plots"][1]["owner"], 1)
         self.assertEqual(w["plots"][2]["owner"], 0)  # el lote de selva no se adjudica
+        self.assertEqual(w["plots"][3]["owner"], 0)  # la tierra comunal tampoco, salvo COMUNALES
+        self.assertNotIn("estado", w["plots"][1])
+
+    def test_commons_only_when_the_modeller_allows_it(self):
+        w = self.world()
+        w["plots"][1]["owner"] = 2
+        old, adjudicacion.COMUNALES = adjudicacion.COMUNALES, True
+        try:
+            adjudicacion.day(w)
+            w["day"] += adjudicacion.WAIT
+            adjudicacion.day(w)
+        finally:
+            adjudicacion.COMUNALES = old
+        self.assertEqual(w["plots"][3]["owner"], 1)
 
     def test_no_free_land_is_a_denial(self):
         w = self.world()

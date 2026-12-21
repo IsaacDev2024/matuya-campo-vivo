@@ -20,6 +20,7 @@
     const link=(text,href)=>{const a=document.createElement('a');a.textContent=text;a.href=href;a.style.color='#cfe8a8';return a}
     const who=document.createElement('span');who.textContent=`${s.usuario} · ${s.rol}`
     box.replaceChildren(who)
+    box.append(link('Parámetros','parametros.html'))
     if(s.rol==='admin')box.append(link('Administrar','admin.html'))
     box.append(link('Mi cuenta','cuenta.html'))
     const out=link('Salir','#')

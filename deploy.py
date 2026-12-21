@@ -241,6 +241,17 @@ def application(world, clock, monitor=None, cuentas=None):
             {"Cache-Control": "private, no-store"},
         )
 
+    @app.get("/parametros")
+    def parameters():
+        from campo import parametros
+        with world.lock:
+            w = world.state
+            if "lab" not in w:
+                return jsonify(error="Este mundo no tiene laboratorio"), 404
+            data = parametros.spec(w)
+        data["admin"] = cuentas is None or (g.usuario or {}).get("rol") == "admin"
+        return jsonify(data), 200, {"Cache-Control": "private, no-store"}
+
     def live_error():
         # Las pruebas y las reproducciones pueden servir un mundo sin hilo.
         if not world.error and clock is not None and not clock.is_alive():

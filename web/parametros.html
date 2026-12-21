@@ -1,0 +1,95 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Panel de control · Matuya</title>
+<style>body{margin:auto;max-width:1200px;padding:3vw;font:15px/1.5 system-ui;color:#233b33;background:#faf9f1}
+h1,h2{font-family:Georgia;color:#174c39}h2{margin:1.6em 0 .2em}a{color:#126349}
+table{border-collapse:collapse;width:100%;font-size:.92em;background:#fff}td,th{border:1px solid #c9d6c8;padding:5px 8px;text-align:left;vertical-align:top}th{background:#e3ecdf}
+input,select{padding:4px 6px;border:1px solid #b8c8be;border-radius:6px;font:inherit}td input{width:8em}
+button{padding:4px 10px;border:1px solid #126349;border-radius:6px;background:#fff;color:#126349;font:600 13px system-ui;cursor:pointer;margin:1px}
+button:disabled{opacity:.4;cursor:default}
+.about{color:#5b6d64;margin:0 0 .4em}.note{color:#4d5f56;font-size:.92em}.key{font-family:ui-monospace,monospace;font-size:.88em}
+.o{display:inline-block;padding:1px 7px;border-radius:9px;font-size:.82em;white-space:nowrap}
+.o-tesis{background:#d8ecd8}.o-norma{background:#d6e4f5}.o-modelador{background:#e8dcf3}.o-especificación{background:#e3ecdf}
+.o-delegación{background:#fbe6c4}.o-pendiente{background:#f7cfc4}.o-sin{background:#e6e6e6}
+tr.changed td{background:#fffbe3}#flags{columns:2 380px}#flags label{display:block;break-inside:avoid}
+#msg{min-height:1.5em;color:#7a2e1d}.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}</style>
+<a href="campo.html">Volver a Matuya</a>
+<h1>Panel de control</h1>
+<p>Todos los valores que se pueden ajustar en el pueblo en vivo. Cada uno trae su fuente según el comentario del código.
+Un cambio se guarda con la partida y se aplica desde el minuto siguiente. <b>Restablecer</b> devuelve el valor del código.
+Solo un administrador puede cambiarlos; cada cambio queda en el registro de actividad y en la bitácora del laboratorio.</p>
+<p class="bar"><span class="o o-tesis">tesis</span> WellProdSim
+<span class="o o-norma">norma</span> ley o sentencia
+<span class="o o-modelador">modelador</span> decidido por el modelador
+<span class="o o-especificación">especificación</span> sección de docs/
+<span class="o o-delegación">delegación</span> propuesto por el asistente, falta fuente
+<span class="o o-pendiente">pendiente</span> decisión abierta
+<span class="o o-sin">sin anotar</span> el código no dice de dónde sale</p>
+<div id="msg" role="alert"></div>
+<div class="bar"><label>Buscar <input id="q" placeholder="nombre o texto"></label>
+<label>Fuente <select id="origin"><option value="">todas</option><option>tesis</option><option>norma</option><option>modelador</option><option>especificación</option><option>delegación</option><option>pendiente</option><option>sin anotar</option></select></label>
+<label><input type="checkbox" id="onlyChanged"> solo cambiados</label><span id="count"></span></div>
+<h2>Opciones del escenario</h2>
+<div id="flags"></div>
+<div id="groups"></div>
+<script src="sesion.js"></script>
+<script type="module">
+import {flags as names} from './banderas.js'
+const H={'X-Campo':'1','Content-Type':'application/json'}
+const $=id=>document.getElementById(id)
+let data
+const say=t=>{$('msg').textContent=t||''}
+const show=v=>typeof v==='boolean'?(v?'sí':'no'):String(v)
+async function load(){
+  const r=await fetch('parametros',{headers:{'Cache-Control':'no-store'}})
+  const d=await r.json().catch(()=>({}))
+  if(!r.ok){say(d.error||'No se pudo leer');return}
+  data=d;draw()
+}
+async function send(body){
+  say('Guardando…')
+  const r=await fetch('live',{method:'POST',headers:H,body:JSON.stringify({op:'lab',...body})})
+  if(!r.ok){const d=await r.json().catch(()=>({}));say(d.error||'No se pudo guardar');return}
+  say('Guardado');load()
+}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function draw(){
+  const admin=data.admin
+  $('flags').replaceChildren(...Object.keys(data.flags).sort((a,b)=>(names[a]||a).localeCompare(names[b]||b)).map(k=>{
+    const box=el('input',{type:'checkbox',checked:!!data.flags[k],disabled:!admin})
+    box.onchange=()=>send({key:k,value:box.checked})
+    return el('label',{},box,' '+(names[k]||k)+' ',el('span',{className:'key'},'('+k+')'))
+  }))
+  const q=$('q').value.toLowerCase(),o=$('origin').value,only=$('onlyChanged').checked
+  const rows=data.params.filter(p=>(!o||p.origin===o)&&(!only||p.changed)&&(!q||(p.key+' '+p.note).toLowerCase().includes(q)))
+  $('count').textContent=rows.length+' de '+data.params.length+' parámetros · '+data.params.filter(p=>p.changed).length+' cambiados'
+  const groups=new Map()
+  for(const p of rows){if(!groups.has(p.module))groups.set(p.module,[]);groups.get(p.module).push(p)}
+  $('groups').replaceChildren(...[...groups].map(([mod,list])=>{
+    const body=el('tbody')
+    for(const p of list){
+      const input=p.kind==='bool'
+        ?el('select',{disabled:!admin},el('option',{value:'true',selected:p.value},'sí'),el('option',{value:'false',selected:!p.value},'no'))
+        :el('input',{type:'number',step:'any',value:p.value,disabled:!admin})
+      const save=el('button',{disabled:!admin},'Guardar'),reset=el('button',{disabled:!admin||!p.changed},'Restablecer')
+      save.onclick=()=>{
+        const v=p.kind==='bool'?input.value==='true':Number(input.value)
+        if(p.kind!=='bool'&&(input.value===''||!Number.isFinite(v))){say('Escribe un número');return}
+        send({key:'param',name:p.key,value:v})
+      }
+      reset.onclick=()=>send({key:'param',name:p.key,value:null})
+      const cls=p.origin==='sin anotar'?'sin':p.origin
+      body.append(el('tr',{className:p.changed?'changed':''},
+        el('td',{},el('div',{className:'key'},p.attr),el('div',{className:'note'},p.note||'—')),
+        el('td',{},input),
+        el('td',{},show(p.default)),
+        el('td',{},el('span',{className:'o o-'+cls},p.origin)),
+        el('td',{},save,reset)))
+    }
+    return el('section',{},el('h2',{},mod),el('p',{className:'about'},list[0].about||''),
+      el('table',{},el('thead',{},el('tr',{},...['Parámetro','Valor','Código','Fuente',''].map(t=>el('th',{},t)))),body))
+  }))
+}
+for(const id of ['q','origin','onlyChanged'])$(id).oninput=()=>data&&draw()
+load()
+</script>

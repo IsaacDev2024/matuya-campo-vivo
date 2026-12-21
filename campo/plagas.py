@@ -10,8 +10,8 @@ Vecinas: las parcelas a un paso de cuadrícula en las cuatro direcciones.
 
 from .evidence import event, stream
 
-DAILY = 0.02
-NEIGHBOR = 0.1
+DAILY = 0.02  # aumento diario del riesgo sin protección (tesis: DiseaseLayer)
+NEIGHBOR = 0.1  # riesgo que suma cada vecina infectada (tesis: DiseaseLayer)
 
 
 def enabled(w):

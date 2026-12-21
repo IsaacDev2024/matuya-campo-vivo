@@ -13,7 +13,7 @@ No toca un cierre puesto a mano.
 
 from .evidence import event
 
-DAYS = 3
+DAYS = 3  # ventana de lluvia acumulada (D)
 CUT = 80.0  # mm en 3 días (D)
 OPEN = 2  # días de secado tras el último aguacero (D)
 

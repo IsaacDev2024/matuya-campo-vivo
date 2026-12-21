@@ -13,8 +13,8 @@ no baja de 0,1 (D). En Matuya "raíces" es el ñame.
 
 from .evidence import event, stream
 
-P = 0.01
-FLOOR = 0.1
+P = 0.01  # probabilidad diaria de un choque (tesis: perturbation.probability.value)
+FLOOR = 0.1  # factor mínimo de precio; la tesis permite negativos (D)
 KINDS = ("sube cultivo", "sube herramientas", "sube semilla",
          "baja cultivo", "baja herramientas", "baja semilla")
 

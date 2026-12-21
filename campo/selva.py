@@ -58,6 +58,8 @@ def observe(w):
         p.pop("leaving")
         p["away"] = w["day"] + go["days"]
         a["absent"] = True
+        from . import baldios
+        baldios.travel(w, a)
         if on:
             event(w, "viaje", f"{go['text']} · salió por la carretera", a["id"], a["home"])
 

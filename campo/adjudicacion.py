@@ -5,8 +5,9 @@ ObtainALandGoal: la familia sin finca la pide; la autoridad le asigna al azar un
 finca cuyas parcelas no tienen dueño; si no queda ninguna, no hay asignación.
 
 En Matuya (D, decisiones del modelador pendientes):
-- la tierra sin titular (owner 0, "uso comunal") se trata como baldío adjudicable;
-  al adjudicarla deja de ser comunal;
+- se adjudican los baldíos que la autoridad recuperó (baldios.py); la tierra comunal
+  sin titular solo entra si COMUNALES (hasta el día 1069 entraba siempre: así se
+  adjudicaron 92 parcelas comunales en producción);
 - una parcela por hogar sin tierra, a nombre del adulto mayor presente;
 - el trámite se hace en la cabecera (Agencia Nacional de Tierras): con `selva`, un
   adulto viaja un día por la carretera; la respuesta tarda WAIT días.
@@ -15,6 +16,7 @@ En Matuya (D, decisiones del modelador pendientes):
 from .evidence import event, stream
 
 WAIT = 90  # días de trámite (D)
+COMUNALES = False  # si la tierra comunal sin titular cuenta como baldío adjudicable (pendiente del modelador)
 ASK_DAY = 2  # los hogares deciden pedir los martes (D)
 
 
@@ -27,8 +29,11 @@ def book(w):
 
 
 def free_plots(w):
+    """Baldíos que la autoridad puede adjudicar: los que recuperó (opción `baldios`) y,
+    solo si el modelador lo decide (COMUNALES), la tierra comunal sin titular."""
     return [i for i, z in enumerate(w["plots"])
-            if not z.get("owner") and not z.get("tenant") and not z.get("frontier")]
+            if not z.get("owner") and not z.get("tenant")
+            and (z.get("estado") or (COMUNALES and not z.get("frontier")))]
 
 
 def landless(w, h):
@@ -63,6 +68,7 @@ def day(w):
         i = free[stream(w, "adjudica", w["day"], key).randrange(len(free))]
         from . import land
         land.transfer(w, dict(plot=i, value=a["id"]))
+        w["plots"][i].pop("estado", None)
         b["granted"] += 1
         w["townRevision"] = w.get("townRevision", 0) + 1
         event(w, "tierra", f"La autoridad adjudica P{i + 1} a C{a['id']}", a["id"], h["id"], i)

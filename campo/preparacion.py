@@ -14,10 +14,10 @@ pide otra preparación.
 from .evidence import event
 
 ACTION = "Preparando terreno"
-WORK = 56 * 60
+WORK = 56 * 60  # minutos para preparar una hectárea (tesis: PrepareLandTask, 56 h)
 WINDOW = (420, 960)  # 07:00 a 16:00 (D)
 COMMONS_CREW = 3  # adultos por parcela comunal en minga (D)
-REACH = 2.0  # media parcela: a esta distancia del centro se está trabajando en ella
+REACH = 2.0  # (D) media parcela: a esta distancia del centro se está trabajando en ella
 
 
 def enabled(w):

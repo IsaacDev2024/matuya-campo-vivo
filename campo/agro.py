@@ -23,8 +23,8 @@ FAO = {
 }
 FIT_SOILS = ("franco arenoso", "franco", "franco limoso", "limo", "franco arcillo-limoso")
 DEFAULT_SOIL = "franco"
-MEAN_TEMP = 27.6  # media anual de María La Baja (clima.TEMP)
-RAD_MEAN = 5.64  # media anual de la radiación de María La Baja (clima.RAD)
+MEAN_TEMP = 27.6  # media anual de María La Baja (tesis: tabla de temperatura de clima.TEMP)
+RAD_MEAN = 5.64  # media anual de la radiación de María La Baja (tesis: tabla de clima.RAD)
 PREP_STAGE = "Preparando terreno"
 FLOOD_MM = 40.0  # mm de exceso en un día que encharcan (D)
 FLOOD_LOSS = 0.03  # fracción de biomasa perdida por día encharcado; ×1,5 en suelos que retienen (D)

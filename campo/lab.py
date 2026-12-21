@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros
 
 FLAGS = dict(
     ebdi=True,
@@ -66,6 +66,7 @@ FLAGS = dict(
     viaLluvia=False,
     anegamiento=False,
     interesInformal=False,
+    baldios=False,
 )
 
 
@@ -78,6 +79,7 @@ def setup(w, seed=381):
         dynamics.setup(w)
         lifecourse.setup(w)
         bonds.setup(w)
+        parametros.apply(w)
         return
     w["lab"] = dict(
         mode="C",
@@ -121,6 +123,8 @@ def configure(w, c):
                 case["known"] = {a: m for a, m in case["known"].items() if not m["via"]}
     elif k == "policy" and v in ("current", "turns", "emergency"):
         l[k] = v
+    elif k == "param":
+        return parametros.configure(w, c.get("name"), v)
     elif k in FLAGS and type(v) == bool:
         l["flags"][k] = v
     elif k in ("balance", "ages") and v is True:
@@ -146,6 +150,7 @@ def configure(w, c):
 
 def before(w):
     l = w["lab"]
+    parametros.apply(w)
     flags = l["flags"]
     risk.advance(w)
     transporte.advance(w)
@@ -163,6 +168,7 @@ def before(w):
     if w["minute"] == 540:
         credito.day(w)  # horario del banco: cuotas y solicitudes
         adjudicacion.day(w)
+        baldios.day(w)
     if flags["relations"] and w["minute"] % 60 == 0:
         dynamics.reconcile(w)
     tension = {}
@@ -275,6 +281,7 @@ def after(w, accounts):
     faenas.observe(w)
     preparacion.observe(w)
     peligros.observe(w)
+    baldios.observe(w)
     pueblo.after(w)
     movilidad.settle(w)
     oficios.account(w)
