@@ -1,0 +1,424 @@
+# Diccionario de datos del historial de Matuya
+
+Generado con `python -m campo.lector diccionario`. Las descripciones están en campo/lector.py.
+
+Identificadores: C<n> es una persona con agente BESA/eBDI propio (columna `agente` = n);
+R<n> es un familiar sin agente propio (niños, mayores, otros); H<n> es un hogar (`hogar` = n);
+P<n> es una parcela (`parcela` = n; 0 = ninguna). UM es la unidad monetaria del modelo
+(parámetro credito.COP la convierte a pesos, por delegación).
+
+Columnas comunes: `sesion`: identificador de la ejecución del servidor que escribió la fila; `utc_s`: hora real de escritura (segundos Unix); no es tiempo simulado; `paso`: minuto simulado absoluto desde el inicio (tick); `dia`: día simulado (1 = 1 de enero de 2025 en el calendario del modelo); `minuto`: minuto del día simulado, 0 a 1439 (540 = 9:00)
+
+## caja
+
+Caja diaria de la tienda.
+
+Filas (aprox.): 965
+
+| Columna | Significado |
+|---|---|
+| `apertura_um` | apertura (UM) |
+| `compras_familias_um` | compras familias (UM) |
+| `compras_veredas_um` | compras veredas (UM) |
+| `importaciones_um` | importaciones (UM) |
+| `ventas_um` | ventas (UM) |
+| `exportaciones_um` | exportaciones (UM) |
+| `cierre_um` | cierre (UM) |
+| `reserva_dias` | días de reserva |
+| `margen` | margen |
+| `camion_kg` | carga del camión |
+
+## canastas
+
+Comida de cada hogar por día: de dónde salió y qué faltó.
+
+Filas (aprox.): 148.228
+
+| Columna | Significado |
+|---|---|
+| `hogar` | hogar |
+| `necesidad_kg` | lo que necesitaba |
+| `propio_kg` | de sus parcelas |
+| `huerta_kg` | huerta (kg) |
+| `comunidad_kg` | de la vereda o vecinos |
+| `comprado_kg` | comprado (kg) |
+| `vendido_kg` | vendido (kg) |
+| `ingreso_um` | ingreso (UM) |
+| `gasto_um` | gasto (UM) |
+| `sin_stock_kg` | faltó porque no había en la tienda |
+| `sin_dinero_kg` | faltó por falta de dinero |
+| `despensa_kg` | en la despensa al cierre |
+| `merma_kg` | merma (kg) |
+
+## cortes
+
+Índice de escenas archivadas en `frio`.
+
+Filas (aprox.): 1.501.260
+
+| Columna | Significado |
+|---|---|
+| `posicion` | posicion |
+
+## decisiones
+
+Bitácora del laboratorio: cada evento o decisión que los módulos registran con evidence.event (tierra, crédito, selva, plagas, cuidado BESA, diálogos, contratos, votos, faltantes, avisos...). Es la tabla principal para saber QUÉ pasó.
+
+Filas (aprox.): 4.893.537
+
+| Columna | Significado |
+|---|---|
+| `tipo` | clase de evento (p. ej. 'decisión', 'tierra', 'crédito', 'selva', 'cuidado BESA') |
+| `agente` | persona C<n> que actúa (0 = ninguna) |
+| `hogar` | hogar H<n> (0 = ninguno) |
+| `parcela` | parcela P<n> (0 = ninguna) |
+| `detalle` | texto del evento |
+| `cantidad` | monto asociado (UM, kg o minutos según el tipo) |
+
+## dialogos
+
+Conversaciones y negociaciones entre personas con resultado y motivo. Días viejos en `frio`.
+
+Filas (aprox.): 486.253
+
+| Columna | Significado |
+|---|---|
+| `clave` | identificador |
+| `emisor` | C<n>/R<n> |
+| `receptor` | C<n>/R<n> |
+| `datos` | JSON: kind, status, reason, oferta, precio, rasgos |
+
+## emociones
+
+Emoción dominante diaria de cada persona y su motivo (eBDI).
+
+Filas (aprox.): 291.953
+
+| Columna | Significado |
+|---|---|
+| `agente` | agente |
+| `emocion` | nombre |
+| `motivo` | evento que la disparó |
+| `alegria` | 0-100 |
+| `estres` | 0-100 |
+| `conexion` | 0-100 |
+| `motivacion` | 0-100 |
+
+## escenas
+
+Fotos del mundo para la reproducción visual (gzip). No sirven para análisis.
+
+Filas (aprox.): 1.545.360
+
+| Columna | Significado |
+|---|---|
+| `estado` | estado |
+
+## eventos
+
+Eventos del pueblo clásico (pocos).
+
+Filas (aprox.): 175
+
+| Columna | Significado |
+|---|---|
+| `tipo` | tipo |
+| `detalle` | JSON |
+
+## frio
+
+Archivo de días viejos de escenas, diálogos y trazas BESA: un bloque Parquet (zstd) por día y tipo.
+
+Filas (aprox.): 2.343
+
+| Columna | Significado |
+|---|---|
+| `tipo` | escenas | dialogos | traza_besa |
+| `filas` | filas del bloque |
+| `sha` | SHA-256 del bloque |
+| `bloque` | Parquet |
+
+## hitos
+
+Biografía: cada evento relevante repetido por persona involucrada (C<n> o R<n>).
+
+Filas (aprox.): 8.571.839
+
+| Columna | Significado |
+|---|---|
+| `persona` | 'C<n>' o 'R<n>' |
+| `tipo` | clase de hito |
+| `detalle` | texto |
+| `hogar` | hogar |
+
+## hogares
+
+Estado diario de cada hogar: cuidado, cocina, huerta, comida.
+
+Filas (aprox.): 148.228
+
+| Columna | Significado |
+|---|---|
+| `hogar` | hogar |
+| `adultos_besa` | adultos con agente |
+| `otros` | familiares sin agente |
+| `titulos` | parcelas con título |
+| `saldo_um` | saldo (UM) |
+| `cuidado_min` | cuidado (minutos) |
+| `meta_min` | minutos de cuidado que necesita |
+| `cocina_min` | cocina (minutos) |
+| `huerta_min` | huerta (minutos) |
+| `huerta_kg` | huerta (kg) |
+| `entregado_kg` | entregado (kg) |
+| `faltante_kg` | faltante (kg) |
+
+## horas
+
+Indicadores del pueblo cada hora.
+
+Filas (aprox.): 23.224
+
+| Columna | Significado |
+|---|---|
+| `agentes` | personas con agente |
+| `hogares` | hogares |
+| `poblacion` | personas totales |
+| `kg_cosechados` | kg cosechados |
+| `kg_vendidos` | kg vendidos |
+| `kg_faltantes` | kg faltantes |
+| `presupuesto_um` | presupuesto (UM) |
+| `jornales_um` | jornales (UM) |
+| `cuidado_min` | cuidado (minutos) |
+| `domestico_min` | domestico (minutos) |
+| `riego_restante` | turnos de riego que quedan |
+| `lluvia_mm` | lluvia (mm) |
+| `et_mm` | et (mm) |
+| `plagas` | parcelas con plaga |
+| `tareas_familiares` | tareas de familiares pendientes |
+| `huerta_kg` | huerta (kg) |
+| `costos_um` | costos (UM) |
+| `merma_kg` | merma (kg) |
+| `sin_tierra` | hogares sin tierra |
+| `cuidado_pendiente_min` | cuidado pendiente (minutos) |
+
+## interlocutores
+
+Índice de quién habló en cada paso (para diálogos archivados).
+
+Filas (aprox.): 860.008
+
+| Columna | Significado |
+|---|---|
+| `uid` | uid |
+| `pos` | pos |
+
+## jornadas
+
+Resumen del día de cada persona: minutos por acción, con quién estuvo, efectos, dinero al cierre.
+
+Filas (aprox.): 7.259.279
+
+| Columna | Significado |
+|---|---|
+| `agente` | C<n> |
+| `detalle` | JSON: actions (minutos por acción), peers (minutos con cada C<n>), effects, first/last minuto, home, cash |
+
+## laboratorio
+
+Indicadores diarios del hogar en el laboratorio: tiempo, deudas, servicio de agua.
+
+Filas (aprox.): 156.013
+
+| Columna | Significado |
+|---|---|
+| `hogar` | hogar |
+| `rural` | rural |
+| `titulos` | titulos |
+| `personas` | personas |
+| `viaje_min` | minutos caminando |
+| `trabajo_no_pago_min` | trabajo doméstico y de cuidado |
+| `participantes` | participantes |
+| `relevo_min` | minutos cubiertos por relevos |
+| `deuda_um` | deuda (UM) |
+| `vencida_um` | vencida (UM) |
+| `por_cobrar_um` | por cobrar (UM) |
+| `servicio` | tiene agua |
+| `saldo_um` | saldo (UM) |
+| `emision_total_um` | dinero emitido acumulado (control de magia) |
+| `tramo` | tramo de canal |
+| `canal` | canal |
+| `reserva_dias` | reserva (días) |
+
+## mercado
+
+Balance diario de cada producto en la tienda.
+
+Filas (aprox.): 7.720
+
+| Columna | Significado |
+|---|---|
+| `producto` | producto |
+| `inicial_kg` | inicial (kg) |
+| `merma_kg` | merma (kg) |
+| `familias_kg` | familias (kg) |
+| `veredas_kg` | veredas (kg) |
+| `importado_kg` | importado (kg) |
+| `ventas_kg` | ventas (kg) |
+| `exportado_kg` | exportado (kg) |
+| `final_kg` | final (kg) |
+| `precio_um_kg` | precio um (kg) |
+
+## movilidad
+
+Movilidad social diaria de cada hogar.
+
+Filas (aprox.): 148.228
+
+| Columna | Significado |
+|---|---|
+| `hogar` | hogar |
+| `saldo_neto_persona` | saldo por persona |
+| `quintil` | quintil actual |
+| `anterior` | quintil anterior |
+| `dias_bajos` | días por debajo del umbral |
+| `umbral` | umbral de pobreza usado |
+| `deuda` | deuda |
+| `por_cobrar` | por cobrar |
+| `rural` | vive en zona rural |
+| `titulos` | titulos |
+
+## patrimonio
+
+Riqueza diaria de cada hogar.
+
+Filas (aprox.): 148.228
+
+| Columna | Significado |
+|---|---|
+| `hogar` | hogar |
+| `capital_um` | capital productivo |
+| `patrimonio_um` | patrimonio total |
+| `racha_dias` | días seguidos en la misma situación |
+| `concentracion` | índice de concentración del pueblo |
+
+## personas
+
+Estado diario de cada persona con agente.
+
+Filas (aprox.): 291.953
+
+| Columna | Significado |
+|---|---|
+| `agente` | agente |
+| `hogar` | hogar |
+| `edad` | edad |
+| `titulos` | titulos |
+| `saldo_um` | saldo (UM) |
+| `energia` | 0-100 |
+| `hambre` | 0-100 |
+| `visitas` | visitas a parcelas |
+| `cuidado_min` | cuidado (minutos) |
+| `domestico_min` | domestico (minutos) |
+| `sueno_min` | sueno (minutos) |
+| `consultas` | consultas médicas |
+| `formacion_min` | formacion (minutos) |
+| `cancha_min` | cancha (minutos) |
+| `encuentros_min` | minutos con otras personas |
+| `contactos` | contactos sociales |
+
+## rep_dia
+
+Ocupación de lugares por día.
+
+Filas (aprox.): 3.250
+
+| Columna | Significado |
+|---|---|
+| `lugar` | lugar |
+| `pico` | máximo simultáneo |
+| `personas_min` | minutos-persona |
+
+## rep_mapa
+
+Reproducción visual: no sirve para análisis.
+
+Filas (aprox.): 26
+
+| Columna | Significado |
+|---|---|
+| `id` | id |
+| `datos` | datos |
+
+## rep_minuto
+
+Reproducción visual: no sirve para análisis.
+
+Filas (aprox.): 1.545.470
+
+| Columna | Significado |
+|---|---|
+| `mapa` | mapa |
+| `marcas` | marcas |
+| `datos` | datos |
+
+## transacciones
+
+Cada compra y venta de la economía.
+
+Filas (aprox.): 255.227
+
+| Columna | Significado |
+|---|---|
+| `flujo` | dirección (compra, venta, importación...) |
+| `parte` | quién |
+| `producto` | producto |
+| `kg` | kg |
+| `precio_um_kg` | precio um (kg) |
+| `importe_um` | importe (UM) |
+
+## traza_besa
+
+Por QUÉ: transiciones del agente BESA en un día. `datos` es JSON comprimido con zlib: lista de estados con acción, regla, motivo, emoción, alternativas y puntajes de la meta ganadora y la siguiente (winner/alternate). Usa la herramienta por_que. Los días viejos están en `frio`.
+
+Filas (aprox.): 7.306.700
+
+| Columna | Significado |
+|---|---|
+| `agente` | C<n> |
+| `hogar` | hogar |
+| `inicio` | minuto del primer estado del bloque |
+| `datos` | JSON zlib |
+
+## veredas
+
+Balance diario de cada vereda.
+
+Filas (aprox.): 1.930
+
+| Columna | Significado |
+|---|---|
+| `vereda` | vereda |
+| `canal` | canal de venta |
+| `votos` | votos en la junta |
+| `costos_um` | costos (UM) |
+| `neto_um` | neto (UM) |
+| `merma_kg` | merma (kg) |
+| `consumo_kg` | consumo (kg) |
+
+## vida
+
+Vida comunitaria diaria del pueblo.
+
+Filas (aprox.): 965
+
+| Columna | Significado |
+|---|---|
+| `asistencias` | asistencias |
+| `ausencias` | ausencias |
+| `consultas` | consultas |
+| `esperando` | personas esperando atención |
+| `cancha_min` | cancha (minutos) |
+| `formacion_min` | formacion (minutos) |
+| `religion_min` | religion (minutos) |
+| `vecinal_min` | vecinal (minutos) |
+

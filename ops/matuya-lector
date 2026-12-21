@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Lector del historial para un LLM (campo/lector.py). Sin argumentos abre el servidor MCP por stdio.
+# Lee la copia horaria del historial, nunca la base en vivo; el contenedor no tiene red ni escritura.
+# Instalar en /usr/local/sbin/matuya-lector (root:root 0755). Imagen: matuya-dynamics:lector.
+set -euo pipefail
+copy=/var/backups/matuya/campo/history.sqlite
+[[ -s $copy ]] || { echo "No hay copia del historial en $copy" >&2; exit 1; }
+args=("$@")
+(( ${#args[@]} )) || args=(mcp)
+exec docker run --rm -i --user 0:0 --network none --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --cpus 1 --memory 1g --pids-limit 64 \
+  -e MATUYA_INMUTABLE=1 -v "$copy":/lectura/history.sqlite:ro \
+  --entrypoint python matuya-dynamics:lector -m campo.lector "${args[@]}"
