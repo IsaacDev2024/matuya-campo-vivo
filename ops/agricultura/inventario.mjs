@@ -47,7 +47,7 @@ mesh(botanicalMesh('stake',3,1),'botanica.js',[2,3],'foliage',[units(.029),units
 tuft.name='agricultura/pasto'
 mesh(tuft,'piezas-rurales.js',[1,2],'grass',[.091,.091,.069])
 const models=ruralAnatomy()
-for(const g of [models.cow,models.skull,models.tail,models.hen,models.beak])mesh(g,'anatomia-rural.js',2,'coat')
+for(const g of [models.cow,models.skull,models.tail,models.hen,models.beak,models.foot])mesh(g,'anatomia-rural.js',2,'coat')
 for(const rows of [models.hens,models.cows])rows.forEach((g,level)=>mesh(g,'anatomia-rural.js',level,'coat'))
 const materials=new Map()
 coats(materials)

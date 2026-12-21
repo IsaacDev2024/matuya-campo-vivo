@@ -25,6 +25,16 @@ Este experimento actualiza la representación de las cinco especies de [campo/cr
 
 Si el punto de trabajo se ubica dentro de la parcela, la siembra y la vegetación baja dejan libre el paso desde el centro del primer lindero, donde [se abre el portón](../web/estates.js). También se despeja el frente del taller. Es un ajuste de la distribución visible de las plantas, independiente del trazado de rutas, la superficie productiva y la geometría de la cerca.
 
+## Patios, potreros y cuidados
+
+El [destino de la faena](../campo/faenas.py) de alimentación queda a 0,9 y 1,1 unidades del hogar. [Paths](../campo/Paths.java) ajusta ese punto a una cuadrícula de media unidad. En dos cortes locales con 135 patios, la vista anterior al ajuste situaba el centro de 550 de las 1212 aves dentro de los límites de las vías, incluidos los callejones. En 67 patios había un ave demasiado cerca del punto redondeado de atención. En seis, el pico podía entrar en el espacio de los pies. Estas cifras describen geometría de la escena.
+
+El [visor](../web/granja.js) reserva el radio del trabajador y el alcance de pico, cola y dedos al distribuir las aves por los laterales y el fondo del patio. Primero prueba orientaciones hacia la faena. Para elegir un apoyo comprueba también suelo, muros, vías y estacionamiento. Si llega una moto conserva las posiciones que siguen libres. En ambos cortes permanecieron las 1212 aves y las 124 reses. Ninguna de las aves ocupó una vía o el espacio reservado al cuidador. Si se agotaran los lugares seguros, el visor dejaría sin dibujar los ejemplares que no quepan y conservaría el inventario recibido.
+
+Los [gestos](../web/corral.js) dependen de la hora y de la faena presente en ese lugar. Las aves próximas al cuidador que tienen paso directo aumentan el picoteo. También alternan las patas al rascar y mantienen un apoyo en el suelo. La vaca del puesto de ordeño mantiene fijas las cuatro pezuñas y reduce la inclinación del cuello. La mandíbula mueve el labio inferior al masticar y la cola se agita por momentos. Las referencias de comportamiento son [Poultry Extension sobre búsqueda de alimento](https://poultry.extension.org/articles/poultry-behavior/normal-behaviors-of-chickens-in-small-and-backyard-poultry-flocks/) y el [estudio de pastoreo y rumia de AGROSAVIA](https://revistacta.agrosavia.co/index.php/revista/article/download/257/261/738#page=3). Los ritmos y la respuesta de proximidad son decisiones visuales.
+
+El [modelo de granja](../campo/granja.py) registra cantidades por hogar. Carece de rutas y estados individuales para cada animal. El visor limita los gestos al lugar asignado, sin deducir de ellos entregas de leche, huevos ni consumo de alimento. Las aves siguen fuera del cálculo de rutas de los peatones, por lo que un transeúnte aún puede coincidir con un ave. Las comprobaciones de espacio se refieren a los objetos y al punto de trabajo, sin introducir obstáculos en BESA.
+
 ## Escala y referencias
 
 El visor de calle usa [3,2 m por unidad](../web/medidas.js). La escala regional de percepción y el área productiva de BESA se mantienen independientes. Las medidas de esta tabla describen modelos nominales al final del ciclo. La talla varía por instancia. Una mata de arroz representa un grupo de tallos. Las separaciones de las filas son una muestra visual y no sirven para estimar rendimiento por hectárea.
@@ -46,6 +56,7 @@ Las referencias orientan la anatomía y el contexto regional. El estado recibido
 - [Botánica](../web/botanica.js) genera una geometría indexada por especie, fase y detalle cuando se necesita. Los niveles de distancia conservan la misma semilla y raíces compartidas. El visor recorta tramos de filas antes de enviarlos a la GPU. La vista global utiliza un atlas.
 - [Parcelas](../web/parcelas.js) separa las guías rígidas y los matojos. El terreno usa un mapa periódico de relieve, gradiente y terrones. La brisa y el nervio de cada hoja se calculan en el shader. La caché descarta parcelas ocultas cuando sobrepasa 64 entradas.
 - [Anatomía](../web/anatomia-rural.js) comparte mallas con tres niveles y el mismo mecanismo de articulación del cuerpo humano. La señal de [granja](../web/granja.js) actualiza los animales cercanos como máximo 30 veces por segundo en una vista estable. El observador conserva sus colisiones originales.
+- El césped del potrero reutiliza los mapas del terreno. En primer plano se descartan los animales fuera de cámara antes de calcular sus gestos. Las patas de todas las gallinas cercanas se dibujan juntas con una sola llamada adicional. La mandíbula utiliza los mismos atributos articulares que el cuello.
 - El [inventario](../web/assets/agricultura/inventario.json) registra las mallas, los mapas y la receta del atlas. El hash y los bytes corresponden a la representación en memoria antes de instanciarla. Las texturas no requieren descargas de servicios externos. El informe tampoco se carga durante el recorrido.
 
 Con Node 22.15 o posterior, desde la raíz del repositorio, se puede reconstruir el inventario y verificar las dimensiones y los apoyos.
@@ -56,7 +67,7 @@ node ops/agricultura/inventario.mjs --check
 node --test tests/visor/*.test.mjs
 ```
 
-Las pruebas de navegador emplean las dependencias habituales del repositorio. Sin una muestra, la primera prueba crea un mundo temporal con BESA. Para comprobar también los animales se usa un corte local de lectura en gzip con la granja activa. El corte permanece fuera de Git.
+Las pruebas de navegador emplean las dependencias habituales del repositorio. Sin una muestra, la primera prueba crea un mundo temporal con BESA. Para comprobar también los animales se usa un corte local de lectura en gzip con la granja activa y sin pausa, nombrado con el número del paso. El corte permanece fuera de Git. [La prueba de granja](../tests/visor/granja.py) añade en memoria un patio aislado para comparar el trayecto y la atención, la presencia de un muro, el estacionamiento, la noche y el encuadre parcial. El panel de datos y las partidas guardadas quedan intactos.
 
 ```sh
 python tests/visor/agricultura.py

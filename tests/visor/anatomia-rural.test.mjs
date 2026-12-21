@@ -92,3 +92,56 @@ test('el ordeño y la noche modulan el gesto sin desplazar los pies',()=>{
    assert.equal(calm.bounds.min.z,rest.bounds.min.z)
  }
 })
+
+test('al rascar alterna las dos patas, con al menos una apoyada en cada pose',()=>{
+ const {foot}=ruralAnatomy(),v=new T.Vector3()
+ const moving=new Set()
+ let feet=0,planted=0,sweep=0
+ const {part}=drawing((g,m)=>{
+   if(g!==foot)return
+   feet++
+   let h=Infinity
+   for(let i=0;i<g.attributes.position.count;i++){
+     v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(m)
+     h=Math.min(h,v.z)
+   }
+   assert.ok(h>=0,'dedos hundidos')
+   if(h<.001){
+     planted++
+     sweep=Math.max(sweep,Math.abs(m.elements[12]-.006*Math.sign(m.elements[13])))
+   }
+   if(h>.006)moving.add(Math.sign(m.elements[13]))
+   v.set(.001,0,.036).applyMatrix4(m)
+   assert.ok(Math.abs(v.x-.006*Math.sign(v.y))<.01&&v.z<.049,'caña fuera del muslo')
+ })
+ for(const dark of [0,1])for(let i=0;i<500;i++){
+   feet=planted=0
+   hen(part,7,2,i/30,0,dark)
+   assert.equal(feet,2)
+   assert.ok(planted>0)
+   if(dark)assert.equal(planted,2)
+ }
+ assert.deepEqual(moving,new Set([-1,1]))
+ assert.ok(sweep>.007,'la pata debe rozar el suelo durante el barrido')
+})
+
+test('la rumia mueve el labio inferior y respeta la máscara y las orejas',()=>{
+ const {skull}=ruralAnatomy()
+ const {position,coat,influence}=skull.attributes
+ let lip=0
+ for(let i=0;i<position.count;i++){
+   if(coat.getX(i)!==5||position.getZ(i)>0)assert.equal(influence.getX(i),0)
+   if(position.getX(i)>.13&&influence.getX(i)>.92)lip++
+ }
+ assert.ok(lip>0)
+ const lateral=new Set()
+ let opening=0
+ const {part}=drawing((g,m,c,joint)=>{
+   if(g!==skull)return
+   lateral.add(Math.sign(joint.quaternion.z))
+   opening=Math.max(opening,joint.quaternion.y)
+ })
+ for(let i=0;i<360;i++)cow(part,7,2,i/30)
+ assert.ok(lateral.has(-1)&&lateral.has(1))
+ assert.ok(opening>.017&&opening<.024)
+})

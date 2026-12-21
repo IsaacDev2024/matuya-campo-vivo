@@ -10,6 +10,7 @@ const cows=[0x885439,0xf4ecdc,0xc3784b,0x52483d,0xe1b178]
 const hens=[0xeeddb8,0xc07343,0xfff7e4,0x795135,0xe6c798,0xb05836,0x655650]
 const {sin,cos}=Math
 const neck={quaternion:new T.Quaternion()}
+const jaw={quaternion:new T.Quaternion()},chew=new T.Euler()
 const side=new T.Vector3(0,1,0)
 
 // Una sola textura lineal para la dirección y la variación fina del pelo.
@@ -65,6 +66,15 @@ export function coats(materials){
        float white=(1.-smoothstep(.011,.016,stripe+abs(.056-p.z)*.54))*smoothstep(.023,.042,p.z);
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.71,.55),white);
      }
+     if (coatType>3.5 && coatType<4.5 && abs(p.y)>.037) {
+       // Pabellón de la oreja. El pigmento sigue la cara interior del
+       // pliegue y se desvanece antes de los bordes cubiertos de pelo.
+       float v=abs(p.y);
+       float fold=smoothstep(.002,.008,p.x-.004+.25*v);
+       fold*=smoothstep(.048,.066,v)*(1.-smoothstep(.085,.105,v));
+       fold*=1.-smoothstep(.012,.020,abs(p.z-.020));
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.115,.072),fold*.87);
+     }
      if (coatType>1.5 && coatType<3.5) {
        // Velo de pequeñas cobertoras escalonadas sobre las remeras largas.
        vec2 feather=vec2(p.x+.36*p.y,p.z+.22*p.x+.003*sin(126.*p.y))*vec2(86.,160.);
@@ -98,8 +108,8 @@ export function coats(materials){
  base.addEventListener('dispose',()=>fibre.dispose())
  bending.customProgramCacheKey=()=>'granja-articulada'
  const g=ruralAnatomy()
- for(const geometry of [g.cow,g.hen])materials.set(geometry,bending)
- for(const geometry of [g.skull,g.tail,g.beak,...g.cows,...g.hens])materials.set(geometry,base)
+ for(const geometry of [g.cow,g.skull,g.hen])materials.set(geometry,bending)
+ for(const geometry of [g.tail,g.beak,g.foot,...g.cows,...g.hens])materials.set(geometry,base)
 }
 
 export function cow(part,id,level,time,care=0,dark=0){
@@ -109,7 +119,8 @@ export function cow(part,id,level,time,care=0,dark=0){
    if(level===1)part(contact,0xffffff,0,0,.001,.84,.34,1)
    return
  }
- const phase=id*2.399+time*(.71+(id%5)*.052)
+ const rhythm=id*2.399+time*(.71+(id%5)*.052)
+ const phase=rhythm+.39*sin(.71*rhythm)
  const low=(.5+.5*sin(phase))**1.6
  const graze=low*(1-.63*care)*(1-.54*dark)
  const pitch=-.09+1.25*graze,nod=.64+.705*graze+.024*sin(phase*5)
@@ -123,8 +134,14 @@ export function cow(part,id,level,time,care=0,dark=0){
  neck.quaternion.setFromAxisAngle(side,pitch)
  part(shapes.cow,skin,x,0,0,1,1,1,0,0,0,neck)
  const glance=.073*sin(phase*.74)*(1-graze)
- part(shapes.skull,skin,u,0,h,1,1,1,glance,nod,.026*sin(phase*1.84))
- const swing=(.21*sin(phase*2.1)+.086*sin(phase*4.2))*(1-.45*dark)
+ // Al levantar la cabeza la mandíbula abre, cruza y cierra. Durante
+ // el pastoreo se acorta el arco para mantener el morro sobre el pasto.
+ const bite=time*(5.72+.19*(id%7))+id+.22*sin(phase)
+ const weight=(1-.88*graze)*(.9+.1*cos(.93*phase))
+ jaw.quaternion.setFromEuler(chew.set(0,.023*(1-cos(bite))*weight,.031*sin(bite)*weight))
+ part(shapes.skull,skin,u,0,h,1,1,1,glance,nod,.026*sin(phase*1.84),jaw)
+ const flick=Math.max(0,cos(phase*.84))**4
+ const swing=(.067*sin(phase*2.1)+.249*flick*sin(rhythm*7))*(1-.55*dark)
  part(shapes.tail,skin,-.245,0,.377,1,1,1,0,0,swing)
 }
 
@@ -134,16 +151,39 @@ export function hen(part,id,level,time,care=0,dark=0){
    part(shapes.hens[level],plumage,0,0,0,1,1,1)
    return
  }
- const phase=id*2.399+time*(2.29+(id%5)*.159)
+ const rhythm=id*2.399+time*(2.29+(id%5)*.159)
+ const phase=rhythm+.35*sin(.48*rhythm)+.19*sin(.29*rhythm)
  const pulse=Math.max(0,sin(phase))**4
  const extra=Math.max(0,sin(phase*2+.9))**5
  const peck=Math.max(pulse,extra*care)*(1-.91*dark)
- const pitch=.067*sin(phase*2.3)*(1-peck)+2.056*peck
+ const look=(1-peck)*(1-.82*dark)
+ const pitch=.067*sin(phase*2.3)*look+2.056*peck
  const {x,z,reach,rise}=avianNeck
  const u=x+reach*cos(pitch)+rise*sin(pitch),h=z-reach*sin(pitch)+rise*cos(pitch)
- const glance=.22*sin(phase*.8)*(1-peck)
+ const glance=.22*Math.tanh(2*sin(phase*.8))*look
  part(contact,0xffffff,0,0,.001,.12,.104,1)
  neck.quaternion.setFromAxisAngle(side,pitch)
  part(shapes.hen,plumage,x,0,0,1,1,1,0,0,0,neck)
  part(shapes.beak,plumage,u,0,h,1,1,1,glance,.08+.69*peck)
+ // Una pata permanece en tierra. La otra adelanta los dedos y rasca
+ // hacia atrás antes de un picotazo. No hay desplazamiento del animal.
+ const step=phase*.5+2.35,leg=sin(step)
+ let shift=0,lift=0,tilt=0
+ if(Math.abs(leg)>.9&&dark<1){
+   const u=.5-.5*cos(step)*Math.sign(leg)/Math.sqrt(1-.9*.9)
+   const k=(1-dark)*(1-peck),forward=u<.32
+   // Subir la pata para adelantarla, apoyar los dedos durante el
+   // barrido y levantarlos de nuevo al devolver la pata al centro.
+   const arc=forward?u/.32:u>.76?(1-u)/.24:0
+   const air=k*sin(Math.PI*arc)**2
+   const slide=arc?(forward?1:-1)*T.MathUtils.smoothstep(arc,0,1):
+     1-2*T.MathUtils.smoothstep(u,.32,.76)
+   shift=.0085*slide*k
+   lift=.009*air
+   tilt=(forward?-.18:.23)*air
+ }
+ for(let s=-1;s<=1;s+=2){
+   const moving=s*leg>0
+   part(shapes.foot,plumage,s*.006+(moving?shift:0),s*.016,moving?lift:0,1,1,1,0,moving?tilt:0)
+ }
 }

@@ -46,6 +46,7 @@ function stable(floor,x,y,h,heading){
  }
  return Math.abs(floor.height(x+.093*c,y+.093*s)-h)<=.002
 }
+const orientations=[0,.62,-.62,2.4,-2.4]
 function hens(h,n,floor,physics,roads,previous=[]){
  // Si llega una moto al patio, solo se recolocan los ejemplares afectados.
  const flock=previous.filter(t=>room(physics,t.x,t.y,t.a))
@@ -59,8 +60,9 @@ function hens(h,n,floor,physics,roads,previous=[]){
    const d=(cx-x)**2+(cy-y)**2
    if(d<.225**2||flock.some(t=>(t.cx-cx)**2+(t.cy-cy)**2<.24**2))return
    if(streets.some(s=>Math.abs(s.x-cx)<s.a+.12&&Math.abs(s.y-cy)<s.b+.12))return
-   for(let k=0;k<4;k++){
-     const a=bearing+k*2.4
+   // Buscar primero un apoyo desde el que pueda picotear hacia la faena.
+   for(const offset of orientations){
+     const a=bearing+offset
      const u=cx-.018*Math.cos(a),v=cy-.018*Math.sin(a)
      if(!room(physics,u,v,a))continue
      const z=floor.height(u,v)
@@ -127,13 +129,25 @@ export function farmyard(scene,floor,{physics,coating,land}){
  workshop.materials?.(materials)
  let animalsReady=false
  const plain=new T.MeshStandardMaterial({roughness:.91})
- const color=new T.Color(),point=new T.Vector3()
+ const color=new T.Color(),point=new T.Vector3(),volume=new T.Sphere()
  const fixed=instances(root),moving=instances(root),carts=instances(root)
  const brushes=batch=>drawing((g,m,c,joint)=>batch.add(g,m,color.setHex(c),materials.get(g)||plain,joint))
  const dynamic=brushes(moving),cart=brushes(carts)
  const records=new Map(),near=[],loads=new Map()
  let changed=true,revision=0,posed=-1,last=-1,time=0,previousCarts=false,layout=-1,night=false,previousQuality
- let pieces=[]
+ let pieces=[],posesChanged=false
+ function outline(a){
+   // Incluir el barrido completo del pico y la altura de la cresta.
+   // La envolvente de la res incluye su cola y su sombra de contacto.
+   if(a.bounds){
+     volume.center.set(a.bounds.x,a.bounds.y,a.z+.24)
+     volume.radius=.6
+   }else{
+     volume.center.set(a.cx,a.cy,a.z+.09)
+     volume.radius=.16
+   }
+   return volume
+ }
  const bake=drawing((g,m,c)=>pieces.push([g,m.clone(),c]))
  function put(key,type,x,y,stamp,make){
    const old=records.get(key)
@@ -221,9 +235,11 @@ export function farmyard(scene,floor,{physics,coating,land}){
    for(const r of records.values())if(r.type==='patio'){
      if(r.animals.length===r.stamp&&!r.animals.some(a=>!room(routes,a.x,a.y,a.a)))continue
      r.animals=hens(r.house,r.stamp,floor,routes,land?.streets||[],r.animals)
-     r.sphere.radius=1.12
-     for(const a of r.animals)r.sphere.radius=Math.max(r.sphere.radius,
-       Math.hypot(a.cx-r.x,a.cy-r.y,a.z-r.z)+.21)
+     // Para el recorte cuenta la distribución real. La distancia de
+     // detalle se sigue midiendo desde el mismo punto de alimentación.
+     r.envelope??=new T.Sphere()
+     r.envelope.makeEmpty()
+     for(const a of r.animals)r.envelope.union(outline(a))
      changed=true;r.baked=-1
    }
    layout=routes.revision
@@ -232,12 +248,16 @@ export function farmyard(scene,floor,{physics,coating,land}){
    let dirty=changed
    for(const r of records.values()){
      const at=r.sphere.center
-     const visible=frustum.intersectsSphere(r.sphere)&&view.centered(point.copy(at).project(camera))
+     const visible=frustum.intersectsSphere(r.envelope||r.sphere)&&view.centered(point.copy(at).project(camera))
      const size=visible?view.pixels(at):0
      const l=size*(.58+.42*quality)
      const detail=l*(r.level===2?1.12:1),medium=l*(r.level>=1?1.12:1)
      const level=!visible?-1:r.type==='patio'?(medium<57?0:detail<132?1:2):
        r.type==='potrero'?(medium<16?0:detail<76?1:2):Number(size>=32)
+     if(level===2)for(const a of r.animals){
+       const inView=frustum.intersectsSphere(outline(a))
+       if(inView!==a.inView){a.inView=inView;posesChanged=true}
+     }
      if(r.sign){
        // Desde la calle, la placa se apoya en el dintel para que el propio
        // techo no oculte las letras. En el plano se conserva la etiqueta.
@@ -296,10 +316,11 @@ export function farmyard(scene,floor,{physics,coating,land}){
    if(changed||moved||quality!==previousQuality)select(view,camera,frustum,quality)
    previousQuality=quality
    if(!freeze)time=clock.value=ms*.001
-   if(last<0||near.length&&(time-last>=1/30||freeze&&posed!==revision)){
+   if(last<0||posesChanged||near.length&&(time-last>=1/30||freeze&&posed!==revision)){
      const blend=freeze||last<0?1:1-Math.exp(-4*(time-last))
-     moving.begin();last=time;posed=revision
+     moving.begin();last=time;posed=revision;posesChanged=false
      for(const r of near)for(const a of r.animals){
+       if(!a.inView)continue
        dynamic.origin(a.x,a.y,a.z,a.a)
        // Las aves del otro lado de una pared no reaccionan a la comida.
        if(r.careAt===revision&&a.checkedAt!==revision){

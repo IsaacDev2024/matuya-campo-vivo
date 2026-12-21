@@ -58,6 +58,15 @@ window.inspectCare=()=>{
   check(h.animals.length===10&&!h.animals.includes(parked),'ave bajo la moto')
   check(stable.every(a=>h.animals.includes(a)),'desplazamiento del resto del patio')
   check(h.pieces!==pieces,'sombras antiguas bajo la moto')
+  // Un borde del encuadre atraviesa el patio, sin cambiar de distancia.
+  const birds=()=>farm.root.children.find(o=>o.geometry?.name==='agricultura/gallina/cuerpo')?.count
+  area.intersectsSphere=s=>s.center.x+s.radius>=1
+  farm.frame([],lens,camera,area,512,true,true)
+  const shown=h.animals.filter(a=>a.cx+.16>=1).length
+  check(shown>0&&shown<10&&birds()===shown,'recorte parcial de gallinas')
+  area.intersectsSphere=()=>true
+  farm.frame([],lens,camera,area,512,true,true)
+  check(birds()===10,'pérdida de aves al volver a encuadrar')
   return nearby.length
 }
 window.inspectFarm=async()=>{
