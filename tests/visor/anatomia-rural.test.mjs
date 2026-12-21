@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {register} from 'node:module'
-import {metresPerUnit,milking} from '../../web/medidas.js'
+import {metresPerUnit,milking,observer} from '../../web/medidas.js'
 
 register('../../ops/agricultura/three.mjs',import.meta.url)
 const T=await import('three')
@@ -13,7 +13,8 @@ const {bovineNeck,ruralAnatomy}=await import('../../web/anatomia-rural.js')
 // superficies, además del punto central de colisión que usa el navegador.
 function sweep(pose,detail=2,care=0,dark=0){
  const bounds=new T.Box3(),head=new T.Box3(),p=new T.Vector3(),q=new T.Quaternion()
- let radius=0
+ const low=new T.Box3(),peck=new T.Box3()
+ let radius=0,clearance=0
  const {part}=drawing((g,m,c,joint)=>{
    if(g===contact)return
    const {position,influence,pivotZ}=g.attributes
@@ -26,12 +27,20 @@ function sweep(pose,detail=2,care=0,dark=0){
      }
      p.applyMatrix4(m)
      bounds.expandByPoint(p)
-     if(g.name.endsWith('/cabeza'))head.expandByPoint(p)
-     if(pose===hen)radius=Math.max(radius,(p.x-.018)**2+p.y**2)
+     if(g.name.endsWith('/cabeza')){
+       head.expandByPoint(p)
+       if(p.z<.09)low.expandByPoint(p)
+       if(p.z<.004)peck.expandByPoint(p)
+     }
+     if(pose===hen){
+       radius=Math.max(radius,(p.x-.018)**2+p.y**2)
+       // Dos sondas con el radio de la cámara, las mismas que room().
+       clearance=Math.max(clearance,Math.min(p.x**2,(p.x-.042)**2)+p.y**2)
+     }
    }
  })
  for(let i=0;i<=(detail===2?180:0);i++)pose(part,7,detail,i/12,care,dark)
- return {bounds,head,radius:Math.sqrt(radius)}
+ return {bounds,head,low,peck,radius:Math.sqrt(radius),clearance:Math.sqrt(clearance)}
 }
 
 test('la vaca conserva los cuatro apoyos dentro del sólido utilizado por herds',()=>{
@@ -63,13 +72,16 @@ test('la vaca conserva los cuatro apoyos dentro del sólido utilizado por herds'
 
 test('pico y dedos caben en el espacio del patio durante el picoteo',()=>{
  for(const level of [0,1,2]){
-   const {bounds:{min,max},radius}=sweep(hen,level)
+   const {bounds:{min,max},radius,clearance}=sweep(hen,level)
    assert.ok(radius<=.12)
+   assert.ok(clearance<=observer.radius)
    assert.ok(min.z>=0&&min.z<.001)
    assert.ok(max.z*metresPerUnit<.60)
  }
- const {head}=sweep(hen,2,1)
+ const {head,low,peck}=sweep(hen,2,1)
  assert.ok(head.min.z>0&&head.min.z*metresPerUnit<.02)
+ assert.ok(low.max.x<=.127&&low.min.y>=-.023&&low.max.y<=.023)
+ assert.ok(peck.max.x>.085&&peck.max.x<=.094)
 })
 
 test('el ordeño y la noche modulan el gesto sin desplazar los pies',()=>{

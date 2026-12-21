@@ -13,6 +13,8 @@ Este experimento actualiza la representación de las cinco especies de [campo/cr
 | Potrero y cantidades por hogar | Una res o una gallina por unidad en el inventario disponible, ubicada en el potrero o el patio | Se conservan la posición de ordeño, la envolvente de cada res y el espacio del cuidador. |
 | Oficio activo y minuto | Durante el ordeño se modera la flexión de la primera res. Al alimentar se acentúa el picoteo. De noche se atenúan ambos gestos. | El trayecto hacia el animal aún no activa el gesto. El gesto no consume alimento ni genera productos. |
 
+**Apoyos.** La comprobación de las patas dejaba pasar casos en los que el pico terminaba sobre un escalón. En el corte de prueba se encontraron 15 desniveles ascendentes y 14 descendentes bajo el pico de 1212 gallinas. Al comprobar también el recorrido de la cabeza se conservaron las 1212 y se evitaron los 29 desniveles. El chequeo se realiza al ubicar el grupo. Los gestos posteriores reutilizan estos apoyos.
+
 **Interpolación visual.** El porte crece con el porcentaje de desarrollo. El pliegue de una hoja, la aparición de un racimo, el llenado de una panícula y los cambios de tono ilustran la etapa del motor. La pérdida acumulada no indica cuántas hojas quedan. Los modelos conservan esa incertidumbre. Los cambios de pose y el viento se congelan al pausar.
 
 **Decoración ambiental.** Las matas bajas del lindero, la hojarasca, las manchas de pelo, los gestos en reposo y la brisa son ilustrativos. Se generan de forma reproducible. Las matas se recortan por el polígono de la parcela, los muros y el acceso al taller. No crean agentes, destinos ni obstáculos en la simulación.
@@ -20,6 +22,8 @@ Este experimento actualiza la representación de las cinco especies de [campo/cr
 **Repetición.** [El archivo](../campo/replay.py) solo conserva especie, crecimiento y sequedad. La vista anterior descartaba las plantas al faltar el ciclo y consultaba la distancia 3D con un centro de dos coordenadas. Ahora se usa un centro a nivel de la tierra y se muestra la etapa cuando hay crecimiento positivo. La humedad ausente se representa con un tono intermedio. El registro original se mantiene intacto.
 
 **Talleres.** Desde la calle se lee el nombre en una placa de madera anclada al dintel. Desde el plano se recupera la etiqueta flotante sobre la cubierta. El cambio conserva el espacio de la puerta, respeta la opción de nombres y reutiliza la misma textura en ambas vistas.
+
+Si el punto de trabajo se ubica dentro de la parcela, la siembra y la vegetación baja dejan libre el paso desde el centro del primer lindero, donde [se abre el portón](../web/estates.js). También se despeja el frente del taller. Es un ajuste de la distribución visible de las plantas, independiente del trazado de rutas, la superficie productiva y la geometría de la cerca.
 
 ## Escala y referencias
 

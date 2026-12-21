@@ -35,10 +35,29 @@ export function gridOf(kind,{min,max}){
  const ny=Math.max(0,1+Math.floor((max.y-min.y-2*ey)/dy))
  return {dx,dy,margin,nx,ny,x0:(min.x+max.x-(nx-1)*dx)/2,y0:(min.y+max.y-(ny-1)*dy)/2}
 }
-function occupied(x,y,margin,buildings){
- for(const b of buildings){
+// En estates.js el portón ocupa el quinto central del primer lindero.
+// Si el taller quedó en el predio se despeja también el recorrido visual
+// hasta el puesto de trabajo y el frente necesario para una carretilla.
+function access(pts,buildings){
+ if(!buildings.length)return []
+ const gate=new T.Vector2().lerpVectors(pts[0],pts[1],.5)
+ const half=Math.min(.21,.20*gate.distanceTo(pts[1]))
+ return buildings.map(b=>{
+   if(!Number.isFinite(b.workX)||!Number.isFinite(b.workY)||!inside(b.workX,b.workY,pts,0))return {b}
+   const dx=gate.x-b.workX,dy=gate.y-b.workY
+   return {b,dx,dy,half,ratio:1/(dx*dx+dy*dy||1),dir:Math.sign(b.workX-b.x)}
+ })
+}
+function occupied(x,y,margin,plans){
+ for(const {b,dx,dy,half,ratio,dir} of plans){
+   const u=x-b.workX,v=y-b.workY
    if(Math.abs(x-b.x)<(b.halfWidth??.62)+margin&&Math.abs(y-b.y)<(b.halfDepth??.5)+margin||
-      Math.abs(x-b.workX)<.31+margin&&Math.abs(y-b.workY)<.29+margin)return true
+      Math.abs(u)<.31+margin&&Math.abs(v)<.29+margin)return true
+   if(ratio){
+     if(u*dir>0&&u*dir<.94+margin&&Math.abs(v)<.29+margin)return true
+     const t=Math.max(0,Math.min(1,(u*dx+v*dy)*ratio))
+     if((u-dx*t)**2+(v-dy*t)**2<(half+margin)**2)return true
+   }
  }
  return false
 }
@@ -102,7 +121,7 @@ function support(limit){
  return {add,finish}
 }
 
-function borderPlants(pts,index,buildings){
+function borderPlants(pts,index,plans){
  const rng=random(7201+index*79),obj=new T.Object3D(),color=new T.Color()
  const count=pts.length*8,parts=buffer(count)
  const center=new T.Box2().setFromPoints(pts).getCenter(new T.Vector2())
@@ -110,7 +129,7 @@ function borderPlants(pts,index,buildings){
    const edge=i%pts.length,a=pts[edge],b=pts[(edge+1)%pts.length]
    const t=.07+.86*rng(),d=.097+.066*rng()
    const x=(a.x+(b.x-a.x)*t)*(1-d)+d*center.x,y=(a.y+(b.y-a.y)*t)*(1-d)+d*center.y
-   if(!inside(x,y,pts,.078)||occupied(x,y,.087,buildings))continue
+   if(!inside(x,y,pts,.078)||occupied(x,y,.087,plans))continue
    obj.position.set(x,y,0)
    obj.rotation.z=rng()*Math.PI*2
    obj.scale.setScalar(.51+.82*rng())
@@ -142,6 +161,7 @@ export function planting(kind,pts,index,centered=false,buildings=[],sparse=false
  const [,,,step,within]=layout[kind]
  const box=new T.Box2().setFromPoints(pts),center=box.getCenter(new T.Vector2())
  const {dx,dy,margin,nx,ny,x0,y0}=gridOf(kind,box)
+ const plans=access(pts,buildings)
  const inner=pts.map(p=>new T.Vector2(center.x+(p.x-center.x)*.93,center.y+(p.y-center.y)*.90))
  const capacity=sparse?Math.ceil(nx/step)*Math.ceil(ny/within):nx*ny
  const wood=kind==='yam'&&!sparse?support(capacity):null
@@ -154,9 +174,11 @@ export function planting(kind,pts,index,centered=false,buildings=[],sparse=false
    if(sparse&&(i%step||j%within))continue
    const x=(centered?x0:box.min.x+margin)+i*dx+(kind==='yam'?0:u*jitter)
    const y=(centered?y0:box.min.y+margin)+j*dy+v*jitter
-   if(!inside(x,y,inner,.042)||!inside(x,y,pts,margin*.96)||occupied(x,y,margin,buildings))continue
+   if(!inside(x,y,inner,.042)||!inside(x,y,pts,margin*.96)||occupied(x,y,margin,plans))continue
    obj.position.set(x,y,0)
-   obj.rotation.z=kind==='corn'?(turn-.5)*.72:turn*Math.PI*2
+   // Las hojas del maíz siguen dos hileras en cada caña. Tanto el
+   // ángulo como el lado de la mazorca varían dentro del mismo surco.
+   obj.rotation.z=kind==='corn'?((turn%.5)-.25)*2.28+(turn>=.5?Math.PI:0):turn*Math.PI*2
    const s=.88+.154*size
    const spread=sparse&&kind!=='banana'&&kind!=='corn'?1.22*s:s
    obj.scale.set(spread,spread,kind==='yam'?1:s)
@@ -167,7 +189,7 @@ export function planting(kind,pts,index,centered=false,buildings=[],sparse=false
  const field=parts.finish()
  if(wood)field.guides=wood.finish()
  if(!sparse){
-   field.verge=borderPlants(inner,index,buildings)
+   field.verge=borderPlants(inner,index,plans)
    field.segments=segments(field,kind,dx)
  }
  return field
