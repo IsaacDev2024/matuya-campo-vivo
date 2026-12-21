@@ -104,8 +104,8 @@ if(cut){
  for(const id of ['timebar','timeButton','pause','speed'])$(id).style.display='none'
 }
 const floor=footing()
-const drawWaste=sanitation(scene,floor)
 const grid=territory(scene,boot,floor)
+const drawWaste=sanitation(scene,floor,grid.physics)
 const drawShops=shopfronts(scene,grid)
 const detail=scaleDetail(grid,sun)
 const sidewalks=walkingSpace(grid.physics)
@@ -318,7 +318,6 @@ function show(){
  lab.update(w,selected)
  drawShop(w)
  drawLife(w)
- drawWaste(w.municipal)
  drawWorks(w,grid.physics,grid.panes,grid.fronts)
  drawRural(w)
  families.display(w)
@@ -378,7 +377,8 @@ function show(){
  })
  fields.update(w,selected,socialView?borders:null)
  const herd=herds(w)
- grid.physics.displays(outdoorFurniture(w,readyCounters,herd))
+ const furniture=outdoorFurniture(w,readyCounters,herd)
+ grid.physics.displays(furniture.concat(drawWaste(w.municipal,furniture)))
  yard.draw(w,herd)
  trucks.update(w)
  sample(w,performance.now(),sidewalks)
