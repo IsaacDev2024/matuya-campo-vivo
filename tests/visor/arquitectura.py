@@ -93,6 +93,39 @@ window.checkBuildings=()=>{
    }
  }
  assert(stamp===physics.revision,'Una tienda alteró el paso')
+ // Ausencia de dato, apagón y reposición. El mismo lote sirve para los tres.
+ const first=houses[0]
+ const testHome=(powerOK,store=false)=>houses.map(h=>h===first?
+   {...h,powerOK,store:store?{id:h.id,good:'milk'}:undefined}:h)
+ const shop=power=>drawShops({...state,homes:testHome(power,true)})
+ shop(true)
+ const batch=counters.geometry,gain=batch.attributes.cutFinish
+ const lit=gain.array.slice()
+ shop(false)
+ assert(counters.geometry===batch&&changed(lit,gain.array)>0,'Un corte recreó la tienda o mantuvo su luz')
+ for(let j=0;j<gain.count;j++)assert(gain.getW(j)===0,'Quedó una lámpara de tienda')
+ shop(undefined)
+ assert(!changed(lit,gain.array),'La lámpara no recuperó su potencia')
+ drawShops(state)
+ const lights=scene.getObjectByName('Ventanas encendidas'),pools=scene.getObjectByName('Reflejos en los umbrales')
+ const evening=(power,staff,action='En casa')=>{
+   const night={places:[{key:'horno',x:-8,y:8,name:'Panadería',visitors:0,staff}]}
+   const farmers=[{home:first.id,indoors:true,action}]
+   drawNight({...state,homes:testHome(power),night,farmers,minute:240})
+ }
+ evening(true,1)
+ const bakery=scene.getObjectByName('Turno horno')
+ const litWindows=lights.instanceMatrix.version
+ assert(lights.count>0&&pools.count>0&&bakery.visible,'Falta una luz o el turno activo')
+ evening(true,1)
+ assert(lights.instanceMatrix.version===litWindows,'Se subieron luces que ya estaban encendidas')
+ evening(false,0)
+ assert(!lights.count&&!pools.count&&!bakery.visible,'No se apagó una luz o no se cerró el puesto')
+ evening(undefined,1)
+ assert(lights.count>0&&bakery.visible&&bakery===scene.getObjectByName('Turno horno'),'Se perdió un corte antiguo')
+ evening(true,0,'Durmiendo')
+ assert(!lights.count&&!pools.count,'Quedaron luces en una casa dormida')
+ drawNight(boot)
  const lot={x:42,y:37}
  const base={tasks:{},vacant:[]}
  const roof=work=>{

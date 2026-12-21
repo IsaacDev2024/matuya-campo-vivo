@@ -62,14 +62,15 @@ function batch(){
    // se dibuja el mueble sin procesar cada botella o cada huevo.
    const g=new T.BufferGeometry()
    g.userData.distant=position.length/3
-   const spans=details.map(({draw,sphere})=>{
+   const spans=details.map(({draw,sphere,furniture})=>{
      const start=position.length/3
      draw()
-     return {start,end:position.length/3,sphere,visible:false}
+     return {start,end:position.length/3,sphere,furniture,visible:false,powered:true}
    })
    g.setAttribute('position',new T.Float32BufferAttribute(position,3))
    g.setAttribute('color',new T.Float32BufferAttribute(color,3))
-   g.setAttribute('cutFinish',new T.Float32BufferAttribute(finish,4))
+   const surface=new T.Float32BufferAttribute(finish,4)
+   g.setAttribute('cutFinish',surface)
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    g.computeVertexNormals()
    const total=position.length/3
@@ -78,6 +79,20 @@ function batch(){
    const index=new T.BufferAttribute(ids,1).setUsage(T.DynamicDrawUsage)
    g.setIndex(index)
    g.setDrawRange(0,g.userData.distant)
+   // En un corte eléctrico cambia la lámpara. El negocio, su geometría
+   // y los objetos sobre el mostrador conservan su estado.
+   let pickup
+   g.userData.power=homes=>{
+     for(let i=0;i<homes.length;i++){
+       const span=spans[i],on=homes[i].powerOK!==false
+       if(on===span.powered)continue
+       span.powered=on
+       pickup??=Float32Array.from({length:surface.count},(_,j)=>surface.getW(j))
+       for(const {start,end} of [span.furniture,span])
+         for(let j=start;j<end;j++)surface.setW(j,on?pickup[j]:0)
+       surface.needsUpdate=true
+     }
+   }
    g.userData.clip=(frustum,view)=>{
      let dirty=false
      for(const span of spans){
@@ -94,7 +109,7 @@ function batch(){
    }
    return g
  }
- return {add,build,box,bottle,shoulder,egg,panel,details}
+ return {add,build,box,bottle,shoulder,egg,panel,details,cursor:()=>position.length/3}
 }
 
 function openBay(f,b,undo){
@@ -129,6 +144,7 @@ function openBay(f,b,undo){
 }
 
 function furniture(f,b,good){
+ const start=b.cursor()
  const {s,left,right,face,back,base=0}=f
  const x=(left+right)/2,w=right-left,d=back-face
  const {trim,row}=products[good]
@@ -162,7 +178,7 @@ function furniture(f,b,good){
    part(0xffffff,0,.004,ceiling-.018,sign/w,1,sign*.225,b.panel,row)
  }else part(0xffffff,0,.026,.133,sign/w,1,sign*.225,b.panel,row)
  // Las piezas distinguen el producto. No representan cantidades de inventario.
- b.details.push({sphere:new T.Sphere(new T.Vector3(f.x,f.y,.52),1.55),draw(){
+ b.details.push({furniture:{start,end:b.cursor()},sphere:new T.Sphere(new T.Vector3(f.x,f.y,.52),1.55),draw(){
    for(const z of [.306,.481]){
      part(oak,0,.817,z,.91,.34,.029)
      part(honey,0,.645,z+.002,.91,.034,.019)
@@ -217,7 +233,7 @@ export function shopfronts(scene,grid){
  return w=>{
    const homes=w.lab?.flags?.infrastructure&&w.village?w.homes.filter(h=>h.store&&shopTrim(h.store.good)&&grid.fronts.has(h.id)):[]
    const key=homes.map(h=>h.id+h.store.good).join(',')
-   if(key===last)return
+   if(key===last){mesh.geometry.userData.power?.(homes);return}
    last=key
    for(const {mesh,i,m} of undo){mesh.setMatrixAt(i,m);mesh.instanceMatrix.needsUpdate=true}
    undo.length=0
@@ -235,5 +251,6 @@ export function shopfronts(scene,grid){
    }
    mesh.material.map??=signs()
    mesh.geometry=b.build()
+   mesh.geometry.userData.power(homes)
  }
 }
