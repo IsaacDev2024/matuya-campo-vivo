@@ -84,6 +84,10 @@ def prepare(browser, data, probe, revision=None, *, touch=False, transform=None,
         service_workers="block",
     )
     page.on("pageerror", lambda e: errors.append(str(e)))
+    # El compilador de WebGL puede descartar partes de una figura sin
+    # levantar una excepción de JavaScript en la página.
+    page.on("console", lambda m: errors.append(m.text[:800]) if
+            m.type == "error" and ("Shader Error" in m.text or "WebGLProgram" in m.text) else None)
 
     def local(route):
         request = route.request

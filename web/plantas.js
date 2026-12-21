@@ -87,7 +87,7 @@ export function inside(x,y,points,margin){
  }
  return ok
 }
-export function planting(kind,pts,index,centered=false){
+export function planting(kind,pts,index,centered=false,buildings=[]){
  const rng=random(29+index),gap={rice:.39,yam:.61,corn:.52,banana:1.03,beans:.49}[kind]
  const box=new T.Box2().setFromPoints(pts),locations=[]
  for(let x=box.min.x+.25;x<box.max.x;x+=gap){
@@ -108,15 +108,26 @@ export function planting(kind,pts,index,centered=false){
  const matrix=new Float32Array(locations.length*16),colors=new Float32Array(locations.length*3)
  const shade=new T.Color()
  const obj=new T.Object3D()
- locations.forEach(([x,y],i)=>{
+ let count=0
+ locations.forEach(([x,y])=>{
    obj.position.set(x+.04*rng(),y+.05*rng(),0)
    obj.rotation.z=rng()*(kind==='corn'?.62:6.28)
    obj.scale.setScalar(.72+rng()*.31)
+   shade.setRGB(1,.82+rng()*.18,.66+rng()*.33).multiplyScalar(.76+.38*rng())
+   // Retirar solo los ejemplares que invaden un muro o el acceso del
+   // trabajador. Consumir antes los aleatorios conserva el resto de la fila.
+   if(buildings.length){
+     const margin=kind==='banana'?.59:kind==='rice'?.19:.32
+     const {x:u,y:v}=obj.position
+     if(buildings.some(b=>Math.abs(u-b.x)<(b.halfWidth??.62)+margin&&Math.abs(v-b.y)<(b.halfDepth??.5)+margin||
+       Math.abs(u-b.workX)<.31+margin&&Math.abs(v-b.workY)<.29+margin))return
+   }
    obj.updateMatrix()
-   obj.matrix.toArray(matrix,i*16)
-   shade.setRGB(1,.82+rng()*.18,.66+rng()*.33).multiplyScalar(.76+.38*rng()).toArray(colors,i*3)
+   obj.matrix.toArray(matrix,count*16)
+   shade.toArray(colors,count*3)
+   count++
  })
- return {matrix,colors,count:locations.length}
+ return {matrix:matrix.subarray(0,count*16),colors:colors.subarray(0,count*3),count}
 }
 
 export function cropMaterial(breeze){

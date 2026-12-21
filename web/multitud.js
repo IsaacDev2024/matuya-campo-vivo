@@ -7,6 +7,7 @@ import {appearance,character,signature} from './personajes.js'
 import {mount,wheelSupport} from './movilidad.js'
 import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
+import {instances} from './instancias.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -40,7 +41,6 @@ export function step(m,now,space,dt,floor,stopped){
 // Un lote por geometría. No se duplica la geometría de los retratos, ni se
 // mantienen en el árbol de Three los esqueletos de toda la población.
 function batches(scene,lights){
- const groups=new Map()
  const cloth=new T.MeshStandardMaterial({roughness:.92})
  // Las cuatro superficies de tela ya forman lotes independientes.
  // El entramado se atenúa antes de ser más fino que un píxel.
@@ -82,52 +82,10 @@ function batches(scene,lights){
        '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.68,.32,.102)*glow;')
    }
  }
- function create(geo,material,capacity){
-   const mesh=new T.InstancedMesh(geo,material,capacity)
-   mesh.count=0
-   mesh.frustumCulled=false // El visor ya descartó las personas fuera de cámara.
-   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-   mesh.receiveShadow=material===cloth||material===weave
-   scene.add(mesh)
-   return mesh
- }
- function add(geo,matrix,color,material=geo.userData.woven?weave:cloth){
-   let mesh=groups.get(geo)
-   if(!mesh){
-     mesh=create(geo,material,64)
-     groups.set(geo,mesh)
-   }else if(mesh.count===mesh.instanceMatrix.count){
-     const old=mesh
-     mesh=create(geo,material,old.count*2)
-     mesh.instanceMatrix.array.set(old.instanceMatrix.array)
-     mesh.count=old.count
-     if(old.instanceColor){
-       mesh.setColorAt(0,color)
-       mesh.instanceColor.array.set(old.instanceColor.array)
-     }
-     groups.set(geo,mesh)
-     old.removeFromParent()
-     old.dispose()
-   }
-   mesh.setMatrixAt(mesh.count,matrix)
-   if(color)mesh.setColorAt(mesh.count,color)
-   mesh.count++
- }
- function begin(){
-   for(const mesh of groups.values())mesh.count=0
- }
- function finish(){
-   for(const mesh of groups.values()){
-     mesh.visible=!!mesh.count
-     if(!mesh.visible)continue
-     for(const attr of [mesh.instanceMatrix,mesh.instanceColor])if(attr){
-       attr.clearUpdateRanges()
-       attr.addUpdateRange(0,mesh.count*attr.itemSize)
-       attr.needsUpdate=true
-     }
-   }
- }
- return {add,begin,finish}
+ const {add,begin,finish}=instances(scene)
+ return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:cloth){
+   add(geo,matrix,color,material)
+ }}
 }
 
 export function crowd(scene,sun,floor,lights){

@@ -112,7 +112,6 @@ const passers=separation(grid.physics)
 let readyCounters
 const drawNight=nightScene(scene,grid.panes,$('destinations'),look)
 const trucks=freight(scene,grid.physics,floor)
-const yard=farmyard(scene,floor)
 const focusDepth=sightline(scene)
 // Enfoque en coordenadas de cámara, con el suelo continuo como referencia.
 const cuts=Array.from({length:4},()=>new T.Plane())
@@ -175,6 +174,7 @@ if(!boot.town)cottage(-7.62,5.03)
 const porch=new T.PointLight(0xffb853,0,5)
 porch.position.set(-7.62,4.05,1.39);if(!boot.town)scene.add(porch)
 const ambience=environment(scene,grid,boot,sun,hemi,renderer,$('sky'))
+const yard=farmyard(scene,floor,grid)
 function lighting(hour){
  ambience.light(hour)
  const change=T.MathUtils.smoothstep
@@ -319,7 +319,6 @@ function show(){
  drawLife(w)
  drawWaste(w.municipal)
  drawWorks(w,grid.physics,grid.panes,grid.fronts)
- yard.draw(w)
  drawRural(w)
  families.display(w)
  registry(w)
@@ -378,6 +377,7 @@ function show(){
  })
  fields.update(w,selected,socialView?borders:null)
  grid.physics.displays(outdoorFurniture(w,readyCounters))
+ yard.draw(w)
  trucks.update(w)
  sample(w,performance.now(),sidewalks)
  residents.update(w)
@@ -798,7 +798,6 @@ renderer.setAnimationLoop(now=>{
  trucks.detail(view,frustum,changed)
  fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation)
  residents.frame(view,camera,visible,people,tracked)
- yard.frame(people?roots:[],state)
  view.space.people(changed)
  // A poca distancia los nombres de las familias del primer plano pueden
  // tapar la cara de un vecino. Desplazar el rótulo, no a la persona.
@@ -843,6 +842,7 @@ renderer.setAnimationLoop(now=>{
    a.screenX=pos.x;a.screenY=pos.y
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
+ yard.frame(people?roots:[],view,camera,frustum,animationTime,stopped||reduced.matches,changed)
  figures.draw(animationTime)
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0

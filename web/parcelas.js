@@ -2,6 +2,7 @@ import * as T from 'three'
 import {buildFence} from './estates.js'
 import {planting,foliage,inside,cropMaterial} from './plantas.js'
 import {cropAtlas,crops,soilDetail} from './superficies.js'
+import {finishId} from './materiales.js'
 
 const color=new T.Color()
 const smooth=T.MathUtils.smoothstep
@@ -219,11 +220,20 @@ export function parcels(scene,zones,boot,grid){
      label.position.z=.026
    }
    current=w
+   const occupied=new Map()
+   if(w.lab?.flags?.sinMagia)for(const b of Object.values(w.fabricas?.plants||{})){
+     if(b.x==null||b.plot==null)continue
+     if(!occupied.has(b.plot))occupied.set(b.plot,[])
+     occupied.get(b.plot).push(b)
+   }
    for(const [i,p] of plots.entries()){
      const z=w.plots[i]
-     if(p.field&&p.kind!==z.crop)discard(p)
+     p.buildings=occupied.get(i)
+     const plan=p.buildings?.map(b=>[b.x,b.y,b.workX,b.workY,b.halfWidth,b.halfDepth].join(',')).join('/')
+     if(p.field&&(p.kind!==z.crop||plan!==p.plan))discard(p)
+     p.plan=plan
      p.rim=communities?communities[z.community]:i===selection?0xffda55:0xd4ac70
-     if(z.fenced&&!p.fence){p.fence=buildFence(p.pts);scene.add(p.fence)}
+     if(z.fenced&&!p.fence){p.fence=buildFence(p.pts,grid.coating?.(finishId.wood));scene.add(p.fence)}
      // La misma cerca física se conserva aunque se oculte su dibujo.
      if(p.fence&&p.wasFenced!==!!z.fenced){
        p.wasFenced=!!z.fenced
@@ -255,7 +265,7 @@ export function parcels(scene,zones,boot,grid){
      const amount=layer?smooth(scale,15,27):vegetation&&planted?0:1
      base.paint(p,z,p.rim,amount)
      if(layer&&!p.field){
-       p.field=planting(z.crop,p.pts,i,true)
+       p.field=planting(z.crop,p.pts,i,true,p.buildings)
        cache.add(p)
      }
      if(p.field)p.field.visible=layer

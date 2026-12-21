@@ -162,10 +162,10 @@ const breeze=`
  }
 `
 
-function finish(material,key,noise,clock,lights,fragment,atlas=null){
+function finish(material,key,noise,clock,lights,fragment,atlas=null,fixed=0){
  const before=material.onBeforeCompile
  const stamp=material.customProgramCacheKey()
- material.customProgramCacheKey=()=>stamp+key
+ material.customProgramCacheKey=()=>stamp+key+fixed
  material.onBeforeCompile=(shader,renderer)=>{
    before.call(material,shader,renderer)
    if(atlas)shader.uniforms.localGrain={value:atlas}
@@ -175,7 +175,8 @@ function finish(material,key,noise,clock,lights,fragment,atlas=null){
    const built=key==='buildings',cut=key==='counter'
    const grain=atlas?'uniform highp sampler2DArray localGrain;\n':''
    const uv=cut?'varying vec3 surfaceUv; varying float lampPickup;\n':built?'varying vec3 surfaceUv;\n':''
-   const attributes=cut?uv+'attribute vec4 cutFinish;\n':built?uv+'attribute float finishId;\n':''
+   const surface=fixed?'const float finishId='+fixed.toFixed(1)+';\n':'attribute float finishId;\n'
+   const attributes=cut?uv+'attribute vec4 cutFinish;\n':built?uv+surface:''
    shader.vertexShader=attributes+'uniform float waterTime; varying vec3 localPlace;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      #ifdef USE_INSTANCING
@@ -250,6 +251,17 @@ export function surfaces(scene,grid,world){
  const {ground,paths}=grid.land
  const lamps=streetlights(scene,grid.lamps)
  const atlas=materialMap(),noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
+ // Las cercas y los talleres aparecen también después de la carga inicial.
+ // Reutilizar el atlas y la iluminación de las viviendas para esas piezas.
+ const rural=new Map()
+ grid.coating=id=>{
+   if(!rural.has(id)){
+     const m=new T.MeshStandardMaterial({roughness:.88})
+     finish(m,'buildings',noise,clock,lights,architecture+fragmentFinish,atlas,id)
+     rural.set(id,m)
+   }
+   return rural.get(id)
+ }
  ground.material.map=meadow(grid.land,world)
  finish(ground.material,'grass',noise,clock,lights,grass,atlas)
  paths.forEach(({material},i)=>finish(material,i<4?'water':'dirt',noise,clock,lights,i<4?water:road))
@@ -263,6 +275,7 @@ export function surfaces(scene,grid,world){
    finish(o.material,o===grid.counters?'counter':built?'buildings':crown?'trees':'architecture',noise,clock,lights,finishCode,built?atlas:null)
  }
  function dispose(){
+   for(const m of rural.values())m.dispose()
    atlas.dispose()
    noise.dispose()
    lights.streetMap.value.dispose()
