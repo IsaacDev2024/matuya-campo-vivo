@@ -986,9 +986,9 @@
       "id": "agricultura/res/cuerpo",
       "source": "anatomia-rural.js",
       "lod": 2,
-      "sha256": "61f1a3227021dabc204395ae3432914a8cd98bebf9164b2851c7fa49c2613388",
-      "bytes": 62856,
-      "triangles": 1964,
+      "sha256": "291f6644cd1fd76b50c10a6895482ae8856bb12aefe53662ccf8ba7389f38deb",
+      "bytes": 67656,
+      "triangles": 2124,
       "dimensionsM": [
         2.0672,
         0.6912,
@@ -1000,12 +1000,12 @@
       "id": "agricultura/res/cabeza",
       "source": "anatomia-rural.js",
       "lod": 2,
-      "sha256": "a88c7d8a5fc0aba54a7ba010a484e3086d26cac4e63e77687dcc3afb3d4f5b3c",
-      "bytes": 26500,
-      "triangles": 950,
+      "sha256": "e0ef69d19dc9c95d9e26b05e03031879b2771bf703abd82ac9a1bb760408c044",
+      "bytes": 24992,
+      "triangles": 912,
       "dimensionsM": [
         0.72,
-        0.7104,
+        0.6976,
         0.4256
       ],
       "material": "coat"
@@ -1014,12 +1014,12 @@
       "id": "agricultura/res/cola",
       "source": "anatomia-rural.js",
       "lod": 2,
-      "sha256": "468543f972b07e30f7d69a0eeeaf841873119ac81fee1a9f8b3d0f4ab423aaa3",
-      "bytes": 3224,
-      "triangles": 104,
+      "sha256": "ee356d4f96c342c1ad813c9796bf591880175f761f3229b7df19e7ce433ad200",
+      "bytes": 5934,
+      "triangles": 189,
       "dimensionsM": [
-        0.2048,
-        0.0832,
+        0.2007,
+        0.0854,
         0.9184
       ],
       "material": "coat"
@@ -1084,11 +1084,11 @@
       "id": "agricultura/res/lejana",
       "source": "anatomia-rural.js",
       "lod": 0,
-      "sha256": "b50529afea179a07745b12c896dd3971d441dfd37d2880deb71b71d0111d0f5e",
-      "bytes": 3558,
-      "triangles": 113,
+      "sha256": "1bb0115c749414d2f5308a10732368ccf5ea2245750e634875d62e1b0e172d5f",
+      "bytes": 3628,
+      "triangles": 118,
       "dimensionsM": [
-        2.3712,
+        2.3808,
         0.6335,
         1.3523
       ],
@@ -1098,11 +1098,11 @@
       "id": "agricultura/res/media",
       "source": "anatomia-rural.js",
       "lod": 1,
-      "sha256": "266638db725dfac9bc69e4ba6419ec7d78e3f6d143e04d1f16e73614c472099f",
-      "bytes": 7444,
-      "triangles": 234,
+      "sha256": "728d974d36a28753b44d3addf6c8151fc6997149534dabd93ab7907479239fb8",
+      "bytes": 7538,
+      "triangles": 243,
       "dimensionsM": [
-        2.4,
+        2.4096,
         0.6579,
         1.3664
       ],

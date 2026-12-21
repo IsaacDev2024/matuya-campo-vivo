@@ -36,10 +36,14 @@ function sweep(pose,detail=2,care=0,dark=0){
 
 test('la vaca conserva los cuatro apoyos dentro del sólido utilizado por herds',()=>{
  for(const level of [0,1,2]){
-   const {min,max}=sweep(cow,level).bounds
+   const {bounds:{min,max},head}=sweep(cow,level)
    assert.ok(min.x>=-.327&&max.x<=.553)
    assert.ok(min.y>=-.114&&max.y<=.114)
    assert.ok(min.z>=0&&min.z<.001&&max.z+milking.ground<=.48)
+   if(level===2){
+     const height=(head.min.z+milking.ground-.008)*metresPerUnit
+     assert.ok(height>0&&height<.06,'alcance del morro sobre el pasto')
+   }
  }
  const {position:p,influence}=ruralAnatomy().cow.attributes
  const feet=new Set(),teats=new Set()
