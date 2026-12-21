@@ -1,0 +1,62 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {register} from 'node:module'
+
+register('../../ops/agricultura/three.mjs',import.meta.url)
+const T=await import('three')
+const {football,radius,ballMotion}=await import('../../web/balon.js')
+const {metresPerUnit,flightTime,units}=await import('../../web/medidas.js')
+
+test('las 32 piezas comparten costuras y las caras apuntan hacia afuera',()=>{
+ const g=football()
+ assert.equal(football(),g)
+ const circumference=2*Math.PI*metresPerUnit*radius
+ assert.ok(circumference>=.68&&circumference<=.70)
+ const p=g.attributes.position
+ const edge=new Map()
+ const key=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(k=>k.toFixed(5)).join(',')
+ let white=0,black=0,faces=0
+ for(let i=0;i<p.count;i++){
+   const r=new T.Vector3().fromBufferAttribute(p,i).length()
+   assert.ok(r>=.98399&&r<=1.00001)
+   if(r<.985)edge.set(key(i),(edge.get(key(i))||0)+1)
+ }
+ for(let i=0;i<g.index.count;i+=3){
+   const [a,b,c]=[0,1,2].map(j=>new T.Vector3().fromBufferAttribute(p,g.index.array[i+j]))
+   assert.ok(b.sub(a).cross(c.sub(a)).dot(a)>1e-8)
+ }
+ for(let i=0;i<p.count;){
+   if(g.attributes.color.getX(i)>.5){white++;i+=55}
+   else{black++;i+=46}
+   faces++
+ }
+ assert.deepEqual([faces,white,black],[32,20,12])
+ // Noventa costuras subdivididas en tres, más sesenta esquinas triples.
+ assert.equal([...edge.values()].filter(n=>n===2).length,180)
+ assert.equal([...edge.values()].filter(n=>n===3).length,60)
+})
+
+test('el tamaño del balón, el arco y la rodadura son independientes de la escala del jugador',()=>{
+ for(const h of [.24,.46,.53,.64]){
+   const root=new T.Group(),props=new T.Group(),ball=new T.Mesh(football())
+   root.scale.set(.82*h,.98*h,h)
+   props.add(ball);root.add(props)
+   const run=ballMotion(),floor={height:()=>.02}
+   root.position.z=.02
+   const duration=1000*flightTime(units(.35))
+   let peak=0
+   for(let i=0;i<=60;i++){
+     run(props,root,null,duration*i/60,false,0,floor)
+     const v=ball.getWorldScale(new T.Vector3())
+     assert.ok(v.toArray().every(q=>Math.abs(q-radius)<1e-7))
+     peak=Math.max(peak,props.position.z*h-radius-.088*h)
+   }
+   assert.ok(Math.abs(peak-units(.35))<1e-7)
+   run(props,root,null,2000,true,0,floor)
+   const a=ball.rotation.x
+   root.position.y-=radius*.4
+   run(props,root,null,2016,true,0,floor)
+   assert.ok(Math.abs(ball.rotation.x-a-.4)<1e-7)
+   assert.ok(Math.abs(props.position.z*h-radius)<1e-7)
+ }
+})

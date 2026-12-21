@@ -334,7 +334,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    if(action&&!pose)pose=gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance})
    const packed=confined&&!riding&&carried(action)
    const waiting=confined&&!packed&&!moving&&!riding&&usesHands(action)
-   pose?.(clock,moving,riding||waiting?null:action,packed)
+   pose?.(clock,moving,riding||waiting?null:action,packed,floor)
    if(waiting){
      head.rotation.x=.158
      for(let i=0;i<2;i++){

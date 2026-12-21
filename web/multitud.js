@@ -76,13 +76,14 @@ function batches(scene,lights){
  }
  const {add,begin,finish}=instances(scene)
  const eye=new T.MeshStandardMaterial({roughness:.39,vertexColors:true})
+ const leather=new T.MeshStandardMaterial({roughness:.67,vertexColors:true})
  const skin=jointMaterial(cloth),head=anatomyMaterial(cloth),hand=anatomyMaterial(cloth,true)
  const shirt=jointMaterial(weave)
  const skirt=skirtMaterial(weave)
  shirt.customProgramCacheKey=()=>'cuerpo:camisa'
  return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:geo.userData.hair?hair:cloth,joint){
    const surface=geo.userData.eye?eye:geo.userData.drape?skirt:geo.userData.channels===4?head:geo.userData.channels===1?hand:joint?(geo.userData.woven?shirt:skin):material
-   add(geo,matrix,color,surface,joint)
+   add(geo,matrix,color,geo.userData.ball?leather:surface,joint)
  }}
 }
 
