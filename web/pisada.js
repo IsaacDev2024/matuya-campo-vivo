@@ -4,7 +4,7 @@ const TAU=2*Math.PI
 const thigh=.238,calf=.227,ankle=.043
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const resting=new Set(['Descansando','Recuperándose','Recuperándose de una caída','Descanso voluntario',
- 'Pausa fisiológica','Siesta','Durmiendo','Esperando auxilio','Esperando traslado','Inconsciente'])
+ 'Pausa fisiológica','Siesta','Durmiendo','En reposo','Esperando auxilio','Esperando traslado','Inconsciente'])
 export const atRest=action=>resting.has(action)
 
 // Una vuelta representa dos apoyos. Se mide el avance en el suelo después

@@ -2,6 +2,7 @@
 // generan trabajos, insumos, encuentros ni cantidades en la simulación.
 import * as T from 'three'
 import {wheelbarrow,milking} from './medidas.js'
+import {workshop,tools} from './herramientas.js'
 
 const activity=new Map()
 for(const [name,actions] of [
@@ -10,10 +11,18 @@ for(const [name,actions] of [
  ['taller',['Trabajando en la bloquera','Prensando palma','Haciendo queso','Moliendo maíz']],
  ['mesa',['Comiendo','Almorzando','Desayunando','Cenando']],
  ['vaso',['Bebiendo agua']],
- ['clase',['Estudios','En la escuela','Coordinando clases','Gestionando solicitudes']],
+ ['clase',['Estudios','En la escuela','Coordinando clases','Gestionando solicitudes','Revisando cuentas del hogar',
+           'Estudio campesino','En formación','Consultando precios','Formación práctica']],
  ['escoba',['Barriendo']],
  ['diálogo',['Conversando','En reunión','Compartiendo saberes','Enseñando','En familia','Visita vecinal',
-              'Compartiendo en la plaza','En encuentro vecinal','Minga de Semillas','Acompañando comunidad','Organizando comunidad']],
+              'Compartiendo en la plaza','En encuentro vecinal','Minga de Semillas','Minga de Agua',
+              'Minga de Energía','Acompañando comunidad','Organizando comunidad']],
+ ['carpintería',['Construyendo','Reparando vivienda','Autoconstrucción','Reparación concertada',
+                 'Reparación por encargo','Conservando la vivienda']],
+ ['mecánica',['Reparando equipos']],
+ ['electricidad',['Reparando red']],
+ ['reciclaje',['Clasificando residuos','Recogiendo residuos']],
+ ['teléfono',['Llamando por ayuda','Llamando al personal de salud']],
  ['ritmo',['Escuchando música']],
  ['venta',['Atendiendo tienda','Comprando pan','Vendiendo en la madrugada','Mercando temprano','Horneando pan','Administrando mercado']],
  ['café',['Atendiendo el café']],
@@ -29,12 +38,15 @@ export const usesHands=action=>activity.has(action)&&action!=='Escuchando músic
 export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}){
  const props=new Map()
  const axis=new T.Vector3(0,0,1),goal=new T.Vector3(),tip=new T.Vector3()
- let showing
+ let showing,kit
  function create(name){
    const g=new T.Group()
    g.name=name
    const small=(c,x,y,z,w,d,h)=>part(g,box,c,x,y,z,w,d,h)
-   if(name==='ordeño'||name==='corral'){
+   if(tools.has(name)){
+     kit??=workshop({root,body,head,legs,part,tube,box,n,stance,hand})
+     kit.create(g)
+   }else if(name==='ordeño'||name==='corral'){
      part(g,tube,0x7595a0,0,0,.069,.081,.081,.134)
      for(const z of [.013,.131])part(g,tube,0xc4d1d0,0,0,z,.087,.087,.013)
      part(g,tube,name==='ordeño'?0x2f494c:0xdea93c,0,0,.139,.076,.076,.006)
@@ -145,14 +157,15 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    }
    const job=activity.get(action)
    const name=job==='café'&&n%4>1?'pocillos':job
-   if(!name||moving&&name!=='caja')return
+   if(!name||moving&&name!=='caja'&&action!=='Recogiendo residuos')return
    const g=showing=props.get(name)||create(name)
    g.visible=true
    const h=legs[0].position.z,t=clock*.001+n
    const service=job==='café'||job==='bandeja'
    const tempo=1.99+.077*(n%7)
    const lift=(1-Math.cos(t*(service?1.59+.137*(n%5):tempo)))*.5
-   if(name==='ordeño'){
+   if(tools.has(name))kit.animate(g,clock,action,lift)
+   else if(name==='ordeño'){
      const {distance,side,halfGrip,height}=milking
      const y=(side-distance)/root.scale.y
      body.rotation.set(Math.asin(.177/root.scale.y),0,0)

@@ -279,7 +279,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    for(const leg of legs)leg.visible=close
    miniature.visible=!close
  }
- function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null,strength=moving?1:0,crank=0,floor=null){
+ function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null,strength=moving?1:0,crank=0,floor=null,confined=false){
    if(anatomy||stance){
      const t=(clock+n*191)%(3150+id%7*237)
      const look=clock*.00089+n
@@ -332,9 +332,17 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
      }
    }
    if(action&&!pose)pose=gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance})
-   pose?.(clock,moving,riding?null:action)
-   const carry=riding||holding(action)
-   stance?.finish(clock,riding||action||(moving?running?'run':'walk':seated?'sit':'idle'),carry)
+   const waiting=confined&&!moving&&!riding&&usesHands(action)
+   pose?.(clock,moving,riding||waiting?null:action)
+   if(waiting){
+     head.rotation.x=.158
+     for(let i=0;i<2;i++){
+       arms[i].rotation.x=-.287
+       elbows[i].rotation.x=-.823
+     }
+   }
+   const carry=riding||!waiting&&holding(action)
+   stance?.finish(clock,waiting?'wait':riding||action||(moving?running?'run':'walk':seated?'sit':'idle'),carry)
    if(hands.length){
      for(let i=0;i<2;i++){
        const grip=carry||i===1&&caneStick?.visible
