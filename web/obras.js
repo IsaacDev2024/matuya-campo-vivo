@@ -2,37 +2,42 @@ import * as T from 'three'
 import {finishId as surface} from './materiales.js'
 import {doorSize} from './medidas.js'
 import {shopTrim} from './tiendas.js'
+import {workZones,footDepth} from './vallas.js'
 
 const wood=surface.wood,lime=surface.lime,brick=surface.brick,metal=surface.metal
 const phase=(done,total)=>Math.max(0,Math.min(1,(done||0)/Math.max(1,total||1)))
 
-// Varias cuadrillas pueden señalar tramos contiguos. Mantener los extremos
-// de cada reserva y sustituir los listones superpuestos por un tramo común.
-function barriers(part,tasks){
- const spans=[]
- for(const {x,y} of tasks.sort((a,b)=>a.y-b.y||a.x-b.x)){
-   const end=spans.at(-1)
-   if(end&&y===end.y&&x-.56<=end.right)end.right=x+.56
-   else spans.push({y,left:x-.56,right:x+.56})
- }
- for(const {y,left,right} of spans){
-   const width=right-left,bays=Math.ceil((width-.16)/1.1)
-   for(let j=0;j<=bays;j++){
-     const x=left+.08+j*(width-.16)/bays
-     part(x,y,.199,.049,.061,.63,0x705039,0,wood)
-     part(x,y,.026,.155,.117,.199,0x393b38)
-     part(x,y,.189,.064,.076,.035,0xffc65a)
+// Un travesaño encastrado dejaba su veta justo en el plano del
+// extremo naranja. Los remates y los reflectantes tienen espesor real.
+function barriers(part,zones){
+ for(const {left,right,y,bounds,legs} of zones){
+   const {x,top}=bounds,width=right-left
+   const n=2*Math.round((width/.133-1)/2)+1
+   const stripe=(width-.018)/n
+   for(const {x:u,z} of legs){
+     // Las dos zapatas y el collar se apoyan sobre la acera o la calle.
+     part(u,y,z+.012,.149,footDepth,.032,0x363939)
+     part(u,y,z+.041,.112,.066,.034,0x424547)
+     const end=top-.072
+     part(u,y,(end+z+.049)/2,.035,.036,end-z-.049,0x8c633e,0,wood)
+     part(u,y,z+.076,.044,.045,.037,0xc68737,0,metal)
    }
-   part((left+right)/2,y,.473,width,.064,.071,0x74472a,0,wood)
-   const n=Math.round(width/.16)
    for(let i=0;i<n;i++){
-     const x=left+(i+.5)*width/n,c=i%2?0xffefce:0xdc641d
-     part(x,y,.45,width/n,.078,.16,c)
-     part(x,y-.042,.402,width/n,.009,.015,i%2?0xfffbf1:0xffb645)
+     const u=left+.009+(i+.5)*stripe,c=i%2?0xedead9:0xd85317
+     part(u,y,top-.056,stripe,.043,.112,c)
+     for(const sign of [-1,1]){
+       part(u,y+sign*.0227,top-.083,stripe,.0036,.012,i%2?0xffffff:0xffb54b)
+     }
+   }
+   for(const sign of [-1,1]){
+     part(x+sign*(width-.009)/2,y,top-.056,.009,.048,.112,0xbe4617)
+     for(const {x:u} of legs){
+       part(u,y+sign*.023,top-.035,.011,.005,.011,0x656569,0,metal)
+       part(u,y+sign*.026,top-.035,.006,.002,.006,0xc3c5bb,0,metal)
+     }
    }
  }
 }
-
 // Solo las obras sin ocupante precisan otro edificio. Una vez ocupado el
 // solar, la vivienda permanente y su propia colisión ya existen.
 function site(part,{x,y,stage=1,condition=100}){
@@ -166,11 +171,11 @@ export function publicWorks(scene){
    mesh.setColorAt(mesh.count,shade.set(color))
    mesh.setMatrixAt(mesh.count++,pose.matrix)
  }
- return (w,physics,panes=[],fronts=null)=>{
+ return (w,physics,panes=[],fronts=null,zones=workZones(w))=>{
    const v=w.lab?.flags?.infrastructure?w.village:null
    if(!v){mesh.count=0;key='';physics?.sites([]);return}
    const jobs=(w.lab.shifts??[]).filter(s=>s.site&&s.day===w.day&&s.minutes<90&&w.minute<720)
-   const tasks=Object.values(v.tasks),build=v.tasks['Construcción']
+   const build=v.tasks['Construcción']
    const stores=[],stages=[]
    for(const h of w.homes){
      fronts?.get(h.id)?.maintain?.(h.condition)
@@ -185,7 +190,7 @@ export function publicWorks(scene){
    const sites=[...(v.vacant??(v.constructionSite?[v.constructionSite]:[]))]
    if(build&&!build.occupant)sites.push({x:build.x,y:build.y+1.5,stage:phase(build.work,360)})
    // Los cambios de jornal o minutos sin efecto gráfico no regeneran el lote.
-   const current=JSON.stringify([tasks.map(t=>[t.x,t.y]),sites.map(t=>[t.x,t.y,t.stage,t.condition<70]),
+   const current=JSON.stringify([zones.map(t=>[t.bounds,t.legs]),sites.map(t=>[t.x,t.y,t.stage,t.condition<70]),
      stages.map(([h,n])=>[h.id,n,!!h.buildPlan,!!h.unfinished]),
      stores.map(h=>[h.id,h.store.good]),jobs.map(s=>[s.site,Math.floor(s.minutes/30)])])
    if(current===key)return
@@ -202,7 +207,7 @@ export function publicWorks(scene){
      part(x,y-.765,1.05,1.4,.04,.065,0xebaa31,0,wood)
      for(let i=0;i<=Math.floor(s.minutes/30);i++)part(x-.4+i*.28,y-.765,.388,.23,.11,.108,0xad5230,0,brick)
    }
-   barriers(part,tasks)
+   barriers(part,zones)
    physics?.sites(sites)
    for(const lot of sites)site(part,lot)
    mesh.instanceMatrix.needsUpdate=true

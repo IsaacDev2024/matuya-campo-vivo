@@ -1,12 +1,78 @@
 // El mobiliario se fabrica con los lotes del terreno. Las piezas pequeñas
 // solo se envían al dibujar sectores cercanos. Las bases fijan el paso.
+import * as T from 'three'
 import {finishId as surface} from './materiales.js'
 import {display} from './bodega.js'
 import {border} from './accesos.js'
 
 const oak=0x975631,walnut=0x683d26,cream=0xffedcd,iron=0x274849
 
-export function parkBench({box,accent,physics,clad,block},x,y,side,z,width=1.6,column=null){
+// Una sola geometría para todos los patios. Los limbos exteriores caen
+// y los nuevos se repliegan hacia arriba. La arista central da el nervio.
+function leaves(){
+ const points=[],indices=[]
+ for(let i=0;i<7;i++){
+   const angle=i*2.4,c=Math.cos(angle),s=Math.sin(angle)
+   const size=1-.091*i,high=.66+.095*i
+   let last
+   for(const [r,b,h] of [[0,.025,0],[.42,.215,.71],[.68,.271,1],[.89,.177,1.025],[1,.017,.806]]){
+     const p=points.length/3
+     for(const k of [-1,0,1]){
+       const u=r*size,v=k*b*(.5+.5*size)+.063*r*r
+       points.push(c*u-s*v,s*u+c*v,h*high+(k?.37*b:0))
+     }
+     if(last!=null)for(const k of [0,1]){
+       const j=last+k
+       indices.push(j,j+3,j+4,j,j+4,j+1)
+     }
+     last=p
+   }
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geo.setIndex(indices);geo.computeVertexNormals()
+ return geo
+}
+const herbs=leaves(),greens=[0x5e8939,0x62822d,0x81a43e,0x466428,0x639239]
+
+export function ruralYard({box,clad,fixture,accent,physics},{id,x,y}){
+ // Dos tramos de cerca. Los tres horcones de cada uno atraviesan el
+ // terreno, incluso donde el patio desciende hacia la calle. Los tablones
+ // se apoyan en sus caras y conservan libre el vano central de la finca.
+ const v=y-1.84
+ for(const side of [-1,1]){
+   const cx=x+side*1.43
+   physics.piece('Vivienda H'+id,cx,v,.76,.04,.085,.295)
+   for(const z of [.114,.237])
+     fixture(surface.wood,z<.15?0x975d37:0xab7146,cx,v-.031,z,1.52,.018,.058)
+   for(const dx of [-.71,0,.71]){
+     const u=cx+dx
+     fixture(surface.wood,walnut,u,v+.005,.168,.054,.055,.252)
+     fixture(surface.lime,0x736557,u,v+.005,-.051,.076,.068,.199)
+     accent(box,0x43352b,u,v+.005,.294,.061,.062,.007)
+     for(const z of [.114,.237])accent(box,iron,u,v-.041,z,.012,.005,.012)
+   }
+ }
+ // Los cinco canteros suben 11,5 cm sobre el patio. Las hojas rastreras
+ // son cobertura ambiental. El motor registra jornales de huerta, sin
+ // identificar especie, siembra ni madurez de cada cama.
+ const cy=y+1.62
+ for(let i=-2;i<=2;i++){
+   const u=x+i*.32
+   clad(surface.path,0x745237,u,cy,-.03,.19,.67,.082)
+   for(const k of [-1,1]){
+     fixture(surface.wood,oak,u+k*.092,cy,-.01,.008,.67,.051)
+     fixture(surface.wood,walnut,u,cy+k*.332,-.01,.177,.008,.051)
+   }
+   for(let j=-2;j<=2;j++){
+     const a=id*7+i*1.297+j*2.28,w=.067+.009*Math.sin(a)
+     const p=u+.011*Math.cos(a),q=cy+j*.122+.009*Math.sin(a)
+     accent(herbs,greens[(id+i+2*j+10)%5],p,q,.009,w,w,w*.577,a)
+   }
+ }
+}
+
+export function parkBench({box,accent,physics,clad,fixture},x,y,side,z,width=1.6,column=null){
  const at=(c,u,v,h,w,d,t,r=0)=>accent(box,c,x+u,y+v*side,z+h,w,d,t,0,r*side)
  const l=width*.397
  // Cortar el asiento y el respaldo a ambos lados del pilar de la escuela.
@@ -15,15 +81,17 @@ export function parkBench({box,accent,physics,clad,block},x,y,side,z,width=1.6,c
  const spans=column===null?full:[[-width/2,column-.09],[column+.09,width/2]]
  const center=column===null?0:-column*.43
  for(const dx of [-l,center,l]){
-   if(dx===center)at(iron,dx,0,.071,.045,.15,.142)
-   else block(iron,x+dx,y,z+.071,.045,.15,.142)
+   // Plinto embebido, placa y montante de acero con dos anclajes.
+   fixture(surface.lime,0x756c56,x+dx,y,z-.005,.108,.184,.029)
+   fixture(0,iron,x+dx,y,z+.075,.045,.15,.134)
+   for(const s of [-1,1])at(0x97846b,dx+s*.034,0,.027,.012,.016,.012)
    at(iron,dx,.09,.202,.034,.025,.193,-.12)
    at(iron,dx,-.02,.112,.034,.184,.022)
    if(dx!==center){
      at(iron,dx,-.02,.201,.03,.197,.019)
      at(iron,dx,-.079,.165,.024,.028,.073)
    }
-   at(iron,dx,0,.011,.084,.166,.022)
+   at(iron,dx,0,.015,.09,.166,.017)
  }
  if(column!==null)for(const k of [-1,1])at(iron,column+.125*k,.085,.201,.028,.026,.194,-.12)
  for(const k of [-1,0,1]){

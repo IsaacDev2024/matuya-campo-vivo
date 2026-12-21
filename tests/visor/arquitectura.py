@@ -47,6 +47,36 @@ window.checkBuildings=async()=>{
    assert(!physics.crossing(x,7.12,x,9.63),'Acceso bloqueado en '+name)
    assert(physics.blocked(x,9.88)===name,'Se abrió el muro de '+name)
  }
+ if(boot.town&&grid.floor){
+   // El mobiliario no debe depender de los adornos que desaparecen al
+   // alejarse. Unir los intervalos verticales de sus soportes permanentes.
+   const box=grid.structures.find(o=>o.geometry.type==='BoxGeometry')
+   const pieces=[],matrix=new T.Matrix4()
+   for(let i=0;i<box.instanceMatrix.count;i++){
+     box.getMatrixAt(i,matrix)
+     const e=matrix.elements
+     if(e[0]>.2||e[5]>.2||e[1]||e[2]||e[6]||e[10]<=0)continue
+     pieces.push({x:e[12],y:e[13],low:e[14]-e[10]/2,top:e[14]+e[10]/2})
+   }
+   const support=(x,y,high)=>{
+     const ground=grid.floor.height(x,y)-.002
+     const matches=pieces.filter(p=>Math.abs(p.x-x)<.001&&Math.abs(p.y-y)<.001)
+     let z=ground
+     for(const p of matches.sort((a,b)=>a.low-b.low)){
+       if(p.low<=z+.0001)z=Math.max(z,p.top)
+     }
+     assert(z>=ground+high,'Apoyo interrumpido en '+x+','+y)
+   }
+   for(const h of boot.homes.filter(h=>h.rural)){
+     for(const s of [-1,1])for(const d of [-.71,0,.71])support(h.x+s*1.43+d,h.y-1.835,.287)
+     for(let j=-2;j<=2;j++){
+       assert(Math.abs(grid.floor.height(h.x+.32*j,h.y+1.62)-.013)<1e-5,'Cantero desnivelado en H'+h.id)
+     }
+   }
+   for(const x of [-5,5])for(const y of [-2.34,2.34])
+     for(const dx of [-.6352,0,.6352])support(x+dx,y,.13)
+   for(const k of [-1,1])for(const dx of [-.53595,k*.11911,.53595])support(17+k+dx,9,.13)
+ }
  // Los cortes anteriores a la integración del bisel carecen de ramp().
  // Verificar aquí el enlace real con la losa y el dibujante de senderos.
  if(boot.town&&grid.floor?.ramp){

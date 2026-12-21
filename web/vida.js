@@ -1,3 +1,4 @@
+import {workDescription} from './vallas.js'
 const $=id=>document.getElementById(id)
 const time=m=>Math.floor(m/60)+' h '+m%60+' min'
 const week=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']
@@ -34,9 +35,13 @@ export function lifePanel(boot,edit){
      const total=w.homes.reduce((sum,h)=>sum+h.relatives.filter(r=>r.action==='En la escuela').length,0)
      pin.textContent=total?'Escuela · '+total+' en clase':'Escuela'
    }
+   const info=$('works')
+   const details=info.dataset.job?workDescription(w,info.dataset.job):''
+   if(info.dataset.job&&!details)delete info.dataset.job
    if($('lifePanel').hidden)return
    const v=w.village
    $('works').textContent=v?[w.lab.flags.careers?Object.keys(v.contracts).length+' contratos · '+Object.keys(v.working).length+' en servicio':'Contratos suspendidos',w.lab.flags.infrastructure?Object.keys(v.tasks).length+' obras pendientes · '+(v.outages??0)+' hogares sin electricidad':'Infraestructura suspendida'].join(' · '):''
+   if(details)info.textContent=details+'\n'+info.textContent
    const s=w.municipal
    $('serviceBlock').hidden=!s
    if(s){

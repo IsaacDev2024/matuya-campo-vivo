@@ -9,6 +9,7 @@ import {sanitation} from './aseo.js'
 import {separation} from './separacion.js'
 import {fieldWork} from './faena.js'
 import {walkingSpace,outdoorFurniture,availableCounters} from './paso-libre.js'
+import {workZones} from './vallas.js'
 import {sample,trace,sightline} from './marchas.js'
 import {interaction} from './caminata.js'
 import {signature} from './personajes.js'
@@ -309,7 +310,7 @@ function drawTrails(w){
  geo.setIndex(triangles)
  senderos.visible=triangles.length>0
 }
-let invalidate=true,actorsDirty=true
+let invalidate=true,actorsDirty=true,barriers=[]
 // Un lote puede terminar de cargarse con el mundo pausado y la cámara quieta.
 window.addEventListener('matuya-recursos',()=>{invalidate=actorsDirty=true})
 function show(){
@@ -325,7 +326,8 @@ function show(){
  lab.update(w,selected)
  drawShop(w)
  drawLife(w)
- drawWorks(w,grid.physics,grid.panes,grid.fronts)
+ barriers=workZones(w,grid.floor)
+ drawWorks(w,grid.physics,grid.panes,grid.fronts,barriers)
  drawRural(w)
  families.display(w)
  registry(w)
@@ -384,7 +386,7 @@ function show(){
  })
  fields.update(w,selected,socialView?borders:null)
  const herd=herds(w)
- const furniture=outdoorFurniture(w,readyCounters,herd)
+ const furniture=outdoorFurniture(w,readyCounters,herd,barriers)
  grid.physics.displays(furniture.concat(drawWaste(w.municipal,furniture)))
  yard.draw(w,herd)
  trucks.update(w)
@@ -864,7 +866,7 @@ renderer.setAnimationLoop(now=>{
  figures.draw(animationTime)
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0
- contextual(camera,state,humanRoots,plots)
+ contextual(camera,state,humanRoots,plots,barriers)
  renderer.render(scene,camera)
  meter(stopped)
 })
