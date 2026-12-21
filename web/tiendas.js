@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {finishId} from './materiales.js'
 import {texture} from './superficies.js'
+import {staffedStores} from './turno-tienda.js'
 
 const products={
  oil:{row:0,name:'ACEITE',ink:'#23513a',trim:0x41652e},
@@ -64,8 +65,8 @@ function batch(){
    g.userData.distant=position.length/3
    const spans=details.map(({draw,sphere,furniture})=>{
      const start=position.length/3
-     draw()
-     return {start,end:position.length/3,sphere,furniture,visible:false,powered:true}
+     const shutter=draw()
+     return {start,shutter,end:position.length/3,sphere,furniture,visible:false,powered:true,closed:false}
    })
    g.setAttribute('position',new T.Float32BufferAttribute(position,3))
    g.setAttribute('color',new T.Float32BufferAttribute(color,3))
@@ -79,12 +80,31 @@ function batch(){
    const index=new T.BufferAttribute(ids,1).setUsage(T.DynamicDrawUsage)
    g.setIndex(index)
    g.setDrawRange(0,g.userData.distant)
-   // En un corte eléctrico cambia la lámpara. El negocio, su geometría
-   // y los objetos sobre el mostrador conservan su estado.
+   // El postigo va al final de cada tramo, después de las muestras.
+   // Cambiar de turno equivale a incluir o excluir sus índices.
+   function compact(){
+     let n=g.userData.distant
+     for(const {start,shutter,end,visible,closed} of spans)if(visible){
+       const stop=closed?end:shutter
+       for(let i=start;i<stop;i++)ids[n++]=i
+     }
+     g.setDrawRange(0,n)
+     index.clearUpdateRanges()
+     if(n>g.userData.distant)index.addUpdateRange(g.userData.distant,n-g.userData.distant)
+     index.needsUpdate=true
+   }
+   // La alimentación de la lámpara y el turno de quien atiende son
+   // independientes. Los envases se conservan en los dos casos.
    let pickup
-   g.userData.power=homes=>{
+   g.userData.update=(homes,staff)=>{
+     let dirty=false
      for(let i=0;i<homes.length;i++){
        const span=spans[i],on=homes[i].powerOK!==false
+       const closed=staff!==null&&!staff.has(homes[i].id)
+       if(closed!==span.closed){
+         span.closed=closed
+         if(span.visible)dirty=true
+       }
        if(on===span.powered)continue
        span.powered=on
        pickup??=Float32Array.from({length:surface.count},(_,j)=>surface.getW(j))
@@ -92,6 +112,7 @@ function batch(){
          for(let j=start;j<end;j++)surface.setW(j,on?pickup[j]:0)
        surface.needsUpdate=true
      }
+     if(dirty)compact()
    }
    g.userData.clip=(frustum,view)=>{
      let dirty=false
@@ -99,13 +120,7 @@ function batch(){
        const active=!!frustum&&frustum.intersectsSphere(span.sphere)&&view.pixels(span.sphere.center)>26
        if(active!==span.visible){span.visible=active;dirty=true}
      }
-     if(!dirty)return
-     let n=g.userData.distant
-     for(const {start,end,visible} of spans)if(visible)for(let i=start;i<end;i++)ids[n++]=i
-     g.setDrawRange(0,n)
-     index.clearUpdateRanges()
-     if(n>g.userData.distant)index.addUpdateRange(g.userData.distant,n-g.userData.distant)
-     index.needsUpdate=true
+     if(dirty)compact()
    }
    return g
  }
@@ -220,6 +235,20 @@ function furniture(f,b,good){
        jar(oil?0x4b702e:0x3573ac,.097,.02,.011)
      }
    }
+   // Postigo calado de dos hojas, retirado del pasamanos y alojado
+   // entre las jambas. Los huecos inferiores dejan visibles las muestras.
+   const shutter=b.cursor(),low=top+.014,mid=top+.145,high=lamps-.041
+   const rows=Math.max(2,Math.round((high-mid)/.044)),pitch=(high-mid)/rows
+   for(let i=0;i<rows;i++)part(0xc28a54,0,.089,mid+(i+.5)*pitch,.85,.034,.69*pitch)
+   for(const side of [-1,1]){
+     part(trim,.424*side,.059,(low+high)/2,.031,.055,high-low)
+     part(dark,.017*side,.059,(low+high)/2,.026,.054,high-low)
+     for(let i=1;i<=2;i++)part(oak,i*.144*side,.083,(low+mid)/2,.012/w,.012/d,mid-low,b.bottle)
+   }
+   for(const z of [low,mid,high])part(trim,0,.057,z,.876,.061,.022)
+   for(const s of [-1,1])part(0xc59e5d,s*.051,.019,mid,.024,.026,.029)
+   part(0x3c3122,0,.009,mid,.173,.016,.011)
+   return shutter
  }})
 }
 
@@ -234,7 +263,7 @@ export function shopfronts(scene,grid){
    grid.market?.(w)
    const homes=w.lab?.flags?.infrastructure&&w.village?w.homes.filter(h=>h.store&&shopTrim(h.store.good)&&grid.fronts.has(h.id)):[]
    const key=homes.map(h=>h.id+h.store.good).join(',')
-   if(key===last){mesh.geometry.userData.power?.(homes);return}
+   if(key===last){mesh.geometry.userData.update?.(homes,staffedStores(w));return}
    last=key
    for(const {mesh,i,m} of undo){mesh.setMatrixAt(i,m);mesh.instanceMatrix.needsUpdate=true}
    undo.length=0
@@ -252,6 +281,6 @@ export function shopfronts(scene,grid){
    }
    mesh.material.map??=signs()
    mesh.geometry=b.build()
-   mesh.geometry.userData.power(homes)
+   mesh.geometry.userData.update(homes,staffedStores(w))
  }
 }
