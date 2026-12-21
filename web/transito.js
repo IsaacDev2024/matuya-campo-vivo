@@ -94,7 +94,7 @@ function taxiFar(people){
 function taxi(people){
  const g=vehiculo('Moto')
  for(let i=0;i<2;i++){
-   const person=character(people[i],true,true)
+   const person=character(people[i],true,true,false,true)
    person.detail(45)
    person.animate(0,false,false,true,false,'Moto',i?'Pasajero':null)
    person.root.position.y=.276*i

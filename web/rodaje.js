@@ -2,6 +2,7 @@ import * as T from 'three'
 import {texture} from './superficies.js'
 
 export const finish=new T.MeshStandardMaterial({roughness:.78})
+const painted=new T.MeshStandardMaterial({roughness:.76,vertexColors:true})
 const matrix=new T.Matrix4(),scale=new T.Vector3()
 
 // Lotes estáticos para las señales y la mototaxi con sus ocupantes.
@@ -15,7 +16,7 @@ export function rigid(group){
  })
  group.clear()
  for(const [geometry,items] of pieces){
-   const mesh=new T.InstancedMesh(geometry,finish,items.length)
+   const mesh=new T.InstancedMesh(geometry,geometry.attributes.color?painted:finish,items.length)
    items.forEach((part,i)=>{
      mesh.setMatrixAt(i,part.matrixWorld)
      mesh.setColorAt(i,part.material.color)
