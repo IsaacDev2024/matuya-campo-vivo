@@ -110,6 +110,22 @@ test('las doce plazas conservan el índice y dejan espacio para bus y camión',(
  })
 })
 
+test('las bicicletas sin bahía buscan las bandas sin perder su punto de recogida',()=>{
+ const w=collisionWorld(62)
+ const rows=[-16.5,-16].map(y=>({x:-13.5,y,kind:'Bicicleta',bay:null}))
+ const before=structuredClone(rows),positions=w.parking(rows)
+ assert.deepEqual(rows,before)
+ assert.equal(positions.length,rows.length)
+ positions.forEach(({x,y,turn},i)=>{
+   assert.ok(turn&&Math.abs(y+16)>1.28)
+   assert.ok(Math.hypot(x-rows[i].x,y-rows[i].y)<=1.3)
+   assert.equal(w.vehicleAt(x,y),'Bicicleta estacionada')
+ })
+ assert.ok(Math.abs(positions[0].y+16)>1.625)
+ assert.equal(w.vehicleAt(-13.5,-16),'')
+ assert.deepEqual(w.parking(rows),positions)
+})
+
 test('las ruedas y el manillar pueden chocar aunque el centro esté libre',()=>{
  const w=collisionWorld(62)
  w.piece('Muro',0,.55,.3,.05,0,1)

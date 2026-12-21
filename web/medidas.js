@@ -41,6 +41,8 @@ export const roads=Object.freeze({
  path:units(1.35),farm:units(2.9),rural:units(3.84),
  street:units(3.2),main:units(5.25)
 })
+// Centro y semiejes de las líneas pintadas, antes del borde y la rampa.
+export const court=Object.freeze({x:-13,y:-16,a:2.62,b:1.45})
 export const takeoff=Math.sqrt(2*observer.gravity*observer.jump)
 export const walkCycle=.83
 // Alturas en el sistema local del cuadro. Solo se regula el sillín,

@@ -1,4 +1,4 @@
-import {observer,cycleBody} from './medidas.js'
+import {observer,cycleBody,court} from './medidas.js'
 import {bays,inLane} from './ruta-vial.js'
 
 // El observador ocupa un cilindro vertical. Los volúmenes se construyen al crear
@@ -180,6 +180,7 @@ export function collisionWorld(half,lots=[]){
    const result=[]
    function assign({kind,x,y,bay},i){
      const size=cycleBody(kind)
+     const nearCourt=(u,v,a,b)=>half&&Math.abs(u-court.x)<court.a+.49+a&&Math.abs(v-court.y)<court.b+.485+b
      const alleyY=bay===null&&blocked(x-.5,y)&&blocked(x+.5,y)
      const alleyX=bay===null&&blocked(x,y-.5)&&blocked(x,y+.5)
      function park(u,v,turn,relax=0){
@@ -187,7 +188,7 @@ export function collisionWorld(half,lots=[]){
        // Reservar un paso de .47 junto a las líneas de la cancha
        // antes de ocupar el borde cuando el espacio es insuficiente.
        if(half&&inLane(u,v,a,b,relax===2))return false
-       if(!relax&&half&&Math.abs(u+13)<3.11+a&&Math.abs(v+16)<1.935+b)return false
+       if(!relax&&nearCourt(u,v,a,b))return false
        if(!fits(u,v,1,0,a,b,all))return false
        if(bay===null&&!relax){
          if(alleyY&&Math.abs(x-u)<a+radius||alleyX&&Math.abs(y-v)<b+radius)return false
@@ -230,11 +231,26 @@ export function collisionWorld(half,lots=[]){
          }
        }
      }
-     // Patios estrechos o grupos de motos en una misma dirección.
-     for(const relax of [0,1,2])for(const d of [.5,.7,.9,1.1,1.295]){
-       for(let j=0;j<24;j++){
-         const u=x+d*Math.cos(j*Math.PI/12),v=y+d*Math.sin(j*Math.PI/12)
-         if(park(u,v,false,relax)||park(u,v,true,relax))return
+     // Una parada registrada en el círculo central no siempre alcanza
+     // la banda dentro de las 1,3 unidades de recogida. Agotar primero
+     // el exterior y después priorizar las ruedas paralelas al borde
+     // más cercano, en vez de dejar la bicicleta en mitad del juego.
+     for(const relax of [0,1,2]){
+       if(relax===1&&nearCourt(x,y,size.b,size.b)){
+         const side=y>=court.y?1:-1
+         for(const k of [side,-side]){
+           for(const offset of [0,-.27,.27,-.51,.51,-.68,.68]){
+             const u=x+offset,v=y+k*Math.sqrt(1.295**2-offset**2)
+             if(Math.abs(v-court.y)<1.05)continue
+             if(park(u,v,true,relax))return
+           }
+         }
+       }
+       for(const d of [.5,.7,.9,1.1,1.295]){
+         for(let j=0;j<24;j++){
+           const u=x+d*Math.cos(j*Math.PI/12),v=y+d*Math.sin(j*Math.PI/12)
+           if(park(u,v,false,relax)||park(u,v,true,relax))return
+         }
        }
      }
      if(park(x,y,false,2))return
