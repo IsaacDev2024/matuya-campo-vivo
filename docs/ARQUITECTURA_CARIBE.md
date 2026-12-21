@@ -28,7 +28,19 @@ Son referencias de contexto. Las geometrías y los dibujos del atlas se generan 
 
 **Panadería.** Cuando el lugar `horno` tiene personal, el horno y las bandejas sustituyen las 18 cajas de plátano y maíz del primer toldo. Los otros dos puestos conservan su surtido. El arco de ladrillo, la pala, el rodillo y las bandejas permanecen aunque falte materia prima. Al terminar el turno vuelven las cajas con el inventario vigente.
 
-El [criterio de disponibilidad](../web/existencias.js) para ilustrar una ración exige comercio activo, al menos 0,08 kg de uno de los cinco cultivos y precio positivo. El [motor](../campo/ritmos.py) usa 0,45 kg para la compra de mercado. El pan es una representación visual de esa disponibilidad y el visor no presupone una receta.
+Si el [motor](../campo/ritmos.py) envía `service.oven` en el lugar `horno`, el mostrador exhibe exactamente el saldo `ready` de pan frío tras las ventas del minuto. Puede haber de cero a quince unidades, incluso si una nueva tanda ya está en marcha. Si el personal se ausenta y vuelve, las bandejas se actualizan con el saldo vigente. Cada pieza mide aproximadamente 13,8 × 8,2 cm, igual que las de la pala.
+
+| Fase recibida | Qué se ve en el horno y las bandejas |
+| --- | --- |
+| Sin tanda, `empty` | El cartel «Sin insumos» solo aparece cuando también quedan cero raciones de harina. Puede faltar demanda o estar terminando la jornada. |
+| Amasado, `preparing` | La solera está libre. El mostrador conserva los panes de tandas anteriores que siguen disponibles. |
+| Cocción, `baking` | Se iluminan las brasas. Entre los minutos 6 y 15 de la tanda, ambos incluidos, se ven las piezas de `count` dorándose dentro, hasta cuatro. En la carga y la retirada queda libre el recorrido de la pala. |
+| Enfriamiento, `cooling` | El horno queda libre. La tanda aún se está enfriando y el mostrador sigue mostrando solo el saldo frío. |
+| Pan listo, `ready` | El saldo se reparte entre las dos bandejas y disminuye al vender cada unidad. |
+
+La posición y el tono de cada pieza dentro del horno son ilustrativos. La cantidad y la fase proceden del último estado recibido. Un recuento incompleto o fuera de rango muestra «Sin datos».
+
+**Cortes sin recuento del horno.** Si falta `service.oven`, se conserva el [criterio histórico de disponibilidad](../web/existencias.js). Ilustrar una ración exige comercio activo, al menos 0,08 kg de uno de los cinco cultivos y precio positivo. Los 0,45 kg corresponden a la compra de mercado. Las muestras de estos cortes no permiten deducir una receta ni el número de panes.
 
 | Estado | Lectura visual |
 | --- | --- |
@@ -62,9 +74,19 @@ La [referencia de la boca del horno](../web/panaderia.js), `bakeryMouth`, sitúa
 
 El atlas de carpintería mide 1024 × 512 píxeles. Las dos agujas del reloj actualizan ocho vértices al cambiar el minuto. Los postigos cercanos se incluyen o excluyen por índices en la malla de la tienda.
 
-Los productos y los lienzos de la plaza comparten una llamada de dibujo con un máximo de 28 980 triángulos. Las cajas del primer toldo usan un lote propio para retirarlas al entrar en turno. Así se omiten 1728 triángulos de madera, además de los frutos o lienzos que cubren las cajas. El equipo del horno, incluidas sus luces decorativas, requiere seis llamadas y 2531 triángulos con el aviso de escasez, o siete y 4579 con pan.
+Los productos y los lienzos de la plaza comparten una llamada de dibujo con un máximo de 28 980 triángulos. Las cajas del primer toldo usan un lote propio para retirarlas al entrar en turno. Así se omiten 1728 triángulos de madera, además de los frutos o lienzos que cubren las cajas.
 
-El [inventario procedimental](../web/assets/arquitectura/inventario.json) contiene 62 muestras de geometría y 11 recetas de textura. Las dimensiones incluyen aleros, bases y, en el mostrador doméstico, el recorte del muro. Los bytes cuentan los búferes de cada muestra. Las piezas compartidas hacen que la suma de filas sobrestime el coste de la escena. Las recetas locales se distribuyen bajo la [licencia MIT del proyecto](../LICENSE).
+Las piezas comparten geometría y al vender se ajusta el número de instancias visibles. La prueba cuenta las luces decorativas del puesto y excluye el mobiliario permanente del mercado y los personajes.
+
+| Configuración del puesto | Llamadas de dibujo | Triángulos |
+| --- | ---: | ---: |
+| Sin tanda, con el aviso de escasez | 6 | 2531 |
+| Último pan en el mostrador | 6 | 2785 |
+| Quince panes en las bandejas | 6 | 6369 |
+| Cuatro en cocción y once disponibles | 8 | 6371 |
+| Muestra de un corte sin recuento | 7 | 4579 |
+
+El [inventario procedimental](../web/assets/arquitectura/inventario.json) contiene 65 muestras de geometría y 11 recetas de textura. Las dimensiones incluyen aleros, bases y, en el mostrador doméstico, el recorte del muro. Los bytes cuentan los búferes de cada muestra. Las piezas compartidas hacen que la suma de filas sobrestime el coste de la escena. Las recetas locales se distribuyen bajo la [licencia MIT del proyecto](../LICENSE).
 
 ## Repetir la comprobación
 
@@ -79,6 +101,6 @@ python tests/visor/panaderia.py
 python ops/arquitectura/inventario.py --check
 ```
 
-Las tres pruebas de arquitectura, hastiales y panadería admiten `--webkit` y `--corte archivo.gz`. La de panadería comprueba con rayos el espacio de la pala, el apoyo de la solera, las paredes, la continuidad del ladrillo y la visibilidad de las placas. Admite varios `--fotograma archivo.json.gz` y `--imagenes directorio` para aislar el frente, ambos lados, la trasera y el umbral. La ejecución de `python ops/arquitectura/inventario.py` actualiza el inventario después de un cambio de geometría o de textura.
+Las tres pruebas de arquitectura, hastiales y panadería admiten `--webkit` y `--corte archivo.gz`. La de panadería recorre los saldos de cero a quince panes y los cambios de fase. Comprueba con rayos el espacio de la pala, el apoyo de los panes, las paredes, la continuidad del ladrillo y la visibilidad de las placas. Admite varios `--fotograma archivo.json.gz` y `--imagenes directorio` para aislar el frente, ambos lados, la trasera, el umbral y las bandejas. La ejecución de `python ops/arquitectura/inventario.py` actualiza el inventario después de un cambio de geometría o de textura.
 
 En el control local del día 1021, los fotogramas de la 01:48 y las 02:57 contenían los turnos sin el inventario. El corte de las 05:30 sí mostraba los cinco cultivos a cero. Al avanzar una copia aislada desde ese último corte, las 228 observaciones de atención en seis locales coincidieron con la asociación interna de empleado y negocio. Son observaciones repetidas de los turnos de esa prueba. El resultado puede cambiar con otra partida.
