@@ -125,8 +125,10 @@ export function territory(scene,world,floor=null){
    // Abrir un valle en los bordes para que el cauce no desaparezca en la ladera.
    const valley=T.MathUtils.smoothstep(Math.abs(y-channel(x)),2.75,7.5)
    // La carretera del oeste sale entre la selva por un corte llano.
-   const lane=town&&x<0?1-T.MathUtils.smoothstep(Math.abs(y),1.4,4.8):0
-   const height=edge*(3.4+wave)*valley*(1-lane)*(clearing(x,y)?0:1)
+   const lane=town&&x<0?1-T.MathUtils.smoothstep(Math.abs(y),1.7,8):0
+   // Un claro no puede acabar en un muro vertical. Dentro del anillo
+   // transitable, el relieve de borde se limita a lomos suaves.
+   const height=edge*(3.4+wave)*valley*(1-lane)*(clearing(x,y)?0:town?.062:1)
    vertex.setZ(i,-.13+height+(town ? .049*valley : 0))
    const col=new T.Color(0x91ad56).lerp(new T.Color(0x4c844e),edge*.85)
    col.multiplyScalar(.95+.042*wave+rng()*.09)
