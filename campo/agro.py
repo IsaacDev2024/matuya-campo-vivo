@@ -20,7 +20,13 @@ FAO = {
     "beans": dict(zr=0.6, p=0.45, kc=(0.40, 1.15, 0.35), base=10),
     "banana": dict(zr=0.5, p=0.35, kc=(0.50, 1.10, 1.00), base=14),
     "yam": dict(zr=0.6, p=0.50, kc=(0.50, 1.10, 0.95), base=10),
+    # Yuca (opción `yuca`): FAO-56 tabla 12 (yuca, año 1: 0,3/0,80/0,30) y tabla 22 (p 0,35);
+    # raíz de 0,5–0,8 m (tesis: cultivo de raíces de la región).
+    "cassava": dict(zr=0.65, p=0.35, kc=(0.30, 0.80, 0.30), base=10),
 }
+# Biomasa absoluta de la tesis (opción `biomasaTesis`, CropLayer): AGB += ε·c·(ETc/ET0)·Rs.
+RUE = 3.5  # eficiencia máxima de uso de la radiación (tesis, agb.maximumRadiationEfficiency)
+AGB_CONVERSION = 0.864  # factor de conversión (tesis, agb.conversionFactor)
 FIT_SOILS = ("franco arenoso", "franco", "franco limoso", "limo", "franco arcillo-limoso")
 DEFAULT_SOIL = "franco"
 MEAN_TEMP = 27.6  # media anual de María La Baja (tesis: tabla de temperatura de clima.TEMP)
@@ -61,7 +67,11 @@ def fao_balance(z, profile, climate, soil):
     f = FAO[z["crop"]]
     s = soil or SOILS[DEFAULT_SOIL]
     taw = 1000 * (s["fc"] - s["wp"]) * f["zr"]
-    raw = f["p"] * taw
+    p = f["p"]
+    if climate.get("pAjustada"):
+        # FAO-56: p = p_tabla + 0,04 (5 − ETc), entre 0,1 y 0,8 (tesis, CropLayer).
+        p = clamp(p + 0.04 * (5 - kc_phase(f, z.get("growth", 0)) * climate["et"]), 0.1, 0.8)
+    raw = p * taw
     dr = taw * (1 - z["water"] / 100)
     ks = 1.0 if dr <= raw else max(0.0, (taw - dr) / (taw - raw))
     etc = kc_phase(f, z.get("growth", 0)) * climate["et"] * ks
@@ -170,10 +180,15 @@ class Agronomy:
             * (max(0.1, ks) if ks is not None else clamp(z["water"] / 30, 0.1, 1))
             * clamp(z["fertility"] / 100, 0.4, 1.2)
         )
-        if climate.get("radiacion") and f and "rad" in climate:
+        if climate.get("biomasaTesis") and f and "rs" in climate:
+            # Tesis en absoluto: ε·c·Kc·Ks·Rs, sin rendimiento de referencia ni fertilidad. La
+            # cosecha es esta biomasa por el nivel de capacitación (capacitacion.harvest).
+            stress = max(0.1, ks) if ks is not None else clamp(z["water"] / 30, 0.1, 1)
+            gain = RUE * AGB_CONVERSION * kc_phase(f, z.get("growth", 0)) * stress * climate["rs"]
+        elif climate.get("radiacion") and f and "rad" in climate:
             # WellProdSim (CropLayer): biomasa ∝ RUE · (ETc/ET0) · radiación. Relativo a la
             # media del ciclo, para conservar el rendimiento de referencia de crops.json.
-            gain *= climate["rad"] / RAD_MEAN * kc_phase(f, z.get("growth", 0)) / kc_mean(f)
+            gain *= climate["rad"] / climate.get("radMean", RAD_MEAN) * kc_phase(f, z.get("growth", 0)) / kc_mean(f)
         if soil and not soil["fit"]:
             gain *= UNFIT  # el cultivo casi no prospera: arena seca o arcilla encharcada
         if climate.get("anegamiento") and z.get("drained", 0) > FLOOD_MM and z["crop"] != "rice":

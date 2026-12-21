@@ -4,6 +4,8 @@ from . import recursos
 from .society import RATION, record
 from . import externo
 
+DECAY = dict(banana=0.04, yam=0.008, rice=0.002, corn=0.002, beans=0.003)  # daño diario de lo guardado
+
 ROUTES = ("assembly", "farm", "fair", "association")
 CHANNELS = {
     "farm": "venta en finca",
@@ -210,12 +212,7 @@ def pantry(w, own_food=None):
     for g, ch in zip(w["society"]["groups"], w["rural"]["channels"]):
         g["privateNet"] = 0
         for crop, kg in g["stock"].items():
-            loss = (
-                kg
-                * dict(banana=0.04, yam=0.008, rice=0.002, corn=0.002, beans=0.003)[
-                    crop
-                ]
-            )
+            loss = kg * DECAY[crop]
             g["stock"][crop] -= loss
             ch["loss"] += loss
     return needs

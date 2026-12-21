@@ -20,6 +20,7 @@ Adaptaciones de Matuya (D):
 
 LEVEL_MIN = 0.1  # nivel sin capacitación (tesis, pfagent.trainingLevel)
 LEVEL_MAX = 0.4  # nivel máximo de los experimentos (tesis)
+LEVEL_DEFAULT = 0.4  # nivel sin la opción, el del código de la tesis (PeasantFamilyBelieves)
 REFERENCE = 0.25  # nivel del campesino promedio, destreza 0,5 (D)
 TRAINED = 0.6  # destreza desde la que se cuenta como capacitado (D)
 WATER_EARLY = 0.15  # riega con el estrés un 15 % antes (tesis, course.waterCropIfStressImprovement)
@@ -49,7 +50,9 @@ def level(w, z):
 
 def harvest(w, z, kg):
     """Cosecha aprovechable según el nivel del titular."""
-    if not enabled(w) or w["lab"]["flags"].get("biomasaTesis"):
+    if w["lab"]["flags"].get("biomasaTesis"):
+        return kg * (level(w, z) if enabled(w) else LEVEL_DEFAULT)
+    if not enabled(w):
         return kg
     return kg * level(w, z) / REFERENCE
 

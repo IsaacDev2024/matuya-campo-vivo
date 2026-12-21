@@ -386,6 +386,7 @@ class World:
                 self.agro.plant(z)
                 label = dict(
                     yam="Ñame",
+                    cassava="Yuca",
                     rice="Arroz",
                     corn="Maíz",
                     banana="Plátano",

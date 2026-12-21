@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros, emociones, indices, poblacion, perturbaciones, capacitacion
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros, emociones, indices, poblacion, perturbaciones, capacitacion, yuca
 
 FLAGS = dict(
     ebdi=True,
@@ -76,6 +76,11 @@ FLAGS = dict(
     metasTesis=False,
     perturbaciones=False,
     capacitacion=False,
+    lluviaTesis=False,
+    angstrom=False,
+    pAjustada=False,
+    biomasaTesis=False,
+    yuca=False,
 )
 
 
@@ -163,11 +168,19 @@ def before(w):
     flags = l["flags"]
     risk.advance(w)
     transporte.advance(w)
+    if flags.get("yuca") or w.get("yucaReady"):
+        # Un mundo que ya tuvo yuca la conserva (parcelas y despensas la tienen), también tras
+        # reiniciar el servidor o apagar la opción. Inventarios al día cada medianoche.
+        yuca.register()
+        if w["minute"] == 0 or not w.get("yucaReady"):
+            yuca.ensure(w)
+            w["yucaReady"] = True
     if w["minute"] == 0 and flags["climate"]:
         w["weather"] = clima.weather(w) if flags.get("clima") else climate(w)
         w["weather"].update(fao56=bool(flags.get("fao56")), gdd=bool(flags.get("gradosDia")),
                             contagio=bool(flags.get("contagio")), radiacion=bool(flags.get("radiacion")),
-                            anegamiento=bool(flags.get("anegamiento")))
+                            anegamiento=bool(flags.get("anegamiento")),
+                            pAjustada=bool(flags.get("pAjustada")), biomasaTesis=bool(flags.get("biomasaTesis")))
         choques.day(w)
         via.day(w)
         if flags.get("fao56"):

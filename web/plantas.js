@@ -58,6 +58,14 @@ function model(kind){
      const a=i*2.4
      leaf(V(0,0,.12+i*.058),a,.25,.111,-.096,.088,i%2?0x44824d:0x76a543,5)
    }
+ }else if(kind==='cassava'){
+   // Yuca: tallo leñoso alto y hojas palmeadas de cinco a siete lóbulos en la copa.
+   stem(V(0,0,0),V(.03,0,.95),.021,.013,0x8a6a45)
+   for(let i=0;i<6;i++){
+     const a=i*2.4,p=V(.03+.05*Math.cos(a),.05*Math.sin(a),.62+i*.055)
+     stem(V(.03,0,.55+i*.05),p,.006,.004,0xa0453a)
+     for(let j=-3;j<=3;j++)leaf(p,a+j*.42,.2-Math.abs(j)*.025,.03,-.05,.05,i%2?0x3f7d3c:0x5f9a3e,4)
+   }
  }else if(kind==='corn'){
    stem(V(0,0,0),V(0,0,.88),.024,.009,0x919c29)
    for(let i=0;i<8;i++)leaf(V(0,0,.09+i*.086),i*2.96,.36-i*.018,.045,.043*i-.06,.13,i%2?0xa6c13d:0x6c9e26,5)
@@ -76,7 +84,7 @@ function model(kind){
  geo.computeVertexNormals()
  return geo
 }
-const models=Object.fromEntries(['corn','banana','beans','rice','yam'].map(k=>[k,model(k)]))
+const models=Object.fromEntries(['corn','banana','beans','rice','yam','cassava'].map(k=>[k,model(k)]))
 export function inside(x,y,points,margin){
  let ok=false
  for(let i=0;i<points.length;i++){

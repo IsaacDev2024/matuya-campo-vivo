@@ -265,9 +265,9 @@ def exchange(w):
             continue
         b = buyers[j]
         h["channel"] = b["name"]
-        for crop in sorted(BASE, key=h["pantry"].get, reverse=True):
+        for crop in sorted(BASE, key=lambda k: h["pantry"].get(k, 0.0), reverse=True):
             price = w["society"]["market"]["prices"][crop] * b["rate"]
-            qty = min(surplus, h["pantry"][crop], left[j], b["cash"] / price)
+            qty = min(surplus, h["pantry"].get(crop, 0.0), left[j], b["cash"] / price)
             if qty < 0.001:
                 continue
             amount = qty * price

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {buildFence} from './estates.js'
 import {planting,foliage,inside,cropMaterial} from './plantas.js'
-import {cropAtlas,crops,soilDetail} from './superficies.js'
+import {cropAtlas,crops,cell,soilDetail} from './superficies.js'
 
 const color=new T.Color()
 const smooth=T.MathUtils.smoothstep
@@ -92,7 +92,7 @@ function terrain(scene,plots){
    }
    if(p.phase===z.growth&&p.dry===z.dry&&p.coverage===coverage&&p.kind===z.crop)return
    p.phase=z.growth;p.dry=z.dry;p.coverage=coverage;p.kind=z.crop
-   const id=Math.max(0,crops.indexOf(z.crop))
+   const id=Math.max(0,cell(z.crop))
    for(let i=0;i<p.pts.length;i++)crop.setXYZW(p.start+i*4+3,id,(z.growth||0)/100,z.dry?1:0,coverage)
    crop.needsUpdate=true
  }
