@@ -41,6 +41,32 @@ window.checkBuildings=async()=>{
      'Un mango se separó de la mano')
  }
  const {fronts,physics,panes,counters}=grid
+ // Los cortes anteriores a la integración del bisel carecen de ramp().
+ // Verificar aquí el enlace real con la losa y el dibujante de senderos.
+ if(boot.town&&grid.floor?.ramp){
+   const surface=grid.floor
+   const gap=surface.trailGaps.find(s=>s.x===-13&&s.y===-16)
+   assert(gap&&Math.abs(gap.a-3.155)<1e-6&&Math.abs(gap.b-1.905)<1e-6,
+     'El recorte del sendero debe incluir el bisel de la cancha')
+   const directions=[-1,0,1]
+   for(const a of directions)for(const b of directions){
+     if(!a&&!b)continue
+     for(let i=0;i<=28;i++){
+       const x=-13+a*(2.875+i*.01),y=-16+b*(1.625+i*.01)
+       assert(Math.abs(surface.height(x,y)-(-.035+.002-.046*i/28))<1e-5,
+         'El piso presenta un escalón junto a la cancha')
+     }
+   }
+   drawTrails({footpaths:[[-17,-16,-9,-16,40],[-13,-18,-13,-14,22]]})
+   const {index,attributes:{position}}=senderos.geometry
+   assert(index.count>0,'También desaparecieron los senderos exteriores a la cancha')
+   for(const i of index.array){
+     const x=position.getX(i),y=position.getY(i)
+     assert(Math.abs(x+13)>=gap.a-1e-5||Math.abs(y+16)>=gap.b-1e-5,
+       'Se imprimió un sendero sobre la cancha')
+   }
+   drawTrails(boot)
+ }
  const drawings=scene.getObjectByName('Carpintería y rótulos')
  const positions=drawings.geometry.attributes.position,colours=drawings.geometry.attributes.color
  const houses=boot.homes.map(({store,buildPlan,unfinished,...h})=>({...h,condition:60}))
