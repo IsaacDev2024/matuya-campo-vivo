@@ -1,123 +1,141 @@
-// Posiciones de reposo deterministas, independientes del reloj de BESA.
-// En primer plano se articulan cabeza, patas y cola dentro de cada espacio.
+// El inventario y la ubicación son los del hogar. Los gestos son locales
+// y nunca generan una entrega de leche, un huevo ni un desplazamiento.
 import * as T from 'three'
-import {milking} from './medidas.js'
-import {ball,rough,rod,tip,contact,profile} from './piezas-rurales.js'
+import {jointMaterial} from './cuerpo.js'
+import {contact} from './piezas-rurales.js'
+import {ruralAnatomy,bovineNeck,avianNeck} from './anatomia-rural.js'
+import {random} from './plantas.js'
 
-const bovine=profile([
- [-.5,.01,.01,.04],[-.48,.34,.32,.06],[-.40,.46,.43,.05],[-.29,.49,.47,.01],
- [-.12,.47,.48,-.03],[.04,.49,.49,-.025],[.24,.48,.47],[.36,.44,.44,.03],
- [.46,.34,.37,.07],[.5,.01,.01,.08]
-],16)
-const bird=profile([
- [-.5,.01,.01,.31],[-.35,.34,.38,.10],[-.11,.50,.48,-.01],
- [.19,.48,.49],[.39,.38,.41,.03],[.5,.01,.01,.12]
-],10)
-const cows=[0x543525,0xfff7e9,0xac6033,0x37302b,0xdbb47d]
-const hens=[0xe7dbbf,0xb1602c,0xfff7e4,0x653a26,0xf3d6a4,0xaf3e20,0x453c36]
-const foot=0x342620,beak=0xf2a237,comb=0xb92b1a,eye=0x191510,white=0xfff4dc
+const cows=[0x885439,0xf4ecdc,0xc3784b,0x52483d,0xe1b178]
+const hens=[0xeeddb8,0xc07343,0xfff7e4,0x795135,0xe6c798,0xb05836,0x655650]
 const {sin,cos}=Math
+const neck={quaternion:new T.Quaternion()}
+const side=new T.Vector3(0,1,0)
 
-// Manchas sobre el propio lomo. El patrón se conserva al girar la cámara
-// y evita intersecciones entre dos superficies casi coincidentes.
+// Una sola textura lineal para la dirección y la variación fina del pelo.
+// El filtrado mip suprime el detalle antes de que produzca centelleo.
+function fleece(){
+ const n=128,rng=random(3707),bytes=new Uint8Array(n*n*4)
+ for(let i=0;i<bytes.length;i+=4){
+   bytes[i]=rng()*256;bytes[i+1]=rng()*256;bytes[i+2]=127;bytes[i+3]=255
+ }
+ const map=new T.DataTexture(bytes,n,n)
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.magFilter=T.LinearFilter
+ map.minFilter=T.LinearMipmapLinearFilter
+ map.generateMipmaps=true;map.needsUpdate=true
+ return map
+}
+
+// Piel y pluma comparten material. Las marcas se calculan en la pose de
+// reposo antes del giro, de modo que ni la cabeza ni la cámara las deslizan.
 export function coats(materials){
- const fur=new T.MeshStandardMaterial({roughness:.95})
- fur.onBeforeCompile=shader=>{
-   shader.vertexShader='varying vec3 hidePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-     #include <begin_vertex>
-     hidePoint = position * vec3(2.4,1.,1.) + vec3(instanceMatrix[3].xy,0.);
-   `)
-   shader.fragmentShader='varying vec3 hidePoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ const base=new T.MeshStandardMaterial({vertexColors:true,roughness:.92})
+ const fibre=fleece()
+ base.onBeforeCompile=shader=>{
+   shader.uniforms.fibre={value:fibre}
+   const v='varying vec3 coatPoint; varying float coatType; varying vec3 accent; varying float patternOffset;\n'
+   shader.vertexShader='attribute float coat;\n'+v+shader.vertexShader
+     .replace('#include <color_vertex>',`
+       #include <color_vertex>
+       if (coat<.5||coat>5.5) vColor.xyz=color.xyz;
+       coatType=coat;
+       accent=instanceColor;
+       patternOffset=dot(instanceMatrix[3].xy,vec2(1.37,2.03));
+       coatPoint=position;
+     `)
+   shader.fragmentShader='uniform sampler2D fibre;\n'+v+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
-     vec3 p = hidePoint;
-     float patternValue = sin(5.*p.x+1.7*sin(3.*p.z+p.y))+.72*cos(7.3*p.z+3.1*p.y)
-       +.29*sin(13.*p.x+7.*p.y+10.*p.z) + .116*cos(29.*p.z+13.*p.x);
-     vec3 tint = diffuseColor.g>.65 ? vec3(.048,.034,.026) : vec3(.94,.86,.71);
-     diffuseColor.rgb=mix(diffuseColor.rgb,tint,smoothstep(.58,.70,patternValue));
+     vec3 p=coatPoint;
+     vec2 coatUV=vec2(p.x+.75*p.y,p.z+.62*p.y+.28*p.x);
+     vec2 speckle=texture2D(fibre,coatUV*vec2(2.1,10.)).rg-.5;
+     vec3 scatter=texture2D(fibre,coatUV*.39).rgb-.5;
+     if (coatType>.5 && coatType<1.5) {
+       vec3 q=p*vec3(13.,13.,17.)+accent*2.7+patternOffset;
+       float hide=sin(q.x+.9*sin(1.5*q.z+q.y))+.72*cos(1.63*q.z+2.*q.y)
+         +.25*sin(3.*q.x+4.*q.y+2.*q.z)+.11*cos(6.*q.z+3.*q.x)
+         +.095*scatter.x+.065*speckle.r;
+       float limit=mix(.56,1.4,step(.14,accent.r-accent.b));
+       vec3 tint=accent.g>.62?vec3(.055,.037,.026):vec3(.81,.71,.55);
+       float mane=1.-smoothstep(.064,.15,p.x);
+       diffuseColor.rgb=mix(diffuseColor.rgb,tint,mane*smoothstep(limit,limit+.12,hide));
+     }
+     if (coatType>4.5 && coatType<5.5 && accent.g<.26) {
+       float stripe=abs(p.y+.004*sin(107.*p.x))+.005*scatter.y+.002*speckle.g;
+       float white=(1.-smoothstep(.011,.016,stripe+abs(.056-p.z)*.54))*smoothstep(.023,.042,p.z);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.71,.55),white);
+     }
+     if (coatType>1.5 && coatType<3.5) {
+       // Velo de pequeñas cobertoras escalonadas sobre las remeras largas.
+       vec2 feather=vec2(p.x+.36*p.y,p.z+.22*p.x+.003*sin(126.*p.y))*vec2(86.,160.);
+       feather.x+=.5*floor(feather.y);
+       float barb=fract(feather.y)-.51*pow(abs(fract(feather.x)-.5),1.3);
+       float fade=1.-smoothstep(.1,.55,fwidth(p.z*160.));
+       diffuseColor.rgb*=1.+fade*(.115*smoothstep(.65,.9,barb)-.06);
+     }
+     if (coatType>5.5) {
+       // Fosas y labio sobre la superficie del morro, sin discos superpuestos.
+       float sideNose=abs(p.y);
+       vec2 nasal=vec2(sideNose-.024,(p.x-.148+.37*(sideNose-.024))*1.92);
+       float opening=(1.-smoothstep(.006,.012,length(nasal)))*smoothstep(.005,.014,p.z);
+       float lip=smoothstep(.122,.147,p.x);
+       diffuseColor.rgb*=1.-lip*(.38+.09*scatter.g);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.019,.011,.008),opening);
+     } else if (coatType>.5) diffuseColor.rgb*=1.+.22*speckle.x+.10*scatter.y;
+   `).replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     if (coatType<.5) roughnessFactor=.64;
    `)
  }
- materials.set(bovine,fur)
+ const bending=jointMaterial(base)
+ base.addEventListener('dispose',()=>fibre.dispose())
+ bending.customProgramCacheKey=()=>'granja-articulada'
+ const g=ruralAnatomy()
+ for(const geometry of [g.cow,g.hen])materials.set(geometry,bending)
+ for(const geometry of [g.skull,g.tail,g.beak,...g.cows,...g.hens])materials.set(geometry,base)
 }
 
-// Ángulo de cabeza alrededor de la cruz. Incluso en el extremo bajo, el
-// hocico queda sobre el pasto. Las cuatro pezuñas conservan sus apoyos.
-export function cow(part,id,level,time){
- const skin=cows[id%cows.length],spot=id%5===1?0x382921:white
- if(level===0){
-   part(rough,skin,0,0,.29,.63,.28,.30)
-   part(rough,skin,.32,0,.34,.22,.155,.18)
+export function cow(part,id,level,time,care=0,dark=0){
+ const shapes=ruralAnatomy(),skin=cows[id%cows.length]
+ if(level<2){
+   part(shapes.cows[level],skin,0,0,0,1,1,1)
+   if(level===1)part(contact,0xffffff,0,0,.001,.84,.34,1)
    return
  }
- const phase=id*2.399+time*.91
+ const phase=id*2.399+time*(.71+(id%5)*.052)
  const low=(.5+.5*sin(phase))**1.6
- const pitch=-.36+1.47*low,nod=.73+.59*low
- const x=.205+.177*cos(pitch),z=.345-.177*sin(pitch)
- part(contact,0xffffff,0,0,.003,.88,.38,1)
- part(level===1?rough:bovine,skin,0,0,.299,.55,.225,.277)
- if(level===1)part(rough,spot,-.085,.001,.31,.17,.24,.231,0,.14)
- part(ball,skin,(.205+x)*.5,0,(.345+z)*.5,.257,.13,.17,0,pitch)
- part(ball,skin,x+.044*cos(nod),0,z-.044*sin(nod),.192,.129,.138,0,nod)
- const mx=x+.128*cos(nod),mz=z-.128*sin(nod)
- part(ball,0xd6a38b,mx,0,mz,.084,.126,.076,0,nod)
- for(const side of [-1,1]){
-   for(const rear of [-1,1]){
-     const u=.188*rear+side*(rear===1?.019:-.013),v=side*.067
-     if(level===1){
-       part(rough,skin,u,v,.127,.064,.06,.306)
-       continue
-     }
-     // Grupa, corvejón y caña. Menor diámetro hacia la pezuña.
-     part(ball,skin,u,v,.227,rear===1?.084:.13,.079,.21,0,rear*.16)
-     part(ball,skin,u+rear*.009,v,.134,.049,.045,.122,0,rear*.085)
-     part(rod,spot,u+rear*.012,v,.067,.033,.032,.087,0,-rear*.09)
-     part(ball,foot,u+rear*.013+.007,v,.018,.057,.043,.036,0,-.1)
-   }
-   if(level===1)continue
-   const flick=.12*sin(phase*4+side)
-   part(ball,skin,x-.018,side*.082,z+.018,.056,.082,.031,side*.37,.12,side*(.24+flick))
-   part(ball,0xda9980,x+.004,side*.092,z+.024,.018,.053,.018,side*.37,.12,side*.21)
-   part(tip,0xdfc697,x-.034,side*.061,z+.064,.029,.026,.084,0,-.42,-side*.65)
-   part(ball,eye,x+.038*cos(nod),side*.061,z-.031*sin(nod)+.016,.018,.014,.018)
-   part(ball,white,x+.038*cos(nod)+.003,side*.067,z-.031*sin(nod)+.019,.005,.003,.005)
-   part(ball,0x673d35,mx+.034*cos(nod),side*.029,mz-.034*sin(nod),.013,.014,.014)
+ const graze=low*(1-.63*care)*(1-.54*dark)
+ const pitch=-.09+1.17*graze,nod=.64+.705*graze+.024*sin(phase*5)
+ const {x,z,reach,rise}=bovineNeck
+ const u=x+reach*cos(pitch)+rise*sin(pitch),h=z-reach*sin(pitch)+rise*cos(pitch)
+ part(contact,0xffffff,0,0,.001,.84,.34,1)
+ for(const flank of [-1,1])for(const leg of [-1,1]){
+   const u=(leg<0?-.195:.183)+(leg<0?-.014:.018)*flank
+   part(contact,0xffffff,u,flank*.067,.0015,.106,.084,1)
  }
- if(level<2)return
- part(ball,spot,x+.024,0,z+.037,.059,.061,.032,0,nod*.56)
- part(ball,0xdca78c,-milking.back,0,.179,.134,.152,.076)
- for(const side of [-1,1])for(const s of [-1,1])
-   part(rod,0xc78a76,-milking.back+s*milking.halfGrip,side*milking.side,
-     milking.height-milking.ground,.013,.013,.042)
- const swing=.30*sin(phase*2.1)+.10*sin(phase*4.2)
- part(rod,skin,-.28,.12*sin(swing),.262,.019,.019,.243,0,.15,swing)
- part(ball,foot,-.30,.24*sin(swing),.262-.127*cos(swing),.035,.034,.101,0,.17,swing)
+ neck.quaternion.setFromAxisAngle(side,pitch)
+ part(shapes.cow,skin,x,0,0,1,1,1,0,0,0,neck)
+ part(shapes.skull,skin,u,0,h,1,1,1,0,nod,.026*sin(phase*1.84))
+ const swing=(.21*sin(phase*2.1)+.086*sin(phase*4.2))*(1-.45*dark)
+ part(shapes.tail,skin,-.245,0,.377,1,1,1,0,0,swing)
 }
 
-// El pico baja al suelo en pulsos cortos. Los dedos se apoyan en la
-// misma superficie del patio y las alas conservan el color del plumaje.
-export function hen(part,id,level,time){
- const plumage=hens[id%hens.length],dark=id%3===0?0x573b2c:plumage
- if(level===0){
-   part(rough,plumage,0,0,.081,.159,.10,.116)
+export function hen(part,id,level,time,care=0,dark=0){
+ const shapes=ruralAnatomy(),plumage=hens[id%hens.length]
+ if(level<2){
+   part(shapes.hens[level],plumage,0,0,0,1,1,1)
    return
  }
- const phase=id*2.399+time*(2.4+(id%5)*.15)
- const peck=Math.max(0,sin(phase))**5
- const a=-1.24+2.20*peck,x=.032+.063*cos(a),z=.086-.063*sin(a)
- part(contact,0xffffff,0,0,.002,.21,.139,1)
- part(level===1?rough:bird,plumage,0,0,.081,.132,.084,.094,0,.13*peck)
- part(ball,dark,-.063,0,.111,.081,.059,.047,0,.71)
- part(ball,plumage,(x+.032)/2,0,(z+.086)/2,.096,.048,.053,0,a)
- part(ball,plumage,x,0,z,.053,.046,.052)
- part(ball,comb,x-.004,0,z+.025,.038,.014,.026,0,-.23)
- part(tip,beak,x+.029,0,z-.006-.012*peck,.019,.017,.037,0,1.76+.53*peck)
- if(level===1)return
- part(ball,comb,x+.012,0,z-.021,.018,.016,.023)
- for(const s of [-1,1]){
-   part(ball,dark,-.009,s*.034,.085,.096,.021,.059,0,.21)
-   part(ball,plumage,-.012,s*.039,.091,.075,.017,.045,0,.16)
-   part(ball,eye,x+.012,s*.020,z+.005,.009,.007,.009)
-   const dx=s*.009
-   part(rod,beak,dx,s*.017,.024,.006,.006,.043,0,.12)
-   part(ball,beak,dx+.008,s*.017,.004,.032,.011,.007)
- }
+ const phase=id*2.399+time*(2.29+(id%5)*.159)
+ const pulse=Math.max(0,sin(phase))**4
+ const extra=Math.max(0,sin(phase*2+.9))**5
+ const peck=Math.max(pulse,extra*care)*(1-.91*dark)
+ const pitch=.067*sin(phase*2.3)*(1-peck)+2.056*peck
+ const {x,z,reach,rise}=avianNeck
+ const u=x+reach*cos(pitch)+rise*sin(pitch),h=z-reach*sin(pitch)+rise*cos(pitch)
+ const glance=.22*sin(phase*.8)*(1-peck)
+ part(contact,0xffffff,0,0,.001,.12,.104,1)
+ neck.quaternion.setFromAxisAngle(side,pitch)
+ part(shapes.hen,plumage,x,0,0,1,1,1,0,0,0,neck)
+ part(shapes.beak,plumage,u,0,h,1,1,1,glance,.08+.69*peck)
 }

@@ -18,16 +18,18 @@ export const contact=new T.PlaneGeometry()
 export const tuft=new T.BufferGeometry()
 export const halfTurn=Math.PI/2
 
-// Haz de hojas dobladas, dos triángulos por brizna. El origen queda en
-// la raíz, así todas las alturas conservan el apoyo sobre la parcela.
+// Haz de hojas en cinta. La base queda apoyada incluso en la versión
+// corta que se coloca alrededor de las pezuñas y del puesto de ordeño.
 {
  const points=[],colors=[]
- for(let i=0;i<7;i++){
-   const a=i*2.4,u=Math.cos(a),v=Math.sin(a),h=.65+.32*Math.sin(i*3.8)
-   const base=[u*.12,v*.12,0],tip=[.71*u,.71*v,h]
-   const left=[.25*u-.14*v,.25*v+.14*u,h*.51],right=[.25*u+.14*v,.25*v-.14*u,h*.51]
-   points.push(...base,...left,...right,...left,...tip,...right)
-   for(const lum of [.32,.79,.67,.79,1,.67])colors.push(lum,lum,lum*.75)
+ for(let i=0;i<11;i++){
+   const a=i*2.4,u=Math.cos(a),v=Math.sin(a),h=.67+.29*Math.sin(i*3.8)
+   const base=.06+.08*Math.cos(4*a),spread=.51+.24*Math.sin(3*a)
+   const l=[base*u-.02*v,base*v+.02*u,0],r=[base*u+.02*v,base*v-.02*u,0]
+   const left=[.27*u-.027*v,.27*v+.027*u,h*.78],right=[.27*u+.027*v,.27*v-.027*u,h*.78]
+   const top=[spread*u,spread*v,h]
+   points.push(...l,...r,...left,...left,...r,...right,...left,...right,...top)
+   for(const lum of [.29,.35,.75,.75,.35,.82,.75,.82,1.07])colors.push(lum,lum,lum*.82)
  }
  tuft.setAttribute('position',new T.Float32BufferAttribute(points,3))
  tuft.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -61,19 +63,34 @@ function surface(seed,grass){
      const x=rng()*256,y=rng()*256
      g.fillRect(x,y,1.3+rng()*2,grass?2+rng()*5:1+rng()*2)
    }
+   if(!grass){
+     g.globalCompositeOperation='destination-in'
+     const fade=g.createRadialGradient(128,128,0,128,128,128)
+     fade.addColorStop(0,'#0008');fade.addColorStop(1,'#0000')
+     g.fillStyle=fade;g.fillRect(0,0,256,256)
+   }
  })
  map.repeat.setScalar(grass?3:1)
- return new T.MeshStandardMaterial({map,roughness:1})
+ return new T.MeshStandardMaterial({map,roughness:1,transparent:!grass,depthWrite:grass})
 }
-export function ruralMaterials(coating){
+export function ruralMaterials(coating,clock={value:0}){
  const shadow=texture(64,64,g=>{
    const fade=g.createRadialGradient(32,32,0,32,32,32)
    fade.addColorStop(0,'#2318097a');fade.addColorStop(.52,'#23180956');fade.addColorStop(1,'#23180900')
    g.fillStyle=fade;g.fillRect(0,0,64,64)
  })
+ const blades=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1})
+ blades.onBeforeCompile=shader=>{
+   shader.uniforms.grassTime=clock
+   shader.vertexShader='uniform float grassTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     float wind=dot(instanceMatrix[3].xy,vec2(.73,.37));
+     transformed.x+=.056*position.z*position.z*sin(1.73*grassTime+wind);
+   `)
+ }
  return new Map([
    [lawn,surface(84,true)],[earth,surface(17,false)],
-   [tuft,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1})],
+   [tuft,blades],
    [contact,new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false})],
    [block,new T.MeshStandardMaterial({roughness:.87})],
    [plaster,coating(finishId.lime)],[clay,coating(finishId.metal)],[timber,coating(finishId.wood)],
@@ -90,11 +107,11 @@ export function drawing(put){
  function origin(u,v,w,a=0){
    x=u;y=v;z=w;heading=a;c=Math.cos(a);s=Math.sin(a)
  }
- function part(geo,color,u,vv,w,dx,dy,dz,turn=0,pitch=0,roll=0){
+ function part(geo,color,u,vv,w,dx,dy,dz,turn=0,pitch=0,roll=0,joint){
    matrix.makeRotationFromEuler(euler.set(roll,pitch,heading+turn))
    matrix.scale(v.set(dx,dy,dz))
    matrix.setPosition(x+c*u-s*vv,y+s*u+c*vv,z+w)
-   put(geo,matrix,color)
+   put(geo,matrix,color,joint)
  }
  return {origin,part}
 }

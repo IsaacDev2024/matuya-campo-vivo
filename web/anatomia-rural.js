@@ -1,0 +1,244 @@
+// Mallas de calle. +X mira al frente y +Z hacia arriba. Las dimensiones
+// se expresan en unidades del visor, con 3,2 m/u como en las colisiones.
+// En el cuerpo articulado el origen X coincide con la base del cuello.
+import * as T from 'three'
+import {milking} from './medidas.js'
+
+export const bovineNeck={x:.188,z:.335,reach:.171,rise:.011}
+export const avianNeck={x:.029,z:.083,reach:.029,rise:.059}
+
+const {sin,cos,PI}=Math
+const hide=0xece3d7,plumes=0xefdfc4,beak=0xce8832,comb=0xaf2f25,iris=0x1a1310
+// 0 color local, 1 capa de la vaca, 2 plumaje, 3 remeras, 4 pelo uniforme.
+function build(name,joint){
+ const pos=[],tints=[],types=[],weight=[],index=[]
+ const color=new T.Color()
+ function vertex(x,y,z,hex,lum,type,hinge){
+   pos.push(x-(joint?.x||0),y,z)
+   color.setHex(hex)
+   tints.push(color.r*lum,color.g*lum,color.b*lum)
+   types.push(type);weight.push(hinge)
+   return types.length-1
+ }
+ // Centro xyz, radios de la sección perpendicular al eje, peso de giro.
+ // En una caña vertical los radios están sobre X e Y. En un lomo, Y y Z.
+ function sections(axis,rows,n,ink,type=0){
+   let last
+   for(const [x,y,z,u,v,w=0] of rows){
+     const row=[]
+     if(!u&&!v)row.push(...Array(n).fill(vertex(x,y,z,ink,.93,type,w)))
+     else for(let j=0;j<n;j++){
+       const a=j*2*PI/n,c=cos(a)*u,s=sin(a)*v
+       const dx=axis===0?0:axis===1?s:c
+       const dy=axis===1?0:axis===0?c:s
+       const dz=axis===2?0:axis===0?s:c
+       row.push(vertex(x+dx,y+dy,z+dz,ink,.92+(axis===2?.05*cos(a):.12*Math.sign(dz)),type,w))
+     }
+     if(last)for(let j=0;j<n;j++){
+       const k=(j+1)%n
+       if(last[j]!==last[k])index.push(last[j],last[k],row[j])
+       if(row[j]!==row[k])index.push(last[k],row[k],row[j])
+     }
+     last=row
+   }
+ }
+ const x=(rows,n,ink,type)=>sections(0,rows,n,ink,type)
+ const y=(rows,n,ink,type)=>sections(1,rows,n,ink,type)
+ const z=(rows,n,ink,type)=>sections(2,rows,n,ink,type)
+ function detail(cx,cy,cz,rx,ry,rz,ink,n=7,type=0){
+   x([[-1,0],[-.67,.74],[0,1],[.67,.74],[1,0]].map(([s,r])=>[cx+rx*s,cy,cz,ry*r,rz*r]),n,ink,type)
+ }
+ function finish(){
+   const g=new T.BufferGeometry()
+   g.name='agricultura/'+name
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   g.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+   g.setAttribute('coat',new T.Float32BufferAttribute(types,1))
+   if(joint){
+     g.setAttribute('influence',new T.Float32BufferAttribute(weight,1))
+     g.setAttribute('pivotZ',new T.Float32BufferAttribute(new Float32Array(weight.length).fill(joint.z),1))
+     g.userData.pivot=joint.z
+   }
+   g.setIndex(index)
+   g.computeVertexNormals()
+   g.computeBoundingBox()
+   return g
+ }
+ return {x,y,z,detail,finish}
+}
+
+function cowBody(){
+ const {x,z,detail,finish}=build('res/cuerpo',bovineNeck)
+ // Grupa, lomo, barriga, cruz, papada y cuello forman una sola superficie.
+ x([
+   [-.271,0,.345,0,0],[-.263,0,.325,.055,.069],[-.242,0,.306,.088,.111],
+   [-.208,0,.303,.102,.125],[-.173,0,.299,.103,.129],[-.105,0,.289,.096,.127],
+   [-.034,0,.28,.1,.134],[.034,0,.279,.108,.136],[.102,0,.284,.103,.134],
+   [.154,0,.295,.098,.13],[.193,0,.3,.092,.13,.03],[.219,0,.304,.083,.114,.15],
+   [.242,0,.307,.066,.094,.32],[.263,0,.315,.055,.079,.57],[.298,0,.327,.049,.066,.8],
+   [.332,0,.341,.041,.051,1],[.355,0,.346,.037,.04,1],[.374,0,.346,0,0,1]
+ ],18,hide,1)
+ for(const side of [-1,1])for(const leg of [-1,1]){
+   const rear=leg===-1
+   const u=(rear?-.195:.183)+(rear?-.014:.018)*side
+   const v=side*.067
+   // El corvejón trasero queda detrás del menudillo. La caña de la mano
+   // baja casi recta desde la rodilla y termina en dos pezuñas hendidas.
+   const stifle=rear?.027:-.01,hock=rear?-.017:.003
+   z([
+     [u,v,.016,.014,.013],[u-.007,v,.035,.015,.014],
+     [u-.009,v,.052,.018,.015],[u+hock,v,.096,.014,.013],
+     [u+hock,v,.121,.021,.019],[u+hock+.005,v,.143,.019,.017],
+     [u+stifle,v,.193,rear?.04:.027,.023],
+     [u+stifle*.52,v,.232,rear?.06:.04,.032],
+     [u,v*.91,.269,rear?.063:.045,.039],[u,v*.9,.32,rear?.058:.041,.04],
+     [u,v*.85,.36,.025,.031],[u,v*.8,.38,0,0]
+   ],10,hide,1)
+   for(const half of [-1,1]){
+     const w=v+half*.009
+     z([[u+.008,w,0,.024,.008],[u+.006,w,.01,.023,.009],
+       [u-.003,w,.026,.016,.008],[u-.004,w,.032,0,0]],7,0x352a25)
+   }
+ }
+ // Las referencias de la ubre son las mismas que usan las manos y el cubo.
+ const h=milking.height-milking.ground
+ detail(-milking.back,0,h+.049,.082,.079,.048,0xd0a38b,12)
+ for(const side of [-1,1])for(const s of [-1,1]){
+   const u=-milking.back+s*milking.halfGrip,v=side*milking.side
+   z([[u,v,h-.019,0,0],[u,v,h-.015,.005,.005],[u,v,h+.004,.007,.007],
+     [u,v,h+.019,.009,.009],[u,v,h+.028,.014,.014]],7,0xc68e74)
+ }
+ return finish()
+}
+
+function cowHead(){
+ const {x,y,detail,finish}=build('res/cabeza')
+ x([
+   [-.061,0,-.001,0,0],[-.048,0,-.002,.042,.046],[-.023,0,0,.063,.063],
+   [.007,0,.004,.064,.065],[.029,0,0,.061,.064],[.053,0,-.004,.053,.055],
+   [.083,0,-.006,.04,.045],[.112,0,-.003,.038,.038],
+   [.133,0,-.004,.046,.033],[.143,0,-.008,0,0]
+ ],16,hide,5)
+ x([[.111,0,-.004,.028,.026],[.123,0,-.006,.043,.035],
+   [.135,0,-.004,.048,.034],[.147,0,-.003,.047,.031],
+   [.158,0,-.002,.039,.024],[.163,0,-.002,.022,.014],[.164,0,0,0,0]],20,0xb98779,6)
+ detail(.151,0,-.021,.008,.031,.003,0x4c322d)
+ for(const side of [-1,1]){
+   const ear=[[-.012,.037,.013,.017,.018],[-.02,.075,.011,.019,.026],
+     [-.027,.097,.004,.015,.024],[-.039,.111,-.008,0,0]]
+   if(side<0)ear.reverse()
+   y(ear.map(([u,v,h,w,d])=>[u,v*side,h,w,d]),12,hide,4)
+   detail(-.005,side*.082,.018,.008,.019,.011,0xb47865)
+   // Párpado, ojo brillante y fosa nasal integrados en la máscara.
+   detail(.029,side*.056,.023,.019,.009,.016,0x473124)
+   detail(.031,side*.061,.021,.013,.007,.01,iris)
+   detail(.034,side*.067,.024,.003,.0017,.0025,0xf6e9c8,5)
+ }
+ return finish()
+}
+
+function cowTail(){
+ const {z,finish}=build('res/cola')
+ z([[-.033,0,-.287,0,0],[-.036,0,-.253,.014,.012],[-.034,0,-.207,.01,.009],
+   [-.032,0,-.194,.005,.005]],8,0x3d3026)
+ z([[-.032,0,-.206,.006,.006],[-.027,0,-.156,.006,.007],
+   [-.025,0,-.066,.008,.008],[-.017,0,-.021,.011,.01],[0,0,0,.014,.013]],8,hide,4)
+ return finish()
+}
+
+function henBody(){
+ const {x,z,finish}=build('gallina/cuerpo',avianNeck)
+ x([
+   [-.069,0,.103,0,0],[-.055,0,.089,.026,.028],[-.036,0,.078,.037,.04],
+   [-.013,0,.073,.04,.041],[.007,0,.072,.039,.04],[.029,0,.076,.035,.039],
+   [.047,0,.081,.028,.034],[.059,0,.084,.019,.025],[.066,0,.09,0,0]
+ ],12,plumes,2)
+ // El cuello nace dentro del buche. La zona de transición gira menos
+ // que la nuca, conservando el volumen de la pechuga al picotear.
+ z([[.029,0,.072,.029,.032],[.03,0,.088,.031,.031,.23],
+   [.036,0,.105,.026,.027,.58],[.044,0,.12,.02,.021,.86],
+   [.056,0,.141,.016,.017,1],[.058,0,.147,0,0,1]],11,plumes,2)
+ for(const side of [-1,1]){
+   const v=side*.016,u=side*.006
+   z([[u-.004,v,.023,.006,.005],[u,v,.038,.013,.011],
+     [u+.007,v,.057,.017,.015],[u,v,.069,.016,.013]],7,plumes,2)
+   z([[u,v,.003,.0034,.003],[u-.003,v,.019,.0027,.0025],
+     [u-.004,v,.024,.0037,.003],[u+.001,v,.036,.003,.0026]],6,beak)
+   for(let toe=-1;toe<=1;toe++){
+     const length=toe?.017:.023,dy=toe*.01
+     x([[u-.003,v,.003,.003,.0026],[u+.012,v+dy*.6,.002,.0018,.0018],
+       [u+length,v+dy,.0007,0,0]],5,beak)
+   }
+   x([[u-.011,v,.0007,0,0],[u-.006,v,.002,.0016,.0016],[u,v,.003,.003,.002]],5,beak)
+   // Rémiges superpuestas sobre el ala, en el orden de sus extremos.
+   for(let j=0;j<5;j++){
+     const h=.061+.008*j,d=(.036+.0014*j)*side
+     x([[-.059-.004*j,d*.63,h+.003,0,0],[-.048,d*.83,h,.004,.006],[-.038,d,h,.005,.007],
+       [.002,d,h+.002,.005,.008],[.022,d*.78,h+.012,0,0]],5,0xb5a894,3)
+   }
+   x([[-.054,.031*side,.094,0,0],[-.027,.036*side,.088,.009,.021],
+     [.003,.036*side,.086,.011,.023],[.022,.032*side,.089,.008,.019],
+     [.035,.026*side,.09,0,0]],8,plumes,2)
+ }
+ for(let i=-2;i<=2;i++){
+   const side=i*.011
+   x([[-.091+.004*Math.abs(i),side,.141-.009*Math.abs(i),0,0],
+     [-.088+.004*Math.abs(i),side,.136-.009*Math.abs(i),.005,.006],
+     [-.074,side*.93,.122-.007*Math.abs(i),.008,.011],
+     [-.054,side*.78,.106,.008,.016],[-.032,side*.52,.09,0,0]],6,0x827562,3)
+ }
+ return finish()
+}
+
+function henHead(){
+ const {x,detail,finish}=build('gallina/cabeza')
+ x([[-.022,0,.001,0,0],[-.016,0,.002,.015,.018],[-.005,0,.003,.02,.022],
+   [.008,0,.001,.02,.021],[.015,0,.001,.016,.013],[.021,0,.001,0,0]],11,plumes,2)
+ x([[.014,0,.001,.008,.008],[.026,0,.0002,.006,.005],[.036,0,-.003,0,0]],7,0xe5a13a)
+ x([[-.02,0,.022,0,0],[-.014,0,.025,.004,.007],[-.008,0,.022,.004,.006],
+   [-.004,0,.026,.004,.011],[.001,0,.024,.004,.006],[.007,0,.025,.003,.008],
+   [.013,0,.022,.003,.006],[.016,0,.017,0,0]],6,comb)
+ for(const side of [-1,1]){
+   detail(.012,side*.004,-.016,.006,.003,.009,comb,6)
+   detail(.009,side*.018,.006,.005,.002,.005,0xa85322,6)
+   detail(.009,side*.019,.006,.0034,.002,.0033,iris,6)
+   detail(.01,side*.0205,.007,.0009,.0007,.0009,0xfffbdf,4)
+ }
+ return finish()
+}
+
+function stableCow(close){
+ const {x,z,finish}=build('res/'+(close?'media':'lejana'))
+ x([[-.267,0,.321,.052,.082],[-.202,0,.298,.106,.131],
+   [.04,0,.28,.106,.132],[.19,0,.296,.103,.126],
+   [.286,0,.32,.051,.063],[.356,0,.344,.053,.051],
+   [.446,0,.284,.036,.034],[.474,0,.263,0,0]],close?9:5,hide,1)
+ if(close)x([[.422,0,.285,.035,.03],[.452,0,.264,.041,.029],[.483,0,.251,0,0]],7,0xbf9182)
+ for(const s of [-1,1])for(const side of [-1,1]){
+   const u=.191*s,v=.066*side
+   z([[u,v,0,.019,.017],[u-.01,v,.117,.017,.016],[u,v,.234,.047,.03]],close?6:3,hide,1)
+ }
+ return finish()
+}
+
+function stableHen(close){
+ const {x,z,finish}=build('gallina/'+(close?'media':'lejana'))
+ x([[-.083,0,.134,0,0],[-.051,0,.093,.028,.031],
+   [.008,0,.071,.041,.044],[.05,0,.089,.026,.034],
+   [.051,0,.131,.017,.024],[.072,0,.14,0,0]],close?7:4,plumes,2)
+ if(close){
+   x([[.047,0,.158,.005,.008],[.063,0,.159,.005,.009],[.069,0,.15,0,0]],5,comb)
+   x([[.058,0,.139,.008,.007],[.089,0,.135,0,0]],5,beak)
+ }
+ for(const s of [-1,1])z([[0,s*.015,0,.004,.004],[0,s*.015,.052,.005,.005]],3,beak)
+ return finish()
+}
+
+let set
+export function ruralAnatomy(){
+ if(!set)set={
+   cow:cowBody(),skull:cowHead(),tail:cowTail(),hen:henBody(),beak:henHead(),
+   cows:[stableCow(false),stableCow(true)],hens:[stableHen(false),stableHen(true)]
+ }
+ return set
+}
