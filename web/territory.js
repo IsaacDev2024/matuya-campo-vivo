@@ -27,7 +27,7 @@ export function territory(scene,world,floor=null){
  const rng=random(329)
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
  pole.rotateX(Math.PI/2)
- const lamps=[],panes=[],trees=[],paths=[],structures=[]
+ const lamps=[],panes=[],trees=[],paths=[],structures=[],streets=[]
  const stem=trunk(),leafMass=crown(),twig=spray()
  const batches=new Map(),nearby=new Map()
  const physics=collisionWorld(town?.half,Object.values(world.selva?.lots||{}))
@@ -401,24 +401,30 @@ export function territory(scene,world,floor=null){
  }
  if(town){
    const {pitch,core,rings}=town,edge=pitch*rings,c=pitch*core
+   function avenue(skin,color,x,y,z,w,d,h){
+     // El gálibo incluye capota y retrovisores en todo el ancho de la
+     // calzada, incluso en el tramo entre las parcelas y la bodega.
+     streets.push({x,y,a:w/2,b:d/2,top:skin===surface.road?1.12:.78,skin})
+     clad(skin,color,x,y,z,w,d,h)
+   }
    // Vías de acceso y caminos entre las fincas.
    for(let n=-rings;n<=rings;n++){
      const k=n*pitch, w=n===0?roads.rural:n%core===0?roads.farm:roads.path
      const spans=Math.abs(n)>=core?[[-edge,edge]]:[[-edge,-c],[c,edge]]
      for(const [a,b] of spans){
-       clad(n%core?surface.path:surface.road,sand,k,(a+b)/2,-.09,w,b-a,.036)
-       clad(n%core?surface.path:surface.road,sand,(a+b)/2,k,-.08,b-a,w,.036)
+       avenue(n%core?surface.path:surface.road,sand,k,(a+b)/2,-.09,w,b-a,.036)
+       avenue(n%core?surface.path:surface.road,sand,(a+b)/2,k,-.08,b-a,w,.036)
      }
    }
    // Única salida del pueblo: la carretera sigue al oeste hasta el borde del terreno.
-   clad(surface.road,sand,-(edge+town.half)/2,0,-.08,town.half-edge+.2,roads.rural,.036)
+   avenue(surface.road,sand,-(edge+town.half)/2,0,-.08,town.half-edge+.2,roads.rural,.036)
    for(const y of [-23.5,-20.5,-13,-9,-6.5,-3.5,0,3.5,6.5,14.5,17.5,20.5]){
      const end=Math.abs(y)<7?c:22
-     clad(surface.road,y===0?soil:sand,0,y,-.07,2*end,y===0?roads.main:roads.street,.035)
+     avenue(surface.road,y===0?soil:sand,0,y,-.07,2*end,y===0?roads.main:roads.street,.035)
    }
    for(const x of [-22,-9.5,0,9.5,22]){
      const ranges=Math.abs(x)===9.5?[[-13,7]]:[[-c,c]]
-     for(const [a,b] of ranges)clad(surface.road,sand,x,(a+b)/2,-.06,x===0?roads.main:roads.street,b-a,.04)
+     for(const [a,b] of ranges)avenue(surface.road,sand,x,(a+b)/2,-.06,x===0?roads.main:roads.street,b-a,.04)
    }
    for(const h of world.homes){
      const {x,y,rural}=h
@@ -638,7 +644,7 @@ export function territory(scene,world,floor=null){
  }
  // Los talleres se dibujan después de la arquitectura fija. Reservar de
  // antemano su alero, chimenea y lugar de trabajo, incluso en el archivo.
- const reserved=[]
+ const reserved=streets.slice()
  for(const p of Object.values(world.fabricas?.plants||{})){
    if(p.x==null)continue
    reserved.push({x:p.x,y:p.y,a:.69,b:.59,top:p.kind==='trapiche'?1.57:1.22})
@@ -687,7 +693,7 @@ export function territory(scene,world,floor=null){
    o.computeBoundingSphere();o.userData.detail=true
    grid.closeups.push(o);scene.add(o)
  }
- grid.land={ground,trees,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled,passage}
+ grid.land={ground,trees,streets,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled,passage}
  // Una instalación aplazada puede recibir solar al comenzar otra jornada
  // sin cambiar townRevision. Solo hace falta rehacer el arbolado si se
  // confirma una ubicación nueva y hay un árbol en ese sitio.
