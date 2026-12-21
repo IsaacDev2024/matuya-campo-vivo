@@ -83,7 +83,9 @@ def observe(w):
         crew = [a for a in workers if abs(a["x"] - z["x"]) <= REACH and abs(a["y"] - z["y"]) <= REACH]
         if not crew:
             continue
-        z["prep"] -= len(crew)
+        # Tesis: el factor de productividad escala el avance del trabajo (emociones.py).
+        from .emociones import productivity
+        z["prep"] -= sum(productivity(w, a["uid"]) if "uid" in a else 1.0 for a in crew)
         if z["prep"] <= 0:
             z["prep"] = 0
             z.pop("prep")

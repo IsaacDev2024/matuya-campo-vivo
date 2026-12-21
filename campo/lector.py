@@ -74,6 +74,17 @@ TABLES = {
     "emociones": ("Emoción dominante diaria de cada persona y su motivo (eBDI).", dict(
         emocion="nombre", motivo="evento que la disparó", alegria="0-100", estres="0-100",
         conexion="0-100", motivacion="0-100")),
+    "tesis": ("Índices de la tesis por hogar al cierre de cada día (opción indicesTesis): salud, "
+              "productividad P y bienestar W, normalizados entre los hogares del mismo día.", dict(
+        hogar="H<n>", salud="0-100: baja 5 por día sin comida, sube U(0,20)×factor si la hubo",
+        dinero_um="suma del dinero de los adultos", cosecha_kg="kg cosechados desde que se encendió la opción",
+        parcelas="tituladas o arrendadas por el hogar", productividad="P = ½[Norm(dinero)+Norm(cosecha/parcela)]",
+        bienestar="W = ½[Norm(eP−eN)+Norm(salud)]", balance="suma de los tres ejes, promedio del hogar",
+        factor="factor de productividad medio del hogar (1,12 a 0,90)", sin_minimo="1 si ese día faltó comida")),
+    "ejes": ("Ejes emocionales de la tesis de cada persona al cierre del día (felicidad, seguridad, "
+             "esperanza en [−1,1]), su ϕ difuso y su factor de productividad.", dict(
+        agente="C<n> (0 si es familiar sin agente de trabajo)", uid="identificador BESA",
+        phi="salida del operador difuso de 13 reglas, 0-1", factor="1,12 / 1,06 / 1,00 / 0,90")),
     "canastas": ("Comida de cada hogar por día: de dónde salió y qué faltó.", dict(
         necesidad_kg="lo que necesitaba", propio_kg="de sus parcelas", comunidad_kg="de la vereda o vecinos",
         sin_stock_kg="faltó porque no había en la tienda", sin_dinero_kg="faltó por falta de dinero",

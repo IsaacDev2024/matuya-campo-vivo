@@ -163,6 +163,7 @@ public class Live {
         int[] seen;
         double x,y,energy=90,hunger=12,fatigue=10,motivation=85,risk;
         double joy=45, stress=15, connection=48, relief;
+        double productivity=1; // factor de productividad de la tesis (emociones.py, opción `productividad`)
         String emotion="Calma", trigger="Inicio de jornada";
         int knowledge, sleepMinutes, community, slot, titles, employer;
         int[] reports,passes;
@@ -687,7 +688,9 @@ public class Live {
             }
             m.action = task.equals("Regar") ? "Regando" : task.equals("Inspeccionar") ?
                        "Inspeccionando" : task.equals("Cosechar") ? "Cosechando" : "Revisando";
-            if(++m.progress >= 10+(m.signals==null?0:(int)(m.signals.load/24))){
+            // La tesis acorta o alarga cada tarea según el factor de productividad (1,12 a 0,90).
+            int minutes=10+(m.signals==null?0:(int)(m.signals.load/24));
+            if(++m.progress >= Math.max(1,Math.round(minutes/(m.productivity>0?m.productivity:1)))){
                 m.effect = slot>0 ? "visit" : alert(p,z,target) ? "inspect" : z.dry && !z.blocked ? "water" : z.growth>=100 ? "harvest" : "visit";
                 m.last[target]=p.tick;
                 m.seen[target]=z.version;
@@ -1244,6 +1247,7 @@ public class Live {
             p.assignment=m.assignment;p.destX=m.destX;p.destY=m.destY;
             // Incorporar encuentros de proximidad registrados tras el paso anterior.
             current.pressure=m.pressure;
+            current.productivity=m.productivity;
             current.connection=m.connection;
             p.cash=m.cash; p.invest=m.invest; p.budget=m.budget;
             p.price=w.price; p.fencePrice=w.fencePrice;

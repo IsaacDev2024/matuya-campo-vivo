@@ -32,7 +32,8 @@ MODULES = (
     "agro", "clima", "plagas", "credito", "choques", "preparacion", "adjudicacion", "baldios",
     "via", "selva", "peligros", "livelihoods", "land", "estates", "society", "granja",
     "semillas", "ferreteria", "fabricas", "circulacion", "externo", "banco", "faenas",
-    "gobierno", "auxilio", "vivienda", "empresas",
+    "gobierno", "auxilio", "vivienda", "empresas", "emociones", "indices", "poblacion",
+    "recursos", "metasbdi", "perturbaciones", "capacitacion",
 )
 SKIP = {"EPS"}  # tolerancias numéricas, no son del modelo
 SKIP_PREFIX = ("KEEP_",)  # cuánto historial se guarda: no cambia la simulación

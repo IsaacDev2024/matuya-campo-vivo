@@ -6,7 +6,7 @@ from .metas import GOALS
 from . import aprendizaje as learn, criterios, obras
 from .incertidumbre import knob
 from .evidence import event
-from . import inmuebles, biografia, ferreteria
+from . import inmuebles, biografia, ferreteria, emociones
 
 # Las actividades exclusivas permiten confirmar la llegada y separar el viaje.
 TASKS = {
@@ -107,21 +107,29 @@ def update(w):
             social = a.get("connection", 50) / 100
             titled = any(b.get("titles", 0) for b in family)
             rain = w.get("weather", {}).get("rain", 0)
-            targets = (
-                social - strain - 0.4 * lack,
-                0.3 * titled
-                + 0.25 * bool(h.get("waterOK", True))
-                - 0.65 * debt
-                - 0.55 * lack,
-                0.5 * social
-                + 0.25 * bool(p.get("links"))
-                - 0.45 * strain
-                - 0.35 * (rain < 1),
-            )
-            p["axes"] = tuple(
-                round(max(-1, min(1, 0.75 * x + 0.25 * y)), 4)
-                for x, y in zip(prior, targets)
-            )
+            if emociones.active(w, "apreciacion"):
+                # Tesis: los ejes solo cambian por eventos apreciados y por el olvido.
+                emociones.settle(w, p)
+                targets = None
+            else:
+                targets = (
+                    social - strain - 0.4 * lack,
+                    0.3 * titled
+                    + 0.25 * bool(h.get("waterOK", True))
+                    - 0.65 * debt
+                    - 0.55 * lack,
+                    0.5 * social
+                    + 0.25 * bool(p.get("links"))
+                    - 0.45 * strain
+                    - 0.35 * (rain < 1),
+                )
+            if targets is not None:
+                p["axes"] = tuple(
+                    round(max(-1, min(1, 0.75 * x + 0.25 * y)), 4)
+                    for x, y in zip(prior, targets)
+                )
+                p.pop("axesAt", None)
+                p["phi"] = emociones.phi(p["axes"])
             p["beliefs"] = dict(
                 tick=w["tick"],
                 prior=prior,
@@ -192,7 +200,12 @@ def agenda(w, a, p):
     obras.propose(w, a, options, TASKS[obras.JOB])
     biografia.recall(w,a,p,options)
     joy, safe, hope = p["axes"]
-    return dict(happiness=joy, security=safe, hope=hope, options=options)
+    fuzzy = emociones.active(w, "difuso")
+    for o in options:
+        o["lambda"] = emociones.susceptibility(o["id"])
+    if "phi" not in p:
+        p["phi"] = emociones.phi(tuple(p["axes"]))
+    return dict(happiness=joy, security=safe, hope=hope, fuzzy=fuzzy, phi=p["phi"], options=options)
 
 
 def schedule(w, people):
@@ -353,6 +366,9 @@ def confirm(w, a, p):
         p["forecast"] = dict(w["weather"])
     elif key == "SelfEvaluationGoal":
         p["accounts"] = dict(debt=h["debt"], cash=a["cash"])
+    elif key == "LeisureActivitiesGoal":
+        from .poblacion import leisure_spend
+        leisure_spend(w, a)
     d.update(done=w["tick"], stressAfter=a.get("stress"))
     event(
         w,

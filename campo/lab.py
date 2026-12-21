@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros, emociones, indices, poblacion
 
 FLAGS = dict(
     ebdi=True,
@@ -67,6 +67,11 @@ FLAGS = dict(
     anegamiento=False,
     interesInformal=False,
     baldios=False,
+    indicesTesis=False,
+    productividad=False,
+    apreciacion=False,
+    difuso=False,
+    poblacionTesis=False,
 )
 
 
@@ -199,6 +204,7 @@ def before(w):
         l["titlesInitialized"]=True
     oficios.prepare(w, people)
     ebdi.update(w)
+    emociones.prepare(w)
     commons.day(w, people)
     households.day(w, people)
     if w["minute"] == 330:

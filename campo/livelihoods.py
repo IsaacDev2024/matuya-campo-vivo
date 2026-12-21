@@ -326,6 +326,8 @@ def share(w):
             other["pantry"][crop] = other["pantry"].get(crop, 0) + qty
             h["pantry"][crop] -= qty
             l["economics"]["shared"] += qty
+            from .emociones import helped
+            helped(w, other["id"])
             event(
                 w,
                 "alimentos",

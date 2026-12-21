@@ -169,6 +169,19 @@ TABLES = {
         "canal",
         "reserva_dias",
     ),
+    "tesis": (
+        "hogar",
+        "salud",
+        "dinero_um",
+        "cosecha_kg",
+        "parcelas",
+        "productividad",
+        "bienestar",
+        "balance",
+        "factor",
+        "sin_minimo",
+    ),
+    "ejes": ("agente", "uid", "felicidad", "seguridad", "esperanza", "phi", "factor"),
     "decisiones": ("tipo", "agente", "hogar", "parcela", "detalle", "cantidad"),
     "eventos": ("tipo", "detalle"),
 }
@@ -295,6 +308,18 @@ class History:
                     sum(max(0, h["target"] - h["provided"]) for h in homes),
                 )
             if not kind and w["minute"] == 1080:
+                t = w.get("tesis")
+                if "lab" in w and t and t.get("day") == w["day"]:
+                    for row in t["rows"]:
+                        insert("tesis", row["home"], row["health"], row["money"], row["harvest"], row["plots"],
+                               row["P"], row["W"], row["balance"], row["factor"], int(row["unmet"]))
+                    from .emociones import factor as _factor
+                    book = w["lab"]["socialBook"]["people"]
+                    ids = {a["uid"]: a["id"] for a in fs if "uid" in a}
+                    for uid, p in book.items():
+                        if "axes" in p and "phi" in p:
+                            joy, safe, hope = p["axes"]
+                            insert("ejes", ids.get(uid, 0), uid, joy, safe, hope, p["phi"], _factor(p["phi"]))
                 if "lab" in w:
                     for h in homes:
                         insert(

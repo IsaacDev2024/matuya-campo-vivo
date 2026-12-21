@@ -676,6 +676,8 @@ class World:
                 self.agro.stage(z)
             if effect == "harvest":
                 kg = self.agro.harvest(z)
+                if "lab" in w:
+                    lab.indices.harvest(w, z, kg)
                 w["yieldKg"] += kg
                 yields = w["yieldByCrop"]
                 yields[z["crop"]] = yields.get(z["crop"], 0) + kg
@@ -684,6 +686,8 @@ class World:
                     lab.fabricas.residues(w, z, kg)
                     # Sin magia: la semilla de la próxima siembra sale de esta cosecha.
                     kg = lab.semillas.after_harvest(w, z, kg, self.agro)
+            if "lab" in w:
+                lab.emociones.effect(w, a, z, effect, pest=bool(z["pest"]))
             if effect == "inspect":
                 z.update(alert=False, urgent=False)
                 if z["pest"] and ("lab" not in w or lab.semillas.control(w, z, a)):
@@ -753,6 +757,8 @@ class World:
             lab.bonds.finish(w, self.bridge)
             lab.gobierno.cycle(w, self.bridge)
             lab.ebdi.observe(w)
+            lab.emociones.observe(w)
+            lab.indices.day(w)
             lab.memoria.update(w)
             lab.memoria.observe(w)
             if self.history:

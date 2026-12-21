@@ -122,6 +122,8 @@ def incident(w, b, by):
         if w["lab"]["flags"].get("vecindad"):
             b["people"][v]["rumor"] = {"about": u, "expires": w["day"] + 3, "hops": 0}
         record(w, b, "Hurto", f"Pérdida registrada de {value:.2f} UM", u, v)
+        from .emociones import appraise_home
+        appraise_home(w, victim.get("home", 0), "THIEVING", "MONEY", "STRANGER")
         break
 
 
