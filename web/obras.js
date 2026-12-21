@@ -18,6 +18,7 @@ export function publicWorks(scene){
  return (w,physics,panes=[],fronts=null)=>{
    const v=w.lab?.flags?.infrastructure?w.village:null
    if(!v){mesh.count=0;key='';physics?.sites([]);return}
+   if(fronts)for(const h of w.homes)fronts.get(h.id)?.maintain?.(h.condition)
    const jobs=(w.lab.shifts??[]).filter(s=>s.site&&s.day===w.day&&s.minutes<90&&w.minute<720)
    const houses=w.homes.filter(h=>h.buildPlan)
    const stores=w.homes.filter(h=>h.store)

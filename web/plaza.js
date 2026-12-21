@@ -4,19 +4,30 @@ import {finishId as surface} from './materiales.js'
 
 const oak=0x975631,walnut=0x683d26,cream=0xffedcd,iron=0x274849
 
-export function parkBench({box,accent,physics,clad,block},x,y,side,z,width=1.6){
+export function parkBench({box,accent,physics,clad,block},x,y,side,z,width=1.6,column=null){
  const at=(c,u,v,h,w,d,t,r=0)=>accent(box,c,x+u,y+v*side,z+h,w,d,t,0,r*side)
  const l=width*.397
- for(const dx of [-l,l]){
-   block(iron,x+dx,y,z+.071,.045,.15,.142)
+ // Cortar el asiento y el respaldo a ambos lados del pilar de la escuela.
+ // La base del pilar ocupa el hueco del banco dentro del contorno original.
+ const full=[[-width/2,width/2]]
+ const spans=column===null?full:[[-width/2,column-.09],[column+.09,width/2]]
+ const center=column===null?0:-column*.43
+ for(const dx of [-l,center,l]){
+   if(dx===center)at(iron,dx,0,.071,.045,.15,.142)
+   else block(iron,x+dx,y,z+.071,.045,.15,.142)
    at(iron,dx,.09,.202,.034,.025,.193,-.12)
-   at(iron,dx,-.02,.201,.03,.197,.019)
-   at(iron,dx,-.079,.165,.024,.028,.073)
+   at(iron,dx,-.02,.112,.034,.184,.022)
+   if(dx!==center){
+     at(iron,dx,-.02,.201,.03,.197,.019)
+     at(iron,dx,-.079,.165,.024,.028,.073)
+   }
+   at(iron,dx,0,.011,.084,.166,.022)
  }
+ if(column!==null)for(const k of [-1,1])at(iron,column+.125*k,.085,.201,.028,.026,.194,-.12)
  for(const k of [-1,0,1]){
    const wood=k?oak:0xb6753c
-   clad(surface.wood,wood,x,y+side*k*.056,z+.135,width,.05,.021)
-   clad(surface.wood,wood,x,y+side*(.086+.006*k),z+.234+.049*k,width,.025,.044,-.124*side)
+   for(const [a,b] of spans)clad(surface.wood,wood,x+(a+b)/2,y+side*k*.056,z+.135,b-a,.05,.021)
+   for(const [a,b] of spans)clad(surface.wood,wood,x+(a+b)/2,y+side*(.086+.006*k),z+.234+.049*k,b-a,.025,.044,-.124*side)
  }
  // Un único contorno de paso cubre también los espacios entre listones.
  physics.piece('Banco',x,y,width/2,.106,z,z+.303)
@@ -59,7 +70,15 @@ export function marketStalls({box,rock,pole,block,clad,post,roof,accent,lump}){
  block(0xc9a172,-6,10,.001,6.4,4.9,.19)
  // Dos peldaños en el acceso entre suelo y losa.
  for(let i=0;i<2;i++)block(i?0xe5c28e:0xcaa577,-6,7.3+i*.17,-.09+i*.036,6.22,.175,.101+i*.072)
- for(const x of [-8.48,-6,-3.52])for(const y of [10.38,12])post(walnut,x,y,.83,.064,1.56)
+ for(const y of [10.38,12]){
+   // Apoyar ambas vertientes de la galera sobre las vigas de carga.
+   const soffit=1.57+2.65*.115+(.6625-Math.abs(y-11))*Math.tan(.44)-.053/Math.cos(.44)
+   accent(box,walnut,-6,y,soffit-.046,5.42,.118,.112)
+   for(const x of [-8.48,-6,-3.52]){
+     post(walnut,x,y,.83,.064,1.56)
+     accent(box,walnut,x,y,1.595+(soffit-1.595)/2,.127,.125,soffit-1.595)
+   }
+ }
  roof(-6,11,1.57,5.65,2.65,0xc4572e)
  for(let i=0;i<3;i++){
    const x=-7.8+1.8*i,c=[0xc64126,0x187965,0xe69b25][i]
@@ -74,15 +93,19 @@ export function marketStalls({box,rock,pole,block,clad,post,roof,accent,lump}){
      const u=side*.717
      post(walnut,x+u*sx,8.948,.573,.025,.956)
      trim(0xffd595,u,8.948,.36,.059,.06,.044)
-     trim(walnut,u,9.965,.75,.05,.05,.814)
-     accent(box,oak,x+u,9.066,.931,.037,.04,.315,0,-.78)
+     // El soporte llega a la cara inferior de la lona. El tirante comparte
+     // el eje del pie derecho y termina en la correa, sin volar en el aire.
+     const rear=depth(9.965),top=1.155+(rear-9.43)*Math.tan(.21)
+     accent(box,walnut,x+u*sx,rear,(.399+top)/2,.041,.041,top-.399)
+     accent(box,walnut,x+u*sx,9.43,1.125,.04,1.219,.036,0,.21)
+     accent(box,oak,x+u*sx,9.069,.93,.037,.04,.36,0,-.761)
    }
    // Lona inclinada con cenefa festoneada, listón y dos soportes.
    block(walnut,x,8.936,1.023,1.7,.048,.05)
    for(let j=0;j<10;j++){
      const tone=j%2?cream:c,u=(j-4.5)*.18
      block(tone,x+u,9.43,1.155,.18,1.25,.031,.21)
-     trim(tone,u,8.825,.998,.18,.03,.092)
+     accent(box,tone,x+u,8.825,.998,.18,.03,.092)
      accent(pole,tone,x+u,8.824,.956,.09,.038,.03,0,Math.PI/2)
    }
    // Cajones calados y fruta apilada. No se fabrican existencias del modelo.
