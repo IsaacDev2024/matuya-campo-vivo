@@ -10,7 +10,7 @@ const square=[[-2,-2],[2,-2],[2,2],[-2,2]].map(p=>new T.Vector2(...p))
 
 test('las mallas de las cinco especies no contienen caras nulas ni normales vacías',()=>{
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
- for(const crop of species)for(let level=1;level<=3;level++)for(let stage=0;stage<4;stage++){
+ for(const crop of species)for(let level=0;level<=3;level++)for(let stage=0;stage<4;stage++){
    const g=foliage(crop,level,stage)
    const {position,normal}=g.attributes,faces=g.index.array
    for(let j=0;j<faces.length;j+=3){

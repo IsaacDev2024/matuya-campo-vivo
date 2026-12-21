@@ -345,7 +345,7 @@ export function parcels(scene,zones,boot,grid){
      }
    }
  }
- function frame(view,camera,frustum,lab,now,vegetation,threshold=39,quality=1){
+ function frame(view,camera,frustum,lab,now,vegetation,threshold=39,quality=1,reach=1){
    if(!current)return
    let changed=false
    const rain=Math.min(.17,Math.max(0,(current.weather?.rain||0)*.006))
@@ -362,7 +362,8 @@ export function parcels(scene,zones,boot,grid){
        continue
      }
      // La perspectiva de la repetición calcula la distancia en 3D.
-     const scale=view.pixels(point.set(p.center.x,p.center.y,0))
+     const pixels=view.pixels(point.set(p.center.x,p.center.y,0))
+     const scale=pixels*reach
      if(p.fence)p.fence.visible=p.wasFenced&&scale>=7
      if(z.alert&&lab?.visible(i))alerts.add(z.x+.44,z.y)
      const phase=vegetation?phaseOf(z):-1
@@ -382,7 +383,8 @@ export function parcels(scene,zones,boot,grid){
      const progress=development(z.growth)
      const height=progress*(.23+.77*amount)
      const ripe=ripening(z.crop,z.growth)
-     const geometry=foliage(z.crop,level,phase),width=Math.sqrt(progress)
+     const outline=p.outline=level===1&&pixels<(p.outline?17.5:15.5)
+     const geometry=foliage(z.crop,outline?0:level,phase),width=Math.sqrt(progress)
      if(level===1)beds.include(field,geometry,false,height,width,severity,ripe)
      else for(const group of field.segments){
        if(frustum.intersectsBox(group.bounds))beds.include(group,geometry,quality>.14,height,width,severity,ripe)

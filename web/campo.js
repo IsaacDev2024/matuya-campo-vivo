@@ -554,6 +554,10 @@ function choose(i){
  selected=i;$('farmTab').click()
 }
 const view=explore(camera,controls,canvas,grid,plots,boot,choose,c=>{camera=c})
+// Ampliar solo el detalle geométrico. Los rótulos, las interacciones y el
+// tamaño aparente de cada persona se calculan siempre con la cámara real.
+const detailView={centered:view.centered,textVisible:view.textVisible,
+ pixels:p=>view.pixels(p)*graphics.value.reach}
 const graphics=presentation(renderer,sun,ambience,figures,resolutionControl,$('graphics'))
 function resize(){
  graphics.resize(canvas.clientWidth,canvas.clientHeight)
@@ -822,8 +826,8 @@ renderer.setAnimationLoop(now=>{
    const home=position.set(state.land?0:-7.62,5.03,1.6).project(camera)
    $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
  }
- trucks.detail(view,frustum,changed)
- fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation,39,q.foliage)
+ trucks.detail(detailView,frustum,changed)
+ fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation,39,q.foliage,q.reach)
  residents.frame(view,camera,visible,people,tracked)
  view.space.people(changed)
  // A poca distancia los nombres de las familias del primer plano pueden
@@ -869,7 +873,7 @@ renderer.setAnimationLoop(now=>{
    a.screenX=pos.x;a.screenY=pos.y
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
- yard.frame(people?roots:[],view,camera,frustum,animationTime,stopped||reduced.matches,changed,q.foliage)
+ yard.frame(people?roots:[],detailView,camera,frustum,animationTime,stopped||reduced.matches,changed,q.foliage)
  figures.draw(animationTime)
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0

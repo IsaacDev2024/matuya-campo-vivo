@@ -104,8 +104,11 @@ export function crowd(scene,sun,floor,lights,physics,passers){
  const tools=workSpace(physics,floor,passers)
  const relief=rescue(floor,physics)
  const sports=practice(passers,physics,floor)
- let profile=levels[2],selected=null
- function quality(q=1){profile=levels[q<.27?0:q<.78?1:q<1.16?2:3]}
+ let profile=levels[2],selected=null,reach=1
+ function quality(q=1,distance=1){
+   profile=levels[q<.27?0:q<.78?1:q<1.16?2:3]
+   reach=distance
+ }
  function select(uid=null){selected=uid}
  const {add,begin,finish}=batches(scene,lights)
  const globe=new T.SphereGeometry(1,8,5).rotateX(Math.PI/2)
@@ -138,7 +141,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
  function silhouette(m){
    const {n,skin,hair,shirt,trim,hat,pants,baby,skirt,elder,age}=m.look
    const {strength=0,seated,size}=m
-   const near=size>=13
+   const near=size*reach>=13
    const riding=m.person.riding,scale=m.root.scale
    const running=m.person.gait==='Corriendo'
    const stride=seated?0:walkCycle*(running?1.27:elder?.76:1)*.25*strength
@@ -146,7 +149,9 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    const ratio=riding?cycleScale(riding):0
    const hip=riding?ratio*hipOnBike(riding,scale.z)/scale.z:seated?.057:pelvisHeight(cycle,stride,running)
    const lift=hip-.503
-   const ball=near?globe:low
+   // Mantener la zancada y los brazos en la banda extendida, sin enviar
+   // 64 caras por cada segmento que ocupa uno o dos píxeles.
+   const ball=near&&size>=13?globe:low
    if(baby){
      const s=age===0?.86:1
      // Misma posición y tamaño de la manta reclinada de vestuario.js.
@@ -163,7 +168,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
      for(const sign of [-1,1])piece(ball,0x252e34,0,sign*.38*y,.19*z,.065,.19*y,.19*z)
      piece(low,m.person.riding==='Moto'?0xb53829:0x258799,0,0,.315*z,.12,.385*y,.145*z)
    }
-   if(size<8){
+   if(size*reach<8){
      // Silueta de dos piezas. Solo bajo seis píxeles se refuerza el color
      // del torso para que las personas sigan siendo localizables en el mapa.
      const w=size<6?.27:.21
@@ -261,7 +266,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    m.priority=m===tracked?Infinity:m.focused?Number.MAX_VALUE:size*weight
    candidates.push(m)
  }
- function draw(clock,budget=profile.bodies,threshold=profile.bodyPx){
+ function draw(clock,budget=profile.bodies,threshold=profile.bodyPx/reach){
    begin()
    tools.begin()
    const player=sports(clock)
@@ -279,7 +284,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    let count=0,faces=0
    for(const m of candidates){
      const root=m.root
-     const close=count<limit&&(m.priority>=(m.rig?threshold*.88:threshold)||m.person.riding&&m.size>=24)
+     const close=count<limit&&(m.priority>=(m.rig?threshold*.88:threshold)||m.person.riding&&m.size*reach>=24)
      if(close)tools.align(m,clock)
      root.updateMatrix()
      base=root.matrix
@@ -299,7 +304,7 @@ export function crowd(scene,sun,floor,lights,physics,passers){
      }
      if(close){
        count++
-       const fullFace=faces<portraits&&(m.focused||m.size>=profile.facePx*(m.rig&&!m.rig.medium?.80:1))
+       const fullFace=faces<portraits&&(m.focused||m.size*reach>=profile.facePx*(m.rig&&!m.rig.medium?.80:1))
        if(fullFace)faces++
        detailed(m,clock,!fullFace)
        m.close=true

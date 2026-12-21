@@ -26,7 +26,7 @@ export function presentation(renderer,sun,atmosphere,crowd,density,controls){
    }
    renderer.toneMapping=q.tone?T.AgXToneMapping:T.NoToneMapping
    renderer.toneMappingExposure=q.tone?1.16:1
-   crowd.quality(q.character)
+   crowd.quality(q.character,q.reach)
    atmosphere.quality(q)
    density.configure(q)
    refresh=true

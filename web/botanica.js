@@ -10,7 +10,7 @@ const at=(p,a,r,h)=>vec(p.x+cos(a)*r,p.y+sin(a)*r,p.z+h)
 const up=vec(0,0,1),axis=vec(1,0,0)
 const golden=2.39996
 
-function meshBuilder(){
+function meshBuilder(distant=false){
  const xyz=[],colors=[],leaf=[],faces=[],tint=new T.Color()
  // leaf.xy describe la lámina, z distingue nervadura y tallo, w cuantifica
  // la flexión adicional de las puntas. Los tutores son rígidos.
@@ -60,6 +60,16 @@ function meshBuilder(){
  // Una lámina con nervio central, plegado asimétrico y curvatura de la
  // punta. 1 gramínea, 2 musácea, 3 cordiforme de ñame, 4 folíolo de fríjol.
  function blade(p,a,length,width,rise,arch,hex,n,kind=1,tilt=0,torn=false){
+   // La nervadura ya no ocupa un píxel. Conservar el pecíolo, la punta y
+   // el arco propios de cada hoja con dos triángulos que comparten arista.
+   if(distant){
+     const m=at(p,a,length*.5,rise*.5+arch),w=width*(kind===1?1:1.15)
+     const corner=s=>point(at(m,a+PI/2,s*w,s*w*tilt*.31),hex,.85+s*.06,s,.5,kind,.25)
+     const start=point(p,hex,.66,0,0,kind,0),left=corner(-1),right=corner(1)
+     const end=point(at(p,a,length,rise),hex,1.04,0,1,kind,1)
+     faces.push(start,left,right,right,left,end)
+     return
+   }
    const side=vec(-sin(a),cos(a)),heart=kind===3,thin=kind===1&&width<.021
    let last
    for(let i=0;i<=n;i++){
@@ -326,8 +336,8 @@ export function botanicalMesh(kind,phase,level){
  const name='agricultura/'+kind+'/'+phase+'/'+level
  let g=cache.get(name)
  if(!g){
-   const builder=meshBuilder()
-   recipes[kind](builder,phase,level)
+   const builder=meshBuilder(level===0)
+   recipes[kind](builder,phase,level||1)
    g=builder.finish(name)
    cache.set(name,g)
  }

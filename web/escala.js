@@ -136,8 +136,8 @@ function joinCloseups(rows){
      for(const p of parts){
        const {instanceMatrix,boundingSphere}=p.mesh
        if(moved){
-         const min=geo.userData.leaf?(p.active?49:56):geo.userData.bark?43:27
-         const active=!!frustum&&frustum.intersectsSphere(boundingSphere)&&view.pixels(boundingSphere.center)>min
+         const min=geo.userData.leaf?56:geo.userData.bark?43:27
+         const active=!!frustum&&frustum.intersectsSphere(boundingSphere)&&view.pixels(boundingSphere.center)>min*(p.active?.875:1)
          if(active!==p.active){p.active=active;dirty=true}
        }
        if(p.active){
@@ -205,7 +205,7 @@ export function scaleDetail(grid,sun){
    if(active&&changed)frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    if(grid.counters?.visible){
      const g=grid.counters.geometry
-     if(changed||store!==g)g.userData.clip?.(pixels>=30?frustum:null,view)
+     if(changed||store!==g)g.userData.clip?.(pixels>=30?frustum:null,scaled)
      store=g
    }
    if(!changed&&!active)return
