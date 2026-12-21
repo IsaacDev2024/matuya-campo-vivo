@@ -4,9 +4,15 @@ import {supply} from './existencias.js'
 // Las manos y las miradas consultan los mismos anclajes que la geometría.
 // El eje local Y crece hacia el fondo del primer toldo.
 const stand=counter({key:'horno'})
-const mouth={x:-.198,y:.104,z:.568},edge={x:.29,y:.12,z:.552}
-const world=({x,y,z})=>({x:stand.x+x,y:stand.y+y,z})
-export const bakeryTargets={oven:world(mouth),trays:world(edge)}
+// Coordenadas del suelo de la cámara, en el plano del umbral. La pala
+// dispone de 85,76 cm antes del primer tizón, incluso con el horno frío.
+export const bakeryMouth=Object.freeze({x:-7.998,y:8.944,z:.470,depth:.268,halfWidth:.115})
+const mouth={x:bakeryMouth.x-stand.x,y:bakeryMouth.y-stand.y},edge={x:.29,y:.12,z:.552}
+export const bakeryTargets={
+ oven:{x:bakeryMouth.x,y:bakeryMouth.y,z:.568},
+ trays:{x:stand.x+edge.x,y:stand.y+edge.y,z:edge.z}
+}
+const embers=mouth.y+bakeryMouth.depth
 const trays=[edge.x-.132,edge.x+.132],slope=.136
 function tray(x,y,h=0){
  return [x,edge.y+y*Math.cos(slope)-h*Math.sin(slope),edge.z+y*Math.sin(slope)+h*Math.cos(slope)]
@@ -34,12 +40,14 @@ function surfaces(texture){
      g.strokeStyle='#ffcf98';g.strokeRect(2,2,124,124)
      g.strokeStyle='#b36245';g.strokeRect(0,0,133,133)
    })
-   patch(1,'#ba9374',()=>{
-     for(let j=0;j<7;j++)for(let i=-1;i<4;i++){
-       g.fillStyle=rand()<.42?'#b35136':'#d27248'
-       g.fillRect(i*43+(j%2)*21,18.3*j,41,16.8)
+   function bricks(cols,rows,palette){
+     const w=128/cols,h=128/rows
+     for(let j=0;j<rows;j++)for(let i=-1;i<cols;i++){
+       g.fillStyle=palette[Math.floor(rand()*palette.length)]
+       g.fillRect(i*w+(j%2)*w*.5,h*j,w-1.1,h-1.15)
      }
-   })
+   }
+   patch(1,'#c79b80',()=>bricks(5,12,['#ad563c','#bb6544','#c37351','#a95438','#c56a48']))
    patch(2,'#fff5d8',()=>{
      g.strokeStyle='#c9ad83';g.lineWidth=5;g.strokeRect(1,1,126,126)
      g.translate(64,64)
@@ -53,12 +61,7 @@ function surfaces(texture){
      g.translate(-64,-64)
    })
    patch(3,'#fff5db',()=>{g.lineWidth=6;g.strokeStyle='#ccb897';g.strokeRect(2,2,124,124)})
-   patch(4,'#4d3531',()=>{
-     for(let i=0;i<8;i++){
-       g.fillStyle=i%2?'#332222':'#523933'
-       g.fillRect(16*i,0,14,128)
-     }
-   })
+   patch(4,'#2b1e1d',()=>bricks(3,8,['#4a3431','#513733','#46302b','#523b37']))
    patch(5,'#bd8147',()=>{
      for(let i=0;i<42;i++){
        g.fillStyle=i%2?'#dda05a':'#98633c'
@@ -85,7 +88,7 @@ function surfaces(texture){
 
 function oven(T,map,material){
  const pos=[],colors=[],uv=[],faces=[],color=new T.Color()
- function quad(tile,tint,a,b,c,d){
+ function quad(tile,tint,a,b,c,d,project){
    const start=pos.length/3
    pos.push(...a,...b,...c)
    if(d)pos.push(...d)
@@ -93,7 +96,8 @@ function oven(T,map,material){
    const u=tile%4,v=tile<4?1:0
    for(let i=0;i<(d?4:3);i++){
      colors.push(color.r,color.g,color.b)
-     uv.push((u+(i===1||i===2?.985:.015))/4,(v+(i>=2?.985:.015))/2)
+     const [s,t]=project?project([a,b,c,d][i],i):[i===1||i===2?1:0,i>=2?1:0]
+     uv.push((u+.015+.97*s)/4,(v+.015+.97*t)/2)
    }
    faces.push(start,start+1,start+2)
    if(d)faces.push(start,start+2,start+3)
@@ -101,10 +105,18 @@ function oven(T,map,material){
  function wall(tile,tint,x,y,z,w,h){
    quad(tile,tint,[x,y,z],[x+w,y,z],[x+w,y,z+h],[x,y,z+h])
  }
- const {x,y}=mouth,front=y,back=.659,depth=.147,base=.399,hearth=.470
- const rise=.551,inner=.115,r=.197,ivory=0xffffff
- // Boca retranqueada y losa de cocción bajo el arco. La bóveda ocupa
- // las dos columnas centrales del lado izquierdo de los cajones.
+ const {x,y}=mouth,front=y,depth=embers+.003,base=.399,hearth=bakeryMouth.z
+ const rise=.551,inner=bakeryMouth.halfWidth,r=.197,ivory=0xffffff
+ const back=depth+(r-inner)
+ // Una misma hilada cruza el muro y el semicírculo de la trasera.
+ // Las dos vertientes se despliegan sobre el cañón en vez de repetir
+ // la pared entera en cada segmento de ladrillo.
+ const span=(v,end)=>(v-front+.009)/(end-front+.009)
+ const rear=([u,,h])=>[(x+r-u)/(2*r),(h-base)/(rise+r-base)]
+ const flank=([,v,h])=>[span(v,back),(h-base)/(rise+r-base)]
+ const liner=([,v,h])=>[span(v,depth),(h-hearth)/(rise-hearth)*.25]
+ // La solera, las jambas y la bóveda llegan hasta el fondo de mampostería.
+ // La profundidad útil se mide desde el borde de la solera hasta las brasas.
  for(let i=0;i<6;i++)wall(3,ivory,x-r+i*r/3,front,base,r/3,hearth-base)
  quad(4,ivory,[x-inner,front,hearth],[x+inner,front,hearth],
    [x+inner,depth,hearth],[x-inner,depth,hearth])
@@ -114,11 +126,11 @@ function oven(T,map,material){
    for(let i=0;i<3;i++)
      wall(0,i===1?0xffceab:0xd79775,Math.min(a,b),front,hearth+i*.027,r-inner,.026)
    const y0=s>0?front:back,y1=s>0?back:front
-   quad(1,ivory,[b,y0,base],[b,y1,base],[b,y1,rise],[b,y0,rise])
+   quad(1,ivory,[b,y0,base],[b,y1,base],[b,y1,rise],[b,y0,rise],flank)
    const v0=s>0?depth:front,v1=s>0?front:depth
-   quad(4,ivory,[a,v0,hearth],[a,v1,hearth],[a,v1,rise],[a,v0,rise])
+   quad(4,ivory,[a,v0,hearth],[a,v1,hearth],[a,v1,rise],[a,v0,rise],liner)
  }
- quad(1,ivory,[x+r,back,base],[x-r,back,base],[x-r,back,rise],[x+r,back,rise])
+ quad(1,ivory,[x+r,back,base],[x-r,back,base],[x-r,back,rise],[x+r,back,rise],rear)
  const polar=(a,r,y)=>[x+r*Math.cos(a),y,rise+r*Math.sin(a)]
  for(let i=0;i<15;i++){
    const a=i*Math.PI/15,b=(i+1)*Math.PI/15
@@ -132,9 +144,11 @@ function oven(T,map,material){
      const r0=side===p?inner:r,r1=side===p?r:inner
      quad(0,tint,polar(side,r0,front),polar(side,r0,y0),polar(side,r1,y0),polar(side,r1,front))
    }
-   quad(1,ivory,polar(a,r,y0),polar(a,r,back),polar(b,r,back),polar(b,r,y0))
-   quad(4,0x947062,polar(a,inner,y0),polar(b,inner,y0),polar(b,inner,depth),polar(a,inner,depth))
-   quad(1,ivory,polar(b,r,back),polar(a,r,back),[x,back,rise])
+   quad(1,ivory,polar(a,r,y0),polar(a,r,back),polar(b,r,back),polar(b,r,y0),
+     ([,v],j)=>[span(v,back),(i%8+(j>=2?1:0))/(i<8?8:7)])
+   quad(4,0x947062,polar(a,inner,y0),polar(b,inner,y0),polar(b,inner,depth),polar(a,inner,depth),
+     ([,v],j)=>[span(v,depth),(i+(j===1||j===2?1:0))/15])
+   quad(1,ivory,polar(b,r,back),polar(a,r,back),[x,back,rise],null,rear)
  }
  // Terminar el frente y las bandejas en la misma malla que la bóveda.
  // El guardapolvo cubre los dos rótulos de fruta durante el turno.
@@ -142,8 +156,17 @@ function oven(T,map,material){
    const u=-.546+i*.078
    for(let k=0;k<3;k++)wall(k===1?2:3,ivory,u,.077,.126+k*.078,.078,.078)
  }
- for(let j=0;j<7;j++)for(let k=0;k<2;k++)
-   wall(k?3:2,ivory,.009+j*.08,.103,.399+k*.073,.08,.073)
+ for(let k=0;k<2;k++){
+   const z=.399+k*.073
+   for(let j=0;j<7;j++){
+     wall(k?3:2,ivory,.009+j*.08,.103,z,.08,.073)
+     wall(3,ivory,.569-j*.08,.409,z,-.08,.073)
+   }
+   for(let j=0;j<4;j++)for(const side of [-1,1]){
+     const u=.289+side*.28,a=.256+side*(j-2)*.0765,b=a+side*.0765
+     quad(3,ivory,[u,a,z],[u,b,z],[u,b,z+.073],[u,a,z+.073])
+   }
+ }
  // Bandejas metálicas con borde doblado e inclinación de 7,8 grados.
  for(const u of trays){
    const corners=[[u-.118,0],[u+.118,0],[u+.118,.202],[u-.118,.202]]
@@ -167,6 +190,10 @@ function oven(T,map,material){
  for(let i=0;i<12;i++)for(let j=1;j<pin.length;j++){
    const a=pin[j-1],b=pin[j]
    quad(5,j===4?0xffffe4:0xb78868,point(a,i),point(a,i+1),point(b,i+1),point(b,i))
+ }
+ for(const cap of [pin[0],pin[pin.length-1]])for(let i=0;i<12;i++){
+   const a=cap[0]<0?i+1:i,b=cap[0]<0?i:i+1
+   quad(5,0x986549,point([cap[0],0],0),point(cap,a),point(cap,b))
  }
  // Pala de madera con el hombro estrecho junto al mango.
  const blade=[[-.043,.474],[-.048,.482],[-.048,.57],[-.015,.597],[.015,.597],
@@ -198,7 +225,7 @@ function coals(T,map){
  for(let i=0;i<4;i++)uv.setXY(i,(2.02+.96*uv.getX(i))/4,(.02+.96*uv.getY(i))/2)
  const mesh=new T.Mesh(g,new T.MeshBasicMaterial({map}))
  mesh.name='Brasas'
- mesh.rotation.x=Math.PI/2;mesh.position.set(mouth.x,.146,.569)
+ mesh.rotation.x=Math.PI/2;mesh.position.set(mouth.x,embers,bakeryMouth.z+.099)
  return mesh
 }
 
@@ -246,14 +273,14 @@ export function bakery(group,box,{T,texture,profile,lettering,warm}){
  const bread=loaves({T,profile,warm})
  const map=surfaces(texture),kiln=oven(T,map,warm()),fire=coals(T,map)
  group.add(kiln,fire,bread)
- box(0x160f0d,mouth.x,.151,.57,.236,.009,.2)
- box(0x514843,mouth.x,.101,.467,.396,.027,.006)
+ box(0x160f0d,mouth.x,embers+.0075,.57,.236,.009,.2)
+ box(0x514843,mouth.x,mouth.y-.008,bakeryMouth.z-.003,.396,.016,.006)
  for(const z of [.122,.364])box(0x98572f,0,.091,z,1.097,.035,.016)
  for(const s of [-1,1])box(0x98572f,.546*s,.092,.243,.014,.034,.229)
- box(0x967864,.289,.256,.472,.56,.304,.144)
  box(0xeee4bf,.289,.253,.543,.571,.315,.011)
  for(const x of trays)box(0x594639,x,.311,.5615,.208,.014,.026)
  // Pala suspendida junto al ladrillo, rodillo sobre el borde posterior.
+ box(0x684738,-.491,.128,.574,.032,.026,.35)
  box(0x58351f,-.478,.102,.736,.173,.031,.027)
  box(0xbf8152,-.491,.079,.666,.017,.015,.158)
  box(0x413330,-.491,.078,.736,.011,.033,.011)

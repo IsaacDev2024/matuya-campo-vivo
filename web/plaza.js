@@ -138,6 +138,10 @@ export function flowerBed({rock,accent,lump},rng,x,y,z){
 
 export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,sign},{terrace}){
  const trays=[]
+ // Un lote independiente permite retirar las 18 cajas del primer puesto
+ // al montar la panadería. El mueble que fija el paso sigue en su sitio.
+ const first=box.clone()
+ first.name='Cajones del primer toldo'
  terrace(-6,10,6.4,4.9,.096,0xc9a172)
  for(const y of [10.38,12]){
    // Apoyar ambas vertientes de la galera sobre las vigas de carga.
@@ -154,7 +158,8 @@ export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,
    // Dejar paso real entre cajones. Los antiguos 0,232 apenas
    // permitían caminar y atrapaban a dos vecinos al cruzarse.
    const sx=.812,sy=.82,depth=y=>8.95+(y-8.95)*sy
-   const trim=(color,u,y,z,w,d,h)=>accent(box,color,x+u*sx,depth(y),z,w*sx,d*sy,h)
+   const trim=(color,u,y,z,w,d,h,part=box)=>accent(part,color,x+u*sx,depth(y),z,w*sx,d*sy,h)
+   const crate=(...args)=>trim(...args,i?box:first)
    clad(surface.plank,oak,x,depth(9.53),.228,1.52*sx,1.12*sy,.268)
    clad(surface.wood,0xd79b5c,x,depth(9.525),.38,1.568*sx,1.16*sy,.038)
    for(const z of [.155,.312])trim(walnut,0,8.961,z,1.53,.031,.023)
@@ -199,18 +204,24 @@ export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,
          lump(0x959d86,x+u*sx*1.26,depth(9.158+.181*k),.458,.006,.006,.005)
          continue
        }
-       lump(0x674330,x+u*sx,depth(y-.16),height+.012,.006,.005,.006)
-       trim(0x854e2b,u,y,(height+.399)/2,.221,.293,height-.395)
-       for(const r of [-1,0,1])trim(r?0xac7548:0xbe8651,u+.069*r,y,height+.009,.064,.292,.019)
-       for(const sign of [-1,1]){
-         trim(0xc18548,u+sign*.111,y,height+.018,.014,.307,.055)
-         trim(0xe0a259,u,y+sign*.151,height+.012,.236,.014,.044)
+       // Los remaches del puesto móvil pertenecen al canto del tablero
+       // fijo. Quedan bajo la solera tanto con cajas como con horno.
+       if(i)lump(0x674330,x+u*sx,depth(y-.16),height+.012,.006,.005,.006)
+       else{
+         const a=k===2?.784*Math.sign(u):u,b=k===2?(j%3-1)*.373:(k?1:-1)*.58
+         lump(0x674330,x+a*sx,depth(9.525+b),.38,.006,.005,.006)
        }
-       trays.push({key,x:x+u*sx,y:depth(y),z:height+.018,rank:k})
+       crate(0x854e2b,u,y,(height+.399)/2,.221,.293,height-.395)
+       for(const r of [-1,0,1])crate(r?0xac7548:0xbe8651,u+.069*r,y,height+.009,.064,.292,.019)
+       for(const sign of [-1,1]){
+         crate(0xc18548,u+sign*.111,y,height+.018,.014,.307,.055)
+         crate(0xe0a259,u,y+sign*.151,height+.012,.236,.014,.044)
+       }
+       trays.push({key,x:x+u*sx,y:depth(y),z:height+.018,rank:k,first:i===0})
      }
    }
  }
- return display(trays.sort((a,b)=>a.rank-b.rank))
+ return display(trays.sort((a,b)=>a.rank-b.rank),first)
 }
 
 // Sección continua desde la losa al terreno, también en diagonal.

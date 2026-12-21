@@ -86,6 +86,7 @@ async () => {
  const w={town:{pitch:5.6,rings:10,core:5,half:62},homes,plots:[],minute:420,farmers:[],
    lab:{flags:{commerce:true,infrastructure:true}},shop:{stock,prices:stock},village:{tasks:{}}}
  const scene=new T.Scene(),grid=territory(scene,w)
+ grid.market(w)
  const signs=scene.getObjectByName('Carpintería y rótulos')
  const produce=scene.getObjectByName('Surtido del mercado')
  map('rotulos','frisos.js',signs.material.map)

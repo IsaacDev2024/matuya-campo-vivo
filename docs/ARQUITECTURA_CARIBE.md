@@ -26,7 +26,9 @@ Son referencias de contexto. Las geometrías y los dibujos del atlas se generan 
 
 **Mercado.** El surtido de [la plaza](../web/bodega.js) usa los kilogramos de `shop.stock`. Cada tramo iniciado de 5 kg ocupa una caja, hasta nueve para maíz, arroz, plátano o fríjol y doce para ñame. Con cero se ve el cajón vacío. Si falta el dato o el comercio está deshabilitado, se cubre con un lienzo. Las cantidades exactas se consultan en el panel.
 
-**Panadería.** El primer toldo se equipa cuando el lugar `horno` tiene personal en el turno. El arco de ladrillo, la pala, el rodillo y las dos bandejas permanecen aunque falte materia prima. El [criterio de disponibilidad](../web/existencias.js) para ilustrar una ración exige comercio activo, al menos 0,08 kg de uno de los cinco cultivos y precio positivo. El [motor](../campo/ritmos.py) usa 0,45 kg para la compra de mercado. El pan es una representación visual de esa disponibilidad y el visor no presupone una receta.
+**Panadería.** Cuando el lugar `horno` tiene personal, el horno y las bandejas sustituyen las 18 cajas de plátano y maíz del primer toldo. Los otros dos puestos conservan su surtido. El arco de ladrillo, la pala, el rodillo y las bandejas permanecen aunque falte materia prima. Al terminar el turno vuelven las cajas con el inventario vigente.
+
+El [criterio de disponibilidad](../web/existencias.js) para ilustrar una ración exige comercio activo, al menos 0,08 kg de uno de los cinco cultivos y precio positivo. El [motor](../campo/ritmos.py) usa 0,45 kg para la compra de mercado. El pan es una representación visual de esa disponibilidad y el visor no presupone una receta.
 
 | Estado | Lectura visual |
 | --- | --- |
@@ -50,13 +52,17 @@ La [escala de calle](../web/medidas.js) es de 3,2 m por unidad gráfica. Las mag
 | --- | --- |
 | Puerta y manija | Luz de 1 × 2,12 m y manija a 1,02 m |
 | Mostrador doméstico | 94,7 cm sobre el piso terminado |
-| Boca del horno | 73,6 cm de ancho y umbral a 1,20 m sobre la terraza |
+| Boca del horno | 73,6 cm de ancho, umbral a 1,20 m sobre la terraza y 85,8 cm de fondo útil hasta las brasas |
 | Cancha recreativa | Losa de 18,4 × 10,4 m, 14,7 cm sobre el terreno central y bisel de 89,6 cm |
 | Taller y bloque | Vano de 1,12 × 2,12 m y bloque de 40 × 15 × 20 cm |
 
 El hastial solapa el muro 2,9 cm para que las dos caras dejen de competir por el mismo píxel al caminar. La rampa del puesto de salud permite el paso. Los [perfiles de las aceras](../web/accesos.js) registran las cotas del pavimento. Las hojas, bisagras y dibujos del suelo no añaden obstáculos.
 
-El atlas de carpintería mide 1024 × 512 píxeles. Las dos agujas del reloj actualizan ocho vértices al cambiar el minuto. Las cajas de la plaza comparten una llamada de dibujo con un máximo de 28 980 triángulos. Los postigos cercanos se incluyen o excluyen por índices en la malla de la tienda. El equipo del horno, incluidas sus luces decorativas, requiere seis llamadas y 2447 triángulos con el aviso de escasez, o siete y 4495 con pan.
+La [referencia de la boca del horno](../web/panaderia.js), `bakeryMouth`, sitúa el centro del umbral en `(−7.998, 8.944, 0.470)`. La solera de ladrillo refractario avanza 0,268 unidades hacia el fondo. Los laterales rectos dejan 0,115 unidades a cada lado del eje central hasta la altura de arranque del arco.
+
+El atlas de carpintería mide 1024 × 512 píxeles. Las dos agujas del reloj actualizan ocho vértices al cambiar el minuto. Los postigos cercanos se incluyen o excluyen por índices en la malla de la tienda.
+
+Los productos y los lienzos de la plaza comparten una llamada de dibujo con un máximo de 28 980 triángulos. Las cajas del primer toldo usan un lote propio para retirarlas al entrar en turno. Así se omiten 1728 triángulos de madera, además de los frutos o lienzos que cubren las cajas. El equipo del horno, incluidas sus luces decorativas, requiere seis llamadas y 2531 triángulos con el aviso de escasez, o siete y 4579 con pan.
 
 El [inventario procedimental](../web/assets/arquitectura/inventario.json) contiene 62 muestras de geometría y 11 recetas de textura. Las dimensiones incluyen aleros, bases y, en el mostrador doméstico, el recorte del muro. Los bytes cuentan los búferes de cada muestra. Las piezas compartidas hacen que la suma de filas sobrestime el coste de la escena. Las recetas locales se distribuyen bajo la [licencia MIT del proyecto](../LICENSE).
 
@@ -65,7 +71,7 @@ El [inventario procedimental](../web/assets/arquitectura/inventario.json) contie
 Desde la raíz del repositorio, con las dependencias de pruebas de Matuya y Chromium de Playwright instalados, se puede usar un escenario temporal en memoria.
 
 ```sh
-node --test tests/visor/turno-tienda.test.mjs tests/visor/existencias.test.mjs
+node --test tests/visor/turno-tienda.test.mjs tests/visor/existencias.test.mjs tests/visor/turnos.test.mjs
 python tests/visor/fachadas.py
 python tests/visor/arquitectura.py
 python tests/visor/hastiales.py
@@ -73,6 +79,6 @@ python tests/visor/panaderia.py
 python ops/arquitectura/inventario.py --check
 ```
 
-Las tres pruebas de arquitectura, hastiales y panadería admiten `--webkit` y `--corte archivo.gz`. La última admite varios `--fotograma archivo.json.gz` y `--imagenes directorio` para aislar el puesto de frente y de lado. La ejecución de `python ops/arquitectura/inventario.py` actualiza el inventario después de un cambio de geometría o de textura.
+Las tres pruebas de arquitectura, hastiales y panadería admiten `--webkit` y `--corte archivo.gz`. La de panadería comprueba con rayos el espacio de la pala, el apoyo de la solera, las paredes, la continuidad del ladrillo y la visibilidad de las placas. Admite varios `--fotograma archivo.json.gz` y `--imagenes directorio` para aislar el frente, ambos lados, la trasera y el umbral. La ejecución de `python ops/arquitectura/inventario.py` actualiza el inventario después de un cambio de geometría o de textura.
 
 En el control local del día 1021, los fotogramas de la 01:48 y las 02:57 contenían los turnos sin el inventario. El corte de las 05:30 sí mostraba los cinco cultivos a cero. Al avanzar una copia aislada desde ese último corte, las 228 observaciones de atención en seis locales coincidieron con la asociación interna de empleado y negocio. Son observaciones repetidas de los turnos de esa prueba. El resultado puede cambiar con otra partida.

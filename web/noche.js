@@ -55,6 +55,9 @@ function interior(){
 
 // Un lote de ventanas y otro de luces por puesto. No se añaden luces dinámicas.
 export function nightScene(scene,panes,menu,focus){
+ // La repetición recibe los turnos sin pasar por las tiendas domésticas.
+ // El mercado conserva sus índices mientras no cambien surtido o puesto.
+ const updateMarket=scene.getObjectByName('Surtido del mercado')?.userData.updateMarket
  const cube=new T.BoxGeometry(),bulb=new T.SphereGeometry(1,10,6)
  const matrix=(x,y,z,w,d,h)=>new T.Matrix4().makeScale(w,d,h).setPosition(x,y,z)
  const tones=[0xffd088,0xffe3ac,0xffbd79,0xffdba0].map(c=>new T.Color(c))
@@ -240,6 +243,7 @@ export function nightScene(scene,panes,menu,focus){
  })
  function update(w,ready){
    let lit=0
+   updateMarket?.(w)
    illuminate(w)
    for(const g of booths.values())g.visible=false
    const active=new Set()

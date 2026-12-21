@@ -4,6 +4,7 @@ import * as T from 'three'
 import {random} from './plantas.js'
 import {texture} from './superficies.js'
 import {supply} from './existencias.js'
+import {serves} from './paso-libre.js'
 
 export const crops={corn:'Maíz',rice:'Arroz',banana:'Plátano',yam:'Ñame',beans:'Fríjol'}
 const goods=Object.keys(crops)
@@ -72,7 +73,7 @@ function skins(){
 
 // La posición y el color de cada vértice se generan una vez. Al cambiar
 // el surtido solo se vuelven a subir los índices de las cajas expuestas.
-export function display(trays){
+export function display(trays,crates){
  const points=[],colors=[],faces=[],uv=[]
  const rng=random(65321),ink=new T.Color()
  function vertex(x,y,z,tint,shade,skin,u,v){
@@ -152,7 +153,7 @@ export function display(trays){
    else fruit(tray)
    const end=faces.length
    cover(tray)
-   return {key,rank,start,end,cover:faces.length}
+   return {key,rank,start,end,cover:faces.length,first:tray.first}
  })
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -168,12 +169,18 @@ export function display(trays){
  mesh.setColorAt(0,new T.Color(0xffffff))
  mesh.computeBoundingSphere()
  mesh.userData.detail=true
- // Se mantiene dentro del recorte de detalles de escala.js. Incluso a pie
- // todos los cajones de las tres casetas cuestan una sola llamada de dibujo.
+ // Se mantiene dentro del recorte de detalles de escala.js. Los productos
+ // y los lienzos de las tres casetas comparten una sola llamada de dibujo.
  const levels={}
+ let baking=false
  function update(w){
    const stock=w.lab?.flags?.commerce?w.shop?.stock:null
-   let changed=false
+   const active=!!w.night?.places?.some(p=>p.key==='horno'&&serves(p))
+   let changed=baking!==active
+   if(changed){
+     baking=active
+     crates.setDrawRange(0,baking?0:crates.index.count)
+   }
    for(const k of goods){
      const value=Math.min(ranks[k],level(stock,k))
      if(levels[k]===value)continue
@@ -182,6 +189,8 @@ export function display(trays){
    if(!changed)return
    let cursor=0
    for(const part of slices){
+     // Retirar también los lienzos de los archivos sin cantidades.
+     if(baking&&part.first)continue
      const count=levels[part.key]
      if(count>=0&&count<part.rank)continue
      const start=count<0?part.end:part.start,end=count<0?part.cover:part.end
@@ -195,5 +204,9 @@ export function display(trays){
      index.needsUpdate=true
    }
  }
+ mesh.userData.updateMarket=update
+ // En el paseo corto no hay turno ni inventario. No superponer los frutos
+ // y sus lienzos durante el primer cuadro ni en un archivo incompleto.
+ update({})
  return {mesh,update}
 }

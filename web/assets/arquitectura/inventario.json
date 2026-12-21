@@ -600,8 +600,8 @@
         7.7073
       ],
       "triangles": 9872,
-      "bytes": 57232,
-      "sha256": "bf5e570856c1c2553651b879aa99ef701205ddcb4fc74597e366c13a613533e6"
+      "bytes": 58072,
+      "sha256": "996c638fb449a1998c1f4142ec7bbe296ccc9cb9f5b57d8f940394efe823284d"
     },
     {
       "id": "arquitectura/alcaldia",
@@ -1235,12 +1235,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        2.4032,
+        1.7568,
         2.9152
       ],
-      "triangles": 4467,
-      "bytes": 72942,
-      "sha256": "f81b756a630164e1195dd4f73cddd63f62a62e93c532f9c74e33050325ac928d"
+      "triangles": 4551,
+      "bytes": 81894,
+      "sha256": "f824b0732c4cc927e9a1c991fa5da60cb3123070d66d6e9d8ffb755cfd246d5d"
     },
     {
       "id": "arquitectura/puesto/horno/sin-insumos",
@@ -1259,12 +1259,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        2.4032,
+        1.7568,
         2.9152
       ],
-      "triangles": 2419,
-      "bytes": 65870,
-      "sha256": "8dc5a050a65fc9a412084116590def19ca1299211dff641748a3fa1309c9fdfe"
+      "triangles": 2503,
+      "bytes": 74822,
+      "sha256": "b191251af5d6d7ba9ea44d854d3b8f866f6b6d2ebb3a0bd8ba2aeaa7a6653f3b"
     },
     {
       "id": "arquitectura/puesto/horno/sin-datos",
@@ -1283,12 +1283,12 @@
       ],
       "dimensionsM": [
         5.2288,
-        2.4032,
+        1.7568,
         2.9152
       ],
-      "triangles": 2419,
-      "bytes": 65870,
-      "sha256": "8dc5a050a65fc9a412084116590def19ca1299211dff641748a3fa1309c9fdfe"
+      "triangles": 2503,
+      "bytes": 74822,
+      "sha256": "b191251af5d6d7ba9ea44d854d3b8f866f6b6d2ebb3a0bd8ba2aeaa7a6653f3b"
     }
   ],
   "textures": [
@@ -1326,7 +1326,7 @@
       ],
       "bytes": 524288,
       "generator": "skins",
-      "sha256": "5e90bec665abdf1531c21de4b3fbaecccd8597cc536eaf7df8b27baf11724405"
+      "sha256": "ae9ea377e4d36f751d8147ecb5bce1fb00144e77727e0e11c2ac445a8ff02407"
     },
     {
       "id": "arquitectura/productos",
@@ -1386,7 +1386,7 @@
       ],
       "bytes": 524288,
       "generator": "surfaces",
-      "sha256": "ad65ce6fd0ab4d498c309b542a01daf647d43982fc5fb3ac95b55d3c6987fa67"
+      "sha256": "049986e725a447823aca2d291582084f27a0c59561152339c5cd666436504feb"
     },
     {
       "id": "arquitectura/cartel/horno",
