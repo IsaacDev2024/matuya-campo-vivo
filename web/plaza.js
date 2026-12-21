@@ -215,7 +215,7 @@ export function marketStalls({box,pole,block,clad,post,roof,accent,lump},{panel,
 
 // Sección continua desde la losa al terreno, también en diagonal.
 // El mismo rectángulo define el apoyo de los pies y el recorte de senderos.
-export function sportsGround({box,pole,rock,block,clad,post,accent,lump,physics},{quad},floor,base){
+export function sportsGround({box,pole,block,clad,post,accent,physics},{quad},floor,base){
  const x=-13,y=-16,z=-.035,w=5.75,d=3.25,slope=.28
  const white=0xfff9e6,red=0xbf4a34,edge=0x215e54,area=0x277565
  clad(surface.lime,0x43987c,x,y,z-.06,w,d,.12)
@@ -281,6 +281,5 @@ export function sportsGround({box,pole,rock,block,clad,post,accent,lump,physics}
    }
    physics.piece('Red',rear,y,.004,.502,z,top)
  }
- lump(white,x-.34,y,z+.037,.036,.036,.036)
- for(let j=0;j<5;j++)accent(rock,0x315157,x-.34+.03*Math.cos(j*1.257),y+.03*Math.sin(j*1.257),z+.044,.009,.009,.011)
+ // El único balón se asigna al grupo presente en recreo.js.
 }

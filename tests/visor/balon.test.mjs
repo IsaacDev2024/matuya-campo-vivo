@@ -6,6 +6,49 @@ register('../../ops/agricultura/three.mjs',import.meta.url)
 const T=await import('three')
 const {football,radius,ballMotion}=await import('../../web/balon.js')
 const {metresPerUnit,flightTime,units}=await import('../../web/medidas.js')
+const {practice}=await import('../../web/recreo.js')
+
+function participant(uid,x,y,action='En la cancha'){
+ const root=new T.Group()
+ root.position.set(x,y,0)
+ root.scale.setScalar(.5)
+ return {root,person:{uid,action,age:18},look:{n:0}}
+}
+
+test('un balón por cancha, estable al girar y al cambiar el orden de las personas',()=>{
+ const a=participant('C1',-13.25,-16),b=participant('C2',-12.75,-16)
+ const child=participant('C3',-14,-16,'Juego compartido')
+ const group={games:[b,a,child],occupied:()=>false},play=practice(group)
+ assert.equal(play(100),a)
+ assert.deepEqual([a.watch,b.watch,child.watch],[false,true,true])
+ group.games.reverse()
+ a.root.visible=false
+ assert.equal(play(116),a)
+ const heading=b.root.rotation.z
+ assert.equal(play(116),a)
+ assert.equal(b.root.rotation.z,heading)
+ a.person.riding='Moto'
+ assert.equal(play(132),b)
+ b.moving=true
+ assert.equal(play(148),null)
+ group.games.length=0
+ assert.equal(play(164),null)
+})
+
+test('no se patea fuera de las líneas ni si falta espacio, ni se vuela cometa bajo techo',()=>{
+ const corner=participant('C9',-15.60,-17.43)
+ const child=participant('C12',1,2,'Explorando')
+ const group={games:[corner,child],occupied:()=>false}
+ const play=practice(group,{blocked:()=>false,occluded:()=>true})
+ assert.equal(play(100),corner)
+ assert.ok(Math.sin(corner.ballAngle)>0&&Math.cos(corner.ballAngle)<0)
+ assert.ok(child.watch)
+ group.occupied=()=>true
+ assert.equal(play(116),null)
+ group.occupied=()=>false
+ corner.root.position.x=-15.9
+ assert.equal(play(132),null)
+})
 
 test('las 32 piezas comparten costuras y las caras apuntan hacia afuera',()=>{
  const g=football()

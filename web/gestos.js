@@ -88,7 +88,7 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    }
    const dt=clock-packedAt
    packedAt=clock
-   if(kind!==name||!(dt>0&&dt<=180))reach=packed?0:1
+   if(kind!==name||!(dt>=0&&dt<=180))reach=packed?0:1
    else reach=T.MathUtils.clamp(reach+(packed?-1:1)*dt/160,0,1)
    const spread=reach*reach*(3-2*reach),rest=1-spread
    if(name!==kind)setup(name)

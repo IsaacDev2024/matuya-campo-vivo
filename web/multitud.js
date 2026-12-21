@@ -13,6 +13,7 @@ import {jointMaterial,threads,legSmall,tunicSmall} from './cuerpo.js'
 import {skirtMaterial} from './faldas.js'
 import {workSpace} from './frente.js'
 import {rowStep} from './faena.js'
+import {practice,recreation} from './recreo.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -97,6 +98,7 @@ const levels=[
 ]
 export function crowd(scene,sun,floor,lights,physics,passers){
  const tools=workSpace(physics,floor,passers)
+ const sports=practice(passers,physics,floor)
  let profile=levels[2],selected=null
  function quality(q=1){profile=levels[q<.27?0:q<.78?1:q<1.16?2:3]}
  function select(uid=null){selected=uid}
@@ -236,8 +238,9 @@ export function crowd(scene,sun,floor,lights,physics,passers){
    mount(rig,riding,m.roll||0,m.crank||0)
    const carry=p.action==='En camino'&&p.assignment?.startsWith('Llevando ')&&!riding
    // El efecto de cosechar no confirma que la próxima siembra ya haya empezado.
+   const action=carry?p.assignment:m.watch&&recreation(p.action)?null:p.action
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
-     carry?p.assignment:p.action,m.phase||0,m.strength,m.crank||0,floor,m.confined)
+     action,m.phase||0,m.strength,m.crank||0,floor,m.confined)
    rig.root.updateMatrixWorld()
    rig.root.traverseVisible(copyPart)
  }
@@ -253,6 +256,8 @@ export function crowd(scene,sun,floor,lights,physics,passers){
  function draw(clock,budget=profile.bodies,threshold=profile.bodyPx){
    begin()
    tools.begin()
+   const player=sports(clock)
+   if(player&&player.size>=22)player.priority=Math.max(player.priority,Number.MAX_VALUE/2)
    for(const item of full)item.close=false
    candidates.sort((a,b)=>b.priority-a.priority)
    const limit=Math.min(candidates.length,budget)

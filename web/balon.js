@@ -1,9 +1,9 @@
 import * as T from 'three'
-import {units,arcHeight,flightTime} from './medidas.js'
+import {units,arcHeight,flightTime,ballRadius} from './medidas.js'
 
 // Circunferencia de 68,49 cm en la escala de calle. Las proporciones
 // individuales del jugador nunca se transmiten al balón.
-export const radius=units(.109)
+export const radius=ballRadius
 let shared
 export function football(){
  if(shared)return shared
