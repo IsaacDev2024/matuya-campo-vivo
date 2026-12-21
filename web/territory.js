@@ -293,7 +293,7 @@ export function territory(scene,world,floor=null){
      clad(skin,color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
    const pane=(u,z,w=.31,hh=.38,wallY=-.644)=>{
      windowTrim=u>0&&z<.9
-     panes.push({id,x:x+s*u,y:y+s*(wallY-.031),z:s*z,width:w*s,height:hh*s})
+     panes.push({id,x:x+s*u,y:y+s*(wallY-.031),z:s*z,width:w*s,height:hh*s,base:front.base})
      b(blue,u,wallY,z,w,.044,hh,0,0,surface.glass)
      windowFrame(x+u*s,y+(wallY-.035)*s,z*s,w*s,hh*s)
      for(const k of [-1,1]){

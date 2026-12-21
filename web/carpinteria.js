@@ -53,6 +53,7 @@ export function carpentry({box,pole,accent}){
  function home(h,f,palette){
    const {style,wall,paint}=palette,{x,y,s}=f
    const width=[1.9,1.82,1.87,1.85,1.687][style],rear=style===1?.632:(y-f.face)/s
+   f.leftWall=x-width*s/2
    const depth=rear+(y-f.face)/s,middle=rear-depth/2
    const balcony=style===2,flat=style===3,board=style===4
    const height=flat?1.09:balcony?1.868:style===1?1.03:.95
