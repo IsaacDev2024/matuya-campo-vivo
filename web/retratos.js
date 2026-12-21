@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {units} from './medidas.js'
+import {requestAnatomy,anatomyReady} from './rostros.js'
 import {character} from './personajes.js'
 
 export function portraits(el,onPick,locate){
@@ -26,6 +27,7 @@ export function portraits(el,onPick,locate){
  scene.add(lineup)
  const disk=new T.CylinderGeometry(1,1,.025,48).rotateX(Math.PI/2)
  const colors=[0xbacdb4,0x3d9378].map(color=>new T.MeshStandardMaterial({color}))
+ let waiting=false
  let world,person,mode='sample',angle=.16,start,cut,shown=[]
  function paint(){
    if(!shown.length||!stage.clientWidth)return
@@ -45,6 +47,10 @@ export function portraits(el,onPick,locate){
  }
  const observer=new ResizeObserver(paint);observer.observe(stage);observer.observe(stage.parentNode)
  function draw(){
+   if(!anatomyReady()&&!waiting){
+     waiting=true
+     requestAnatomy().then(ready=>{if(ready&&person&&el.isConnected&&!el.hidden)draw()})
+   }
    const list=world.residents
    const bands=[[0,1],[2,5],[6,11],[12,17],[18,59,'F'],[18,59,'M'],[60,150,'F'],[60,150,'M']]
    shown=mode==='sample'?bands.map(([lo,hi,sex])=>[person,...list].find(p=>p.age>=lo&&p.age<=hi&&(!sex||p.sex===sex))).filter(Boolean)

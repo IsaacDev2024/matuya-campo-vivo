@@ -2,7 +2,7 @@
 // apunta a −Y. La silueta, el volumen y los pliegues comparten vértices.
 import * as T from 'three'
 
-function shape(rows,sides=16,fold=0,cloth=false){
+export function shape(rows,sides=16,fold=0,cloth=false){
  const pos=[],uv=[],index=[]
  for(let i=0;i<rows.length;i++){
    const [z,w,d,y=0,power=1]=rows[i]
@@ -31,34 +31,67 @@ export const face=shape([
  [.096,.145,.155,.014],[.143,.115,.127,.017],[.176,.065,.076,.02],[.19,.001,.002,.023]
 ],24)
 export const neck=shape([
- [.659,.087,.074,.009],[.692,.063,.062,.008],[.736,.05,.054,.009],
- [.779,.053,.057,.005],[.794,.05,.051,.004],[.796,.006,.006]
+ [.666,.117,.091,.008],[.689,.097,.083,.008],[.702,.079,.072,.007],
+ [.719,.058,.059,.005],[.738,.05,.053,.006],[.769,.049,.052,.006],
+ [.793,.052,.055,.005],[.798,.006,.006]
+],20)
+export const neckSmall=shape([
+ [.68,.102,.084,.008],[.715,.064,.066,.006],[.756,.05,.052,.006],[.788,.05,.054,.004]
+],10)
+// Horma por secciones desde la puntera al talón. La base se conserva en
+// z=−.043, la misma cota que usa la cinemática de apoyo, estribo y pedal.
+function last(rows,n=16){
+ const pos=[],idx=[]
+ for(let j=0;j<rows.length;j++){
+   const [y,w,bottom,top]=rows[j]
+   for(let i=0;i<n;i++){
+     const a=i*Math.PI*2/n
+     const v=Math.sin(a),t=Math.sign(v)*Math.abs(v)**.72
+     pos.push(w*Math.cos(a),y,(bottom+top-(top-bottom)*t)/2)
+     if(j){
+       const k=j*n+i,l=j*n+(i+1)%n
+       idx.push(k-n,l-n,k,l-n,l,k)
+     }
+   }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setIndex(idx);g.computeVertexNormals()
+ return g
+}
+export const shoe=last([
+ [-.109,.001,-.026,-.024],[-.103,.023,-.033,-.013],[-.092,.034,-.034,-.006],
+ [-.071,.038,-.034,-.003],[-.056,.037,-.034,.002],[-.041,.035,-.034,.012],
+ [-.028,.034,-.034,.023],[-.012,.033,-.034,.034],
+ [.009,.033,-.034,.037],[.024,.03,-.034,.033],[.035,.022,-.033,.028],[.039,.001,-.026,.013]
 ])
-export const shirtBody=shape([
- [.348,.01,.01],[.35,.153,.105],[.36,.165,.119],[.383,.164,.117,-.003],
- [.397,.156,.109],[.413,.165,.114,-.004],[.429,.157,.114,.002],[.478,.148,.106,.004],
- [.543,.158,.114,.005],[.592,.175,.122,-.004],[.627,.185,.119,-.002],
- [.651,.202,.109,.004],[.675,.19,.104,.003],[.692,.142,.093,.003],
- [.712,.074,.071,.002],[.713,.004,.004]
-],24,.032,true)
-export const sleeve=shape([
- [-.142,.06,.065],[-.132,.064,.066],[-.116,.058,.064,.001],
- [-.094,.061,.07],[-.083,.064,.072,.003],[-.045,.069,.077],
- [-.017,.069,.079],[.004,.064,.073],[.02,.041,.061],[.026,.003,.003]
-],14,.04,true)
-export const shoe=shape([
- [-.032,.043,.083,-.031,.72],[-.024,.045,.087,-.033,.73],[-.012,.046,.084,-.032,.74],
- [.001,.045,.073,-.022,.8],[.013,.041,.064,-.013],[.029,.038,.046,-.003],
- [.044,.034,.038,.001],[.044,.01,.009]
+export const sole=last([
+ [-.112,.001,-.033,-.032],[-.106,.023,-.038,-.027],[-.095,.035,-.042,-.028],
+ [-.074,.04,-.043,-.028],[-.039,.038,-.043,-.03],[-.019,.034,-.043,-.031],
+ [.009,.035,-.043,-.031],[.026,.032,-.043,-.031],[.036,.023,-.043,-.03],[.041,.001,-.037,-.031]
 ])
-export const sole=shape([
- [-.043,.039,.078,-.031,.74],[-.041,.048,.089,-.033,.73],
- [-.031,.048,.089,-.033,.73],[-.028,.045,.086,-.033,.73]
-])
+export const shoeSmall=last([
+ [-.108,.013,-.034,-.017],[-.077,.039,-.034,-.002],
+ [-.047,.036,-.034,.008],[-.014,.033,-.034,.036],[.027,.029,-.034,.032],
+ [.039,.005,-.031,.012]
+],8)
+export const soleSmall=last([
+ [-.111,.006,-.037,-.031],[-.086,.04,-.043,-.029],
+ [-.03,.036,-.043,-.03],[.025,.033,-.043,-.03],[.041,.006,-.039,-.032]
+],8)
+export const lace=new T.TubeGeometry(new T.QuadraticBezierCurve3(
+ new T.Vector3(-.018,0,-.004),new T.Vector3(0,0,.006),new T.Vector3(.018,0,-.004)),5,.0019,4,false)
 export const clothSkirt=shape([
- [-.955,.001,.001],[-.993,.942,.942],[-1,.994,.983],[-.96,1,1],[-.74,.936,.949],[-.41,.828,.846],
- [-.19,.735,.781],[-.07,.708,.767],[-.01,.671,.711],[0,.01,.01]
-],32,.051,true)
+ [-.71,.62,.63],[-.86,.914,.92],[-.975,.981,.982],[-.997,.989,.99],
+ [-1,.997,.997],[-.986,1,1],[-.97,.999,.996],[-.951,1,.998],
+ [-.86,.976,.975],[-.68,.918,.912],[-.48,.872,.861],[-.33,.818,.792],
+ [-.17,.768,.726],[-.08,.726,.705],[-.04,.73,.708],[-.01,.7,.69],[0,.06,.07]
+],36,.032,true)
+
+export const skirtSmall=shape([
+ [-.87,.918,.916],[-1,.997,.997],[-.937,.992,.992],
+ [-.58,.892,.878],[-.17,.768,.726],[-.01,.7,.69],[0,.06,.07]
+],16,.026,true)
 
 // El cinturón gira con la cintura, la tela descansa sobre los muslos.
 // Calcular la caída después de la tarea, cuando ya conocemos las dos
@@ -70,9 +103,9 @@ export function drape(hem,legs,riding){
  const spread=Math.abs(Math.sin((a-b)*.5))
  const h=hip+.016
  const c=Math.cos(pitch),s=Math.abs(Math.sin(pitch))
- const width=riding?.195:.187
- const d=Math.min(riding?.136:.144+.195*spread,(h-.015)/Math.max(.01,s)*.76)
- const length=Math.min(riding?.19:.245,(h-.015-d*s)/Math.max(.01,c))
+ const width=riding?.179:.166
+ const d=Math.max(.061,Math.min(riding?.136:.144+.195*spread,(h-.015)/Math.max(.01,s)*.76))
+ const length=Math.max(.061,Math.min(riding?.215:.275,(h-.015-d*s)/Math.max(.01,c)))
  hem.position.set(0,0,h)
  hem.rotation.x=pitch
  hem.scale.set(width,d,length)
@@ -90,7 +123,7 @@ function limb(rows,z,radius,sides=12){
  return geo
 }
 export const armSkin=limb([
- [-.323,.029,.032],[-.3,.028,.03],[-.277,.029,.032],[-.25,.032,.037],
+ [-.291,.017,.021],[-.284,.022,.026],[-.274,.024,.028],[-.25,.03,.034],
  [-.223,.039,.044,.003],[-.205,.042,.045,.003],[-.185,.041,.043,.002],
  [-.166,.039,.042,.003],[-.15,.042,.043,.003],[-.129,.045,.044],
  [-.103,.047,.052],[-.09,.041,.038]
@@ -103,6 +136,15 @@ export const legSkin=limb([
  [-.107,.057,.064,.002],[-.062,.062,.069,.003],[-.015,.064,.071,.004],
  [.017,.049,.048,.003],[.026,.028,.032],[.03,.001,.001]
 ],-.238,.065)
+export const legMedium=limb([
+ [-.46,.029,.033],[-.397,.032,.036,.004],[-.318,.044,.048,.009],
+ [-.273,.04,.045],[-.238,.043,.049,-.003],[-.195,.046,.052],
+ [-.108,.057,.064,.002],[-.022,.064,.071,.004],[.026,.038,.037]
+],-.238,.065,8)
+export const armMedium=limb([
+ [-.292,.018,.022],[-.273,.024,.028],[-.223,.039,.044,.003],
+ [-.196,.042,.045,.003],[-.166,.039,.042,.003],[-.12,.045,.05],[-.09,.041,.038]
+],-.166,.05,8)
 // Siluetas intermedias. La rodilla continúa flexionando sobre el mismo
 // eje con 72 triángulos en vez de las 408 caras de la pierna cercana.
 export const legSmall=limb([
@@ -166,92 +208,22 @@ export function fitLimb(mesh,hinge,live){
  }
 }
 
-// Piezas de tela cortadas sobre una curva, con el borde apoyado en el torso.
-function panel(rows,n=10){
- const xyz=[],uv=[],idx=[]
- for(const [z,width,front,rise,offset=0] of rows){
-   for(let i=0;i<=n;i++){
-     const k=xyz.length/3,s=2*i/n-1
-     xyz.push(offset+s*width,front+s*s*rise,z)
-     uv.push(i/n,z)
-     if(i&&k>n)idx.push(k-n-2,k-n-1,k-1,k-1,k-n-1,k)
-   }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- geo.setIndex(idx);geo.computeVertexNormals();geo.userData.woven=true
- return geo
-}
-export const placket=panel([
- [.399,.012,-.125,.002],[.422,.013,-.124,.002],[.479,.012,-.111,.002],
- [.541,.012,-.115,.002],[.593,.012,-.13,.002],[.631,.012,-.127,.002],
- [.652,.012,-.117,.002],[.684,.012,-.100,.002]
-],4)
-export const pocket=panel([
- [.512,.04,-.117,.008],[.525,.045,-.122,.008],[.594,.045,-.134,.009]
-],6)
-export const bib=panel([
- [.367,.139,-.133,.043],[.419,.123,-.134,.036],[.474,.113,-.127,.026],
- [.545,.114,-.125,.026],[.602,.109,-.137,.024],[.639,.112,-.133,.022]
-])
-export const ruana=shape([
- [.392,.322,.22],[.407,.321,.218],[.443,.316,.211],[.526,.294,.186],
- [.601,.27,.166],[.643,.258,.144],[.675,.228,.129],[.696,.17,.103],
- [.712,.085,.084],[.716,.069,.066]
-],32,.056,true)
-export const wovenBand=shape([
- [.397,.325,.224],[.413,.324,.222],[.413,.30,.187],
- [.430,.293,.184],[.43,.322,.221],[.439,.321,.216]
-],32,.056,true)
-export const waistband=shape([
- [.343,.187,.136],[.354,.192,.142],[.386,.187,.137],[.399,.169,.123]
-],24,.008,true)
-
-// El borde del cabello sigue sienes y nuca. Los mechones son variaciones
-// de una superficie continua, con una densidad fija de vértices por estilo.
-function hairCap(curly){
- const n=36,m=11,xyz=[],uv=[],idx=[]
- for(let i=0;i<=m+1;i++){
-   for(let j=0;j<n;j++){
-     const a=2*Math.PI*j/n,v=Math.max(0,(i-1)/m)
-     const back=(Math.sin(a)+1)/2
-     const hairline=.955+1.3*back+.073*Math.sin(3*a)+.04*Math.cos(9*a)
-     const t=hairline*(1-v)+.001*v
-     const wave=Math.sin(a*12+t*2.8)*Math.sin(t*8)+.43*Math.cos(a*8-t*10)
-     const r=Math.sin(t)*(1+(curly?.079:.025)*wave)*(i?1:.57)
-     const swell=curly?1.115:1
-     xyz.push(.163*r*Math.cos(a)*swell,.017+.178*r*Math.sin(a)*swell,
-       .011+.198*swell*Math.cos(t)+.011*wave*(curly?1:.3)+(i?0:-.017))
-     uv.push(j/n,v)
-     const k=i*n+j,l=i*n+(j+1)%n
-     if(i)idx.push(k-n,l-n,k,l-n,l,k)
-   }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- geo.setIndex(idx);geo.computeVertexNormals()
- geo.userData.hair=true
- return geo
-}
-export const cutHair=hairCap(false),curlyHair=hairCap(true)
 export function threads(material,hair=false){
  material.customProgramCacheKey=()=>hair?'cabello':'tejido'
  material.onBeforeCompile=shader=>{
-   const thread=hair?'vec2(uv.x*66.+.47*sin(uv.y*7.+uv.x*28.),uv.y*5.)':'vec2(uv.x*46.,position.z*57.)'
+   const thread=hair?'vec2(uv.x*88.+.18*sin(uv.y*7.+uv.x*32.),uv.y*5.)':'vec2(uv.x*99.,position.z*118.)'
    shader.vertexShader='varying vec2 thread;\n'+shader.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n thread='+thread+';')
    const finish=hair?`
      float strands=cos(thread.x*6.283185);
-     diffuseColor.rgb*=.91+.18*thread.y*.2+.26*show*strands;
+     diffuseColor.rgb*=.88+.21*thread.y*.2+.14*show*strands;
    `:`
      vec2 line=cos(thread*6.283185);
-     diffuseColor.rgb*=1.+show*(.076*line.x+.072*line.y+.038*line.x*line.y);
-     vec2 seam=1.-smoothstep(vec2(.36),vec2(.475),abs(fract(thread*.083333)-.5));
-     float fade=1.-smoothstep(1.1,5.,max(area.x,area.y));
-     float pattern=step(.11,diffuseColor.g);
-     diffuseColor.rgb*=1.+fade*(.054*pattern*(seam.x-.72)+.049*step(.07,diffuseColor.r)*(seam.y-.72));
+     diffuseColor.rgb*=1.+show*(.061*line.x+.059*line.y+.043*line.x*line.y);
+     vec2 seam=1.-smoothstep(vec2(.36),vec2(.475),abs(fract(thread*.068)-.5));
+     float fade=1.-smoothstep(1.15,5.1,max(area.x,area.y));
+     float pattern=step(.18,diffuseColor.g)*step(diffuseColor.b,.42);
+     diffuseColor.rgb*=1.+fade*(pattern*.095*(seam.x-.72)+.079*pattern*(seam.y-.72));
    `
    shader.fragmentShader='varying vec2 thread;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
