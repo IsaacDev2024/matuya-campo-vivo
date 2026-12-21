@@ -3,6 +3,10 @@ import * as T from 'three'
 import {texture} from './superficies.js'
 import {random} from './plantas.js'
 import {horizon} from './horizonte.js'
+import {forestMaps} from './arbolado.js'
+import {landscape,coat} from './paisaje.js'
+import {skyDome} from './cielo.js'
+import {reflections} from './chapa.js'
 
 const smooth=T.MathUtils.smoothstep
 const C=hex=>new T.Color(hex)
@@ -32,7 +36,12 @@ function meadow({ground,trees,lots=[]},w){
    for(const h of w.homes||[])patch(h.x,h.y,2.15,1.65,'#302a23cd')
    for(const z of w.plots)patch(z.x,z.y,3.26,3.24,'#36251696')
    // Monte tumbado (campo/selva.py): hojarasca y palos secos.
-   for(const l of lots)if(l.stage!=='abierto')for(let k=0;k<3;k++)patch(l.x,l.y,3.2,3.2,'#7a4f22c0')
+   for(const l of lots)if(l.stage!=='abierto'&&l.cut>0){
+     for(let k=0;k<6;k++){
+       const a=(k+l.x)*2.4+l.y
+       patch(l.x+Math.cos(a)*1.17,l.y+Math.sin(a)*1.17,.8+1.05*l.cut,1.46,'#c39b6866')
+     }
+   }
  })
 }
 
@@ -155,12 +164,28 @@ const evening=`
 // La brisa usa la misma fase espacial que los cultivos. Solo alcanza las
 // copas verdes. Los troncos, cimientos y cuerpos de colisión siguen fijos.
 const breeze=`
- if(instanceMatrix[3].z>.79&&instanceColor.g>1.12*instanceColor.r&&instanceColor.g>instanceColor.b){
+ if(instanceMatrix[3].z>.55){
    float phase=dot(instanceMatrix[3].xy,vec2(.73,.37));
-   float sway=.016*sin(1.73*waterTime+phase)+.008*sin(3.5*waterTime+1.7*phase);
+   float sway=.011*sin(1.73*waterTime+phase)+.005*sin(3.5*waterTime+1.7*phase+position.x*2.6);
    transformed.xy+=vec2(1.,.36)*sway*(1.+position.z);
  }
 `
+
+function foliageMaterial(material,map,clock,forest){
+ material.map=map
+ material.side=T.DoubleSide
+ material.alphaTest=.34
+ material.color.setScalar(forest?2.08:1.91)
+ // Las caras internas y externas comparten la normal de la copa. Usar
+ // siempre la misma para evitar paños que pasan de verde a negro al girar.
+ material.onBeforeCompile=shader=>{
+   shader.uniforms.waterTime=clock
+   shader.vertexShader='uniform float waterTime;\n'+shader.vertexShader
+     .replace('#include <begin_vertex>','#include <begin_vertex>\n'+breeze)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+     '#include <normal_fragment_begin>\n normal*=faceDirection;')
+ }
+}
 
 function finish(material,key,noise,clock,lights,fragment,atlas=null,fixed=0){
  const before=material.onBeforeCompile
@@ -190,9 +215,10 @@ function finish(material,key,noise,clock,lights,fragment,atlas=null,fixed=0){
    // La tira bajo la cornisa ilumina solo el mostrador y su rótulo en la
    // noche. Se mantiene el mismo número de luces dinámicas en la escena.
    const warm=cut?'reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.12,.64,.26)*lampPickup*nightLevel;':''
-   shader.fragmentShader=grain+uv+'uniform sampler2D streetMap;uniform float nightLevel;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
+   shader.fragmentShader=grain+uv+'uniform sampler2D streetMap;uniform float nightLevel,reflections;uniform sampler2D terrainNoise; uniform float waterTime; varying vec3 localPlace;\n'+
      shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+fragment)
      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+evening+warm)
+   coat(shader,key,lights)
  }
 }
 
@@ -251,6 +277,12 @@ export function surfaces(scene,grid,world){
  const {ground,paths}=grid.land
  const lamps=streetlights(scene,grid.lamps)
  const atlas=materialMap(),noise=surfaceNoise(),clock={value:0},lights=lanterns(grid.lamps)
+ const forest=forestMaps()
+ const grove=grid.land.grove
+ if(grove){
+   foliageMaterial(grove.leaves,forest.leaves,clock,true)
+   grove.bark.map=forest.bark
+ }
  // Las cercas y los talleres aparecen también después de la carga inicial.
  // Reutilizar el atlas y la iluminación de las viviendas para esas piezas.
  const rural=new Map()
@@ -271,12 +303,19 @@ export function surfaces(scene,grid,world){
    handled.add(o.material)
    const built=!!o.geometry.attributes.finishId||o===grid.counters
    const finishCode=architecture+(built?fragmentFinish:'')+(world.town?fountain:'')
-   const crown=o.geometry.type==='DodecahedronGeometry'&&grid.structures.includes(o)
-   finish(o.material,o===grid.counters?'counter':built?'buildings':crown?'trees':'architecture',noise,clock,lights,finishCode,built?atlas:null)
+   const {foliage,leaf,bark}=o.geometry.userData
+   if(bark)o.material.map=forest.bark
+   if(foliage&&!leaf){
+     foliageMaterial(o.material,forest.leaves,clock,false)
+     continue
+   }
+   finish(o.material,o===grid.counters?'counter':built?'buildings':foliage?'trees':'architecture',noise,clock,lights,finishCode,built?atlas:null)
  }
  function dispose(){
    for(const m of rural.values())m.dispose()
    atlas.dispose()
+   forest.bark.dispose()
+   forest.leaves.dispose()
    noise.dispose()
    lights.streetMap.value.dispose()
  }
@@ -285,39 +324,45 @@ export function surfaces(scene,grid,world){
 
 export function environment(scene,grid,world,sun,hemi,renderer,sky){
  const {width,height}=grid.land.ground.geometry.parameters
- const backdrop=horizon(scene,grid.land)
+ const backdrop=horizon(scene,grid.land,grid.physics,grid.floor)
  const {clock,lights,lamps,dispose}=surfaces(scene,grid,world)
+ const terrain=landscape(renderer)
+ grid.landscape=terrain
+ lights.reflections=reflections
+ Object.assign(lights,terrain.uniforms)
+ terrain.weather(world.weather,world.via)
+ let range=1,air=2
+ function quality(q){
+   range=q.reach
+   air=q.air
+   lights.reflections.value=q.reflections
+   terrain.quality(q.texture)
+   terrain.uniforms.aoStrength.value=q.ao
+ }
  const fog=scene.fog=new T.Fog(0xc8e7e5,30,130)
  const direction=new T.Vector3()
  const shadow=sun.shadow.camera
  let span=0,darkness=0
- function light(hour){
-   const day=smooth(hour,5,7)*(1-smooth(hour,17,19))
-   darkness=1-day
+ const dome=skyDome(scene,sun,hemi,clock,sky)
+ let conditions=world.weather
+ function weather(next,via){
+   conditions=next
+   terrain.weather(next,via)
+ }
+ function light(hour,day=world.day){
+   darkness=dome.light(hour,day,conditions,direction)
    lights.nightLevel.value=darkness
-   const dusk=4*day*darkness
-   const angle=(hour-6)*Math.PI/12
-   direction.set(-18*Math.cos(angle),-8,Math.max(4,16*Math.sin(angle))).setLength(185)
-   sun.color.copy(C(0x99bcf9)).lerp(C(0xfff3d8),day).lerp(C(0xff9e5a),dusk)
-   sun.intensity=.45+2.08*day+1.22*dusk
-   hemi.color.copy(C(0x9aadeb)).lerp(C(0xe2f4ff),day).lerp(C(0xffdcc6),dusk*.5)
-   hemi.groundColor.copy(C(0x797998)).lerp(C(0xe9d8b8),day)
-   hemi.intensity=1.39+.27*day
-   const horizon=C(0x233a6a).lerp(C(0xc3e6f1),day).lerp(C(0xffbe84),dusk)
-   const zenith=C(0x051123).lerp(C(0x63b8ed),day).lerp(C(0x785e97),dusk)
-   fog.color.copy(horizon).lerp(C(0x81bacc),day*.38)
-   if(sky){
-     sky.parentElement.style.background='linear-gradient(#'+zenith.getHexString()+',#'+horizon.getHexString()+' 53%)'
-     sky.style.opacity=darkness
-   }else scene.background.copy(horizon)
    renderer.shadowMap.needsUpdate=true
  }
  function frame(camera,target,now,paused){
+   terrain.frame()
    if(!paused)clock.value=now*.001
    const plan=camera.isOrthographicCamera
+   dome.frame(camera,air)
    const reach=plan?Math.hypot(camera.right,camera.top)/camera.zoom:camera.position.distanceTo(target)
-   fog.near=plan?387:Math.max(21,reach*.72)
-   fog.far=plan?502:Math.max(215,reach*2.05)
+   const humid=dome.uniforms.cover.value
+   fog.near=plan?387:Math.max(air?15-5*humid:64,reach*.72)
+   fog.far=plan?502:Math.max(air?(189-71*humid)*range:260,reach*2.05)
    const padding=reach/Math.max(.32,camera.matrixWorld.elements[10])+5
    backdrop.visible=!plan||Math.abs(target.x)+padding>width*.5||Math.abs(target.y)+padding>height*.5
    lamps(camera,target,darkness)
@@ -335,5 +380,5 @@ export function environment(scene,grid,world,sun,hemi,renderer,sky){
    }
    sun.position.copy(direction).add(sun.target.position)
  }
- return {light,frame,dispose}
+ return {light,quality,frame,weather,terrain,dispose(){dome.dispose();terrain.dispose();dispose()}}
 }

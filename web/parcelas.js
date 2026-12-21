@@ -1,8 +1,11 @@
 import * as T from 'three'
 import {buildFence} from './estates.js'
-import {planting,foliage,inside,cropMaterial} from './plantas.js'
+import {planting,foliage,inside,cropMaterial,gridOf,workRows} from './plantas.js'
+import {laneOptions,noLanes} from './surcos.js'
+import {phaseOf,cropLevel,development,moistureOf} from './fenologia.js'
 import {cropAtlas,crops,soilDetail} from './superficies.js'
 import {finishId} from './materiales.js'
+import {coatSoil} from './paisaje.js'
 
 const color=new T.Color()
 const smooth=T.MathUtils.smoothstep
@@ -16,7 +19,7 @@ export function hitPlot(ray,plots){
 
 // Bordes, laterales y tierra comparten una geometría. El índice contiene solo
 // parcelas dentro de la vista y el atributo cultivo cambia sin recrear mallas.
-function terrain(scene,plots){
+function terrain(scene,plots,grid){
  const xyz=[],uv=[],tint=[],state=[]
  for(const p of plots){
    const {pts,center,box}=p
@@ -46,6 +49,7 @@ function terrain(scene,plots){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
  geo.setAttribute('crop',new T.Float32BufferAttribute(state,4))
+ geo.setAttribute('soil',new T.BufferAttribute(new Float32Array(state.length),4))
  geo.setIndex(plots.flatMap(p=>p.faces))
  geo.index.setUsage(T.DynamicDrawUsage)
  geo.computeVertexNormals()
@@ -54,32 +58,56 @@ function terrain(scene,plots){
  material.onBeforeCompile=shader=>{
    shader.uniforms.harvest={value:atlas}
    shader.uniforms.grain={value:grain}
-   const varyings='varying vec4 bed; varying vec2 st; varying vec2 field;\n'
-   shader.vertexShader='attribute vec4 crop;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
+   const varyings='varying vec4 bed, furrow; varying vec2 st, field;\n'
+   shader.vertexShader='attribute vec4 crop, soil;\n'+varyings+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
-     bed=crop; st=uv; field=position.xy;
+     bed=crop; furrow=soil; st=uv; field=position.xy;
    `)
    shader.fragmentShader='uniform sampler2D harvest, grain;\n'+varyings+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
+     vec2 slopeBed=vec2(0.);
+     float wetBed=0.;
      if (bed.x>=-.5){
        vec2 uvBed=.024+st*.952;
        float kind=floor(bed.x+.5);
        vec2 cell=vec2(mod(kind,3.),floor(kind/3.));
        vec3 leaves=texture2D(harvest,(uvBed+cell)/vec2(3.,2.)).rgb;
-       vec3 soil=texture2D(harvest,uvBed/vec2(3.,2.)).rgb;
-       float coverage=smoothstep(.0,.56,bed.y)*.7+.30;
-       vec3 fieldColor=mix(soil,leaves,coverage*(1.-bed.w));
-       vec3 dry=fieldColor*vec3(1.32,.82,.45)+vec3(.155,.062,.016);
-       vec3 noise=texture2D(grain,field*.61).rgb;
-       diffuseColor.rgb=mix(fieldColor,dry,bed.z)*noise*1.17;
+       vec4 clod=texture2D(grain,field*1.76);
+       float loam=texture2D(grain,field*.32).r-.5;
+       float moisture=furrow.z;
+       vec3 soilColor=mix(vec3(.31,.146,.061),vec3(.15,.067,.033),moisture);
+       soilColor*=vec3(1.+.08*furrow.w,1.+.18*furrow.w,1.+.17*furrow.w);
+       soilColor*=.62+.78*clod.r+.65*loam;
+       soilColor+=clod.a*vec3(.082,.064,.044);
+       // Detalle PBR de tierra
+       float ridges=6.28318*(furrow.x+.043*loam);
+       float furrowStrength=(1.-smoothstep(.08,.52,fwidth(furrow.x)))*(kind==2. ? .26 : .91);
+       float root=1.-smoothstep(.0,.46,length(fract(furrow.xy+.5)-.5));
+       float cover=smoothstep(.0,.56,bed.y);
+       float contact=(.17+.23*cover)*root*bed.w*step(.5,kind);
+       soilColor*=1.+.13*cos(ridges)*furrowStrength-contact;
+       slopeBed=(clod.gb-.5)*.64+vec2(.17*sin(ridges)*furrowStrength,0.);
+       wetBed=moisture*(1.-cover*(1.-bed.w));
+       float straw=smoothstep(.72,.95,bed.y)*float(kind==1.||kind==4.);
+       leaves*=mix(vec3(.84,1.,.92),vec3(1.24,.89,.62),straw);
+       vec3 fieldColor=mix(soilColor,leaves,(.12+.88*cover)*(1.-bed.w));
+       vec3 dry=fieldColor*vec3(1.22,.87,.62)+vec3(.07,.035,.014);
+       diffuseColor.rgb=mix(fieldColor,dry,bed.z);
      }
+   `).replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor-=.26*wetBed;
+   `).replace('#include <normal_fragment_maps>',`
+     #include <normal_fragment_maps>
+     normal=normalize(normal+mat3(viewMatrix)*vec3(slopeBed,0.));
    `)
+   if(grid?.landscape)coatSoil(shader,grid.landscape.uniforms)
  }
  const mesh=new T.Mesh(geo,material)
  mesh.receiveShadow=true
  scene.add(mesh)
- const {crop,color:tints}=geo.attributes
- function paint(p,z,border,coverage){
+ const {crop,color:tints,soil,position}=geo.attributes
+ function paint(p,z,border,coverage,phase,rain){
    if(p.border!==border){
      p.border=border
      color.set(border)
@@ -91,10 +119,23 @@ function terrain(scene,plots){
      }
      tints.needsUpdate=true
    }
-   if(p.phase===z.growth&&p.dry===z.dry&&p.coverage===coverage&&p.kind===z.crop)return
-   p.phase=z.growth;p.dry=z.dry;p.coverage=coverage;p.kind=z.crop
-   const id=Math.max(0,crops.indexOf(z.crop))
-   for(let i=0;i<p.pts.length;i++)crop.setXYZW(p.start+i*4+3,id,(z.growth||0)/100,z.dry?1:0,coverage)
+   const growth=phase<0?0:z.growth
+   const moisture=Math.min(1,moistureOf(z)+(z.dry?0:rain))
+   const soilChanged=p.moisture!==moisture||p.soil!==z.soil||p.kind!==z.crop
+   if(!soilChanged&&p.phase===growth&&p.dry===z.dry&&p.coverage===coverage)return
+   if(soilChanged){
+     p.moisture=moisture;p.soil=z.soil
+     const {x0,y0,dx,dy}=gridOf(z.crop,p.box)
+     const texture=z.soil?.includes('aren')?1:z.soil?.includes('arcill')?-1:0
+     for(let i=0;i<p.pts.length;i++){
+       const k=p.start+i*4+3
+       soil.setXYZW(k,(position.getX(k)-x0)/dx,(position.getY(k)-y0)/dy,moisture,texture)
+     }
+     soil.needsUpdate=true
+   }
+   p.phase=growth;p.dry=z.dry;p.coverage=coverage;p.kind=z.crop
+   const id=phase<0?0:Math.max(0,crops.indexOf(z.crop))
+   for(let i=0;i<p.pts.length;i++)crop.setXYZW(p.start+i*4+3,id,growth/100,z.dry?1:0,coverage)
    crop.needsUpdate=true
  }
  function filter(){
@@ -133,7 +174,7 @@ function flags(scene,count){
 }
 
 // Sembrar una vez por parcela y reutilizar sus posiciones. Una llamada
-// por especie y nivel de detalle visible. Al cambiar de hora o de cámara
+// por especie, etapa y detalle visible. Al cambiar de hora o de cámara
 // solo se copian al búfer los grupos en los que cambió alguna planta.
 function plantBatches(scene){
  const groups=new Map(),breeze={value:0},material=cropMaterial(breeze)
@@ -141,7 +182,7 @@ function plantBatches(scene){
    breeze.value=now*.001
    for(const b of groups.values()){b.num=0;b.count=0;b.dirty=false}
  }
- function include(field,geometry,shade,height,dry){
+ function include(field,geometry,shade,height=1,width=1,stress=0){
    if(!field.count)return
    const key=2*geometry.id+Number(shade)
    let b=groups.get(key)
@@ -149,8 +190,8 @@ function plantBatches(scene){
      b={geometry,shade,fields:[],num:0,count:0}
      groups.set(key,b)
    }
-   if(b.fields[b.num]!==field||field.height!==height||field.dry!==dry||field.key!==key)b.dirty=true
-   field.height=height;field.dry=dry;field.key=key
+   if(b.fields[b.num]!==field||field.height!==height||field.width!==width||field.stress!==stress||field.key!==key)b.dirty=true
+   field.height=height;field.width=width;field.stress=stress;field.key=key
    b.fields[b.num++]=field
    b.count+=field.count
  }
@@ -161,7 +202,7 @@ function plantBatches(scene){
      let mesh=b.mesh
      if(!mesh||mesh.instanceMatrix.count<b.count){
        if(mesh){mesh.removeFromParent();mesh.dispose()}
-       const capacity=Math.max(256,Math.ceil(b.count*1.35))
+       const capacity=Math.max(48,Math.ceil(b.count*1.25))
        mesh=b.mesh=new T.InstancedMesh(b.geometry,material,capacity)
        mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3)
        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -178,11 +219,18 @@ function plantBatches(scene){
        const end=offset+f.count
        matrices.set(f.matrix,offset*16)
        tints.set(f.colors,offset*3)
-       for(let i=offset;i<end;i++)matrices[i*16+10]*=f.height
-       if(f.dry){
-         color.setHex(0xffbc6a)
+       if(f.height!==1||f.width!==1)for(let i=offset;i<end;i++){
+         const j=i*16
+         matrices[j]*=f.width;matrices[j+1]*=f.width
+         matrices[j+4]*=f.width;matrices[j+5]*=f.width
+         matrices[j+10]*=f.height
+       }
+       if(f.stress){
+         const dry=f.stress&1,pest=f.stress&2
          for(let i=offset;i<end;i++){
-           tints[3*i+1]*=color.g;tints[3*i+2]*=color.b
+           const j=i*3
+           if(dry){tints[j]*=1.97;tints[j+1]*=.74;tints[j+2]*=.61}
+           if(pest&&tints[j+1]<.98){tints[j]*=1.3;tints[j+1]*=.81;tints[j+2]*=.87}
          }
        }
        offset=end
@@ -204,13 +252,37 @@ export function parcels(scene,zones,boot,grid){
    const bounds=new T.Sphere(new T.Vector3(center.x,center.y,.65),Math.hypot(box.min.distanceTo(center),1.25))
    return {pts,box,center,bounds,district:boot.plots[i].district||0}
  })
- const base=terrain(scene,plots),alerts=flags(scene,plots.length)
+ const base=terrain(scene,plots,grid),alerts=flags(scene,plots.length)
  const label=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xfff8b1}))
  scene.add(label)
  const cache=new Set(),beds=plantBatches(scene)
  let current,selection
  function discard(p){
-   p.field=null;cache.delete(p)
+   p.field=null;p.dense=null;p.sparse=null;cache.delete(p)
+ }
+ // El índice de BESA es base cero. En las respuestas sin id explícito es
+ // también el identificador estable de la parcela. Ninguna vista, nivel
+ // de detalle o selección de interfaz interviene en estos tramos.
+ function workLanes(index,ax,ay,radius=.72){
+   const p=plots[index],z=current?.plots[index]
+   if(!Number.isInteger(index)||!p||!z||z.use==='potrero'||!Number.isFinite(ax)||
+       !Number.isFinite(ay)||!Number.isFinite(radius)||radius<=0)return noLanes
+   const phase=phaseOf(z),identity=Number.isInteger(z.id)?z.id:index
+   radius=Math.min(.85,radius)
+   let work=p.work
+   if(!work||work.crop!==z.crop||work.plan!==p.plan){
+     const bed=workRows(z.crop,p.pts,index,p.buildings)
+     work=p.work={crop:z.crop,plan:p.plan,bed,queries:[]}
+   }
+   if(!work.bed)return noLanes
+   for(const q of work.queries){
+     if(q.x===ax&&q.y===ay&&q.radius===radius&&q.phase===phase&&q.identity===identity)return q.lanes
+   }
+   const lanes=inside(ax,ay,work.bed.inner,0)?
+     laneOptions(work.bed,p.buildings||[],phase,ax,ay,radius,identity):noLanes
+   if(work.queries.length>=4)work.queries.shift()
+   work.queries.push({x:ax,y:ay,radius,phase,identity,lanes})
+   return lanes
  }
  function update(w,index,communities){
    if(index!==selection){
@@ -242,9 +314,10 @@ export function parcels(scene,zones,boot,grid){
      }
    }
  }
- function frame(view,camera,frustum,lab,now,vegetation,threshold=39){
+ function frame(view,camera,frustum,lab,now,vegetation,threshold=39,quality=1){
    if(!current)return
    let changed=false
+   const rain=Math.min(.17,Math.max(0,(current.weather?.rain||0)*.006))
    alerts.begin()
    beds.begin(now)
    for(let i=0;i<plots.length;i++){
@@ -257,21 +330,33 @@ export function parcels(scene,zones,boot,grid){
        if(p.fence)p.fence.visible=false
        continue
      }
-     const scale=view.pixels(p.center)
+     // La perspectiva de la repetición calcula la distancia en 3D.
+     const scale=view.pixels(point.set(p.center.x,p.center.y,0))
      if(p.fence)p.fence.visible=p.wasFenced&&scale>=7
-     if(z.alert&&lab.visible(i))alerts.add(z.x+.44,z.y)
-     const planted=z.crop!=='empty'&&z.cycle>0&&!z.waitingSeed&&!z.prep
-     const layer=vegetation&&planted&&scale>=15
-     const amount=layer?smooth(scale,15,27):vegetation&&planted?0:1
-     base.paint(p,z,p.rim,amount)
-     if(layer&&!p.field){
-       p.field=planting(z.crop,p.pts,i,true,p.buildings)
+     if(z.alert&&lab?.visible(i))alerts.add(z.x+.44,z.y)
+     const phase=phaseOf(z)
+     const planted=vegetation&&phase>=0
+     const level=p.level=planted?cropLevel(scale,p.level,threshold,quality):0
+     const amount=level?smooth(scale*(.56+.44*quality),15,36):planted?0:1
+     base.paint(p,z,p.rim,amount,phase,rain)
+     if(!level){if(p.field)p.field.visible=false;continue}
+     const slot=level===1?'sparse':'dense'
+     if(!p[slot]){
+       p[slot]=planting(z.crop,p.pts,i,true,p.buildings,level===1)
        cache.add(p)
      }
-     if(p.field)p.field.visible=layer
-     if(!layer)continue
-     const height=(.1+.9*z.growth/100)*(.28+.72*amount)
-     beds.include(p.field,foliage(z.crop,scale>=threshold),scale>=22,height,z.dry)
+     const field=p.field=p[slot]
+     field.visible=true
+     const progress=development(z.growth)
+     const height=progress*(.23+.77*amount)
+     const severity=(z.dry?1:0)|(z.pest?2:0)
+     const geometry=foliage(z.crop,level,phase),width=Math.sqrt(progress)
+     if(level===1)beds.include(field,geometry,false,height,width,severity)
+     else for(const group of field.segments){
+       if(frustum.intersectsBox(group.bounds))beds.include(group,geometry,quality>.14,height,width,severity)
+     }
+     if(field.guides&&phase>0)beds.include(field.guides,foliage('stake',1),false)
+     if(level===3&&quality>.25)beds.include(field.verge,foliage('verge',1),false,1,1,z.dry?1:0)
    }
    beds.finish()
    if(changed)base.filter()
@@ -282,5 +367,5 @@ export function parcels(scene,zones,boot,grid){
      if(cache.size<=64)break
    }
  }
- return {plots,frame,update,dispose:base.dispose}
+ return {plots,frame,update,workLanes,dispose:base.dispose}
 }

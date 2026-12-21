@@ -172,7 +172,7 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
 #visit{background:#d9edaf;color:#164433;font-weight:bold}#tour{position:absolute;z-index:14;bottom:100px;left:15px;background:#103c31f5;color:white;padding:15px;border-radius:14px;width:min(355px,calc(100% - 30px));box-shadow:0 5px 18px #10261e48}#tour b{display:block;font: bold 21px Georgia;margin:4px 0}#tour small{color:#d7ebae}#tourData{margin:6px 0 12px;line-height:1.45}#tour button{padding:6px 12px;background:#d9edaf;color:#103c31;border:1px solid #d9edaf;font-weight:600}#tour button:hover{background:#eef7d8}#tour button:focus-visible{outline:2px solid #fff;outline-offset:2px}#tour #tourEnd{background:transparent;color:#fff;border-color:#ffffffb3}#tour #tourEnd:hover{background:#ffffff1f}
 @media(max-width:810px){#tour{bottom:12px;font-size:12px;padding:10px}#tour b{font-size:17px}section:has(#tour:not([hidden])) #timebar{display:none}}
 </style>
-<link rel="stylesheet" href="visor.css?v=visor6">
+<link rel="stylesheet" href="visor.css?v=visor7">
 <link rel="stylesheet" href="selectores.css?v=1">
 </head>
 <header>
@@ -216,6 +216,14 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
 <svg id="mini" viewBox="-27 -19 54 38" aria-label="Minimapa interactivo" role="img"></svg>
 <details id="lens" hidden>
 <summary>Enfoque y capas</summary>
+<div id="graphics">
+<label>Calidad gráfica<select id="quality">
+<option value="auto">Automático</option><option value="0">Bajo</option><option value="1">Medio</option>
+<option value="2">Alto</option><option value="3">Ultra</option></select></label>
+<details><summary>Ajustar gráficos</summary>
+<output aria-live="off"></output>
+<button type="button">Restablecer perfil</button>
+</details></div>
 <label><input type="checkbox" id="showPad">Flechas de navegación</label>
 <label><input type="checkbox" id="invertTravel" checked>Invertir teclado y paneo del mapa</label>
 <label><input type="checkbox" id="invertLook" checked>Invertir ratón y giro</label>
@@ -237,7 +245,9 @@ html[data-rol=lector] header #pause,html[data-rol=lector] header #speed{display:
 <div id="followText" hidden><strong id="followName"></strong> <a id="followBio">Ficha ↗</a>
 <a href="paseo.html">Repetición diurna</a><button id="nextPerson">Siguiente</button><button id="stopFollow">Soltar</button></div>
 <div id="foot" hidden><div id="stick" aria-label="Caminar"><span></span></div><div id="reticle"></div><output id="contact" hidden></output><div id="footActions">
-<button id="jump">Saltar · Espacio</button><button id="use">E · Interactuar</button>
+<button id="jump" aria-keyshortcuts="Space">Saltar · Espacio</button>
+<button id="crouch" aria-keyshortcuts="C" aria-pressed="false">Agacharse · C</button>
+<button id="use" aria-keyshortcuts="E">E · Interactuar</button>
 <small>WASD · Mayús para correr · Clic para mirar · Esc libera el ratón</small></div></div>
 <div id="pad" hidden aria-label="Navegación táctil">
 <button aria-label="Girar a la izquierda" data-move="left">↶</button>

@@ -5,13 +5,13 @@ import {units} from './medidas.js'
 // Coordenadas locales de la figura, radio de prueba y desnivel máximo
 // admitido en las piezas que descansan en el suelo.
 const hoe=[[-.17,-.251,.107],[-.292,-.429,.125],[-.18,-.51,.126,.038],[.07,-.302,.106]]
-const harvest=[[-.322,-.229,.174,.029],[-.137,-.346,.11],[.116,-.242,.082]]
+const harvest=[[-.276,-.272,.183],[-.112,-.355,.11],[.105,-.366,.102,.029],[.105,-.52,.066,.029]]
 const sweep=[[-.373,-.317,.115,.039],[-.195,-.326,.111,.039],[.042,-.325,.112,.039]]
 const pour=[[-.105,-.251,.148],[-.153,-.456,.103],[.075,-.258,.099]]
 const kit=[[-.132,-.235,.106],[.082,-.229,.11]]
 const bag=[[-.216,-.142,.132],[.087,-.217,.095]]
 // El caballete tiene medidas fijas en metros, independientes del operario.
-const bench=[[-.24,-.49,.133,.018],[.24,-.49,.133,.018],[0,-.47,.165,.018]]
+const bench=[[-.24,-.546,.133,.018],[.24,-.546,.133,.018],[0,-.54,.165,.018]]
 const footprints=new Map()
 for(const [layout,tasks] of [
  [hoe,['Preparando terreno','Tumbando monte','En la huerta','Volteando compost','Manteniendo vía']],
@@ -27,7 +27,7 @@ const offsets=[0,-1,1,-2,2,-3,3,4].map(i=>i*Math.PI/4)
 
 // undefined deja que la actividad oriente al personaje. null pide recoger
 // el útil hasta que quepa. occupied excluye al operario y usa unidades 3D.
-export function workAngle(m,physics,floor,preferred=m.root.rotation.z,occupied){
+export function workAngle(m,physics,floor,preferred=m.root.rotation.z,occupied,reserve){
  const layout=footprints.get(m.person?.action)
  if(!layout||m.moving||m.person.riding||m.indoor||m.absent)return
  const route=physics?.routes||physics
@@ -41,7 +41,47 @@ export function workAngle(m,physics,floor,preferred=m.root.rotation.z,occupied){
      if(route?.blocked(x,y)||probe[3]&&floor&&Math.abs(floor.height(x,y)-level)>probe[3]||
         occupied?.(x,y,probe[2]*sr))continue outer
    }
+   if(reserve)for(const probe of layout){
+     reserve(p.x+c*probe[0]*sx-s*probe[1]*sy,p.y+s*probe[0]*sx+c*probe[1]*sy,probe[2]*sr)
+   }
    return angle
  }
  return null
+}
+
+// Solo se dibujan herramientas en los cuerpos articulados. La consulta
+// de vecinos sigue cubriendo a toda la población y a los vehículos. Un
+// segundo útil tampoco puede coincidir en el hueco entre dos personas.
+export function workSpace(physics,floor,passers){
+ const probes=[]
+ let count=0,subject
+ function reserve(x,y,r){
+   const slot=probes[count]??={}
+   slot.x=x;slot.y=y;slot.r=r;count++
+ }
+ function occupied(x,y,r){
+   if(passers?.occupied(subject,x,y,r))return true
+   for(let i=0;i<count;i++){
+     const p=probes[i]
+     if((p.x-x)**2+(p.y-y)**2<(p.r+r)**2)return true
+   }
+   return false
+ }
+ function align(m,clock){
+   subject=m
+   const rotation=m.root.rotation
+   const angle=workAngle(m,physics,floor,m.rowAngle??rotation.z,occupied,reserve)
+   const last=m.toolClock
+   m.toolClock=clock
+   m.confined=angle===null||!!m.rowStep
+   if(!Number.isFinite(angle))return
+   const gap=angle-rotation.z
+   const turn=Math.atan2(Math.sin(gap),Math.cos(gap))
+   // No hay giro pendiente en una foto fija o al entrar por primera vez.
+   // Durante el giro mantener recogida la herramienta hasta estar de frente.
+   const limit=last==null||clock<last||clock-last>260||!clock?Math.PI:(clock-last)*.0068
+   rotation.z+=Math.max(-limit,Math.min(limit,turn))
+   if(Math.abs(turn)>limit+.02)m.confined=true
+ }
+ return {begin(){count=0;subject=null},align}
 }

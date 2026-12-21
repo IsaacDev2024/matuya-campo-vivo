@@ -1,9 +1,13 @@
 import {finishId as surface} from './materiales.js'
 import {lamppost,marketStalls,parkBench,sportsGround,flowerBed} from './plaza.js'
+import {carpentry,dwellingStyle} from './carpinteria.js'
+import {civicBuildings} from './equipamientos.js'
+import {paving,civicFloor,warehouseFloor} from './accesos.js'
 import {roads,doorSize} from './medidas.js'
 import {collisionWorld} from './colisiones.js'
 import * as T from 'three'
 import {random} from './plantas.js'
+import {trunk,crown,spray} from './arbolado.js'
 
 // Coordenadas visuales locales. La posición de las parcelas sigue viniendo de Matuya.
 export const places=[
@@ -26,21 +30,25 @@ export function territory(scene,world,floor=null){
  const rng=random(329)
  const box=new T.BoxGeometry(),rock=new T.DodecahedronGeometry(1),pole=new T.CylinderGeometry(1,1,1,8)
  pole.rotateX(Math.PI/2)
- const lamps=[],panes=[],trees=[],paths=[],structures=[]
+ const lamps=[],panes=[],trees=[],paths=[],structures=[],streets=[]
+ const stem=trunk(),leafMass=crown(),twig=spray()
  const batches=new Map(),nearby=new Map()
  const physics=collisionWorld(town?.half,Object.values(world.selva?.lots||{}))
  // Conservar solo los índices de la fachada comercial. El volumen que
  // recibe physics siempre es el de la vivienda, esté o no abierta la tienda.
  const fronts=new Map()
- let front=null
+ let front=null,windowTrim=false
  function install(mesh,items){
-   items.forEach(([m,c,home],i)=>{
+   items.forEach(([m,c,home,,remove],i)=>{
      mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)
      if(!home)return
      const e=m.elements
+     // Solo la carpintería y el muro. El piso y el pasamanos del corredor
+     // se mantienen al abrir la tienda, igual que en la geometría de paso.
      if(e[12]+e[0]/2>home.left&&e[12]-e[0]/2<home.right&&
-        e[13]-e[5]/2<home.back&&e[14]-e[10]/2<home.top&&e[14]+e[10]/2>0)
-       home.parts.push({mesh,i})
+        e[13]-e[5]/2<home.back&&e[13]+e[5]/2>home.face-.15*home.s&&
+        e[14]-e[10]/2<home.top&&e[14]+e[10]/2>home.base+1e-6)
+       home.parts.push({mesh,i,remove})
    })
  }
  let solid='Construcción'
@@ -51,7 +59,7 @@ export function territory(scene,world,floor=null){
    const m=new T.Matrix4().makeRotationZ(angle)
    if(tilt)m.multiply(new T.Matrix4().makeRotationX(tilt))
    m.scale(v(w,d,h)).setPosition(x,y,z)
-   nearby.get(key).items.push([m,new T.Color(c),geo===box&&!angle&&!tilt?front:null])
+   nearby.get(key).items.push([m,new T.Color(c),geo===box&&!angle&&!tilt?front:null,0,windowTrim])
  }
  function windowFrame(x,y,z,w,h){
    for(const k of [-1,0,1]){
@@ -99,7 +107,7 @@ export function territory(scene,world,floor=null){
    }
    if(!batches.has(geo))batches.set(geo,[])
    if(geo===box&&c===wood&&!skin)skin=surface.wood
-   batches.get(geo).push([m,new T.Color(c),geo===box&&!rx&&!ry&&!rz?front:null,skin])
+   batches.get(geo).push([m,new T.Color(c),geo===box&&!rx&&!ry&&!rz?front:null,skin,windowTrim])
  }
  const block=(...args)=>shape(box,...args)
  const clad=(material,c,x,y,z,w,d,h,rx=0,ry=0,rz=0)=>shape(box,c,x,y,z,w,d,h,rx,ry,rz,material)
@@ -109,6 +117,8 @@ export function territory(scene,world,floor=null){
  const lots=Object.values(world.selva?.lots||{}).filter(l=>l.home||l.work>0||l.stage!=='tala')
    .map(l=>({...l,cut:l.stage==='tala'?Math.min(1,l.work/(l.need||9600)):1}))
  const clearing=(x,y)=>lots.find(l=>Math.abs(x-l.x)<=2.8&&Math.abs(y-l.y)<=2.8)
+ const passage=(x,y)=>lots.some(l=>l.home&&Math.abs(x-l.x)<3.06&&Math.abs(y-l.y)<3.06&&
+    Math.min(Math.abs(x-l.x),Math.abs(y-l.y))<.57)
  const felled=(x,y)=>{const l=clearing(x,y);if(!l)return false
    const h=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;return h<l.cut}
  const base=town?new T.PlaneGeometry(town.half*2,town.half*2,160,160):new T.PlaneGeometry(130,110,180,150)
@@ -121,8 +131,10 @@ export function territory(scene,world,floor=null){
    // Abrir un valle en los bordes para que el cauce no desaparezca en la ladera.
    const valley=T.MathUtils.smoothstep(Math.abs(y-channel(x)),2.75,7.5)
    // La carretera del oeste sale entre la selva por un corte llano.
-   const lane=town&&x<0?1-T.MathUtils.smoothstep(Math.abs(y),1.4,4.8):0
-   const height=edge*(3.4+wave)*valley*(1-lane)*(clearing(x,y)?0:1)
+   const lane=town&&x<0?1-T.MathUtils.smoothstep(Math.abs(y),1.7,8):0
+   // Un claro no puede acabar en un muro vertical. Dentro del anillo
+   // transitable, el relieve de borde se limita a lomos suaves.
+   const height=edge*(3.4+wave)*valley*(1-lane)*(clearing(x,y)?0:town?.062:1)
    vertex.setZ(i,-.13+height+(town ? .049*valley : 0))
    const col=new T.Color(0x91ad56).lerp(new T.Color(0x4c844e),edge*.85)
    col.multiplyScalar(.95+.042*wave+rng()*.09)
@@ -183,36 +195,40 @@ export function territory(scene,world,floor=null){
    block(0xa06c44,x,by,.51,.085,3.94,.09)
  }
  }
+ const saplings=[]
  function tree(x,y,s){
-   trees.push({x,y,s})
-   const prev=solid
-   solid='Árbol'
-   // Conservar las cuatro extracciones de la semilla territorial. Las
-   // ramas cambian de forma entre árboles sin mover las parcelas o troncos.
-   const k=new T.Color([0x508137,0x739537,0x256c48,0x668b36,0x347745][Math.floor(rng()*5)])
-   const a=x*2.617+y*5.32,lift=Math.max(.73,.66*s)
+   // Consumir siempre los cuatro valores aquí. Al descartar un adorno no
+   // cambian los techos, colores o posiciones generados a continuación.
+   saplings.push([x,y,s,rng(),rng()*6,rng()*6,rng()*6])
+ }
+ function plant(sites,x,y,s,tint,r1,r2,r3){
+   const room=physics.treeClearance(x,y,s,sites)
+   if(room<0)return
+   const base=floor?.height(x,y)??-.08
+   const k=new T.Color([0x508137,0x739537,0x256c48,0x668b36,0x347745][Math.floor(tint*5)])
+   const a=x*2.617+y*5.32,lift=Math.max(base+.76,base+.66*s,room)
+   trees.push({x,y,s,lift})
    const top=lift+(.77+.116*Math.sin(a))*s
-   post(wood,x,y,(lift-.106)/2,s*.081,lift+.174)
-   physics.piece('Árbol',x,y,.092*s,.092*s,0,Math.max(1.04,s*1.32),0,true)
-   solid=prev
+   shape(stem,0xa27958,x,y,(base+lift)/2,s*.081,s*.081,lift-base+.082)
+   physics.piece('Árbol',x,y,.092*s,.092*s,base-.04,lift+.14*s,0,true)
    const color=l=>k.clone().multiplyScalar(l)
    const dx=Math.cos(a)*.27*s,dy=Math.sin(a)*.27*s
-   lump(k,x+dx,y+dy,lift+.43*s,.568*s,.494*s,.45*s)
-   lump(color(.85),x-dx,y-dy,lift+.386*s,.578*s,.528*s,.4*s)
-   lump(color(1.34),x+dy*.49,y-dx*.49,top,.533*s,.495*s,.428*s)
+   shape(leafMass,k,x+dx,y+dy,lift+.43*s,.568*s,.494*s,.45*s,0,0,r1)
+   shape(leafMass,color(.85),x-dx,y-dy,lift+.386*s,.578*s,.528*s,.4*s,0,0,r2)
+   shape(leafMass,color(1.34),x+dy*.49,y-dx*.49,top,.533*s,.495*s,.428*s,0,0,r3)
    for(let i=0;i<4;i++){
      const t=i*1.57+a+.32*Math.cos(i+x)
      const u=Math.cos(t),v=Math.sin(t)
-     accent(box,i%2?0x60391f:0x7d4929,x+.157*s*u,y+.157*s*v,lift+.017*s,
-       s*.085,s*.085,s*.55,t+Math.PI/2,.68)
-     accent(box,0x5c391f,x+.078*s*u,y+.078*s*v,.047,
-       s*.058,s*.063,.255*s,t+Math.PI/2,-.34)
+     accent(stem,i%2?0x926340:0xa4744e,x+.157*s*u,y+.157*s*v,lift+.017*s,
+       s*.054,s*.054,s*.55,t+Math.PI/2,.68)
+     accent(stem,0x825336,x+.078*s*u,y+.078*s*v,base+.053*s,
+       s*.043,s*.043,.255*s,t+Math.PI/2,-.34)
    }
    for(let i=0;i<11;i++){
      const t=i*2.4+a,rad=i<7?.536:.344
      const z=i<7?lift+(.29+.105*Math.sin(t*3))*s:top+.115*s
      const c=i<7?.89+.19*Math.cos(t):1.3+.27*Math.sin(t)
-     accent(rock,color(c),x+Math.cos(t)*rad*s,y+Math.sin(t)*rad*s,z,.326*s,.239*s,.218*s,t)
+     accent(twig,color(c),x+Math.cos(t)*rad*s,y+Math.sin(t)*rad*s,z,.315*s,.285*s,.31*s,t,.21*Math.cos(t))
    }
 
  }
@@ -244,10 +260,12 @@ export function territory(scene,world,floor=null){
  function roof(x,y,z,w,d,c){
    for(const k of [-1,1]){
      clad(roofs.includes(c)||c===0xc4572e?surface.tile:surface.metal,c,x,y+k*d*.25,z+d*.115,w,d*.567,.106,-k*.44)
-   if(w>3)for(let n=-Math.floor(w*2);n<=Math.floor(w*2);n++){
-     block(new T.Color(c).multiplyScalar(1.16),x+n*.245,y+k*d*.25,z+d*.115+.07,.041,d*.56,.04,-k*.44)
-   }
-     block(wood,x,y+k*d*.5,z,w,.08,.14)
+     // El relieve del paño ya figura en el material. Mantener los dos
+     // remates laterales evita duplicar cada junta en todas las distancias.
+     if(w>3)for(const n of [-1,1])accent(box,c,x+n*(w*.5-.032),y+k*d*.25,z+d*.115+.058,.056,d*.559,.036,0,-k*.44)
+     // La lámina cubre el canto de la correa. Las dos testas nunca
+     // comparten el plano vertical que ve el peatón desde el callejón.
+     block(wood,x,y+k*d*.5,z,w-.032,.08,.14)
    }
    block(c,x,y,z+d*.235,w+.04,.14,.14)
  }
@@ -256,37 +274,52 @@ export function territory(scene,world,floor=null){
    for(const k of [-1,1]){
      windowFrame(x+k*.59*s,y-.687*s,.56*s,.34*s,.35*s)
      accent(box,wood,x+k*.895*s,y-.65*s,.47*s,.065,.068,.94*s)
-     accent(box,blue,x+k*.55*s,y+.634*s,.53*s,.37,.045,.33)
-     windowFrame(x+k*.55*s,y+.673*s,.53*s,.37,.33)
+     if(!front){
+       accent(box,blue,x+k*.55*s,y+.634*s,.53*s,.37,.045,.33)
+       windowFrame(x+k*.55*s,y+.673*s,.53*s,.37,.33)
+     }
    }
    accent(box,0x936948,x,y,.077,1.96*s,1.34*s,.13)
-   for(let i=-7;i<=7;i++)accent(box,wood,x+i*.136*s,y,.959*s,.043,1.57*s,.047)
+   for(let i=-3;i<=3;i++)accent(box,wood,x+i*.306*s,y,.923*s,.041,1.57*s,.043)
    clad(surface.lime,wall,x,y,.42*s,1.9*s,1.26*s,1.02*s)
    roof(x,y,.95*s,2.16*s,1.6*s,c)
+   if(!front)carver.closeRoof(x,y,.95*s,1.9*s,1.6*s,wood)
    block(wood,x,y-.64*s,doorSize.height/2,doorSize.width,.06,doorSize.height)
    for(const k of [-1,1])clad(surface.glass,blue,x+k*.59*s,y-.64*s,.56*s,.34*s,.07,.35*s)
  }
  // Tipologías sintéticas. La planta de la casa permanece dentro de su lote.
- function dwelling(h,s,c,wall){
+ function dwelling(h,s,palette){
    const {x,y,id}=h
-   const style=h.rural?(id%2?1:4):[0,2,3,1,4][(id*3+Math.floor(id/7))%5]
-   front={id,x,y,s,parts:[],left:x+s*(style===3?-.17:.225),
+   const {style,wall,paint,roof:c}=palette
+   front={id,x,y,s,style,parts:[],base:style===1?.013*s:0,left:x+s*(style===3?-.17:.225),
      right:x+s*[.86,.785,.87,.814,.789][style],back:y-.155*s,
      face:y-s*[.63,.488,.63,.647,.615][style],top:s*(style===2?.843:.877)}
    fronts.set(id,front)
-   const paint=[0x19514a,0x236693,0x9c3824,0xd28b23][(id*7)%4]
+   carver.home(h,front,palette)
+   if(style!==1){
+     // El umbral coincide con el borde inferior de la hoja. El pequeño
+     // descanso queda entre las jambas y fuera de la abertura comercial.
+     const doorY=[.682,0,.688,.697,.716][style]
+     const level=(style===2?.016:style===4?.012:0)*s
+     clad(surface.lime,0xc4a478,x-(style===3?.51*s:0),y-doorY*s-.046,
+       (level-.132)/2,Math.min(.395,.43*s),.151,level+.132)
+   }
    const b=(color,u,v,z,w,d,t,rx=0,ry=0,skin=0)=>
      clad(skin,color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
    const pane=(u,z,w=.31,hh=.38,wallY=-.644)=>{
-     panes.push({id,x:x+s*u,y:y+s*(wallY-.031),z:s*z,width:w*s,height:hh*s})
+     windowTrim=u>0&&z<.9
+     panes.push({id,x:x+s*u,y:y+s*(wallY-.031),z:s*z,width:w*s,height:hh*s,base:front.base})
      b(blue,u,wallY,z,w,.044,hh,0,0,surface.glass)
      windowFrame(x+u*s,y+(wallY-.035)*s,z*s,w*s,hh*s)
      for(const k of [-1,1]){
        const dx=u+k*(w/2+.055)
-       b(paint,dx,wallY-.028,z,.093,.051,hh+.027)
+       b(paint,dx,wallY-.028,z,.093,.051,hh+.027,0,0,surface.wood)
+       // Los cantos paralelos a la fachada se recortan junto con el vano.
+       // Una lama girada quedaba suspendida sobre la mercancía de la tienda.
        for(let i=-2;i<=2;i++)accent(box,new T.Color(paint).multiplyScalar(1.27),
-         x+s*dx,y+s*(wallY-.056),s*(z+i*hh*.178),.082*s,.013*s,.018*s,0,-.38)
+         x+s*dx,y+s*(wallY-.056),s*(z+i*hh*.178),.082*s,.013*s,.018*s)
      }
+     windowTrim=false
    }
    // Molduras sobre las puertas lisas. El vano comercial permanece libre.
    function joinery(u,v,z,w,h,paint){
@@ -299,11 +332,6 @@ export function territory(scene,world,floor=null){
      }
      accent(rock,0xdfaa53,x+(u+w*.33)*s,y+(v-.032)*s,z*s+doorSize.handle,.014,.02,.016)
    }
-   function tiles(z,color){
-     roof(x,y,z*s,2.22*s,1.62*s,color)
-     for(const k of [-1,1])for(let j=-6;j<=6;j++)
-       b(new T.Color(color).multiplyScalar(1.12),j*.165,k*.405,z+.25,.039,.914,.043,-k*.44)
-   }
    function railing(z,color){
      b(color,0,-.902,z+.3,1.92,.055,.045)
      for(let j=-7;j<=7;j++)b(color,j*.13,-.9,z+.15,.028,.035,.301)
@@ -312,28 +340,31 @@ export function territory(scene,world,floor=null){
      house(x,y,c,s,wall)
      for(const k of [-1,1])panes.push({id,x:x+k*.59*s,y:y-.64*s-.042,z:.56*s,width:.34*s,height:.35*s})
      b(paint,0,-.65,.129,1.91,.044,.211)
-     b(wood,.62,.18,1.255,.247,.237,.53)
-     b(c,.62,.18,1.54,.31,.31,.071)
+     b(wall,.62,.18,1.255,.247,.237,.53,0,0,surface.lime)
+     b(c,.62,.18,1.54,.31,.31,.071,0,0,surface.metal)
+     for(const z of [1.411,1.461])accent(box,0x45372b,x+.62*s,y+.18*s,z*s,.254*s,.244*s,.028*s)
      return
    }
    if(style===1){
      // Corredor de finca, postes y tejado profundo.
-     b(0xfff0cb,0,.072,.487,1.82,1.12,1.047,0,0,surface.lime)
+     b(wall,0,.072,.487,1.82,1.12,1.047,0,0,surface.lime)
      b(paint,0,-.50,.153,1.82,.055,.275)
-     b(wood,0,-.52,.093+doorSize.height/(2*s),doorSize.width/s,.064,doorSize.height/s)
-     door(x,y-.56*s,doorSize.width,.093*s+doorSize.height,.093*s)
+     b(wood,0,-.52,.013+doorSize.height/(2*s),doorSize.width/s,.064,doorSize.height/s)
+     door(x,y-.56*s,doorSize.width,front.base+doorSize.height,front.base)
      for(const k of [-1,1]){
        pane(.56*k,.587,.311,.374,-.517)
-       b(paint,k*.84,-.865,.522,.078,.077,1.014)
-       b(wood,k*.735,-.862,.825,.062,.062,.345,0,k*.72)
-       b(paint,k*.62,-.865,.371,.50,.055,.056)
+       b(paint,k*.84,-.865,.52,.078,.077,1.018,0,0,surface.wood)
+       b(wood,k*.735,-.862,.825,.062,.062,.345,0,-k*.72)
+       b(paint,k*.62,-.865,.291,.50,.055,.056,0,0,surface.wood)
      }
      b(wood,0,-.867,.994,1.98,.086,.102)
-     b(0xb17351,0,-.66,.035,2.02,.662,.116)
+     // El borde termina en la parte plana del patio. Puerta, baranda y
+     // mueble de tienda se miden desde la cara superior del mismo escalón.
+     b(0xb17351,0,-.636,-.045,2.02,.566,.116)
      roof(x,y-.103*s,1.03*s,2.24*s,1.98*s,c)
    }else if(style===2){
      // Casa de dos niveles, balcón de madera y contraventanas.
-     b(0xfff4d9,0,0,.89,1.87,1.26,1.86,0,0,surface.lime)
+     b(wall,0,0,.89,1.87,1.26,1.86,0,0,surface.lime)
      b(paint,0,0,.12,1.9,1.28,.201)
      for(const k of [-1,1]){
        pane(k*.551,.53);pane(k*.55,1.424,.311,.451)
@@ -343,9 +374,9 @@ export function territory(scene,world,floor=null){
        b(wood,0,-.654,z+doorSize.height/(2*s),doorSize.width/s,.061,doorSize.height/s)
        joinery(0,-.688,z,doorSize.width/s,doorSize.height/s,wood)
      }
-     b(paint,0,-.775,.917,1.968,.361,.11)
+     b(paint,0,-.775,.917,1.968,.361,.11,0,0,surface.wood)
      railing(.95,paint)
-     tiles(1.868,c)
+     roof(x,y,1.868*s,2.22*s,1.62*s,c)
    }else if(style===3){
      // Fachada de ladrillo con azotea, tanque y escalera lateral.
      b(0xb96444,0,0,.554,1.85,1.294,1.161,0,0,surface.brick)
@@ -354,30 +385,34 @@ export function territory(scene,world,floor=null){
      for(const k of [-1,1])b(0x85412d,k*.887,0,1.315,.10,1.281,.214)
      post(0x324d58,x+.451*s,y+.119*s,1.446*s,.258*s,.491*s)
      post(0x202e37,x+.451*s,y+.119*s,1.71*s,.277*s,.061*s)
-     b(0x294442,-.51,-.663,doorSize.height/(2*s),doorSize.width/s,.061,doorSize.height/s)
+     b(0x294442,-.51,-.663,doorSize.height/(2*s),doorSize.width/s,.061,doorSize.height/s,0,0,surface.wood)
      pane(.32,.602,.61,.493,-.672)
      joinery(-.51,-.697,0,doorSize.width/s,doorSize.height/s,0x294442)
      for(const k of [-1,1])b(wood,.964,.164*k,.773,.041,.041,1.55)
      for(let j=0;j<8;j++)b(wood,.967,0,.136+j*.174,.035,.358,.041)
    }else{
      // Tablas verticales, caballete perpendicular a la calle y buhardilla.
-     b(0x75432c,0,0,.497,1.687,1.23,1.054,0,0,surface.plank)
+     b(wall,0,0,.497,1.687,1.23,1.054,0,0,surface.plank)
+     const light=new T.Color(wall).multiplyScalar(1.055)
      for(let j=-8;j<=8;j++){
        const top=1.544-Math.abs(j)*.064
-       b(j%2?0xb16c3c:0x9b5934,j*.098,-.626,top/2,.096,.072,top,0,0,surface.wood)
+       b(j%2?light:wall,j*.098,-.626,top/2,.096,.072,top,0,0,surface.wood)
      }
      for(const k of [-1,1]){
-       b(0x466964,k*.494,0,1.257,1.213,1.568,.095,0,k*.578,surface.metal)
+       b(c,k*.494,0,1.257,1.213,1.568,.095,0,k*.578,surface.metal)
        b(white,k*.494,-.797,1.257,1.217,.061,.078,0,k*.578)
        pane(k*.497,.552,.257,.363,-.694)
      }
-     b(paint,0,-.68,.012+doorSize.height/(2*s),doorSize.width/s,.063,doorSize.height/s)
+     b(paint,0,-.68,.012+doorSize.height/(2*s),doorSize.width/s,.063,doorSize.height/s,0,0,surface.wood)
      joinery(0,-.716,.012,doorSize.width/s,doorSize.height/s,paint)
      b(0x30464b,0,-.667,1.173,.262,.061,.21,0,0,surface.glass)
      windowFrame(x,y-.71*s,1.173*s,.26*s,.21*s)
    }
  }
  const craft={physics,box,rock,pole,accent,block,clad,post,lump,roof,shape}
+ const carver=carpentry(craft)
+ const baseLevel=town?-.081:-.13
+ const pavingBlocks=paving(craft,carver,floor,baseLevel)
  function lamp(x,y,high){
    const previous=solid
    solid='Farol'
@@ -391,42 +426,59 @@ export function territory(scene,world,floor=null){
  }
  if(town){
    const {pitch,core,rings}=town,edge=pitch*rings,c=pitch*core
+   function avenue(skin,color,x,y,z,w,d,h){
+     // El gálibo incluye capota y retrovisores en todo el ancho de la
+     // calzada, incluso en el tramo entre las parcelas y la bodega.
+     streets.push({x,y,a:w/2,b:d/2,top:skin===surface.road?1.12:.78,skin})
+     clad(skin,color,x,y,z,w,d,h)
+   }
    // Vías de acceso y caminos entre las fincas.
    for(let n=-rings;n<=rings;n++){
      const k=n*pitch, w=n===0?roads.rural:n%core===0?roads.farm:roads.path
      const spans=Math.abs(n)>=core?[[-edge,edge]]:[[-edge,-c],[c,edge]]
      for(const [a,b] of spans){
-       clad(n%core?surface.path:surface.road,sand,k,(a+b)/2,-.09,w,b-a,.036)
-       clad(n%core?surface.path:surface.road,sand,(a+b)/2,k,-.08,b-a,w,.036)
+       avenue(n%core?surface.path:surface.road,sand,k,(a+b)/2,-.09,w,b-a,.036)
+       avenue(n%core?surface.path:surface.road,sand,(a+b)/2,k,-.08,b-a,w,.036)
      }
    }
    // Única salida del pueblo: la carretera sigue al oeste hasta el borde del terreno.
-   clad(surface.road,sand,-(edge+town.half)/2,0,-.08,town.half-edge+.2,roads.rural,.036)
+   avenue(surface.road,sand,-(edge+town.half)/2,0,-.08,town.half-edge+.2,roads.rural,.036)
    for(const y of [-23.5,-20.5,-13,-9,-6.5,-3.5,0,3.5,6.5,14.5,17.5,20.5]){
      const end=Math.abs(y)<7?c:22
-     clad(surface.road,y===0?soil:sand,0,y,-.07,2*end,y===0?roads.main:roads.street,.035)
+     avenue(surface.road,y===0?soil:sand,0,y,-.07,2*end,y===0?roads.main:roads.street,.035)
    }
    for(const x of [-22,-9.5,0,9.5,22]){
      const ranges=Math.abs(x)===9.5?[[-13,7]]:[[-c,c]]
-     for(const [a,b] of ranges)clad(surface.road,sand,x,(a+b)/2,-.06,x===0?roads.main:roads.street,b-a,.04)
+     for(const [a,b] of ranges)avenue(surface.road,sand,x,(a+b)/2,-.06,x===0?roads.main:roads.street,b-a,.04)
    }
    for(const h of world.homes){
      const {x,y,rural}=h
      solid='Vivienda H'+h.id
-     const wall=[0xffe3ad,0xfff5d7,0xf5c998,0xbce1ce,0xfbedc8][h.id%5]
-     clad(surface.path,0xbfa66b,x,y,-.065,rural?4.4:2.55,rural?4.4:2.1,.08)
-     const color=roofs[Math.floor(rng()*3)]
-     dwelling(h,rural?1.12:.87+rng()*.16,color,wall)
+     // La transición está dentro de la plataforma anterior. Los bordes
+     // exteriores conservan el ancho de las calles y los callejones.
+     const bevel=rural?.229:.104
+     pavingBlocks.apron(x,y,(rural?4.4:2.55)-2*bevel,(rural?4.4:2.1)-2*bevel,
+       -.025,bevel,0xbfa66b,0xa98f63,surface.path)
+     const palette=dwellingStyle(h,roofs[Math.floor(rng()*3)])
+     dwelling(h,rural?1.12:.87+rng()*.16,palette)
      if(h.level>=2){
-       clad(surface.lime,wall,x+.72,y,.31,.65,.9,.66)
-       block(0x386d60,x+.72,y,.69,.79,1.08,.12)
+       clad(surface.lime,palette.wall,x+.72,y,.31,.65,.9,.66)
+       // En la casa de corredor, el zinc interior atravesaba el vidrio
+       // derecho. Conservar el alero exterior y terminar en la medianera.
+       const start=palette.style===1?.91*front.s-.006:.325
+       clad(surface.metal,0x56746e,x+(start+1.115)/2,y,.69,1.115-start,1.08,.12)
        block(wood,x+.78,y-.46,.24,.25,.05,.5)
      }
      front=null
      if(rural){
        tree(x+1.55,y+1.25,1.34);tree(x-1.58,y+.59,.98)
-       for(const dx of [-1,1])block(wood,x+dx*1.43,y-1.84,.19,1.52,.08,.21)
-       for(let i=-2;i<=2;i++)block(0x607f33,x+i*.32,y+1.62,.09,.19,.67,.22)
+       for(const dx of [-1,1]){
+         block(wood,x+dx*1.43,y-1.84,.19,1.52,.08,.21)
+         for(const u of [.77,1.99])accent(box,wood,x+dx*u,y-1.84,.067,.057,.076,.29)
+       }
+       // Los cinco canteros eran cajas de 72 cm registradas como pisos.
+       // La cama nueva sube 11,5 cm sobre el patio, sin crear un obstáculo.
+       for(let i=-2;i<=2;i++)clad(surface.grass,0x607f33,x+i*.32,y+1.62,-.03,.19,.67,.082)
      }else if(h.id%3===0){
        // El patio deja libre el eje del callejón entre casas separadas 3 u.
        const lane=Math.abs(Math.abs(x+1.1)-9.5)<.5||Math.abs(Math.abs(x+1.1)-22)<.5
@@ -438,7 +490,11 @@ export function territory(scene,world,floor=null){
      const x=(rng()-.5)*(2*edge+5), y=(rng()-.5)*(2*edge+5)
      if(Math.abs(y-channel(x))<1.62)continue
      // El corte de la carretera del oeste queda libre: el árbol se corre al lado.
-     if(Math.max(Math.abs(x),Math.abs(y))>edge&&!felled(x,y))tree(x,x<0&&Math.abs(y)<4.5?y+(y<0?-5:5):y,.85+rng()*1.25)
+     if(Math.max(Math.abs(x),Math.abs(y))>edge&&!felled(x,y)){
+       const ty=x<0&&Math.abs(y)<4.5?y+(y<0?-5:5):y,s=.85+rng()*1.25
+       if(!passage(x,ty))tree(x,ty,s)
+       else for(let j=0;j<4;j++)rng()
+     }
      else if(Math.max(Math.abs(x),Math.abs(y))<c-1&&Math.abs(x)>23&&Math.abs(y)>8){
        // En la ampliación lateral hay lotes a x = ±25. Conservar la arboleda
        // en el borde exterior, lejos de las fachadas actuales y futuras.
@@ -468,22 +524,21 @@ export function territory(scene,world,floor=null){
      }
    }
    // Plaza porticada con jardines, bancas y fuente de piedra.
-   block(0xbd8859,0,0,-.03,17.5,12,.12)
-   block(0xe7c99a,0,0,.037,17.1,11.6,.035)
+   const pavingTop=.0545,garden=.105
+   pavingBlocks.terrace(0,0,17.1,11.6,pavingTop,0xe7c99a)
    for(const x of [-5,5])for(const y of [-3.12,3.12]){
-     block(0xf7deae,x,y,.092,5.58,3.46,.095)
-     clad(surface.grass,0x74a04b,x,y,.15,5.26,3.14,.08)
+     pavingBlocks.apron(x,y,5.26,3.14,garden,.16,0x74a04b,0xf7deae,surface.grass,pavingTop)
      for(const dx of [-1.71,1.71]){
        tree(x+dx,y,1.34+rng()*.27)
-       flowerBed(craft,rng,x+dx,y+Math.sign(y)*.95)
+       flowerBed(craft,rng,x+dx,y+Math.sign(y)*.95,garden)
      }
      // Bancos dentro del jardín, lejos del puesto del café.
-     parkBench(craft,x,Math.sign(y)*2.34,Math.sign(y),.19)
+     parkBench(craft,x,Math.sign(y)*2.34,Math.sign(y),garden)
 
    }
    solid='Fuente'
-   post(0xb98958,0,0,.093,2.08,.09)
-   post(0xf5ddad,0,0,.24,1.67,.28)
+   post(0xb98958,0,0,.025,2.08,.067)
+   post(0xf5ddad,0,0,.21,1.67,.34)
    post(0x49adbb,0,0,.394,1.48,.035)
    post(0xf9e5be,0,0,.78,.22,.8)
    post(0xedcc9c,0,0,1.16,.79,.14)
@@ -522,12 +577,20 @@ export function territory(scene,world,floor=null){
  }
  solid='Mercado'
  // Mercado cubierto, puestos de frutas y toldos.
- marketStalls(craft)
+ const market=marketStalls(craft,carver,pavingBlocks)
+ market.update(world)
+ scene.add(market.mesh)
  // Alcaldía porticada con reloj, asta y bandera.
  solid='Alcaldía'
  const cx=1.5
- block(0xdbcead,cx,10.65,.015,6.4,5.3,.21)
- for(let j=0;j<3;j++)block(0xf2e0bb,cx,9+j*.19,.15+j*.099,4.4-j*.29,1.31,.16)
+ pavingBlocks.terrace(cx,10.65,6.4,5.3,.12,0xdbcead)
+ // Seis peldaños hasta el pórtico. Las contrahuellas altas comparten
+ // el contorno sólido de la escalinata, la de arranque es transitable.
+ for(let j=-1;j<5;j++){
+   const z=.12+(j+2)*(.428-.12)/6,trim=j>0&&j%2 ? .095 : 0
+   block(0xf2e0bb,cx,9+j*.095-trim/2,z-.08,4.4-j*.145,1.31-trim,.16)
+ }
+ carver.edge(0xf2e0bb,cx,10.167,.264,3.82,.27,.328)
  clad(surface.lime,white,cx,11.6,1,4.85,2.6,1.94)
  for(const dx of [-2,-1,1,2])windowFrame(cx+dx*.96,10.21,1.17,.54,.91)
  door(cx,10.21,.95,1.65,.428)
@@ -544,86 +607,98 @@ export function territory(scene,world,floor=null){
  roof(cx,11.2,3.62,1.86,1.83,0x385969)
  shape(pole,blue,cx,10.43,3.13,.36,.36,.09,Math.PI/2)
  shape(pole,white,cx,10.37,3.13,.3,.3,.055,Math.PI/2)
- block(wood,cx,10.33,3.22,.035,.03,.22)
- block(wood,cx+.084,10.33,3.12,.19,.03,.04)
  post(wood,cx+2.71,9.4,1.6,.038,3.25)
- for(const [z,h,c] of [[3.04,.3,0xf9cf2d],[2.815,.15,0x2353a6],[2.665,.15,0xc33b32]])block(c,cx+3.21,9.41,z,1,.04,h)
  solid='Casa comunal'
  // Casa comunal abierta y graneros cooperativos.
- block(0xd3bc8b,9.3,10.1,0,5.1,4.1,.25)
- for(let i=0;i<8;i++)post(wood,9.3+1.69*Math.cos(i*Math.PI/4),10.5+1.69*Math.sin(i*Math.PI/4),.91,.08,1.65)
- const canopy=new T.CylinderGeometry(.17,2.42,1.18,8);canopy.rotateX(Math.PI/2)
- shape(canopy,0xc18a37,9.3,10.5,2.18,1,1,1)
- post(wood,9.3,10.5,.42,.76,.57)
- for(const x of [8,10.6])block(0x905732,x,10.5,.32,.39,1.7,.42)
+ pavingBlocks.apron(9.3,10.3,5.1,4.5,civicFloor,.74,0xd3bc8b,0xc8b18a)
+ for(let i=0;i<8;i++)post(wood,9.3+1.69*Math.cos(i*Math.PI/4),10.5+1.69*Math.sin(i*Math.PI/4),.841,.08,1.788)
+ post(wood,9.3,10.5,civicFloor+.149,.76,.298)
+ for(const x of [8,10.6])clad(surface.wood,0x905732,x,10.5,civicFloor+.146,.39,1.7,.292)
  for(const site of places.slice(3,5)){
    const {x,y,group}=site,c=group?0x794990:0x247e76
    solid=site.name
    // La plataforma termina en la puerta. La calzada de y=0 y la de
    // y=3.5 conservan su rasante al pasar frente a la cooperativa.
-   block(0xcdb17a,x,y-.05,.005,5,2.44,.23)
-   block(0xd7b477,x-.42,y-1.35,-.012,1.63,.16,.151)
-   block(0xb88857,x-.42,y-1.51,-.046,1.72,.16,.099)
-   clad(surface.lime,0xf0cb89,x-.42,y,.89,3.2,2.32,1.6)
+   pavingBlocks.apron(x,y-.05,5,2.44,warehouseFloor,.272,0xcdb17a,0xcca574)
+   clad(surface.lime,0xf0cb89,x-.42,y,.78,3.2,2.32,1.82)
    roof(x-.42,y,1.68,3.62,2.78,c)
-   block(c,x-.42,y-1.17,.78,1.34,.09,1.35)
-   for(const k of [-1,1])block(white,x-.42,y-1.24,.78,1.72,.05,.067,0,k*.77)
-   post(0xe6d5ae,x+1.65,y,1.06,.65,2.08)
+   clad(surface.plank,c,x-.42,y-1.17,.71,1.34,.09,1.49)
+   for(const k of [-1,1])block(white,x-.42,y-1.24,.71,1.72,.05,.067,0,k*.77)
+   post(0xe6d5ae,x+1.65,y,1.031,.65,2.138)
    for(let j=0;j<4;j++)post(c,x+1.65,y,.38+.47*j,.68,.1)
-   lump(c,x+1.65,y,2.09,.76,.76,.5)
-   for(let i=0;i<5;i++)block(0xaf6a32,x-2.22,y-.57+(i%3)*.44,.28+.32*Math.floor(i/3),.32,.36,.31)
+   lump(c,x+1.65,y,2.532,.131,.131,.058)
+   for(let i=0;i<5;i++)clad(surface.plank,0xaf6a32,x-2.22,y-.57+(i%3)*.44,
+     warehouseFloor+.155+.31*Math.floor(i/3),.32,.36,.31)
  }
  // Equipamientos de las dos veredas.
  for(const x of [-16,17]){
    road([[x,6.3],[x,10]],.75)
-   block(0xd4b78b,x,10.5,.01,5.6,4.6,.22)
+   // La antigua cuña de acceso al consultorio sobresalía del límite
+   // transitable y se registraba como pared. El bisel salva 27,52 cm
+   // en 3,46 m desde la calle y deja un descansillo a ras de la puerta.
+   pavingBlocks.apron(x,10.5,5.6,4.6,civicFloor,1.08,0xd4b78b,0xcbb68e)
    solid=x<0?'Puesto de salud':'Escuela'
-   clad(surface.lime,x<0?0xe4f7ee:0xffcc6e,x,11,.88,4.5,2.3,1.54)
+   clad(surface.lime,x<0?0xe4f7ee:0xffcc6e,x,11,.765,4.5,2.3,1.77)
    if(x<0){
      // Puesto de salud con marquesina y terraza técnica.
      block(0x29867f,x,11,1.718,4.87,2.68,.192)
      block(white,x,11,1.87,4.6,2.47,.16)
      block(0x268887,x,9.36,1.49,2.04,1.17,.136)
-     for(const k of [-1,1])post(white,x+k*.928,8.86,.784,.064,1.461)
+     for(const k of [-1,1])post(white,x+k*.928,8.86,.743,.064,1.543)
      block(0x306764,x+1.31,11.1,2.138,1.06,.79,.412)
-     block(0xe4e4db,x,9.24,.081,1.76,1.16,.134,.107)
    }else{
      // Escuela con hastial de entrada, alero y pilares.
      roof(x,11,1.68,4.98,2.86,0x9c4330)
      for(const k of [-1,1]){
        block(0xc66735,x+k*.43,9.426,1.866,1.02,1.097,.108,0,k*.489)
        block(0x99482f,x+k*.723,9.075,.811,.113,.118,1.681)
-       block(0x257478,x+k*1.52,9.837,.22,1.44,.086,.31)
+       block(0x257478,x+k*1.52,9.837,.18,1.44,.086,.38)
      }
-     block(white,x,9.22,1.675,1.59,.166,.263)
-     for(let i=0;i<3;i++)block([0xe4b32c,0x167470,0xb94b35][i],x+(i-1)*.207,9.12,1.67,.158,.094,.161,0,(i-1)*.146)
    }
-   door(x,9.773,.75,1.28,.095)
+   door(x,9.773,.75,1.28,civicFloor)
    for(const dx of [-1.7,-.94,.94,1.7])windowFrame(x+dx,9.761,1.06,.54,.68)
-   block(wood,x,9.83,.69,.75,.08,1.19)
-   for(const dx of [-1.7,-.94,.94,1.7])block(blue,x+dx,9.82,1.06,.54,.09,.68)
+   block(wood,x,9.83,.64,.75,.08,1.29)
+   for(const dx of [-1.7,-.94,.94,1.7])clad(surface.glass,blue,x+dx,9.82,1.06,.54,.09,.68)
  }
  block(white,-16,9.73,1.87,1.13,.12,1.08)
  for(const k of [0,1])block(0x217f74,-16,9.64,1.87,k?.24:.78,.08,k?.78:.24)
  post(wood,19.2,9,1.36,.04,2.72)
- block(0xf2c540,19.59,9,2.48,.78,.06,.38)
- for(const dx of [-1,1])parkBench(craft,17+dx,9,1,.12,1.35)
+ for(const dx of [-1,1])parkBench(craft,17+dx,9,1,civicFloor,1.35,-dx*.277)
  solid='Cancha'
- sportsGround(craft)
+ sportsGround(craft,carver,floor,baseLevel)
  solid='Templo'
- clad(surface.lime,0xf7e6cb,-6,-16,.91,3.2,2.6,1.94)
+ pavingBlocks.terrace(-6,-17.47,1.58,.45,.09,0xd6b38c)
+ clad(surface.lime,0xf7e6cb,-6,-16,.87,3.2,2.6,2.02)
  roof(-6,-16,1.86,3.62,3,0x654e70)
  block(wood,-6,-17.31,.72,.91,.09,1.4)
- block(0xfff1dc,-6,-16.8,2.35,1,1.13,1.25)
+ // El hueco alto del campanario se modela en equipamientos.js. Mantener
+ // el mismo sólido del visor que tenía la torre antes de abrir el arco.
+ physics.piece(solid,-6,-16.8,.5,.565,1.725,2.975)
  roof(-6,-16.8,2.93,1.3,1.37,0x654e70)
- lump(0xb58f42,-6,-17.39,2.62,.23,.09,.25)
+ lump(0x915324,-6,-17.132,2.35,.035,.035,.037)
  solid='Farol'
  for(const p of places){
    const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)
    lamp(x,y,false)
  }
+ // Los talleres se dibujan después de la arquitectura fija. Reservar de
+ // antemano su alero, chimenea y lugar de trabajo, incluso en el archivo.
+ const reserved=streets.slice()
+ for(const p of Object.values(world.fabricas?.plants||{})){
+   if(p.x==null)continue
+   reserved.push({x:p.x,y:p.y,a:.69,b:.59,top:p.kind==='trapiche'?1.57:1.22})
+   if(p.workX!=null)reserved.push({x:p.workX,y:p.workY,a:.27,b:.27,top:.63})
+ }
+ for(const p of world.village?.vacant||[])reserved.push({x:p.x,y:p.y,a:1.12,b:.98,top:1.92})
+ for(const row of saplings)plant(reserved,...row)
+ const bark=new T.MeshStandardMaterial({roughness:1})
+ const leaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
+ const fineLeaves=new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide})
+ const clock=civicBuildings(craft,carver,places,world.minute)
+ carver.install(scene)
  for(const [geo,items] of batches){
-   const obj=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true}),items.length)
+   const material=geo===stem?bark:geo===leafMass?leaves:new T.MeshStandardMaterial({flatShading:true})
+   const obj=new T.InstancedMesh(geo,material,items.length)
    if(geo===box){
      // El lote principal se ordena por tamaño. El acabado viaja con cada
      // pieza. Las mallas de detalles comparten la caja original sin datos extra.
@@ -651,18 +726,31 @@ export function territory(scene,world,floor=null){
  grid.visible=false;scene.add(grid)
  grid.physics=physics
  grid.floor=floor
- grid.closeups=[]
+ grid.market=market.update
+ grid.closeups=[market.mesh]
  const finish=new T.MeshStandardMaterial({flatShading:true})
  for(const {geo,items} of nearby.values()){
-   const o=new T.InstancedMesh(geo,finish,items.length)
+   const o=new T.InstancedMesh(geo,geo===stem?bark:geo===twig?fineLeaves:finish,items.length)
    install(o,items)
    o.computeBoundingSphere();o.userData.detail=true
    grid.closeups.push(o);scene.add(o)
  }
- grid.land={ground,trees,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled}
+ grid.land={ground,trees,streets,paths,channel,edge:town?town.pitch*town.rings:null,lots,felled,passage}
+ // Una instalación aplazada puede recibir solar al comenzar otra jornada
+ // sin cambiar townRevision. Solo hace falta rehacer el arbolado si se
+ // confirma una ubicación nueva y hay un árbol en ese sitio.
+ grid.treeConflict=w=>{
+   for(const key in w.fabricas?.plants){
+     const p=w.fabricas.plants[key],old=world.fabricas?.plants?.[key]
+     if(p.x==null||p.x===old?.x&&p.y===old?.y&&p.workX===old?.workX)continue
+     if(trees.some(t=>Math.abs(t.x-p.x)<1.32+1.02*t.s&&Math.abs(t.y-p.y)<.62+1.02*t.s))return true
+   }
+   return false
+ }
  grid.structures=structures
  grid.lamps=lamps
  grid.panes=panes
+ grid.clock=clock
  grid.fronts=fronts
  return grid
 }

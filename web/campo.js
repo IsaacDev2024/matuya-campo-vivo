@@ -7,6 +7,7 @@ import {publicWorks} from './obras.js'
 import {shopfronts} from './tiendas.js'
 import {sanitation} from './aseo.js'
 import {separation} from './separacion.js'
+import {fieldWork} from './faena.js'
 import {walkingSpace,outdoorFurniture,availableCounters} from './paso-libre.js'
 import {sample,trace,sightline} from './marchas.js'
 import {interaction} from './caminata.js'
@@ -24,6 +25,7 @@ import {territory} from './territory.js'
 import {environment} from './ambiente.js'
 import {scaleDetail} from './escala.js'
 import {resolution,viewerMeter} from './resolucion.js'
+import {presentation} from './calidad.js'
 import {explore} from './explore.js'
 import {initSociety,renderSociety,borders} from './society.js'
 import * as T from 'three'
@@ -104,8 +106,8 @@ if(cut){
  for(const id of ['timebar','timeButton','pause','speed'])$(id).style.display='none'
 }
 const floor=footing()
-const drawWaste=sanitation(scene,floor)
 const grid=territory(scene,boot,floor)
+const drawWaste=sanitation(scene,floor,grid.physics)
 const drawShops=shopfronts(scene,grid)
 const detail=scaleDetail(grid,sun)
 const sidewalks=walkingSpace(grid.physics)
@@ -147,6 +149,7 @@ for(const z of boot.plots.slice(zones.length)){
  zones.push({region:[[ -2,-1.85],[1.85,-1.85],[2,1.85],[-1.9,1.85]].map(([dx,dy])=>new T.Vector2(z.x+dx,z.y+dy))})
 }
 const fields=parcels(scene,zones,boot,grid)
+const harvesters=fieldWork(fields,grid.physics)
 const {plots}=fields
 for(const p of plots)floor.plot(p.box,(x,y)=>inside(x,y,p.pts,0))
 const rand=random(43)
@@ -176,8 +179,8 @@ const porch=new T.PointLight(0xffb853,0,5)
 porch.position.set(-7.62,4.05,1.39);if(!boot.town)scene.add(porch)
 const ambience=environment(scene,grid,boot,sun,hemi,renderer,$('sky'))
 const yard=farmyard(scene,floor,grid)
-function lighting(hour){
- ambience.light(hour)
+function lighting(hour,day){
+ ambience.light(hour,day)
  const change=T.MathUtils.smoothstep
  const lit=change(hour,17.8,19)*(1-change(hour,20.8,21.1))+change(hour,5,5.25)*(1-change(hour,6,6.5))
  porch.intensity=lit*6
@@ -189,7 +192,7 @@ const hm=t=>pad(Math.floor(t/60))+':'+pad(t%60)
 const phase=t=>t<300?'Noche':t<420?'Amanecer':t<720?'Mañana':t<1020?'Tarde':t<1140?'Atardecer':'Noche'
 const palette=['#0c87b3','#cb4162','#663fb4','#e58113','#105848','#b73098','#373e9d','#89391b']
 const tint=id=>palette[(id-1)%palette.length]
-const figures=crowd(scene,sun,floor,drawNight.lights)
+const figures=crowd(scene,sun,floor,drawNight.lights,grid.physics,passers)
 const residents=householdModels(scene,figures)
 const agents=new Map()
 // Reservar primero el cuerpo de quienes circulan sobre ruedas. El orden
@@ -298,7 +301,7 @@ function drawTrails(w){
  const paths=w.footpaths||[],key=JSON.stringify(paths)
  if(key===trailKey)return
  trailKey=key
- const {points,uv,triangles}=trailSurface(paths,floor.height)
+ const {points,uv,triangles}=trailSurface(paths,floor.height,floor.trailGaps)
  senderos.geometry.dispose()
  const geo=senderos.geometry=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -307,10 +310,14 @@ function drawTrails(w){
  senderos.visible=triangles.length>0
 }
 let invalidate=true,actorsDirty=true
+// Un lote puede terminar de cargarse con el mundo pausado y la cámara quieta.
+window.addEventListener('matuya-recursos',()=>{invalidate=actorsDirty=true})
 function show(){
  actorsDirty=invalidate=true
  const w=state
  if(!w)return
+ grid.clock?.(w.minute)
+ ambience.weather(w.weather,w.via)
  drawTrails(w)
  drawShops(w)
  readyCounters=availableCounters(w,roots,$('foot').hidden?null:controls.target,readyCounters)
@@ -318,7 +325,6 @@ function show(){
  lab.update(w,selected)
  drawShop(w)
  drawLife(w)
- drawWaste(w.municipal)
  drawWorks(w,grid.physics,grid.panes,grid.fronts)
  drawRural(w)
  families.display(w)
@@ -354,7 +360,7 @@ function show(){
  $('home').textContent=home.filter(f=>f.action==='Durmiendo').length===home.length?'☾ '+home.length+' durmiendo':'⌂ '+home.length+' en casa'
  if(lastTick!==(overviewMode?-2:w.tick)){
    lastTick=overviewMode?-2:w.tick
-   lighting(overviewMode?11:w.minute/60)
+   lighting(overviewMode?11:w.minute/60,w.day)
  }
  $('title').textContent='Parcela '+(selected+1)
  const parish=w.society?.groups[current.community]?.name
@@ -378,7 +384,8 @@ function show(){
  })
  fields.update(w,selected,socialView?borders:null)
  const herd=herds(w)
- grid.physics.displays(outdoorFurniture(w,readyCounters,herd))
+ const furniture=outdoorFurniture(w,readyCounters,herd)
+ grid.physics.displays(furniture.concat(drawWaste(w.municipal,furniture)))
  yard.draw(w,herd)
  trucks.update(w)
  sample(w,performance.now(),sidewalks)
@@ -389,6 +396,7 @@ function show(){
    scene.remove(a.root);a.card.remove();a.tag.remove();agents.delete(id)
  }
  riders.length=walkers.length=movingWalkers.length=0
+ harvesters.begin()
  w.farmers.forEach(person=>{
    const waiting=roadsideAlert(person,w.traffic)
    const f=waiting?{...person,indoors:false,waitingSince:waiting.since??w.tick}:person
@@ -423,6 +431,7 @@ function show(){
    const caseFile=f.action==='Atendiendo accidente'&&w.traffic?.alerts?.find(r=>r.medic===f.uid)
    a.helping=caseFile?w.farmers.find(p=>p.uid===caseFile.uid)?.id:null
    a.working=f.progress>0||a.helping!=null
+   harvesters.assign(a,w)
    const jobTitle=overviewMode?(f.visits||0)+' visitas':(f.action||'Iniciando')+(f.focus>=0?' P'+(f.focus+1):'')
    const info=overviewMode?(f.knowledge||0)+' parcelas conocidas':
      (f.reason||'Pendiente')+' · '+(f.visits||0)+' visitas · Energía '+Math.round(f.energy??90)+'% · Hambre '+Math.round(f.hunger??12)+'%'
@@ -510,7 +519,7 @@ function request(command){
    version=r.headers.get('X-Matuya-Version')||""
    const w=await r.json()
    if(!r.ok)throw Error(w.error)
-   if((w.townRevision||0)!==(boot.townRevision||0)){
+   if((w.townRevision||0)!==(boot.townRevision||0)||grid.treeConflict(w)){
      failures=0
      $('status').textContent='Mapa pendiente de actualizar'
      update.reload('Cambió el trazado del pueblo')
@@ -538,9 +547,9 @@ function choose(i){
  selected=i;$('farmTab').click()
 }
 const view=explore(camera,controls,canvas,grid,plots,boot,choose,c=>{camera=c})
+const graphics=presentation(renderer,sun,ambience,figures,resolutionControl,$('graphics'))
 function resize(){
- resolutionControl.resize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio)
- renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+ graphics.resize(canvas.clientWidth,canvas.clientHeight)
  view.resize()
 }
 new ResizeObserver(resize).observe(canvas)
@@ -566,6 +575,7 @@ function locate(p){
  if(figure&&!$('foot').hidden)grid.physics.people(roots)
  const pos=inClass?{x:17,y:11}:figure?.position||state.homes.find(h=>h.id===p.home)
  if(pos&&(!figure||!view.face(pos.x,pos.y,pos.z+figure.scale.z*.55,figure)))look(pos.x,pos.y,4.8)
+ figures.select(p.uid)
  if(!figure){
    $('message').textContent=p.uid+(inClass?' está en el colegio · ':p.action==='Ambulancia en camino'||p.action==='En ruta escolar'?' · ':' está en casa · ')+(p.action||'En interior')
    $('message').hidden=false;clearTimeout(notice);notice=setTimeout(()=>$('message').hidden=true,3500)
@@ -577,6 +587,7 @@ function inspect(uid,house){
  const all=state.farmers.map(f=>({...f,uid:f.uid||'C'+f.id}))
  for(const h of state.homes)for(const r of h.relatives)if(r.uid)all.push({...r,home:h.id})
  const p=all.find(p=>p.uid===uid)||all.find(p=>p.home===house)||all[0]
+ figures.select(p?.uid)
  if(!dialog.open)dialog.showModal()
  portrait??=portraits($('portraits'),null,locate)
  portrait({residents:all,tick:state.tick},p,cut,uid?'single':house?'home':'sample')
@@ -586,6 +597,7 @@ let tracked=null,restSince=0
 const follow=$('follow'),caption=$('followText')
 follow.hidden=!boot.lab
 function release(){
+ figures.select()
  tracked=null;view.untrack()
  follow.value='';caption.hidden=true
  document.body.classList.remove('tracking')
@@ -767,11 +779,11 @@ canvas.addEventListener('webglcontextrestored',()=>{
  invalidate=true
 })
 renderer.setAnimationLoop(now=>{
- if(document.hidden){resolutionControl.reset();return}
+ if(document.hidden){graphics.reset();return}
  const dt=Math.min(100,now-last);last=now
  const stopped=state.paused||!!state.error||!!cut
- if(!stopped){resolutionControl.frame(now);animationTime+=dt}
- else resolutionControl.reset()
+ if(!stopped){graphics.frame(now);animationTime+=dt}
+ else graphics.reset()
  if(!stopped||actorsDirty){
    actorsDirty=false
    trucks.frame(dt,now)
@@ -782,7 +794,7 @@ renderer.setAnimationLoop(now=>{
  }
  if(!$('foot').hidden&&(!stopped||invalidate))grid.physics.people($('actors').checked?humanRoots():[])
  tourFrame(dt)
- const changed=view.frame(now,dt)
+ const changed=view.frame(now,dt)||graphics.changed()
  // Con el reloj parado la cámara, los paneles y la visita siguen respondiendo.
  // No repetir el mismo dibujo si está en pausa o en un corte del archivo.
  if(invalidate||changed||!stopped){rest=now;invalidate=false}
@@ -793,14 +805,15 @@ renderer.setAnimationLoop(now=>{
  const isolated=$('isolate').checked
  clipScenery(isolated)
  ambience.frame(camera,controls.target,animationTime,stopped||reduced.matches)
- detail(view,camera,changed)
+ const q=graphics.value
+ detail(view,camera,changed,q.reach)
  if(changed){
    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    const home=position.set(state.land?0:-7.62,5.03,1.6).project(camera)
    $('home').style.left=(1+home.x)*50+'%';$('home').style.top=(1-home.y)*50+'%'
  }
  trucks.detail(view,frustum,changed)
- fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation)
+ fields.frame(view,camera,frustum,lab,reduced.matches?0:animationTime,vegetation,39,q.foliage)
  residents.frame(view,camera,visible,people,tracked)
  view.space.people(changed)
  // A poca distancia los nombres de las familias del primer plano pueden
@@ -847,7 +860,7 @@ renderer.setAnimationLoop(now=>{
    a.screenX=pos.x;a.screenY=pos.y
    a.tag.style.left=(1+pos.x)*50+'%';a.tag.style.top=(1-pos.y)*50+'%'
  }
- yard.frame(people?roots:[],view,camera,frustum,animationTime,stopped||reduced.matches,changed)
+ yard.frame(people?roots:[],view,camera,frustum,animationTime,stopped||reduced.matches,changed,q.foliage)
  figures.draw(animationTime)
  lab.frame(camera,agents)
  focusDepth.value=tracked?camera.position.distanceTo(controls.target):0

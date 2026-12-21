@@ -1,5 +1,6 @@
 import {parkingAt} from './marchas.js'
-import {rigid,axles,finish} from './rodaje.js'
+import {rigid,finish} from './rodaje.js'
+import {chassis,glass,trim,wipers} from './chapa.js'
 import {cycleScale,cycleBody} from './medidas.js'
 import {ambulanceRoute,bays,parkingPosts,roadMotion} from './ruta-vial.js'
 import * as T from 'three'
@@ -13,45 +14,62 @@ function block(g,color,x,y,z,w,d,h,geometry=cube){
  obj.position.set(x,y,z);obj.scale.set(w,d,h);g.add(obj)
  return obj
 }
-const wheel=new T.CylinderGeometry(1,1,1,20)
 function ambulance(){
- const g=new T.Group(),white=0xf7f6eb,red=0xd33c29,ink=0x243743
- const glass=0x20506a,steel=0xb9cacc
- const panel=(...params)=>block(g,...params)
- panel(ink,0,0,.24,1.79,.85,.12)
- panel(white,0,0,.51,1.8,.92,.5)
- panel(steel,-.31,0,1.215,.42,.44,.03)
- for(let i=-3;i<=3;i++)panel(ink,-.31+i*.049,0,1.232,.019,.283,.009)
- panel(white,-.34,0,.97,1.13,.93,.46)
- panel(glass,.546,0,.913,.63,.88,.343)
- panel(white,.54,0,1.106,.67,.92,.062)
- panel(white,.84,0,.662,.13,.925,.14)
- panel(ink,.915,0,.334,.04,.937,.1)
- panel(ink,.91,0,.54,.03,.42,.134)
- for(const z of [.512,.559])panel(steel,.928,0,z,.012,.38,.014)
- panel(steel,.5,0,1.16,.158,.684,.045)
- panel(white,.5,0,1.212,.15,.15,.075)
- panel(ink,-.916,0,.72,.026,.017,.95)
- panel(ink,-.916,0,.285,.036,.923,.105)
- for(const s of [-1,1]){
-   panel(red,.5,s*.21,1.211,.15,.249,.084).userData.beacon=s
-   panel(red,0,s*.47,.49,1.8,.021,.09)
-   panel(ink,0,s*.461,.327,1.78,.026,.036)
-   panel(steel,.218,s*.468,.623,.014,.018,.166)
-   panel(ink,.367,s*.477,.742,.111,.015,.023)
-   panel(white,.62,s*.441,.912,.021,.024,.352)
-   panel(0xf9ca43,-.831,s*.471,1.13,.063,.018,.038)
-   panel(steel,-.65,s*.47,.87,.13,.017,.032)
-   panel(red,-.32,s*.47,.9,.39,.021,.11)
-   panel(red,-.32,s*.47,.9,.11,.021,.39)
-   panel(white,.827,s*.441,.916,.047,.032,.36)
-   panel(ink,.338,s*.46,.669,.109,.021,.033)
-   panel(0xffe59a,.919,s*.326,.587,.031,.165,.109)
-   panel(red,-.914,s*.403,.48,.032,.086,.2)
-   panel(glass,-.914,s*.209,.924,.026,.289,.238)
- }
- axles(panel,[-.56,.56],.409,.2,.138)
- return rigid(g)
+ return chassis('auxilio',{axles:[-.56,.56],side:.384,radius:.2,beacon:true},({panel:p,strip})=>{
+   const white=0xf2f3ef,red=0xc92c1b,steel=0xb0bfc3,amber=0xffaf23,blue=0x12639b
+   // Los pasos de rueda quedan abiertos. Los estribos se apoyan en el chasis.
+   p(trim,0,0,.272,1.80,.654,.11)
+   p(white,0,0,.555,1.80,.855,.326,.046)
+   p(white,-.334,0,.931,1.134,.871,.517,.06)
+   p(white,.538,0,.858,.68,.835,.434,.046,.21)
+   p(glass,.546,0,.87,.693,.842,.33,.034,.166)
+   p(white,.421,0,1.068,.519,.853,.075,.035)
+   p(trim,-.313,0,1.193,.397,.41,.026)
+   p(steel,-.313,0,1.212,.379,.39,.044,.021)
+   for(let i=-3;i<=3;i++)p(trim,-.313+i*.045,0,1.236,.018,.25,.008)
+   p(white,.012,0,.338,.68,.858,.164)
+   p(white,-.832,0,.346,.141,.83,.164)
+   p(white,.833,0,.369,.131,.831,.119)
+   p(trim,.85,0,.317,.169,.87,.128,.045)
+   p(steel,.933,0,.313,.007,.579,.041)
+   p(trim,.896,0,.535,.041,.41,.16,.018)
+   for(let k=0;k<4;k++)p(steel,.917,0,.483+k*.035,.008,.369,.011)
+   p(white,.841,0,.67,.144,.829,.116,.047)
+   p(trim,.366,0,1.127,.168,.735,.038,.017)
+   p(white,.366,0,1.17,.147,.169,.062)
+   p(trim,-.889,0,.307,.085,.89,.122,.027)
+   p(amber,-.912,0,.435,.012,.176,.069)
+   p(amber,.934,0,.393,.006,.173,.072)
+   wipers(strip,.892,.731,.781)
+   for(const s of [-1,1]){
+     p(red,.366,s*.223,1.191,.143,.283,.095,.031,0,0,0,0,s)
+     p(white,-.902,s*.207,.784,.022,.405,.738,.01)
+     p(glass,-.917,s*.194,.933,.021,.30,.258,.009)
+     for(let i=0;i<3;i++)strip(i===1?amber:red,[-.918,.028*s,.52+i*.082],[-.918,.32*s,.62+i*.082],.016,.073)
+     for(const x of [-.81,.14])p(amber,x,s*.431,1.093,.073,.018,.042)
+     p(trim,.022,s*.427,.272,.628,.04,.036)
+     p(steel,.221,s*.431,.585,.009,.011,.32)
+     p(red,0,s*.431,.523,1.743,.014,.099)
+     p(red,0,s*.431,.455,1.743,.014,.017)
+     p(trim,.318,s*.432,.645,.103,.014,.025)
+     p(steel,.318,s*.44,.654,.088,.011,.009)
+     p(white,.264,s*.417,.876,.051,.016,.38)
+     p(trim,.552,s*.42,.868,.016,.012,.34)
+     strip(white,[.875,s*.409,.7],[.708,s*.409,1.038],.036,.032)
+     strip(trim,[.704,s*.407,.759],[.669,s*.47,.802],.023)
+     p(trim,.665,s*.458,.829,.038,.079,.103,.016)
+     p(steel,.645,s*.458,.83,.008,.062,.085)
+     for(let i=0;i<3;i++)p(blue,-.346,s*.44,.877,.39,.014,.111,0,0,0,i*Math.PI/3)
+     p(white,-.346,s*.45,.877,.019,.009,.261)
+     p(white,-.346,s*.45,.975,.096,.008,.022)
+     p(0xffedc2,.899,s*.302,.56,.044,.172,.09,.019)
+     p(amber,.892,s*.395,.56,.033,.036,.089)
+     p(white,.93,s*.333,.327,.01,.087,.032)
+     p(red,-.912,s*.378,.646,.023,.059,.303)
+     p(amber,-.922,s*.378,.68,.01,.058,.062)
+     p(white,-.923,s*.378,.556,.009,.06,.035)
+   }
+ })
 }
 // Una mototaxi lejana no necesita los dedos, hebillas y caras completas.
 // Conservar la misma posición, carrocería y colores de las dos personas.
@@ -76,7 +94,7 @@ function taxiFar(people){
 function taxi(people){
  const g=vehiculo('Moto')
  for(let i=0;i<2;i++){
-   const person=character(people[i],true,true)
+   const person=character(people[i],true,true,false,true)
    person.detail(45)
    person.animate(0,false,false,true,false,'Moto',i?'Pasajero':null)
    person.root.position.y=.276*i
@@ -308,14 +326,13 @@ export function transit(scene,physics,floor){
      const p=g.position
      if(motion){
        const next=motion.frame(dt)
-       const d=Math.hypot(next.x-p.x,next.y-p.y)
-       g.userData.roll(d,offset?.19*cycleScale('Moto'):.128,signals&&!reduced.matches?dt*.001:0)
-       p.set(next.x,next.y,floor?.height(next.x,next.y)??0)
-       g.rotation.set(0,0,next.angle+offset,'ZXY')
        if(offset){
+         g.userData.roll(motion.distance,.19*cycleScale('Moto'))
+         p.set(next.x,next.y,0)
+         g.rotation.set(0,0,next.angle+offset,'ZXY')
          const support=wheelSupport(floor,next.x,next.y,g.rotation.z,'Moto',g.userData)
          p.z=support.height;g.rotation.x=support.pitch
-       }
+       }else collider.contacts=g.userData.place(next,motion,floor,signals&&!reduced.matches?dt*.001:0)
      }
      if(cones){
        for(const dx of [-.31,.31])positions.push({...collider,x:p.x+dx,y:p.y,top:collider.top+p.z,angle:0})

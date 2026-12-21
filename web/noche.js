@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {texture} from './superficies.js'
 import {counter,serves} from './paso-libre.js'
+import {profile} from './piezas-rurales.js'
+import {ingredients} from './bodega.js'
 
 // Las luminarias de cada puesto se hornean en su material. El número de
 // focos que evalúan los edificios no depende de cuántas casetas estén abiertas.
@@ -18,15 +20,15 @@ function warm(){
  return m
 }
 
-function lettering(cafe){
+function lettering(label,paint){
  const map=texture(512,112,ctx=>{
-   ctx.fillStyle=cafe?'#0a423c':'#862f20'
+   ctx.fillStyle=paint
    ctx.fillRect(0,0,512,112)
    ctx.lineWidth=3;ctx.strokeStyle='#f9bc66'
    ctx.beginPath();ctx.roundRect(9,9,494,94,22);ctx.stroke()
    ctx.fillStyle='#fff1c6'
    ctx.textAlign='center';ctx.textBaseline='middle'
-   ctx.font='bold 74px Georgia, serif';ctx.fillText(cafe?'Café':'Comidas',256,62,331)
+   ctx.font='bold 74px Georgia, serif';ctx.fillText(label,256,62,350)
    for(const x of [57,455]){
      ctx.save();ctx.translate(x,56);ctx.rotate(.79);ctx.fillRect(-7,-7,14,14);ctx.restore()
    }
@@ -36,11 +38,51 @@ function lettering(cafe){
  return sign
 }
 
+// Un único vidrio para todas las casas. Las orillas del vano reciben menos
+// luz y el tono interior varía de forma estable, sin crear luces de Three.
+function interior(){
+ const map=texture(64,64,ctx=>{
+   const light=ctx.createRadialGradient(32,23,1,32,23,47)
+   light.addColorStop(0,'#ffffff')
+   light.addColorStop(.55,'#fff4dd')
+   light.addColorStop(1,'#ad8467')
+   ctx.fillStyle=light;ctx.fillRect(0,0,64,64)
+ })
+ map.wrapS=map.wrapT=T.ClampToEdgeWrapping
+ return new T.MeshBasicMaterial({map})
+}
+
+// Las incisiones cortan la corteza superior. El fondo plano se apoya
+// sobre el estante. Se construye una sola malla al abrir la panadería.
+function loaves(){
+ const rows=[],sides=8
+ for(let j=-8;j<=8;j++){
+   const x=j/8,r=Math.pow(1-Math.abs(x)**2.8,.48)
+   rows.push([x,r,r])
+ }
+ const bread=profile(rows,sides),p=bread.attributes.position
+ const colors=[],color=new T.Color()
+ for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   const score=z>.1&&Math.abs(x)<.6&&x%.5===0
+   p.setXYZ(i,x+.092*y,y,Math.max(-.48,z*(score?.77:1)))
+   color.set(score?0xffdf96:z>.4?0xbd5723:z>0?0xe69846:0xbb6d36)
+   colors.push(color.r,color.g,color.b)
+ }
+ bread.computeVertexNormals()
+ bread.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ const material=warm()
+ material.vertexColors=true
+ return new T.InstancedMesh(bread,material,14)
+}
+
 // Un lote de ventanas y otro de luces por puesto. No se añaden luces dinámicas.
 export function nightScene(scene,panes,menu,focus){
  const cube=new T.BoxGeometry(),bulb=new T.SphereGeometry(1,10,6)
  const matrix=(x,y,z,w,d,h)=>new T.Matrix4().makeScale(w,d,h).setPosition(x,y,z)
- const windows=new T.InstancedMesh(cube,new T.MeshBasicMaterial({color:0xffc676}),Math.max(1,panes.length))
+ const tones=[0xffd088,0xffe3ac,0xffbd79,0xffdba0].map(c=>new T.Color(c))
+ const windows=new T.InstancedMesh(cube,interior(),Math.max(1,panes.length))
+ windows.name='Ventanas encendidas'
  windows.frustumCulled=false
  windows.count=0
  // La luz del umbral usa las mismas ventanas y horarios que el modelo.
@@ -57,14 +99,48 @@ export function nightScene(scene,panes,menu,focus){
        gl_FragColor=vec4(1.,.53,.16,.34*falloff);
      }`
  }),Math.max(1,panes.length))
+ porches.name='Reflejos en los umbrales'
  porches.frustumCulled=false
  porches.count=0
  scene.add(windows,porches)
+ const activePanes=new Uint8Array(panes.length),pose=new T.Matrix4()
+ const awake=new Set()
+ function illuminate(w){
+   const night=w.night&&(w.minute>=1080||w.minute<360)
+   if(!night&&!windows.count)return
+   awake.clear()
+   if(night){
+     for(const a of w.farmers)if(a.indoors&&a.action!=='Durmiendo')awake.add(a.home)
+     // El reparto eléctrico pertenece al motor. Un corte antiguo sin
+     // powerOK conserva la regla original de ocupación y horario.
+     if(w.lab?.flags?.infrastructure)for(const h of w.homes||[])
+       if(h.powerOK===false)awake.delete(h.id)
+   }
+   let dirty=false
+   for(let i=0;i<panes.length;i++){
+     const p=panes[i],lit=Number(!p.shop&&awake.has(p.id))
+     if(activePanes[i]===lit)continue
+     activePanes[i]=lit;dirty=true
+   }
+   if(!dirty)return
+   windows.count=porches.count=0
+   for(let i=0;i<panes.length;i++){
+     if(!activePanes[i])continue
+     const {id,x,y,z,width,height,base=0}=panes[i]
+     windows.setColorAt(windows.count,tones[id%tones.length])
+     windows.setMatrixAt(windows.count++,pose.makeScale(width,.009,height).setPosition(x,y,z))
+     if(z<.9)porches.setMatrixAt(porches.count++,
+       pose.makeScale(1.26+width,1.65,1).setPosition(x,y-.09,base?base+.004:-.021))
+   }
+   if(windows.count)windows.instanceMatrix.needsUpdate=windows.instanceColor.needsUpdate=true
+   if(porches.count)porches.instanceMatrix.needsUpdate=true
+ }
  const booths=new Map(),options=new Map(),material=warm()
  const mugs=new T.CylinderGeometry(.5,.438,1,16).rotateX(Math.PI/2)
  const locations=Array.from({length:4},()=>new T.Vector3(0,0,0))
  function booth(key,x,y){
    const group=new T.Group()
+   group.name='Turno '+key
    // El mercado ya tiene tres mostradores. Colgar la guirnalda del
    // toldo correspondiente en vez de superponer otro puesto de madrugada.
    const site=counter({key,x,y}),market=site.market
@@ -93,21 +169,23 @@ export function nightScene(scene,panes,menu,focus){
        box(i%2?paint:0xffeab8,i*.16,.073,1.04,.16,.846,.034)
        box(i%2?paint:0xffeab8,i*.16,-.35,.996,.16,.026,.079)
      }
-     group.add(lettering(cafe))
-     const round=[]
+     group.add(lettering(cafe?'Café':'Comidas',cafe?'#0a423c':'#862f20'))
+     const round=[],food=[]
      const vessel=(color,x,y,z,d,h)=>round.push([color,matrix(x,y,z,d,d,h)])
+     const serving=(color,x,y,z,d,h)=>food.push([color,matrix(x,y,z,d,d,h)])
      // El diámetro de la taza es 9 cm. Bandejas y vajilla son decorado.
      for(let i=-3;i<=3;i++){
        const x=i*.182,y=.011+.067*Math.sin(i*5)
        if(cafe){
          vessel(0xffead1,x,y,.362,.057,.006)
          vessel(i%2?0xe88b43:0xfff2d3,x,y,.381,.03,.033)
-         vessel(0x4b2110,x,y,.397,.025,.003)
-         box(0xffcf8c,x+.017,y,.381,.012,.006,.016)
+         serving(0x4b2110,x,y,.397,.025,.003)
+         for(const s of [-1,1])box(0xffcf8c,x+.018,y,.381+s*.007,.011,.006,.004)
+         box(0xffcf8c,x+.023,y,.381,.004,.006,.016)
        }else{
          vessel(0xffefd2,x,y,.367,.096,.016)
-         vessel(i%2?0xbb652e:0xe8b342,x,y,.379,.063,.013)
-         vessel(0x6d953a,x+.019,y,.387,.024,.013)
+         serving(i%2?0xbb652e:0xe8b342,x,y,.379,.063,.013)
+         serving(0x6d953a,x+.019,y,.387,.024,.013)
        }
      }
      for(const s of [-1,1]){
@@ -118,14 +196,43 @@ export function nightScene(scene,panes,menu,focus){
        vessel(0x60554b,x,0,.523,.114,.021)
        vessel(0x282829,x,0,.546,.034,.028)
        for(const k of [-1,1])box(0x342c21,x+.081*k,0,.48,.037,.042,.016)
+       box(0x633a21,s*.927,0,.935,.033,.05,.242,-s*.72)
+       vessel(0x503527,x,0,.401,.135,.016)
+       vessel(0x503527,x,0,.481,.135,.009)
      }
-     const dishes=new T.InstancedMesh(mugs,material,round.length)
-     round.forEach(([c,m],i)=>{dishes.setMatrixAt(i,m);dishes.setColorAt(i,new T.Color(c))})
+     const dishes=new T.InstancedMesh(mugs,material,round.length+food.length)
+     round.concat(food).forEach(([c,m],i)=>{dishes.setMatrixAt(i,m);dishes.setColorAt(i,new T.Color(c))})
+     dishes.computeBoundingSphere()
+     const empty=round.length,total=dishes.count
+     group.userData.serve=available=>{dishes.count=available?total:empty}
      group.add(dishes)
+   }else if(key==='horno'){
+     // Bandeja apoyada en los dos postes del primer toldo. La pieza de
+     // pan es ilustrativa y no cuenta unidades del inventario.
+     for(const s of [-1,1]){
+       box(0x503527,.578*s,.223,.529,.049,.27,.032)
+       box(0x684024,.578*s,.108,.521,.059,.055,.067)
+       box(0xcd9751,0,.23+s*.093,.569,1.176,.012,.026)
+     }
+     box(0x89552e,0,.23,.55,1.186,.202,.022)
+     const bread=loaves()
+     bread.name='Muestra de pan'
+     for(let i=0;i<14;i++){
+       const u=(i%7-3)*.158,v=i<7?.188:.271
+       bread.setMatrixAt(i,matrix(u,v,.578,.066,.031,.036))
+       bread.setColorAt(i,new T.Color(i%3?0xfff5e1:0xdeba9a))
+     }
+     const sign=lettering('Panadería','#562d20')
+     box(0x603821,0,.123,.526,.535,.018,.117)
+     sign.position.set(0,.112,.526)
+     sign.scale.setScalar(.685)
+     group.userData.serve=available=>{bread.visible=available}
+     group.add(bread,sign)
    }
    const bulbs=new T.InstancedMesh(bulb,new T.MeshBasicMaterial(),13)
    const line=t=>market?.836+.069*t*t:.801+.15*t*t
    const front=market?-.065:-.347
+   if(market)for(const s of [-1,1])box(0x624031,.79*s,-.026,.949,.023,.097,.025)
    for(let i=0;i<13;i++){
      const t=i/6-1,h=line(t)
      bulbs.setMatrixAt(i,matrix(t*width,front,h,.027,.027,.035))
@@ -178,18 +285,10 @@ export function nightScene(scene,panes,menu,focus){
  })
  function update(w,ready){
    let lit=0
-   windows.count=porches.count=0
-   if(w.night&&(w.minute>=1080||w.minute<360)){
-     const awake=new Set(w.farmers.filter(a=>a.indoors&&a.action!=='Durmiendo').map(a=>a.home))
-     for(const {id,x,y,z,width,height,shop} of panes){
-       if(shop||!awake.has(id))continue
-       windows.setMatrixAt(windows.count++,matrix(x,y,z,width,.009,height))
-       if(z<.9)porches.setMatrixAt(porches.count++,matrix(x,y-.09,.075,1.26+width,1.65,1))
-     }
-     windows.instanceMatrix.needsUpdate=porches.instanceMatrix.needsUpdate=true
-   }
+   illuminate(w)
    for(const g of booths.values())g.visible=false
    const active=new Set()
+   const available=ingredients(w)
    for(const p of w.night?.places||[]){
      const id='night-'+p.key
      active.add(id)
@@ -204,6 +303,7 @@ export function nightScene(scene,panes,menu,focus){
      if(serves(p,ready)){
        if(!booths.has(id))booths.set(id,booth(p.key,p.x,p.y))
        const stand=booths.get(id)
+       stand.userData.serve?.(available)
        stand.visible=true
        if(lit<locations.length)locations[lit++].set(stand.position.x,stand.position.y,1)
      }

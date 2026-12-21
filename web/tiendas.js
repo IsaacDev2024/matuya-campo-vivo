@@ -9,6 +9,8 @@ const products={
  milk:{row:1,name:'LECHE',ink:'#205077',trim:0x3179a4},
  eggs:{row:2,name:'HUEVOS',ink:'#91451e',trim:0xc26424}
 }
+// El toldo y el interior usan la misma gama, también al cambiar el producto.
+export const shopTrim=good=>products[good]?.trim
 function signs(){
  return texture(512,512,ctx=>{
    ctx.fillStyle='#fff';ctx.fillRect(0,0,512,512)
@@ -60,14 +62,15 @@ function batch(){
    // se dibuja el mueble sin procesar cada botella o cada huevo.
    const g=new T.BufferGeometry()
    g.userData.distant=position.length/3
-   const spans=details.map(({draw,sphere})=>{
+   const spans=details.map(({draw,sphere,furniture})=>{
      const start=position.length/3
      draw()
-     return {start,end:position.length/3,sphere,visible:false}
+     return {start,end:position.length/3,sphere,furniture,visible:false,powered:true}
    })
    g.setAttribute('position',new T.Float32BufferAttribute(position,3))
    g.setAttribute('color',new T.Float32BufferAttribute(color,3))
-   g.setAttribute('cutFinish',new T.Float32BufferAttribute(finish,4))
+   const surface=new T.Float32BufferAttribute(finish,4)
+   g.setAttribute('cutFinish',surface)
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    g.computeVertexNormals()
    const total=position.length/3
@@ -76,6 +79,20 @@ function batch(){
    const index=new T.BufferAttribute(ids,1).setUsage(T.DynamicDrawUsage)
    g.setIndex(index)
    g.setDrawRange(0,g.userData.distant)
+   // En un corte eléctrico cambia la lámpara. El negocio, su geometría
+   // y los objetos sobre el mostrador conservan su estado.
+   let pickup
+   g.userData.power=homes=>{
+     for(let i=0;i<homes.length;i++){
+       const span=spans[i],on=homes[i].powerOK!==false
+       if(on===span.powered)continue
+       span.powered=on
+       pickup??=Float32Array.from({length:surface.count},(_,j)=>surface.getW(j))
+       for(const {start,end} of [span.furniture,span])
+         for(let j=start;j<end;j++)surface.setW(j,on?pickup[j]:0)
+       surface.needsUpdate=true
+     }
+   }
    g.userData.clip=(frustum,view)=>{
      let dirty=false
      for(const span of spans){
@@ -92,11 +109,11 @@ function batch(){
    }
    return g
  }
- return {add,build,box,bottle,shoulder,egg,panel,details}
+ return {add,build,box,bottle,shoulder,egg,panel,details,cursor:()=>position.length/3}
 }
 
 function openBay(f,b,undo){
- const {left,right,back,top}=f
+ const {left,right,back,top,base=0}=f
  const color=new T.Color()
  let pattern,origin
  // Conservar los paños laterales, el fondo y el piso de arriba. Nunca
@@ -105,17 +122,21 @@ function openBay(f,b,undo){
    if(u-x>.0001&&v-y>.0001&&w-z>.0001)
      b.add(b.box,color,(x+u)/2,(y+v)/2,(z+w)/2,u-x,v-y,w-z,null,pattern,0,origin)
  }
- for(const {mesh,i} of f.parts){
+ for(const {mesh,i,remove} of f.parts){
    const m=new T.Matrix4()
    mesh.getMatrixAt(i,m);mesh.getColorAt(i,color)
-   pattern=mesh.geometry.attributes.finishId?.getX(i)??0
-   origin=m.elements
-   const e=m.elements,x=e[12]-e[0]/2,u=x+e[0],y=e[13]-e[5]/2,v=y+e[5],z=e[14]-e[10]/2,w=z+e[10]
-   const l=Math.max(x,left),r=Math.min(u,right)
-   piece(x,l,y,v,z,w)
-   piece(r,u,y,v,z,w)
-   piece(l,r,back,v,z,w)
-   piece(l,r,y,Math.min(v,back),top,w)
+   // La contraventana sale entera, incluso si rebasa el vano unos centímetros.
+   if(!remove){
+     pattern=mesh.geometry.attributes.finishId?.getX(i)??0
+     origin=m.elements
+     const e=m.elements,x=e[12]-e[0]/2,u=x+e[0],y=e[13]-e[5]/2,v=y+e[5],z=e[14]-e[10]/2,w=z+e[10]
+     const l=Math.max(x,left),r=Math.min(u,right)
+     piece(x,l,y,v,z,w)
+     piece(r,u,y,v,z,w)
+     piece(l,r,back,v,z,w)
+     piece(l,r,y,Math.min(v,back),z,base)
+     piece(l,r,y,Math.min(v,back),top,w)
+   }
    undo.push({mesh,i,m})
    mesh.setMatrixAt(i,new T.Matrix4().makeScale(.0001,.0001,.0001).setPosition(f.x,f.y,0))
    mesh.instanceMatrix.needsUpdate=true
@@ -123,24 +144,25 @@ function openBay(f,b,undo){
 }
 
 function furniture(f,b,good){
- const {s,left,right,face,back}=f
+ const start=b.cursor()
+ const {s,left,right,face,back,base=0}=f
  const x=(left+right)/2,w=right-left,d=back-face
  const {trim,row}=products[good]
  // Las alturas de trabajo y los envases se miden en la calle. La
  // fachada decide el ancho del mueble, no el tamaño de una botella.
  const dark=0x56301f,oak=0xa75c2b,honey=0xefb363
- const top=.296,ceiling=.827*s
+ const top=.296,ceiling=.827*s-base
  function part(c,u,v,z,a,l,h,geo=b.box,label){
    const grain=geo===b.box&&h>.014?finishId.wood:0
    const glow=c===0xffd584?2:label!=null?.62:.18+.42*(1-Math.abs(u))*(1-v*.77)
-   b.add(geo,c,x+u*w,face+v*d,z,a*w,l*d,h,label,grain,glow)
+   b.add(geo,c,x+u*w,face+v*d,base+z,a*w,l*d,h,label,grain,glow)
  }
  part(0x412b24,0,.975,ceiling/2,1,.048,ceiling)
  for(const side of [-1,1]){
    part(dark,side*.47,.5,ceiling/2,.06,1,ceiling)
    part(honey,side*.47,.027,ceiling/2,.019,.046,ceiling)
  }
- part(oak,0,.50,ceiling,.91,1,.048)
+ part(oak,0,base?.54:.50,ceiling,.91,base?.92:1,.048)
  part(dark,0,.29,.127,.91,.45,.286)
  for(let i=-4;i<=4;i++)part(i%2?0xb86b36:0xc68345,i*.099,.057,.135,.095,.046,.229)
  part(dark,0,.055,.023,.94,.088,.041)
@@ -150,9 +172,13 @@ function furniture(f,b,good){
  part(0xffc374,0,.027,top-.019,.89,.054,.032)
  part(dark,0,.039,top-.04,.89,.045,.012)
  const sign=Math.min(w*.788,.62)
- part(0xffffff,0,.026,.133,sign/w,1,sign*.225,b.panel,row)
+ if(base){
+   // Sobre el corredor, el rótulo queda por encima del pasamanos.
+   part(dark,0,.031,ceiling-.018,.99,.044,sign*.225+.023)
+   part(0xffffff,0,.004,ceiling-.018,sign/w,1,sign*.225,b.panel,row)
+ }else part(0xffffff,0,.026,.133,sign/w,1,sign*.225,b.panel,row)
  // Las piezas distinguen el producto. No representan cantidades de inventario.
- b.details.push({sphere:new T.Sphere(new T.Vector3(f.x,f.y,.52),1.55),draw(){
+ b.details.push({furniture:{start,end:b.cursor()},sphere:new T.Sphere(new T.Vector3(f.x,f.y,.52),1.55),draw(){
    for(const z of [.306,.481]){
      part(oak,0,.817,z,.91,.34,.029)
      part(honey,0,.645,z+.002,.91,.034,.019)
@@ -165,9 +191,10 @@ function furniture(f,b,good){
        part(jar?0xffecd0:0xeda64d,u,.813,z+.061,.057/w,.057/d,.027,b.bottle)
      }
    }
-   part(trim,0,.056,ceiling-.031,.9,.099,.039)
-   part(honey,0,.042,ceiling-.054,.89,.062,.01)
-   for(let i=-3;i<=3;i++)part(0xffd584,i*.124,.003,ceiling-.031,.015,.012,.008,b.egg)
+   const lamps=ceiling-(base?sign*.1125+.048:.031)
+   part(trim,0,.056,lamps,.9,.099,.039)
+   part(honey,0,.042,lamps-.023,.89,.062,.01)
+   for(let i=-3;i<=3;i++)part(0xffd584,i*.124,.006,lamps,.015,.012,.008,b.egg)
    // El borde queda libre para que el cliente apoye una compra.
    if(good==='eggs'){
      for(const u of [-.206,.206]){
@@ -204,9 +231,10 @@ export function shopfronts(scene,grid){
  let last=''
  const undo=[]
  return w=>{
-   const homes=w.lab?.flags?.infrastructure&&w.village?w.homes.filter(h=>h.store&&products[h.store.good]&&grid.fronts.has(h.id)):[]
+   grid.market?.(w)
+   const homes=w.lab?.flags?.infrastructure&&w.village?w.homes.filter(h=>h.store&&shopTrim(h.store.good)&&grid.fronts.has(h.id)):[]
    const key=homes.map(h=>h.id+h.store.good).join(',')
-   if(key===last)return
+   if(key===last){mesh.geometry.userData.power?.(homes);return}
    last=key
    for(const {mesh,i,m} of undo){mesh.setMatrixAt(i,m);mesh.instanceMatrix.needsUpdate=true}
    undo.length=0
@@ -224,5 +252,6 @@ export function shopfronts(scene,grid){
    }
    mesh.material.map??=signs()
    mesh.geometry=b.build()
+   mesh.geometry.userData.power(homes)
  }
 }

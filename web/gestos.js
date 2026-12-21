@@ -1,4 +1,5 @@
 import {units,flightTime,arcHeight} from './medidas.js'
+import {radius,football,ballMotion} from './balon.js'
 import * as T from 'three'
 import {routine,speaking,usesHands as occupied} from './oficios.js'
 
@@ -19,6 +20,7 @@ const games=new Set(['Juego compartido','En la cancha','Explorando'])
 export const holding=action=>usesHands(action)&&!speaking(action)&&!games.has(action)
 export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance}){
  let props,kind,items,packedAt,reach=1
+ let play
  const occupation=stance?routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}):null
  const palm=new T.Vector3(),tip=new T.Vector3(),end=new T.Vector3()
  const transverse=new T.Vector3(),blade=new T.Vector3(),basis=new T.Matrix4()
@@ -52,17 +54,10 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      part(props,hoop,0xd3a33d,0,0,.2,1,1,1).rotation.x=Math.PI/2
      globe(props,0x88cfda,0,0,.2,.068,.009,.068)
    }else if(kind==='pelota'){
-     // Escala uniforme incluso con una persona menuda o corpulenta.
-     const ball=new T.Group()
-     props.scale.setScalar(units(.109)).divide(root.scale)
-     props.add(ball)
-     const shell=globe(ball,0xffedc7,0,0,0,1)
+     props.scale.setScalar(radius).divide(root.scale)
+     const shell=part(props,football(),0xffffff,0,0,0,1,1,1)
      shell.userData.ball=true
-     for(let i=0;i<6;i++){
-       const a=i*Math.PI/3
-       globe(ball,0x24585b,.85*Math.cos(a),.85*Math.sin(a),0,.196)
-     }
-     for(const k of [-1,1])globe(ball,0xc54e3a,0,0,.839*k,.21)
+     play=ballMotion()
    }else if(kind==='azada'){
      part(props,tube,0x9e622e,0,0,.38,.015,.015,.76)
      for(const z of [.03,.436,.672])part(props,tube,0x65371f,0,0,z,.018,.018,.061)
@@ -82,7 +77,7 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    elbows[i].updateMatrix();arms[i].updateMatrix();body.updateMatrix()
    return palm.set(0,0,-.151).applyMatrix4(elbows[i].matrix).applyMatrix4(arms[i].matrix).applyMatrix4(body.matrix)
  }
- return (clock,moving,action,packed=false)=>{
+ return (clock,moving,action,packed=false,floor)=>{
    const name=action==='Explorando'&&age>=5?['cometa','pelota','salto'][n%3]:kinds.get(action)
    if(!stance)head.rotation.x=0
    if(props)props.visible=false
@@ -120,14 +115,7 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
      return
    }
    if(kind==='pelota'){
-     const peak=units(moving?.21:.47)
-     const turn=(clock*.001/(2*flightTime(peak))+n*.013)%1
-     const u=turn*2%1,k=turn<.5?-1:1
-     const rad=props.scale.z
-     props.position.set(k*.061*(1-2*u),-.226-props.scale.y,rad+arcHeight(u,peak)/root.scale.z)
-     props.children[0].rotation.x=turn*Math.PI*4
-     props.children[0].rotation.y=.58*Math.sin(2*Math.PI*turn)
-     if(!moving)stance?.kick(turn)
+     play(props,root,stance,clock,moving,n,floor)
      head.rotation.x=.27
      return
    }

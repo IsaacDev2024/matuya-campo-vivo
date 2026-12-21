@@ -89,13 +89,13 @@ export function onBody(x,y,c,s,a,b,t){
 
 export function collisionWorld(half,lots=[]){
  const trucks=new Map(),parked=new Map(),stalls=new Map()
- let revision=0,history='',presentation=''
+ let revision=0,displayRevision=0,history='',presentation=''
  function displays(rows){
    const key=JSON.stringify(rows)
    if(presentation===key)return
-   presentation=key;revision++;stalls.clear()
-   for(const {name,x,y,a,b,top} of rows){
-     add(stalls,{name,x,y,a,b,bottom:0,top,cos:1,sin:0})
+   presentation=key;displayRevision++;stalls.clear()
+   for(const {name,x,y,a,b,top,bottom=0,round=false} of rows){
+     add(stalls,{name,x,y,a,b,bottom,top,round,cos:1,sin:0})
    }
  }
  const works=new Map(),fixed=new Map(),fences=new Map(),actors=new Map(),installed=new Set()
@@ -107,6 +107,11 @@ export function collisionWorld(half,lots=[]){
  }
  function piece(name,x,y,a,b,bottom,top,angle=0,round=false){
    if(top<=.205||bottom>2.28)return
+   solid(name,x,y,a,b,bottom,top,angle,round)
+ }
+ // Elementos bajos que ocupan suelo transitable. No descartar una troza
+ // como haríamos con molduras. La cota real permite salvarla de un salto.
+ function solid(name,x,y,a,b,bottom,top,angle=0,round=false){
    revision++
    add(fixed,{name,x,y,a,b,bottom,top,round,cos:Math.cos(angle),sin:Math.sin(angle)})
  }
@@ -266,33 +271,34 @@ export function collisionWorld(half,lots=[]){
      }
    }
  }
- function hit(x,y,z,from,subject){
+ function hit(x,y,z,from,subject,stature=body){
    if(!accessible(x,y))return 'Selva cerrada · solo se sale por la carretera'
    let name=''
    contacts(x,y,(s,d)=>{
      if(subject&&s.actor===subject)return
-     if(z+1e-5>=s.top||z+body<=s.bottom)return
+     if(z+1e-5>=s.top||z+stature<=s.bottom)return
      // Un transeúnte puede aproximarse al observador. Permitir que se separen.
      if(from&&s.mobile&&gap(s,from.x,from.y)<=d)return
      name=s.name
    })
    return name
  }
- function vertical(x,y,old,next,ground=0){
+ function vertical(x,y,old,next,ground=0,stature=body){
    let z=next
    contacts(x,y,s=>{
      if(old>=s.top-1e-5&&next<=s.top)z=Math.max(z,s.top)
-     if(old+body<=s.bottom+1e-5&&next+body>=s.bottom)z=Math.min(z,s.bottom-body)
+     if(old+stature<=s.bottom+1e-5&&next+stature>=s.bottom)z=Math.min(z,s.bottom-stature)
    },false)
    return Math.max(ground,z)
  }
- function move(pos,dx,dy,z){
+ function move(pos,dx,dy,z,stature=body,floor){
    const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.045))
    let obstacle=''
    for(let i=0;i<count;i++){
      for(const [axis,step] of [['x',dx/count],['y',dy/count]]){
        if(!step)continue
-       const h=hit(pos.x+(axis==='x'?step:0),pos.y+(axis==='y'?step:0),z,pos)
+       const x=pos.x+(axis==='x'?step:0),y=pos.y+(axis==='y'?step:0)
+       const h=hit(x,y,z+(floor?floor(x,y):0),pos,null,stature)
        if(h)obstacle=h
        else pos[axis]+=step
      }
@@ -301,7 +307,30 @@ export function collisionWorld(half,lots=[]){
  }
  // Solo elementos inmóviles durante la muestra. Un vehículo o el propio
  // peatón no deben cortar el trayecto de los ocho pasos anteriores.
- const scenery=[fixed,fences,works,stalls]
+ const buildings=[fixed,fences,works]
+ // Sólo al montar el paisaje. Una rama puede pasar por encima de un
+ // tejado, pero el fuste debe caber hasta el suelo. La prueba usa las
+ // piezas reales de las fachadas, no un radio fijo para todas las casas.
+ function treeClearance(x,y,size,sites=[]){
+   const base=.13*size,branch=1.02*size+.025
+   let high=0
+   for(let i=cell(x-branch);i<=cell(x+branch);i++)for(let j=cell(y-branch);j<=cell(y+branch);j++){
+     const parts=fixed.get(key(i,j))
+     if(!parts)continue
+     for(const part of parts){
+       const d=gap(part,x,y)+radius
+       if(d<base)return -1
+       if(d<branch&&part.name!=='Árbol')high=Math.max(high,part.top)
+     }
+   }
+   for(const {x:u,y:v,a,b,top} of sites){
+     const d=Math.hypot(Math.max(0,Math.abs(x-u)-a),Math.max(0,Math.abs(y-v)-b))
+     if(d<base)return -1
+     if(d<branch)high=Math.max(high,top)
+   }
+   return high+.29*size
+ }
+ const scenery=[...buildings,stalls]
  const screens=[...scenery,parked,trucks]
  const all=[...scenery,parked]
  let parkingRevision=0
@@ -361,7 +390,8 @@ export function collisionWorld(half,lots=[]){
    return ''
  }
  const routes={blocked:(x,y)=>blocked(x,y,all),crossing:(x,y,u,v)=>crossing(x,y,u,v,all),
-   get revision(){return revision+parkingRevision}}
- return {routes,piece,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
-   blocked,crossing,occluded,ridingSpace,accessible,get revision(){return revision}}
+   get revision(){return revision+displayRevision+parkingRevision}}
+ return {routes,piece,solid,fence,people,sites,displays,vehicles,parking,vehicle,vehicleAt,hit,vertical,move,
+   builtAt:(x,y)=>blocked(x,y,buildings),treeClearance,get buildingRevision(){return revision},
+   blocked,crossing,occluded,ridingSpace,accessible,get revision(){return revision+displayRevision}}
 }

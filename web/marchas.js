@@ -305,7 +305,12 @@ export function trace(model,person,x,y,garden=false){
  const raw=[batch.tick,x,y]
  // Tras ceder el paso junto a una esquina, iniciar el siguiente tramo
  // en la posición visible. Volver a comprobar los giros antes de usarla.
- const adjust=batch.space&&!model.transfer?.hold&&!model.absent&&model.drawX!=null&&Math.hypot(model.shiftX,model.shiftY)>.6
+ // Al dejar un surco, arrancar donde están los pies. El destino y los
+ // pasos intermedios siguen procediendo de la misma respuesta de BESA.
+ const leaving=model.rowOffset&&(model.raw?.[1]!==x||model.raw?.[2]!==y)
+ const adjust=batch.space&&!model.transfer?.hold&&!model.absent&&model.drawX!=null&&
+   (leaving||Math.hypot(model.shiftX,model.shiftY)>.6)
+ if(leaving||batch.jump||model.tick>batch.tick||batch.tick-model.tick>32)model.rowOffset=null
  let points=outside?trajectory(model,person,raw,garden,adjust):null
  if(adjust&&outside){
    if(points){
