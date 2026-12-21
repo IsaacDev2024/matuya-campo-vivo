@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {texture} from './superficies.js'
 import {random} from './plantas.js'
+import {crops} from './bodega.js'
 
 const names={
  market:['MERCADO','#82391c'],government:['ALCALDÍA','#224c52'],
@@ -11,7 +12,9 @@ const names={
  clinic:['PUESTO DE SALUD','#196c69'],loma:['LA LOMA','#145956'],vega:['LA VEGA','#624778']
 }
 const cells={}
-Object.keys(names).forEach((name,i)=>cells[name]=[0,64*i,512,64])
+Object.keys(names).forEach((name,i)=>cells[name]=[0,64*i,384,64])
+Object.keys(crops).forEach((key,i)=>cells[key]=[384,64*i,128,64])
+cells.scale=[384,320,128,128]
 Object.assign(cells,{
  plain:[0,448,32,64],thatch:[32,448,480,64],
  screen:[512,0,512,64],slats:[512,64,512,64],base:[512,128,512,64],
@@ -38,6 +41,8 @@ function atlas(){
    rect('#73503d',0,0,1024,512)
    rect('#fff',0,448,512,64)
    for(const [key,[text,ink]] of Object.entries(names))tile(key,()=>{
+     g.save()
+     g.scale(.75,1)
      rect(ink,0,0,512,64)
      g.strokeStyle='#f5daa0';g.lineWidth=1.6
      g.beginPath();g.roundRect(12,7,488,50,7);g.stroke()
@@ -48,6 +53,27 @@ function atlas(){
      for(const x of [28,484]){
        g.beginPath();g.arc(x,32,4,0,Math.PI*2);g.fillStyle='#ffc775';g.fill()
      }
+     g.restore()
+   })
+   for(const [key,text] of Object.entries(crops))tile(key,()=>{
+     rect('#21463b',0,0,128,64)
+     g.lineWidth=1.6;g.strokeStyle='#c6b479'
+     g.beginPath();g.roundRect(6,6,116,52,5);g.stroke()
+     g.fillStyle='#fdf5d9'
+     g.textAlign='center';g.textBaseline='middle'
+     g.font='bold 32px Georgia,serif'
+     g.fillText(text,64,34,100)
+   })
+   tile('scale',()=>{
+     rect('#294644',0,0,128,128)
+     g.fillStyle='#f2e1bd';g.beginPath();g.arc(64,64,57,0,Math.PI*2);g.fill()
+     g.translate(64,64)
+     for(let i=0;i<36;i++){
+       rect('#2c3a32',-1,-54,2,i%3?6:11)
+       g.rotate(Math.PI/18)
+     }
+     rect('#b73822',-2,-48,4,59)
+     g.fillStyle='#303936';g.beginPath();g.arc(0,0,6,0,Math.PI*2);g.fill()
    })
    tile('screen',()=>{
      // Celosía de bloque calado. Luces y sombras de la arista interior.
