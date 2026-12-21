@@ -307,6 +307,8 @@ function drawTrails(w){
  senderos.visible=triangles.length>0
 }
 let invalidate=true,actorsDirty=true
+// Un lote puede terminar de cargarse con el mundo pausado y la cámara quieta.
+window.addEventListener('matuya-recursos',()=>{invalidate=actorsDirty=true})
 function show(){
  actorsDirty=invalidate=true
  const w=state

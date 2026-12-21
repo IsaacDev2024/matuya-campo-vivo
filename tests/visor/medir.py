@@ -107,15 +107,26 @@ def prepare(browser, data, probe, revision=None, *, touch=False, transform=None,
         if path in ("metrics", "sesion"):
             return route.fulfill(status=404)
         if revision:
-            body = subprocess.check_output(["git", "show", f"{revision}:web/{path}"], cwd=ROOT)
+            result = subprocess.run(["git", "show", f"{revision}:web/{path}"], cwd=ROOT, capture_output=True)
+            if result.returncode:
+                return route.fulfill(status=404)
+            body = result.stdout
         else:
-            body = (ROOT / "web" / path).read_bytes()
+            target = ROOT / "web" / path
+            if not target.is_file():
+                return route.fulfill(status=404)
+            body = target.read_bytes()
         if transform:
             body = transform(path, body)
         if path == "campo.js":
             body += probe.encode()
         types = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json"}
-        return route.fulfill(body=body, content_type=types[Path(path).suffix] + "; charset=utf-8")
+        binary = {".ktx2": "image/ktx2", ".glb": "model/gltf-binary", ".webp": "image/webp",
+                  ".jpg": "image/jpeg", ".png": "image/png", ".bin": "application/octet-stream",
+                  ".wasm": "application/wasm", ".svg": "image/svg+xml"}
+        ext = Path(path).suffix
+        mime = binary[ext] if ext in binary else types[ext] + "; charset=utf-8"
+        return route.fulfill(body=body, content_type=mime)
 
     # Playwright resuelve todas las peticiones desde archivos locales en memoria.
     page.route("**/*", local)
