@@ -32,6 +32,10 @@ window.inspectFarm=async()=>{
   }
   const cows=count('potrero'),hens=count('patio')
   const trees=grid.land.trees
+  for(const road of grid.land.streets)for(const t of trees){
+    const gap=Math.hypot(Math.max(0,Math.abs(t.x-road.x)-road.a),Math.max(0,Math.abs(t.y-road.y)-road.b))
+    if(gap<t.s*.13||gap<t.s&&t.lift-.25*t.s<road.top)throw Error('Vía obstruida en '+[t.x,t.y])
+  }
   for(const p of Object.values(state.fabricas.plants)){
     if(p.x==null)continue
     for(const t of trees){
