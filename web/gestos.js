@@ -81,7 +81,7 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    const name=action==='Explorando'&&age>=5?['cometa','pelota','salto'][n%3]:kinds.get(action)
    if(!stance)head.rotation.x=0
    if(props)props.visible=false
-   occupation?.(clock,moving,age>=2?action:null)
+   occupation?.(clock,moving,age>=2?action:null,floor)
    if(!name||age<2||moving&&!packed&&name!=='pelota'&&name!=='salto'&&name!=='cometa'){
      packedAt=undefined
      return

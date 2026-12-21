@@ -125,7 +125,7 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    elbows[i].updateMatrix();arms[i].updateMatrix();body.updateMatrix()
    return goal.set(0,0,-.151).applyMatrix4(elbows[i].matrix).applyMatrix4(arms[i].matrix).applyMatrix4(body.matrix)
  }
- return (clock,moving,action)=>{
+ return (clock,moving,action,floor)=>{
    stall?.reset()
    if(showing){
      showing.visible=false
@@ -140,7 +140,7 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    }
    const job=activity(action)
    const context=root.userData.service
-   if(context&&moving)return
+   if(context&&(moving||context.seat&&!context.settled))return
    if(context&&action){
      const prop=serviceProp(context)
      if(prop){
@@ -149,7 +149,8 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
        return
      }
    }
-   const name=job==='venta'&&context?
+   const task=context?.seat?.task
+   const name=job==='venta'&&context&&task?task==='caja'?'caja':'planilla':job==='venta'&&context?
      context.job==='venta'&&context.variant===2?'caja':'planilla':
      job==='café'&&n%4>1?'pocillos':job
    if(!name||moving&&name!=='caja'&&action!=='Recogiendo residuos'&&name!=='porte')return
@@ -186,7 +187,16 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
        seed.position.copy(palm)
        seed.position.x+=(j-3)*.079*u
        seed.position.y-=(.343+(j%4)*.117)*u
-       seed.position.z=seed.position.z*(1-u*u)+.19*u*(1-u)+.011*u
+       // La altura de los pies puede ser distinta de la del patio,
+       // especialmente si el cuidador está en un andén o en la rampa.
+       let ground=0
+       if(floor){
+         tip.set(seed.position.x*root.scale.x,seed.position.y*root.scale.y,0)
+           .applyQuaternion(root.quaternion).add(root.position)
+         ground=(floor.height(tip.x,tip.y)-root.position.z)/root.scale.z
+       }
+       seed.position.z=Math.max(ground+.007,
+         seed.position.z*(1-u*u)+.19*u*(1-u)+(ground+.007)*u*u)
        seed.position.sub(g.position)
      }
      head.rotation.x=.165+.098*toss

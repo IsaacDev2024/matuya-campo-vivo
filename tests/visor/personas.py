@@ -100,6 +100,12 @@ def probe(browser, case, poses=False, contacts=False, census=None, rescue=False)
             const {contacts} = await import('/tests/visor/contactos.js')
             return people ? contacts(people, 24) : contacts()
         }""", people)
+        result["oven"] = page.evaluate("""async people => {
+            const {loadOven} = await import('/tests/visor/horno.js')
+            return loadOven(people)
+        }""", [a for a in people if a["age"] >= 18] if people else [
+            dict(uid="C237", sex="F", age=27), dict(uid="C276", sex="M", age=64),
+            dict(uid="R136", sex="F", age=54), dict(uid="C296", sex="M", age=75)])
     assert result and not errors, errors
     assert len(warnings) == int(case != "completo"), warnings
     if warnings:

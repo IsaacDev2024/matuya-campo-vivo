@@ -5,6 +5,7 @@ import * as T from 'three'
 import {anchor,crowd} from './multitud.js'
 import {signature} from './personajes.js'
 import {pace} from './pisada.js'
+import {approach,atCounter} from './filas.js'
 import {sightline} from './marchas.js'
 import {walkingSpace} from './paso-libre.js'
 import {separation} from './separacion.js'
@@ -78,11 +79,16 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
        [0,m.last[1],m.last[2]]:space.point(0,x,y)
      if(!a)continue
      if(!next){
+       m.approach=null
        m.phase=m.strength=m.shiftX=m.shiftY=m.root.rotation.z=0
        m.drawX=m.drawY=m.lastX=m.lastY=null
      }
      const path=m.path=[a],distance=Math.hypot(u-x,v-y)
      if(distance>.002&&distance<1.6){
+       if(next&&m.approach&&m.drawX!=null){
+         a[1]=m.drawX;a[2]=m.drawY
+         m.shiftX=m.shiftY=0
+       }
        const b=space.point(1,u,v,a)
        if(b&&!space.append(path,b))path.length=1
      }
@@ -115,10 +121,12 @@ export function landscape3D(renderer,camera,controls,map,focus=null){
          break
        }
        root.position.set(x,y,0)
+       m.moving=path.length>1
+       if(m.service?.seat||m.approach)approach(m,dt,false)
        passers.place(m,dt,floor)
        root.position.z=floor.height(root.position.x,root.position.y)
        pace(m,dt,false)
-       m.moving=path.length>1
+       if(m.service)atCounter(m)
      }
    }
    if(tracked?.index===previous){

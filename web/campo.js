@@ -1,7 +1,7 @@
 import {roadsideAlert} from './ruta-vial.js'
 import {visit} from './visita.js?v=32b'
 import {nightScene} from './noche.js'
-import {shifts,serviceNote} from './turnos.js'
+import {shifts,serviceNote,serviceTitle} from './turnos.js'
 import {anchor,crowd,step,hitPerson} from './multitud.js'
 import {freight} from './carga.js'
 import {publicWorks} from './obras.js'
@@ -115,6 +115,7 @@ const detail=scaleDetail(grid,sun)
 const sidewalks=walkingSpace(grid.physics)
 const passers=separation(grid.physics)
 let readyCounters
+const arrivals={}
 const drawNight=nightScene(scene,grid.panes,$('destinations'),look)
 const trucks=freight(scene,grid.physics,floor)
 const focusDepth=sightline(scene)
@@ -401,7 +402,7 @@ function show(){
  }
  riders.length=walkers.length=movingWalkers.length=0
  harvesters.begin()
- const service=shifts(w,grid.fronts,readyCounters)
+ const service=shifts(w,grid.fronts,readyCounters,arrivals)
  w.farmers.forEach(person=>{
    const waiting=roadsideAlert(person,w.traffic)
    const f=waiting?{...person,indoors:false,waitingSince:waiting.since??w.tick}:person
@@ -437,7 +438,7 @@ function show(){
    a.helping=caseFile?w.farmers.find(p=>p.uid===caseFile.uid)?.id:null
    a.working=f.progress>0||a.helping!=null
    harvesters.assign(a,w)
-   const jobTitle=overviewMode?(f.visits||0)+' visitas':(f.action||'Iniciando')+(f.focus>=0?' P'+(f.focus+1):'')
+   const jobTitle=overviewMode?(f.visits||0)+' visitas':serviceTitle(a.service,f.action||'Iniciando')+(f.focus>=0?' P'+(f.focus+1):'')
    const info=overviewMode?(f.knowledge||0)+' parcelas conocidas':
      (f.reason||'Pendiente')+' · '+(f.visits||0)+' visitas · Energía '+Math.round(f.energy??90)+'% · Hambre '+Math.round(f.hunger??12)+'%'
    const role=w.land?' · '+w.homes[f.home-1].name+' · '+[f.category,f.role,f.age+' años'].filter(Boolean).join(' · ')+' · '+job(f)+' · '+f.cash.toFixed(1)+' UM':''
@@ -590,7 +591,10 @@ function locate(p){
 function inspect(uid,house){
  if(!boot.lab||!state)return
  if(document.pointerLockElement)document.exitPointerLock()
- const all=state.farmers.map(f=>({...f,uid:f.uid||'C'+f.id,serviceInfo:serviceNote(agents.get(f.id)?.service)}))
+ const all=state.farmers.map(f=>{
+   const s=agents.get(f.id)?.service
+   return {...f,uid:f.uid||'C'+f.id,serviceInfo:serviceNote(s),displayAction:serviceTitle(s,f.action)}
+ })
  for(const h of state.homes)for(const r of h.relatives)if(r.uid)all.push({...r,home:h.id})
  const p=all.find(p=>p.uid===uid)||all.find(p=>p.home===house)||all[0]
  figures.select(p?.uid)
@@ -653,7 +657,7 @@ function describe(){
    if(!restSince)restSince=performance.now()
    if(performance.now()-restSince>5500){followPerson(follow.value);return}
  }else restSince=0
- $('followName').textContent=[p.uid,p.role,p.age+' años',p.gait,p.action,p.passage].filter(Boolean).join(' · ')
+ $('followName').textContent=[p.uid,p.role,p.age+' años',p.gait,serviceTitle(tracked.service,p.action),p.passage].filter(Boolean).join(' · ')
  $('followBio').hidden=false
  $('followBio').href='generaciones.html?uid='+p.uid+(cut?'&tick='+state.tick:'')
 }

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from './vendor/OrbitControls.js'
 import {landscape3D} from './archivo-3d.js'
 import {outdoorFurniture} from './paso-libre.js'
-import {shifts} from './turnos.js'
+import {shifts,serviceTitle,serviceNote} from './turnos.js'
 
 const $=id=>document.getElementById(id)
 document.title='Matuya · Repetición'
@@ -53,7 +53,8 @@ function focus(x,y,d=12){
  orbit.update()
 }
 focus(0,0,32)
-let dirty=true,film,layout
+let dirty=true,film,layout,arrivals={}
+const duties=new Map()
 window.addEventListener('matuya-recursos',()=>{dirty=true})
 orbit.addEventListener('change',()=>{dirty=true})
 canvas.addEventListener('webglcontextrestored',()=>{dirty=true;renderer.shadowMap.needsUpdate=true})
@@ -79,15 +80,19 @@ function track(reset=false){
  const h=doc.layouts[f.layout].homes[a[3]-1]
  const x=a[4]??h?.x,y=a[5]??h?.y
  if(reset&&Number.isFinite(x))focus(x,y,2.72)
- $('reason').textContent=[a[0]+' · '+a[1]+' años · H'+a[3],a[6]||'Sin actividad',a[7],a[9],a[11]>=0?'Parcela '+(a[11]+1):'', 'Energía '+a[8].toFixed(1),a[4]==null?'Sin posición exterior · referencia del hogar':''].filter(Boolean).join('\n')
+ const post=duties.get(a[0])
+ $('reason').textContent=[a[0]+' · '+a[1]+' años · H'+a[3],serviceTitle(post,a[6]||'Sin actividad'),serviceNote(post),a[7],a[9],a[11]>=0?'Parcela '+(a[11]+1):'', 'Energía '+a[8].toFixed(1),a[4]==null?'Sin posición exterior · referencia del hogar':''].filter(Boolean).join('\n')
 }
 function renderFrame(){
  const i=Math.floor(position),u=position-i,f=doc.frames[i],g=doc.frames[i+1]||f
  landscape(f.layout)
  if(i!==previous){
-   const stage={minute:f.minute,night:{places:f.places},farmers:f.actors.map(a=>({home:a[3],indoors:a[4]==null,action:a[6]}))}
+   const stage={tick:f.tick,minute:f.minute,night:{places:f.places},
+     farmers:f.actors.map(a=>({uid:a[0],home:a[3],x:a[4],y:a[5],indoors:a[4]==null,action:a[6]}))}
    film.night(stage)
-   const service=shifts(stage,film.grid.fronts)
+   if(previous!==i-1||!i)arrivals={}
+   duties.clear()
+   const service=shifts(stage,film.grid.fronts,null,arrivals)
    film.grid.physics.displays(outdoorFurniture(stage))
    $('stamp').textContent=date(f)+' · Paso '+f.tick
    $('rail').value=i
@@ -99,7 +104,9 @@ function renderFrame(){
      if(!from)continue
      const [uid,age,sex]=a,[x,y]=from,[u,v]=next.get(uid)||from
      const person={uid,age,sex,x,y,u,v,action:a[6],reason:a[7],gait:a[10],effect:a[12]}
-     actors.push({...person,service:service(person)})
+     const post=service(person)
+     if(post)duties.set(uid,post)
+     actors.push({...person,service:post})
    }
    film.frame(i,f.minute,actors,f.crops,f.day)
    track()

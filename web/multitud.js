@@ -13,6 +13,7 @@ import {jointMaterial,threads,legSmall,tunicSmall} from './cuerpo.js'
 import {skirtMaterial} from './faldas.js'
 import {workSpace} from './frente.js'
 import {rowStep} from './faena.js'
+import {approach,atCounter} from './filas.js'
 import {rescue,carriedPatient} from './rescate.js'
 import {practice,recreation} from './recreo.js'
 
@@ -33,6 +34,7 @@ export function step(m,now,space,dt,floor,stopped){
  m.root.userData.absent=m.absent
  if(m.absent){m.rowOffset=null;return}
  if(m.row||m.rowOffset||m.rowStep||m.rowAngle!=null)rowStep(m,dt,stopped,space)
+ if(m.service?.seat||m.approach)approach(m,dt,stopped)
  space.place(m,stopped?0:dt,floor)
  m.root.userData.bike=m.bike
  pos.z=m.bike?
@@ -44,6 +46,7 @@ export function step(m,now,space,dt,floor,stopped){
    if(!stopped&&(Math.abs(m.vx)>.001||Math.abs(m.vy)>.001))m.moving=true
    pace(m,dt,stopped)
  }
+ if(m.service)atCounter(m)
 }
 
 // Un lote por geometría. No se duplica la geometría de los retratos, ni se

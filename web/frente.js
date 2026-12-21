@@ -11,10 +11,14 @@ const sweep=[[-.373,-.317,.115,.039],[-.195,-.326,.111,.039],[.042,-.325,.112,.0
 const pour=[[-.105,-.251,.148],[-.153,-.456,.103],[.075,-.258,.099]]
 const kit=[[-.132,-.235,.106],[.082,-.229,.11]]
 const bag=[[-.216,-.142,.132],[.087,-.217,.095]]
+// Barrido de la mano y abanico de granos hasta el suelo del patio.
+const flock=[[-.14,-.17,.12],[.18,-.264,.124],[.11,-.46,.14],
+  [-.038,-.68,.13],[.16,-.734,.16],[.346,-.74,.12],[.11,-.941,.136]]
 // El caballete tiene medidas fijas en metros, independientes del operario.
 const bench=[[-.24,-.546,.133,.018],[.24,-.546,.133,.018],[0,-.54,.165,.018]]
 // En metros, incluye bandeja (44 x 27 cm), asas, paño y bolsa.
 const service=[[-.19,-.36,.16],[.19,-.36,.16],[0,-.49,.12]]
+const bakery=[[-.14,-.27,.12],[.14,-.27,.12],[0,-.40,.125]]
 const footprints=new Map()
 for(const [layout,tasks] of [
  [hoe,['Preparando terreno','Tumbando monte','En la huerta','Volteando compost','Manteniendo vía']],
@@ -23,6 +27,7 @@ for(const [layout,tasks] of [
  [pour,['Regando']],
  [kit,['Reparando equipos','Reparando red','Inspeccionando','Revisando']],
  [bag,['Clasificando residuos','Recogiendo residuos']],
+ [flock,['Alimentando gallinas']],
  [bench,['Construyendo','Reparando vivienda','Autoconstrucción','Reparación concertada',
           'Reparación por encargo','Conservando la vivienda']]
 ])for(const action of tasks)footprints.set(action,layout)
@@ -31,14 +36,16 @@ const offsets=[0,-1,1,-2,2,-3,3,4].map(i=>i*Math.PI/4)
 // undefined deja que la actividad oriente al personaje. null pide recoger
 // el útil hasta que quepa. occupied excluye al operario y usa unidades 3D.
 export function workAngle(m,physics,floor,preferred=m.root.rotation.z,occupied,reserve){
- const layout=m.service?service:footprints.get(m.person?.action)
+ const station=m.service?.seat&&m.service.settled
+ const layout=station?bakery:m.service?service:footprints.get(m.person?.action)
  if(!layout||m.moving||m.person.riding||m.indoor||m.absent)return
  const route=physics?.routes||physics
  const {position:p,scale}=m.root
- const metric=layout===bench||layout===service
+ const metric=layout===bench||layout===service||station
  const sx=metric?units(1):scale.x,sy=metric?sx:scale.y
  const sr=Math.max(sx,sy),level=floor?.height(p.x,p.y)
  outer:for(const delta of offsets){
+   if(station&&delta)break
    const angle=preferred+delta,c=Math.cos(angle),s=Math.sin(angle)
    for(const probe of layout){
      const x=p.x+c*probe[0]*sx-s*probe[1]*sy,y=p.y+s*probe[0]*sx+c*probe[1]*sy
