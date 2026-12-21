@@ -1,5 +1,5 @@
-import {stature,cycleScale} from './medidas.js'
-import {pace} from './pisada.js'
+import {stature,cycleScale,cycleSize,hipOnBike,walkCycle} from './medidas.js'
+import {pace,ankleAt,bendLeg,pelvisHeight} from './pisada.js'
 // El ancla conserva escala, orientación, selección y colisiones aunque cambie
 // la representación. Solo se articulan en detalle las personas cercanas.
 import * as T from 'three'
@@ -8,7 +8,7 @@ import {mount,wheelSupport} from './movilidad.js'
 import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
 import {instances} from './instancias.js'
-import {jointMaterial,threads} from './cuerpo.js'
+import {jointMaterial,threads,legSmall,tunicSmall} from './cuerpo.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -96,19 +96,26 @@ export function crowd(scene,sun,floor,lights){
  const part=new T.Object3D(),matrix=new T.Matrix4(),tint=new T.Color()
  const full=new Set(),candidates=[]
  let base
- function piece(geometry,color,x,y,z,w,d,h,angle=0){
+ function piece(geometry,color,x,y,z,w,d,h,angle=0,joint){
    part.position.set(x,y,z);part.scale.set(w,d,h);part.rotation.x=angle
    part.updateMatrix()
    matrix.multiplyMatrices(base,part.matrix)
    if(geometry===circle)add(circle,matrix,null,shade)
-   else add(geometry,matrix,tint.setHex(color))
+   else add(geometry,matrix,tint.setHex(color),undefined,joint)
  }
+ const leg=new T.Object3D(),knee=new T.Object3D(),foot=new T.Object3D()
+ const target={y:0,z:0,pitch:0}
  function silhouette(m){
    const {n,skin,hair,shirt,trim,hat,pants,baby,skirt,elder}=m.look
-   const {strength,seated,size}=m
+   const {strength=0,seated,size}=m
    const near=size>=13
-   const stride=seated?0:strength*Math.cos(n+(m.phase||0))*(elder?.28:.46)
-   const lift=-.047*Math.abs(stride)-(seated&&!m.person.riding?.37:0)
+   const riding=m.person.riding,scale=m.root.scale
+   const running=m.person.gait==='Corriendo'
+   const stride=seated?0:walkCycle*(running?1.27:elder?.76:1)*.25*strength
+   const phase=n+(m.phase||0),cycle=phase/(2*Math.PI)%1
+   const ratio=riding?cycleScale(riding):0
+   const hip=riding?ratio*hipOnBike(riding,scale.z)/scale.z:seated?.057:pelvisHeight(cycle,stride)
+   const lift=hip-.503
    const ball=near?globe:low
    if(baby){
      piece(ball,trim,0,0,.051,.32,.62,.07)
@@ -117,10 +124,9 @@ export function crowd(scene,sun,floor,lights){
      piece(ball,hair,0,.25,.85,.23,.21,.15)
      return
    }
-   if(m.person.riding){
+   if(riding){
      // Las ruedas y el cuadro comparten los lotes del resto de la multitud.
      // También se distingue al conductor cuando el mapa usa siluetas.
-     const ratio=cycleScale(m.person.riding)
      const y=ratio/m.root.scale.y,z=ratio/m.root.scale.z
      for(const sign of [-1,1])piece(ball,0x252e34,0,sign*.38*y,.19*z,.065,.19*y,.19*z)
      piece(low,m.person.riding==='Moto'?0xb53829:0x258799,0,0,.315*z,.12,.385*y,.145*z)
@@ -133,23 +139,41 @@ export function crowd(scene,sun,floor,lights){
      piece(pixel,hat===1?0xffdb80:hat===2?trim:hat===3?0xe9dbab:hair,0,0,.918+lift,w*.92,.19,.18)
      return
    }
+   const lean=riding?.46:seated?.19:elder?.092:.015+strength*(running?.15:.046)
+   const sy=-.262*Math.sin(lean),sz=hip+.262*Math.cos(lean)
+   const swing=seated?0:strength*Math.cos(phase)
    if(!near)piece(low,pants,0,0,.26+lift*.5,.126,.109,.261+lift*.5)
    else for(const side of [-1,1]){
-     const swing=side*stride
-     piece(ball,skirt?skin:pants,.062*side,.216*swing,.25,.051,.057,.254,seated?-.96:swing)
-     piece(ball,0x423327,.062*side,.43*swing-.034,.044+Math.abs(swing)*.06,.052,.085,.043)
-     piece(ball,shirt,.137*side,-.066*swing,.686+lift,.049,.061,.1,-swing)
-     piece(ball,skin,.151*side,-.19*swing-.022,.534+lift,.037,.039,.118,-swing-.09)
+     const x=(riding?.09:.061)*side
+     if(riding){
+       const bike=riding==='Bicicleta'
+       const turn=m.crank||0
+       target.y=(bike?-side*cycleSize.crank*Math.sin(turn):cycleSize.pegY)*ratio/scale.y+.026
+       target.z=(bike?cycleSize.wheel+side*cycleSize.crank*Math.cos(turn)+.0085:cycleSize.pegZ)*ratio/scale.z+.043
+       target.pitch=0
+     }else if(seated){
+       target.y=-.371;target.z=.043;target.pitch=0
+     }else ankleAt(target,side<0?cycle:(cycle+.5)%1,stride,strength,running)
+     bendLeg(leg,knee,foot,hip,target.y,target.z,target.pitch)
+     piece(legSmall,skirt?skin:pants,x,0,hip,1,1,1,leg.rotation.x,knee)
+     piece(ball,0x423327,x,target.y-.032,target.z,.049,.088,.043,target.pitch)
+     const angle=seated?-.8:-.02-side*swing*(running?.77:.53)
+     const ey=sy+.155*Math.sin(angle),ez=sz-.155*Math.cos(angle)
+     const bend=angle-(seated?.43:.13+strength*(running?.98:.32))
+     piece(ball,shirt,.137*side,(sy+ey)*.5,(sz+ez)*.5,.047,.055,.11,angle)
+     piece(ball,skin,.15*side,ey+.078*Math.sin(bend),ez-.078*Math.cos(bend),.032,.038,.11,bend)
    }
-   if(skirt)piece(coat,trim,0,0,.421+lift,.154,.133,.22)
-   piece(coat,shirt,0,0,.646+lift,near?.129:.165,.107,.328)
-   piece(ball,skin,0,-.009,.905+lift,.087,.09,.099)
-   piece(ball,hair,0,.018,.952+lift,.088,.087,.062)
-   if(m.person.riding==='Moto')piece(ball,0x2b4c58,0,0,.965+lift,.103,.114,.082)
+   if(skirt)piece(coat,trim,0,seated?-.102:0,seated?hip:hip-.095,.16,seated?.064:.133+.24*stride,.22,seated?-1.44:0)
+   if(near)piece(tunicSmall,shirt,0,0,hip,1,1,1,lean)
+   else piece(coat,shirt,0,0,.646+lift,.165,.107,.328)
+   const y=-.419*Math.sin(lean)-.018,z=hip+.416*Math.cos(lean)
+   piece(ball,skin,0,y,z,.074,.078,.086)
+   piece(ball,hair,0,y+.019,z+.041,.077,.074,.053)
+   if(riding==='Moto')piece(ball,0x2b4c58,0,y,z+.06,.103,.114,.082)
    else if(hat){
      const c=hat===2?shirt:hat===1?0xf5c374:0xe9dbab
-     piece(coat,c,0,hat===2?-.043:0,.985+lift,hat===2?.081:.159,.135,.018)
-     piece(coat,hat===3?0x5a402b:c,0,0,1.019+lift,.087,.087,.063)
+     piece(coat,c,0,y-(hat===2?.043:0),z+.063,hat===2?.081:.149,.135,.018)
+     piece(coat,hat===3?0x5a402b:c,0,y,z+.091,.079,.079,.063)
    }
  }
  function shadeAt(x,y,w,d,angle=0){

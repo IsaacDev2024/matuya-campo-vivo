@@ -80,8 +80,8 @@ export function drape(hem,legs,riding){
 
 // Las filas que atraviesan una articulación reciben un peso continuo.
 // La rotación interpolada conserva el grosor en lugar de encoger el codo.
-function limb(rows,z,radius){
- const geo=shape(rows,12)
+function limb(rows,z,radius,sides=12){
+ const geo=shape(rows,sides)
  const pos=geo.attributes.position,weight=new Float32Array(pos.count)
  for(let i=0;i<pos.count;i++)weight[i]=T.MathUtils.smoothstep(z-pos.getZ(i),-radius,radius)
  geo.setAttribute('influence',new T.BufferAttribute(weight,1))
@@ -103,6 +103,17 @@ export const legSkin=limb([
  [-.107,.057,.064,.002],[-.062,.062,.069,.003],[-.015,.064,.071,.004],
  [.017,.049,.048,.003],[.026,.028,.032],[.03,.001,.001]
 ],-.238,.065)
+// Siluetas intermedias. La rodilla continúa flexionando sobre el mismo
+// eje con 72 triángulos en vez de las 408 caras de la pierna cercana.
+export const legSmall=limb([
+ [-.46,.033,.037],[-.333,.043,.047,.01],[-.27,.042,.043],
+ [-.238,.044,.048,-.003],[-.20,.045,.05],[-.064,.065,.071],
+ [.024,.045,.044]
+],-.238,.065,6)
+export const tunicSmall=shape([
+ [-.024,.115,.088],[.058,.109,.076],[.173,.112,.084],
+ [.272,.143,.081],[.31,.068,.066],[.34,.041,.046]
+],8)
 export const boot=shape([
  [-.206,.037,.04],[-.197,.041,.043],[-.167,.037,.041,.004],
  [-.11,.046,.051,.008],[-.076,.049,.052,.007],[-.052,.048,.05,.005]

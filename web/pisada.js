@@ -35,6 +35,22 @@ export function bendLeg(leg,knee,foot,hip,y,z,pitch=0){
  foot.rotation.set(pitch-angle-bend,0,0)
 }
 
+// El mismo ciclo se usa en las figuras cercanas y en las del otro lado
+// de la plaza. Cambiar de detalle no reinicia ni invierte la pisada.
+export function ankleAt(out,t,stride,strength,running){
+ const u=2*t-1
+ const lift=u>0?Math.sin(u*Math.PI)*strength:0
+ out.y=t<.5?stride*(4*t-1):stride*(1-2*u*u*(3-2*u))
+ out.z=ankle+(running?.137:.072)*lift
+ out.pitch=.19*lift*Math.cos(u*Math.PI)
+ return out
+}
+
+export function pelvisHeight(cycle,stride){
+ const step=((cycle*2)%1*2-1)*stride
+ return ankle+Math.sqrt(.46**2-step*step)
+}
+
 // El pivote de los gestos es la pelvis. Mantenerla en el mismo punto al
 // inclinar el torso impide que el pecho se separe de las piernas.
 function pelvis(body,z){
@@ -127,13 +143,12 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    ground=floor
    const cycle=((phase+n)%TAU)/TAU
    const stride=walkCycle*(running?1.27:from)*.25*strength
-   const step=((cycle*2)%1*2-1)*stride
    const calm=Math.sin(clock*.0029+n)
    const crouch=action==='Atendiendo accidente'&&strength<.1
    const pushing=action?.startsWith('Llevando ')
    const factor=riding?cycleScale(riding):0
    const seat=riding?factor*hipOnBike(riding,root.scale.z)/root.scale.z:seated?.057:crouch?.307:0
-   const hip=seat||ankle+Math.sqrt(.46**2-step*step)
+   const hip=seat||pelvisHeight(cycle,stride)
    const swing=Math.cos(cycle*TAU)*strength
    body.scale.z=.938+(!riding&&!work&&!crouch?.006*calm*(1-strength):0)
    body.rotation.x=riding?Math.min(.736,.51*factor/root.scale.y):seated?.19:crouch?.43:pushing?.209:work?.28:elder?.092:.015+strength*(running?.15:.046)
@@ -160,11 +175,8 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
      }else{
        // Primer medio ciclo en el piso. En el segundo el pie vuelve por
        // delante con una curva suave y algo de flexión en la punta.
-       const u=2*t-1
-       const lift=u>0?Math.sin(u*Math.PI)*strength:0
-       y=t<.5?stride*(4*t-1):stride*(1-2*u*u*(3-2*u))
-       z=ankle+(running?.137:.072)*lift
-       pitch=.19*lift*Math.cos(u*Math.PI)
+       const target=ankleAt(ankleTargets[i],t,stride,strength,running)
+       y=target.y;z=target.z;pitch=target.pitch
      }
      support(i,y,z,pitch)
      arm.rotation.x=crouch?-1.16:seated?-.62:cane?-.075:
