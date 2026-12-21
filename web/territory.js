@@ -33,7 +33,7 @@ export function territory(scene,world,floor=null){
  const lamps=[],panes=[],trees=[],paths=[],structures=[],streets=[]
  const stem=trunk(),leafMass=crown(),twig=spray()
  const batches=new Map(),nearby=new Map()
- const physics=collisionWorld(town?.half,Object.values(world.selva?.lots||{}))
+ const physics=collisionWorld(town?.half,Object.values(world.selva?.lots||{}),floor)
  // Conservar solo los índices de la fachada comercial. El volumen que
  // recibe physics siempre es el de la vivienda, esté o no abierta la tienda.
  const fronts=new Map()

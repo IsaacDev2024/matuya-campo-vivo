@@ -1,4 +1,4 @@
-import {observer,cycleBody,court} from './medidas.js'
+import {observer,cycleBody,cycleScale,court,units} from './medidas.js'
 import {bays,inLane} from './ruta-vial.js'
 
 // El observador ocupa un cilindro vertical. Los volúmenes se construyen al crear
@@ -87,7 +87,27 @@ export function onBody(x,y,c,s,a,b,t){
    Math.abs(dy*t.cos-dx*t.sin)<t.b+q*a+p*b
 }
 
-export function collisionWorld(half,lots=[]){
+// Distancia vertical respecto al plano que une los puntos de contacto.
+// Dos ruedas al mismo nivel pueden quedar incrustadas lateralmente en
+// una contrahuella. Revisar ambos lados de la goma y la pata de apoyo.
+export function parkingError(floor,x,y,turn,kind){
+ if(!floor)return 0
+ const s=cycleScale(kind),width=kind==='Moto'?.065:.029
+ const at=(a,b)=>turn?floor.height(x-b*s,y+a*s):floor.height(x+a*s,y+b*s)
+ const front=at(0,-.38),back=at(0,.38)
+ const slope=(back-front)/.76,center=(front+back)/2
+ let error=Math.max(Math.abs(slope)-.087*s,Math.abs(at(0,0)-center),
+   Math.abs(at(.18,.088)-center-.088*slope))
+ for(const axle of [-.38,.38])for(const dx of [-width,width]){
+   for(const v of [-.11,0,.11]){
+     const b=axle+v
+     error=Math.max(error,Math.abs(at(dx,b)-center-b*slope))
+   }
+ }
+ return error
+}
+
+export function collisionWorld(half,lots=[],floor=null){
  const trucks=new Map(),parked=new Map(),stalls=new Map()
  let revision=0,displayRevision=0,history='',presentation=''
  function displays(rows){
@@ -180,9 +200,15 @@ export function collisionWorld(half,lots=[]){
    const result=[]
    function assign({kind,x,y,bay},i){
      const size=cycleBody(kind)
+     let fallback=null
      const nearCourt=(u,v,a,b)=>half&&Math.abs(u-court.x)<court.a+.49+a&&Math.abs(v-court.y)<court.b+.485+b
      const alleyY=bay===null&&blocked(x-.5,y)&&blocked(x+.5,y)
      const alleyX=bay===null&&blocked(x,y-.5)&&blocked(x,y+.5)
+     function place(u,v,turn,a,b){
+       add(parked,{name:kind+' estacionada',x:u,y:v,a,b,bottom:0,top:size.top,cos:1,sin:0,mobile:true})
+       result[i]={x:u,y:v,kind,turn}
+       return true
+     }
      function park(u,v,turn,relax=0){
        const a=turn?size.b:size.a,b=turn?size.a:size.b
        // Reservar un paso de .47 junto a las líneas de la cancha
@@ -212,9 +238,12 @@ export function collisionWorld(half,lots=[]){
        if(bay===null&&crossing(x,y,u,v)&&!blocked(x,y)&&
           (crossing(x,y,x,v)||crossing(x,v,u,v))&&
           (crossing(x,y,u,y)||crossing(u,y,u,v)))return false
-       add(parked,{name:kind+' estacionada',x:u,y:v,a,b,bottom:0,top:size.top,cos:1,sin:0,mobile:true})
-       result[i]={x:u,y:v,kind,turn}
-       return true
+       const error=parkingError(floor,u,v,turn,kind)
+       if(error>units(.018)){
+         if(!fallback||error<fallback.error)fallback={error,u,v,turn,a,b}
+         return false
+       }
+       return place(u,v,turn,a,b)
      }
      if(bay!==null){
        const slot=half&&Number.isInteger(bay)&&bays[bay]
@@ -259,6 +288,9 @@ export function collisionWorld(half,lots=[]){
        const u=x+1.29999*Math.cos(2*j*Math.PI/128),v=y+1.29999*Math.sin(2*j*Math.PI/128)
        if(park(u,v,false,1)||park(u,v,true,1)||park(u,v,false,2)||park(u,v,true,2))return
      }
+     // Un terreno muy accidentado puede no ofrecer un apoyo plano
+     // en 1,3 unidades. Conservar el vehículo en el mejor sitio libre.
+     if(fallback)place(fallback.u,fallback.v,fallback.turn,fallback.a,fallback.b)
    }
    // Una plaza asignada tiene prioridad frente a los vehículos sin plaza.
    rows.forEach((p,i)=>{if(p.bay!==null)assign(p,i)})
