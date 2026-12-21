@@ -1,6 +1,7 @@
 // Las matrices de la malla real se comprueban después de articular el
 // personaje. No basta con verificar la fórmula que produce los ángulos.
-import {Vector3} from 'three'
+import {DirectionalLight,Scene,Vector3} from 'three'
+import {anchor,crowd} from '../../web/multitud.js'
 import {character} from '../../web/personajes.js'
 import {mount,wheelSupport} from '../../web/movilidad.js'
 import {metresPerUnit,cycleScale,cycleSize,wheelbarrow,doorSize,milking} from '../../web/medidas.js'
@@ -161,5 +162,21 @@ for(let n=1;n<=72;n++){
    animate(t,0,null,null)
    check([shaft,broom,cup,meal,book,crate,tray,coffee,help,milk,bucket].every(o=>!o.visible),'Objeto sin tarea visible')
  }
+}
+// En el último paso, BESA reinicia el progreso y registra el resultado.
+// Verificar la malla que llega del lote completo, incluida esa transición.
+const scene=new Scene(),people=crowd(scene,new DirectionalLight())
+const person={uid:'C74',age:36,sex:'M'}
+const m={...anchor(person),person}
+scene.add(m.root)
+for(const [action,effect,expected] of [
+ ['Cosechando','','cosecha'],['Cosechando','harvest','cosecha'],
+ ['Revisando','harvest','lupa'],['Sembrando','','siembra']
+]){
+ Object.assign(person,{action,effect})
+ m.working=!effect
+ people.collect(m,95,m)
+ people.draw(1000)
+ check(m.rig.root.getObjectByName(expected)?.visible,'Acción incorrecta al terminar '+action)
 }
 window.anatomy={poses,error,adultHeight:[Math.min(...heights),Math.max(...heights)]}
