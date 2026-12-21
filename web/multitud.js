@@ -10,6 +10,7 @@ import {advance,playback} from './marchas.js'
 import {texture} from './superficies.js'
 import {instances} from './instancias.js'
 import {jointMaterial,threads,legSmall,tunicSmall} from './cuerpo.js'
+import {skirtMaterial} from './faldas.js'
 
 export function anchor(person){
  const root=new T.Group(),look=appearance(person)
@@ -74,9 +75,10 @@ function batches(scene,lights){
  const eye=new T.MeshStandardMaterial({roughness:.39,vertexColors:true})
  const skin=jointMaterial(cloth),head=anatomyMaterial(cloth),hand=anatomyMaterial(cloth,true)
  const shirt=jointMaterial(weave)
+ const skirt=skirtMaterial(weave)
  shirt.customProgramCacheKey=()=>'cuerpo:camisa'
  return {begin,finish,add(geo,matrix,color,material=geo.userData.woven?weave:geo.userData.hair?hair:cloth,joint){
-   const surface=geo.userData.eye?eye:geo.userData.channels===4?head:geo.userData.channels===1?hand:joint?(geo.userData.woven?shirt:skin):material
+   const surface=geo.userData.eye?eye:geo.userData.drape?skirt:geo.userData.channels===4?head:geo.userData.channels===1?hand:joint?(geo.userData.woven?shirt:skin):material
    add(geo,matrix,color,surface,joint)
  }}
 }

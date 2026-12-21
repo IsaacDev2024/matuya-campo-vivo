@@ -18,6 +18,7 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
  let props,kind,items
  const occupation=stance?routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,stance}):null
  const palm=new T.Vector3(),tip=new T.Vector3(),end=new T.Vector3()
+ const transverse=new T.Vector3(),blade=new T.Vector3(),basis=new T.Matrix4()
  function setup(name){
    props?.removeFromParent()
    props=new T.Group()
@@ -166,10 +167,15 @@ export function gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,
    }else if(kind==='azada'){
      // El mango conserva su largo y ambas manos lo acompañan durante
      // el golpe. El extremo metálico llega a la tierra al final del arco.
-     props.position.set(-.313,-.405,.038+.266*(1-bend))
-     tip.set(.563,.46-.07*bend,0)
+     tip.set(.546-.035*bend,.259+.086*bend,0)
      tip.z=Math.sqrt(1-tip.lengthSq())
-     props.quaternion.setFromUnitVectors(up,tip)
+     // Mantener el filo horizontal y a la altura de la tierra en el
+     // impacto. La empuñadura pasa delante del torso durante todo el giro.
+     transverse.set(-tip.y,tip.x,0).normalize()
+     blade.crossVectors(tip,transverse)
+     props.quaternion.setFromRotationMatrix(basis.makeBasis(transverse,blade,tip))
+     const cut=.077*blade.z+.011*tip.z
+     props.position.set(-.297+.104*bend,-.424-.108*bend,cut+.247*(1-bend))
      for(let i=0;i<2;i++){
        end.copy(props.position).addScaledVector(tip,i?.672:.436)
        stance?.grasp(i,end.x,end.y,end.z)

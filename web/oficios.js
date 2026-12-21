@@ -105,8 +105,8 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
    }else if(name==='ayuda'){
      for(const s of [-1,1]){
        const band=new T.Group()
-       part(band,tube,0x237981,0,0,-.082,.073,.081,.075)
-       for(const k of [0,1])part(band,box,0xfff7d4,s*.072,0,-.082,.009,k?.052:.014,k?.014:.052)
+       part(band,tube,0x237981,0,0,-.103,.049,.056,.053)
+       for(const k of [0,1])part(band,box,0xfff7d4,s*.049,0,-.103,.006,k?.039:.01,k?.01:.039)
        g.add(band)
      }
      const kit=new T.Group()
@@ -156,7 +156,7 @@ export function routine({root,body,head,legs,arms,elbows,part,globe,tube,box,n,s
      const {distance,side,halfGrip,height}=milking
      const y=(side-distance)/root.scale.y
      body.rotation.set(Math.asin(.177/root.scale.y),0,0)
-     stance.plant(.089/root.scale.z)
+     stance.plant(.089/root.scale.z,true)
      // El cuello vuelve sobre los hombros para despejar el flanco.
      head.rotation.x=-body.rotation.x+.165
      g.position.set(0,y,milking.ground/root.scale.z)

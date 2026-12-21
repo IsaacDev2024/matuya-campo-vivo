@@ -177,8 +177,15 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
  }
  function support(i,y,z,pitch=0){
    const target=ankleTargets[i]
+   const x=i?.061:-.061
    target.y=y
-   target.step=surface(i?.061:-.061,y-.026)
+   target.step=surface(x,y-.026)
+   if(ground){
+     // La puntera puede pisar el andén antes de que lo alcance el centro
+     // del zapato. La suela rígida se apoya sobre la cota más alta.
+     const s=Math.sin(pitch),c=Math.cos(pitch)
+     target.step=Math.max(target.step,surface(x,y-.112*c+.033*s),surface(x,y+.041*c+.037*s))
+   }
    target.z=z+target.step
    target.pitch=pitch
  }
@@ -195,8 +202,13 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
      bendLeg(legs[i],knees[i],feet[i],height,y,z,pitch)
    }
  }
- function plant(height){
-   for(let i=0;i<2;i++)support(i,i?.048:-.048,ankle)
+ function plant(height,kneeling=false){
+   // En cuclillas el pie trasero se acerca hasta dejar la rodilla justo
+   // por encima del piso. No alargar el muslo ni atravesar el pavimento.
+   const back=height>=thigh+.05?.048:Math.min(.048,
+     Math.sqrt(calf**2-(.05-ankle)**2)-Math.sqrt(thigh**2-(height-.05)**2))
+   support(0,kneeling?back:-.048,ankle,kneeling?2.595:0)
+   support(1,back,ankle,kneeling?2.595:0)
    stand(height,true)
  }
  function pose(clock,running,seated,work,riding,action,phase,strength,crank,floor){
@@ -232,7 +244,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    for(let i=0;i<2;i++){
      const t=(cycle+i*.5)%1,k=i?1:-1,arm=arms[i],elbow=elbows[i]
      const cane=elder&&id%3!==0&&i===1
-     arm.rotation.set(0,-k*.105,0)
+     arm.rotation.set(0,-k*(.105+.229*sit),0)
      elbow.rotation.set(0,0,0)
      legs[i].position.x=k*.061
      let y,z,pitch=0
@@ -254,6 +266,13 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
        (-.14-strength*(running?.98:.28)-.061*Math.abs(swing))*(1-sit)-.79*sit
    }
    if(!riding)stand(hip,!crouch)
+   if(sit&&!usesHands(action)){
+     // Al relajarse, los antebrazos descansan a los lados de las rodillas.
+     for(let i=0;i<2;i++){
+       const k=i?1:-1
+       grasp(i,k*.145,-.086-.143*sit,hip+.018+.122*sit)
+     }
+   }
    if(caneStick){
      caneStick.visible=!riding&&!sit&&!seated&&!crouch&&!work&&!usesHands(action)
      if(caneStick.visible){
