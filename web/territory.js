@@ -32,15 +32,18 @@ export function territory(scene,world,floor=null){
  // Conservar solo los índices de la fachada comercial. El volumen que
  // recibe physics siempre es el de la vivienda, esté o no abierta la tienda.
  const fronts=new Map()
- let front=null
+ let front=null,windowTrim=false
  function install(mesh,items){
-   items.forEach(([m,c,home],i)=>{
+   items.forEach(([m,c,home,,remove],i)=>{
      mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)
      if(!home)return
      const e=m.elements
+     // Solo la carpintería y el muro. El piso y el pasamanos del corredor
+     // se mantienen al abrir la tienda, igual que en la geometría de paso.
      if(e[12]+e[0]/2>home.left&&e[12]-e[0]/2<home.right&&
-        e[13]-e[5]/2<home.back&&e[14]-e[10]/2<home.top&&e[14]+e[10]/2>0)
-       home.parts.push({mesh,i})
+        e[13]-e[5]/2<home.back&&e[13]+e[5]/2>home.face-.15*home.s&&
+        e[14]-e[10]/2<home.top&&e[14]+e[10]/2>home.base+1e-6)
+       home.parts.push({mesh,i,remove})
    })
  }
  let solid='Construcción'
@@ -51,7 +54,7 @@ export function territory(scene,world,floor=null){
    const m=new T.Matrix4().makeRotationZ(angle)
    if(tilt)m.multiply(new T.Matrix4().makeRotationX(tilt))
    m.scale(v(w,d,h)).setPosition(x,y,z)
-   nearby.get(key).items.push([m,new T.Color(c),geo===box&&!angle&&!tilt?front:null])
+   nearby.get(key).items.push([m,new T.Color(c),geo===box&&!angle&&!tilt?front:null,0,windowTrim])
  }
  function windowFrame(x,y,z,w,h){
    for(const k of [-1,0,1]){
@@ -99,7 +102,7 @@ export function territory(scene,world,floor=null){
    }
    if(!batches.has(geo))batches.set(geo,[])
    if(geo===box&&c===wood&&!skin)skin=surface.wood
-   batches.get(geo).push([m,new T.Color(c),geo===box&&!rx&&!ry&&!rz?front:null,skin])
+   batches.get(geo).push([m,new T.Color(c),geo===box&&!rx&&!ry&&!rz?front:null,skin,windowTrim])
  }
  const block=(...args)=>shape(box,...args)
  const clad=(material,c,x,y,z,w,d,h,rx=0,ry=0,rz=0)=>shape(box,c,x,y,z,w,d,h,rx,ry,rz,material)
@@ -270,7 +273,7 @@ export function territory(scene,world,floor=null){
  function dwelling(h,s,c,wall){
    const {x,y,id}=h
    const style=h.rural?(id%2?1:4):[0,2,3,1,4][(id*3+Math.floor(id/7))%5]
-   front={id,x,y,s,parts:[],left:x+s*(style===3?-.17:.225),
+   front={id,x,y,s,parts:[],base:style===1?.093*s:0,left:x+s*(style===3?-.17:.225),
      right:x+s*[.86,.785,.87,.814,.789][style],back:y-.155*s,
      face:y-s*[.63,.488,.63,.647,.615][style],top:s*(style===2?.843:.877)}
    fronts.set(id,front)
@@ -278,15 +281,19 @@ export function territory(scene,world,floor=null){
    const b=(color,u,v,z,w,d,t,rx=0,ry=0,skin=0)=>
      clad(skin,color,x+s*u,y+s*v,z*s,w*s,d*s,t*s,rx,ry)
    const pane=(u,z,w=.31,hh=.38,wallY=-.644)=>{
+     windowTrim=u>0&&z<.9
      panes.push({id,x:x+s*u,y:y+s*(wallY-.031),z:s*z,width:w*s,height:hh*s})
      b(blue,u,wallY,z,w,.044,hh,0,0,surface.glass)
      windowFrame(x+u*s,y+(wallY-.035)*s,z*s,w*s,hh*s)
      for(const k of [-1,1]){
        const dx=u+k*(w/2+.055)
        b(paint,dx,wallY-.028,z,.093,.051,hh+.027)
+       // Los cantos paralelos a la fachada se recortan junto con el vano.
+       // Una lama girada quedaba suspendida sobre la mercancía de la tienda.
        for(let i=-2;i<=2;i++)accent(box,new T.Color(paint).multiplyScalar(1.27),
-         x+s*dx,y+s*(wallY-.056),s*(z+i*hh*.178),.082*s,.013*s,.018*s,0,-.38)
+         x+s*dx,y+s*(wallY-.056),s*(z+i*hh*.178),.082*s,.013*s,.018*s)
      }
+     windowTrim=false
    }
    // Molduras sobre las puertas lisas. El vano comercial permanece libre.
    function joinery(u,v,z,w,h,paint){
@@ -325,7 +332,7 @@ export function territory(scene,world,floor=null){
      for(const k of [-1,1]){
        pane(.56*k,.587,.311,.374,-.517)
        b(paint,k*.84,-.865,.522,.078,.077,1.014)
-       b(wood,k*.735,-.862,.825,.062,.062,.345,0,k*.72)
+       b(wood,k*.735,-.862,.825,.062,.062,.345,0,-k*.72)
        b(paint,k*.62,-.865,.371,.50,.055,.056)
      }
      b(wood,0,-.867,.994,1.98,.086,.102)
