@@ -80,6 +80,10 @@ def probe(browser, case, poses=False, contacts=False, census=None):
             const {taxiTest} = await import('/tests/visor/mototaxi.js')
             return taxiTest()
         }""")
+        result["transfer"] = page.evaluate("""async () => {
+            const {transferTest} = await import('/tests/visor/traslado.js')
+            return transferTest()
+        }""")
     if (contacts or census) and case == "completo":
         people = None
         if census:

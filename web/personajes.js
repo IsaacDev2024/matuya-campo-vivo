@@ -6,7 +6,7 @@ import {hairModel} from './peinados.js'
 import {stature} from './medidas.js'
 import {fieldPose} from './pisada.js'
 import {gestures,usesHands,holding,carried} from './gestos.js'
-import {speaking} from './oficios.js'
+import {speaking,openHands} from './oficios.js'
 import * as T from 'three'
 
 // Geometrías compartidas. El uid mantiene la paleta al cambiar de hogar u ocupación.
@@ -279,7 +279,11 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    for(const leg of legs)leg.visible=close
    miniature.visible=!close
  }
- function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null,strength=moving?1:0,crank=0,floor=null,confined=false){
+ function animate(clock,moving,running=false,seated=false,working=false,riding=false,action=null,step=null,strength=moving?1:0,crank=0,floor=null,confined=false,assisted=false){
+   // En este caso la velocidad pertenece a los auxiliares. Si faltan
+   // puntos de apoyo confirmados, conservar al herido sentado en tierra.
+   const patient=action==='Trasladado al puesto de salud'&&!riding
+   if(patient){moving=running=working=false;seated=true;strength=0}
    if(anatomy||stance){
      const t=(clock+n*191)%(3150+id%7*237)
      const look=clock*.00089+n
@@ -310,7 +314,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
      throat.scale.y=lean?.62:.706
      throat.position.set(0,.705*Math.sin(lean),.705*(1-Math.cos(lean)))
      head.position.y=-.025*.706-.126*Math.sin(lean)
-     stance.pose(clock,running,seated,working&&!confined&&!carried(action),riding,action,step??0,strength,crank,floor)
+     stance.pose(clock,running,seated,working&&!confined&&!carried(action),riding,action,step??0,strength,crank,floor,patient&&assisted)
    }
    else{
      const phase=(step??clock*(running?.016:elder?.0055:.009))+n
@@ -346,7 +350,7 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    stance?.finish(clock,waiting?'wait':riding||action||(moving?running?'run':'walk':seated?'sit':'idle'),carry)
    if(hands.length){
      for(let i=0;i<2;i++){
-       const grip=carry||i===1&&caneStick?.visible
+       const grip=carry&&!openHands(action)||i===1&&caneStick?.visible
        hands[i](grip?.86:running?.46:.12+.055*Math.sin(clock*.0014+n+i))
      }
    }

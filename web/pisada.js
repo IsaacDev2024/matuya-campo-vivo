@@ -1,10 +1,11 @@
-import {cycleScale,walkCycle,cycleSize as dim,passengerSeat as rear,hipOnBike} from './medidas.js'
+import {units,cycleScale,walkCycle,cycleSize as dim,passengerSeat as rear,hipOnBike} from './medidas.js'
 
 const TAU=2*Math.PI
 const thigh=.238,calf=.227,ankle=.043
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const resting=new Set(['Descansando','Recuperándose','Recuperándose de una caída','Descanso voluntario',
- 'Pausa fisiológica','Siesta','Durmiendo','En reposo','Esperando auxilio','Esperando traslado','Inconsciente'])
+ 'Pausa fisiológica','Siesta','Durmiendo','En reposo','Esperando auxilio','Esperando traslado','Inconsciente',
+ 'Trasladado al puesto de salud'])
 export const atRest=action=>resting.has(action)
 
 // Una vuelta representa dos apoyos. Se mide el avance en el suelo después
@@ -309,7 +310,7 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
    support(1,back,ankle,kneeling?2.595:0)
    stand(height,true)
  }
- function pose(clock,running,seated,work,riding,action,phase,strength,crank,floor){
+ function pose(clock,running,seated,work,riding,action,phase,strength,crank,floor,assisted){
    elapsed=clock-previous
    const stable=floor&&floor===ground&&clock>0&&elapsed>=0&&elapsed<=180&&!riding&&
      (root.position.x-priorX)**2+(root.position.y-priorY)**2<.36
@@ -322,6 +323,25 @@ export function fieldPose({root,body,head,legs,knees,feet,arms,elbows,elder,chil
      target.level=undefined
    }
    ground=floor
+   if(assisted){
+     // La pelvis se eleva dentro del esqueleto, sin tocar la raíz BESA.
+     // Ambos pies cuelgan en la misma pose durante todo el traslado.
+     const hip=units(.9)/root.scale.z
+     sitting=1
+     previous=clock
+     if(caneStick)caneStick.visible=false
+     body.scale.z=.938
+     body.rotation.set(-.421,0,0)
+     pelvis(body,hip)
+     head.rotation.set(.286,.064,0)
+     for(let i=0;i<2;i++){
+       const k=i?1:-1
+       legs[i].position.x=k*.061
+       bendLeg(legs[i],knees[i],feet[i],hip,-.282-k*.015,hip-.207+k*.012,.247)
+       grasp(i,k*.136,-.045,hip+.077)
+     }
+     return
+   }
    const cycle=((phase+n)%TAU)/TAU
    const stride=walkCycle*(running?1.27:from)*.25*strength
    const calm=Math.sin(clock*breath+n)
