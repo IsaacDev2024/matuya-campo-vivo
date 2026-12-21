@@ -226,8 +226,9 @@ export function crowd(scene,sun,floor,lights){
    if(riding)rig.kind=riding
    mount(rig,riding,m.roll||0,m.crank||0)
    const carry=p.action==='En camino'&&p.assignment?.startsWith('Llevando ')&&!riding
+   // El efecto de cosechar no confirma que la próxima siembra ya haya empezado.
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
-     carry?p.assignment:p.effect==='harvest'?'Sembrando':p.action,m.phase||0,m.strength,m.crank||0,floor)
+     carry?p.assignment:p.action,m.phase||0,m.strength,m.crank||0,floor)
    rig.root.updateMatrixWorld()
    rig.root.traverseVisible(copyPart)
  }
