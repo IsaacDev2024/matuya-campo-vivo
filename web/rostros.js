@@ -62,6 +62,33 @@ function transformed(src,scale,offset=empty){
 function addDelta(to,delta,amount){
  if(amount)for(let i=0;i<to.length;i++)to[i]+=delta[i]*amount
 }
+
+// La pose de referencia tiene los dedos abiertos. Acercar las falanges
+// distales y centrar el carpo al final del antebrazo, también al cerrar.
+function relaxHand(source,points,offset){
+ for(let i=0;i<points.count;i++){
+   const depth=-source.position.getY(i)
+   const palm=T.MathUtils.smoothstep(depth,0,.078)
+   const fingers=T.MathUtils.smoothstep(depth,.058,.17)
+   points.setX(i,points.getX(i)-offset.x*(1-palm))
+   points.setY(i,points.getY(i)*(1-.054*palm-.29*fingers))
+ }
+}
+// El borde de la mandíbula se recoge dentro del cuello. Sus normales
+// deben continuar las de la garganta y no apuntar hacia el suelo.
+function smoothJaw(geo){
+ const {position,normal}=geo.attributes
+ const v=new T.Vector3(),radial=new T.Vector3()
+ for(let i=0;i<position.count;i++){
+   const z=position.getZ(i)
+   if(z>-.101)continue
+   radial.set(position.getX(i)/.092,(position.getY(i)-.049)/.1,0)
+   const influence=T.MathUtils.smoothstep(-z,.101,.159)*(1-T.MathUtils.smoothstep(radial.length(),.94,1.27))
+   if(!influence)continue
+   v.fromBufferAttribute(normal,i).lerp(radial.normalize(),influence).normalize()
+   normal.setXYZ(i,v.x,v.y,v.z)
+ }
+}
 function pigment(source,age,beard){
  const color=source.color.clone()
  const p=source.position
@@ -85,6 +112,7 @@ function surfaces(key,name,scale,offset,weights,channels,beard=false){
  if(cache.has(key))return cache.get(key)
  const source=templates[name],geo=new T.BufferGeometry()
  const points=transformed(source.position,scale,offset)
+ if(name.startsWith('Mano'))relaxHand(source,points,offset)
  for(const [target,amount] of Object.entries(weights)){
    if(amount)addDelta(points.array,transformed(source[target],scale).array,amount)
  }
@@ -97,6 +125,7 @@ function surfaces(key,name,scale,offset,weights,channels,beard=false){
    for(let i=0;i<a.length;i+=3)[a[i+1],a[i+2]]=[a[i+2],a[i+1]]
  }
  geo.computeVertexNormals()
+ if(name.startsWith('Rostro'))smoothJaw(geo)
  for(const [i,channel] of channels.entries()){
    const delta=transformed(source[channel],scale)
    geo.setAttribute('forma'+i,delta)
@@ -107,6 +136,7 @@ function surfaces(key,name,scale,offset,weights,channels,beard=false){
      addDelta(moved.array,delta.array,1)
      copy.setAttribute('position',moved)
      copy.computeVertexNormals()
+     if(name.startsWith('Rostro'))smoothJaw(copy)
      const normals=copy.attributes.normal
      addDelta(normals.array,geo.attributes.normal.array,-1)
      geo.setAttribute('normalForma',normals)

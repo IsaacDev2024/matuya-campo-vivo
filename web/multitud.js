@@ -1,5 +1,5 @@
 import {stature,cycleScale,cycleSize,hipOnBike,walkCycle} from './medidas.js'
-import {pace,ankleAt,bendLeg,pelvisHeight} from './pisada.js'
+import {pace,ankleAt,bendLeg,pelvisHeight,atRest} from './pisada.js'
 // El ancla conserva escala, orientación, selección y colisiones aunque cambie
 // la representación. Solo se articulan en detalle las personas cercanas.
 import * as T from 'three'
@@ -122,7 +122,7 @@ export function crowd(scene,sun,floor,lights){
  const leg=new T.Object3D(),knee=new T.Object3D(),foot=new T.Object3D()
  const target={y:0,z:0,pitch:0}
  function silhouette(m){
-   const {n,skin,hair,shirt,trim,hat,pants,baby,skirt,elder}=m.look
+   const {n,skin,hair,shirt,trim,hat,pants,baby,skirt,elder,age}=m.look
    const {strength=0,seated,size}=m
    const near=size>=13
    const riding=m.person.riding,scale=m.root.scale
@@ -130,14 +130,16 @@ export function crowd(scene,sun,floor,lights){
    const stride=seated?0:walkCycle*(running?1.27:elder?.76:1)*.25*strength
    const phase=n+(m.phase||0),cycle=phase/(2*Math.PI)%1
    const ratio=riding?cycleScale(riding):0
-   const hip=riding?ratio*hipOnBike(riding,scale.z)/scale.z:seated?.057:pelvisHeight(cycle,stride)
+   const hip=riding?ratio*hipOnBike(riding,scale.z)/scale.z:seated?.057:pelvisHeight(cycle,stride,running)
    const lift=hip-.503
    const ball=near?globe:low
    if(baby){
-     piece(ball,trim,0,0,.051,.32,.62,.07)
-     piece(ball,0xffebc9,0,-.02,.32,.25,.26,.38,-.55)
-     piece(ball,skin,0,.18,.73,.23,.22,.24)
-     piece(ball,hair,0,.25,.85,.23,.21,.15)
+     const s=age===0?.86:1
+     // Misma posición y tamaño de la manta reclinada de vestuario.js.
+     piece(ball,trim,0,-.015,.112,.215*s,.365*s,.07,.203)
+     piece(ball,0xefe4ca,0,-.05*s,.157+.133*s,.148*s,.107*s,.246*s,-1.17)
+     piece(ball,skin,0,.205*s,.157+.232*s,.101*s,.099*s,.121*s,-1.17)
+     piece(ball,hair,0,.24*s,.157+.206*s,.097*s,.102*s,.08*s,-1.17)
      return
    }
    if(riding){
@@ -227,14 +229,14 @@ export function crowd(scene,sun,floor,lights){
    mount(rig,riding,m.roll||0,m.crank||0)
    const carry=p.action==='En camino'&&p.assignment?.startsWith('Llevando ')&&!riding
    rig.animate(clock,m.moving,p.gait==='Corriendo',m.seated,m.working,riding,
-     carry?p.assignment:p.effect==='harvest'?'Sembrando':p.action,m.phase||0,m.strength,m.crank||0,floor)
+     carry?p.assignment:p.action,m.phase||0,m.strength,m.crank||0,floor)
    rig.root.updateMatrixWorld()
    rig.root.traverseVisible(copyPart)
  }
  function collect(m,size,tracked){
    size*=m.root.scale.z
    m.size=size
-   m.seated=!!m.person.riding||m.resting&&!m.moving
+   m.seated=!!m.person.riding||!m.moving&&(m.resting||atRest(m.person.action))
    m.focused=m===tracked||!!selected&&m.root.userData.uid===selected
    const weight=(m.person.riding?1.55:1)*(m.rig?(m.rig.medium?1.03:1.065):1)
    m.priority=m===tracked?Infinity:m.focused?Number.MAX_VALUE:size*weight

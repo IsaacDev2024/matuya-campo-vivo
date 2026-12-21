@@ -4,7 +4,8 @@ import {outfit,shirtSleeve,hatModel,swaddle} from './vestuario.js'
 import {hairModel} from './peinados.js'
 import {stature} from './medidas.js'
 import {fieldPose} from './pisada.js'
-import {gestures,usesHands} from './gestos.js'
+import {gestures,usesHands,holding} from './gestos.js'
+import {speaking} from './oficios.js'
 import * as T from 'three'
 
 // Geometrías compartidas. El uid mantiene la paleta al cambiar de hogar u ocupación.
@@ -45,7 +46,7 @@ export function appearance(r){
  const age=r.age??35,baby=age<2,child=age<12,teen=age<18,elder=age>=60,f=r.sex==='F'
  const skin=[0xa15d3b,0xc28052,0xdf9f70,0x874d34,0xc9875d][n%5]
  const dark=[0x27201d,0x493227,0x382720,0x493129,0x3d332d][Math.floor(noise(n+84)*5)]
- const gray=[0,0,0,0,0,.08,.22,.42,.63,.87][stage(age)]*(.71+.39*noise(n+55))
+ const gray=[0,0,0,0,0,.08,.22,.42,.63,.87][stage(age)]*(.71+.13*Math.floor(noise(n+55)*4))
  const hair=gray?new T.Color(dark).lerp(new T.Color(0xe0d6c5),gray*gray).getHex():dark
  const shirt=shirts[n%8],trim=shirts[(n+3)%7],pants=[0x25425c,0x394336,0x433749][n%3]
  const style=(id+Math.floor(n/19)+(r.uid?.startsWith('R')?1:0))%7
@@ -244,7 +245,6 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    for(const o of body.children){
      o.position.multiply(fit)
      if(arms.includes(o)){
-       for(const child of o.children)if(child.isMesh)child.scale.multiply(fit)
        for(const child of elbows[arms.indexOf(o)].children){
          child.position.multiply(fit);child.scale.multiply(fit)
        }
@@ -277,11 +277,13 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
      const look=clock*.00089+n
      const x=clock?.0027*Math.tanh(2.2*Math.sin(look*1.48+.46*Math.sin(look*3.8)))*(riding?.38:1):0
      const z=working?-.0019:clock?.00092*Math.sin(look):0
-     const blink=action==='Durmiendo'||action==='Siesta'?1:clock&&t<156?Math.sin(t*Math.PI/156)**2:0
+     const asleep=action==='Durmiendo'||action==='Siesta'||action==='Inconsciente'
+     const blink=asleep?1:clock&&t<156?Math.sin(t*Math.PI/156)**2:0
      if(expression){
-       const talking=action==='Conversando'||action==='En reunión'||action==='Atendiendo tienda'
-       const smile=talking?.53+.23*Math.sin(look):.31+.11*Math.sin(look)
-       const voice=talking?.47+.26*Math.sin(look*25)+.18*Math.cos(look*41):0
+       const talking=!moving&&speaking(action)
+       const smile=asleep?0:talking?.53+.23*Math.sin(look):.24+.11*Math.sin(look)
+       const phrase=talking?T.MathUtils.smoothstep(Math.sin(look*2.41+.32*Math.sin(look*1.24)),-.71,.073):0
+       const voice=phrase*(.47+.26*Math.sin(look*25)+.18*Math.cos(look*41))
        expression(blink,x,z,smile,voice)
      }else{
        iris.position.x=x;iris.position.z=z
@@ -322,11 +324,12 @@ export function character(r,portrait=false,field=false,batched=false,medium=fals
    }
    if(action&&!pose)pose=gestures({root,body,head,legs,knees,arms,elbows,part,globe,tube,box,n,age,stance})
    pose?.(clock,moving,riding?null:action)
+   const carry=riding||holding(action)
+   stance?.finish(clock,riding||action||(moving?running?'run':'walk':seated?'sit':'idle'),carry)
    if(hands.length){
-     const holding=riding||usesHands(action)
      for(let i=0;i<2;i++){
-       const grip=holding||i===1&&caneStick?.visible
-       hands[i](grip?.86:running?.46:.1)
+       const grip=carry||i===1&&caneStick?.visible
+       hands[i](grip?.86:running?.46:.12+.055*Math.sin(clock*.0014+n+i))
      }
    }
    if(stance&&hem)drape(hem,legs,riding)

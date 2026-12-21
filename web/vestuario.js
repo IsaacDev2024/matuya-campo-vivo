@@ -47,6 +47,7 @@ function profile(fit){
    [.688,.158,.085,.004],[.698,.119,.08,.002],[.71,.078,.068,.003],[.713,.008,.012]
  ]
 }
+const wrinkle=(a,z)=>1+.019*Math.sin(6*a+z*9)+.012*Math.cos(10*a-z*8)
 
 // Medio torso y manga forman una única superficie. El hueco de la sisa
 // conecta las filas de la camisa con anillos cada vez más próximos al brazo.
@@ -67,7 +68,7 @@ function shoulder(rows,k,medium){
  for(const [j,[z,w,d,offset=0]] of rows.entries()){
    for(let i=0;i<=width;i++){
      const a=(i/width-.5)*Math.PI
-     const fold=1+.019*Math.sin(6*a+z*9)+.012*Math.cos(10*a-z*8)
+     const fold=wrinkle(a,z)
      vertex(w*Math.cos(a)*fold,offset+d*Math.sin(a)*fold,z,(i/width-.5)*.5*k,0)
      if(!j||!i||j>bottom&&j<=top&&i>lo&&i<=hi)continue
      const v=j*cols+i
@@ -126,12 +127,26 @@ function tailored(fit,medium){
  if(cache.has(key))return cache.get(key)
  const rows=profile(fit)
  const shirt=shape(medium?rows.filter((_,i)=>![1,4,6,8,11,14].includes(i)):rows,medium?15:28,.025,true)
+ const width=medium?10:16
+ // Muestrear las aristas reales, incluidos sus pliegues. Una elipse
+ // ideal dejaría tirantes y botones suspendidos al mirarlos de perfil.
+ const seam=rows.map(([z,w,d,offset=0])=>Array.from({length:width/2+1},(_,i)=>{
+   const a=(i/width-.5)*Math.PI,r=wrinkle(a,z)
+   return [w*Math.cos(a)*r,offset+d*Math.sin(a)*r]
+ }))
+ const at=(row,x)=>{
+   const points=seam[row]
+   for(let i=1;i<points.length;i++){
+     const [left,y]=points[i-1],[right,end]=points[i]
+     if(x<=right)return T.MathUtils.lerp(y,end,(x-left)/(right-left))
+   }
+   return points[points.length-1][1]
+ }
  const front=(x,z)=>{
    const index=Math.max(1,rows.findIndex(([a])=>a>=z))
    const a=rows[index-1],b=rows[index]
    const t=T.MathUtils.clamp((z-a[0])/(b[0]-a[0]),0,1)
-   const value=i=>T.MathUtils.lerp(a[i]||0,b[i]||0,t)
-   return value(3)-value(2)*Math.sqrt(Math.max(.05,1-(x/value(1))**2))
+   return T.MathUtils.lerp(at(index-1,Math.abs(x)),at(index,Math.abs(x)),t)
  }
  // [alto, centro, semiancho, separación]. La costura se pliega en los
  // extremos. Ambos lados de cada patrón comparten una sola geometría.
@@ -139,11 +154,11 @@ function tailored(fit,medium){
    const positions=[],uv=[],indices=[]
    for(const side of sides)for(const strips of pieces){
      for(let j=0;j<strips.length;j++){
-       const [z,center,width,gap=.006]=strips[j]
+       const [z,center,width,gap=.003]=strips[j]
        for(let i=0;i<=divisions;i++){
          const u=i/divisions
          const x=center*side+width*(2*u-1)
-         const y=front(x,z)-gap-.0024*Math.sin(Math.PI*u)
+         const y=front(x,z)-gap*(.49+.31*Math.sin(Math.PI*u))
          const k=positions.length/3
          positions.push(x,y,z)
          uv.push(Math.atan2(y,x)/(Math.PI*2),z)
@@ -168,8 +183,10 @@ function tailored(fit,medium){
    [.582,.078,.045,.009],[.585,.078,.043,.006]
  ]])
  const bib=pattern([[
-   [.385,0,.134,.013],[.415,0,.133,.015],[.453,0,.123,.013],
-   [.489,0,.112,.012],[.535,0,.107,.014],[.574,0,.104,.014],[.62,0,.106,.013]
+   [.377,0,.134,.03],[.389,0,.134,.026],[.398,0,.134,.019],
+   [.411,0,.133,.016],[.424,0,.131,.015],[.441,0,.126,.013],
+   [.483,0,.112,.012],[.528,0,.107,.014],[.574,0,.104,.014],
+   [.61,0,.106,.013],[.62,0,.106,.013]
  ]],[1],medium?8:14)
  const straps=pattern([[
    [.59,.083,.014,.015],[.621,.082,.014,.014],[.653,.088,.015,.012],
@@ -237,7 +254,7 @@ export function outfit(look,body,part,globe,box,medium,field){
  if(!tee&&!apron&&!medium){
    apply(cut.placket,shirt)
    for(const z of [.425,.48,.532,.586,.638]){
-     globe(body,0xdbcaa2,0,cut.front(0,z)-.011,z,.0055,.003,.004)
+     globe(body,0xdbcaa2,0,cut.front(0,z)-.0036,z,.0055,.003,.004)
    }
  }
  if(pouch||teen&&id%3!==1){
