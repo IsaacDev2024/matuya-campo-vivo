@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {buildFence} from './estates.js'
-import {planting,foliage,inside,cropMaterial,gridOf} from './plantas.js'
+import {planting,foliage,inside,cropMaterial,gridOf,workRows} from './plantas.js'
+import {laneOptions,noLanes} from './surcos.js'
 import {phaseOf,cropLevel,development,moistureOf} from './fenologia.js'
 import {cropAtlas,crops,soilDetail} from './superficies.js'
 import {finishId} from './materiales.js'
@@ -257,6 +258,30 @@ export function parcels(scene,zones,boot,grid){
  function discard(p){
    p.field=null;p.dense=null;p.sparse=null;cache.delete(p)
  }
+ // El índice de BESA es base cero. En las respuestas sin id explícito es
+ // también el identificador estable de la parcela. Ninguna vista, nivel
+ // de detalle o selección de interfaz interviene en estos tramos.
+ function workLanes(index,ax,ay,radius=.72){
+   const p=plots[index],z=current?.plots[index]
+   if(!Number.isInteger(index)||!p||!z||z.use==='potrero'||!Number.isFinite(ax)||
+       !Number.isFinite(ay)||!Number.isFinite(radius)||radius<=0)return noLanes
+   const phase=phaseOf(z),identity=Number.isInteger(z.id)?z.id:index
+   radius=Math.min(.85,radius)
+   let work=p.work
+   if(!work||work.crop!==z.crop||work.plan!==p.plan){
+     const bed=workRows(z.crop,p.pts,index,p.buildings)
+     work=p.work={crop:z.crop,plan:p.plan,bed,queries:[]}
+   }
+   if(!work.bed)return noLanes
+   for(const q of work.queries){
+     if(q.x===ax&&q.y===ay&&q.radius===radius&&q.phase===phase&&q.identity===identity)return q.lanes
+   }
+   const lanes=inside(ax,ay,work.bed.inner,0)?
+     laneOptions(work.bed,p.buildings||[],phase,ax,ay,radius,identity):noLanes
+   if(work.queries.length>=4)work.queries.shift()
+   work.queries.push({x:ax,y:ay,radius,phase,identity,lanes})
+   return lanes
+ }
  function update(w,index,communities){
    if(index!==selection){
      selection=index
@@ -340,5 +365,5 @@ export function parcels(scene,zones,boot,grid){
      if(cache.size<=64)break
    }
  }
- return {plots,frame,update,dispose:base.dispose}
+ return {plots,frame,update,workLanes,dispose:base.dispose}
 }

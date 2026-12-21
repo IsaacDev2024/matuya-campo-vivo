@@ -74,6 +74,12 @@ window.inspectPlants=async()=>{
  const old={crop:'corn',growth:90,dry:false}
  const [first]=draw(old)
  check(first?.count>0&&first.geometry.name.endsWith('/3/3'),'repetición sin plantas')
+ const lanes=()=>farm.workLanes(0,0,0)
+ const plan=lanes()
+ check(plan.length&&plan.every(s=>s.phase===3),'sin hileras maduras')
+ check(lanes()===plan&&Object.isFrozen(plan)&&Object.isFrozen(plan[0]),'pasos sin caché')
+ check(!farm.workLanes(-1,0,0).length&&!farm.workLanes(0,10,0).length,'ancla fuera del predio')
+ check(farm.workLanes(0,0,0,4).every(s=>Math.hypot(s.x,s.y1)<=.850001),'radio excesivo')
  const original=first.instanceColor.array[1],version=first.instanceMatrix.version
  draw(old)
  check(first.instanceMatrix.version===version,'subida redundante')
@@ -82,6 +88,17 @@ window.inspectPlants=async()=>{
    check(!draw({...old,...extra}).length,'cosecha o fase vacía')
  }
  check(!draw(old,false).length,'control de vegetación')
+ check(lanes().length===plan.length&&lanes()[0].x===plan[0].x,'hileras alteradas al ocultar la capa')
+ draw({...old,crop:'rice',prep:42,growth:0})
+ check(lanes().length&&lanes().every(s=>s.phase===-1),'preparación sin calle de trabajo')
+ draw({...old,crop:'rice',growth:25})
+ check(lanes().every(s=>s.phase===1),'etapa sin actualizar')
+ draw({...old,use:'potrero'})
+ check(!lanes().length,'paso entre ganado')
+ farm.update({plots:[old],lab:{flags:{sinMagia:true}},fabricas:{plants:{local:{...shop,plot:0}}}},-1)
+ check(!farm.workLanes(0,shop.x,shop.y).length,'paso en el taller')
+ farm.update({plots:[old]},-1)
+ check(farm.workLanes(0,shop.x,shop.y).length,'taller retirado pero el paso sigue cerrado')
  farm.dispose()
  // En los hogares con gallinas, el contorno de cada ave debe quedar
  // libre de muros, otras aves y diferencias de nivel entre sus apoyos.
