@@ -31,9 +31,10 @@ def holder_home(w, z):
 
 
 def mark(w):
-    """A medianoche: las parcelas recién sembradas (edad 0) piden preparación una vez por versión."""
+    """A medianoche: las parcelas recién sembradas (edad 0 o 1: el día agrícola corre antes)
+    piden preparación una vez por versión."""
     for i, z in enumerate(w["plots"]):
-        if z.get("cycle") and z.get("age", 0) == 0 and z.get("prepared") != z.get("version") and not z.get("prep"):
+        if z.get("cycle") and z.get("age", 0) <= 1 and z.get("prepared") != z.get("version") and not z.get("prep"):
             z["prep"] = WORK
             z["prepared"] = z.get("version")
             z["stage"] = ACTION

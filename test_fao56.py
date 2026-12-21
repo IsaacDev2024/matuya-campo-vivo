@@ -52,3 +52,18 @@ class DegreeDays(TestCase):
             Agronomy().day(cool, dict(rain=4, et=4, temp=26.0, gdd=True))
         self.assertGreater(hot["age"], cool["age"])
         self.assertTrue(35 <= hot["age"] <= 45)
+
+
+class Replant(TestCase):
+    def test_degree_days_restart_after_harvest(self):
+        z = plot()
+        z.update(age=118, thermal=118.4, version=1, biomass=4000.0)
+        Agronomy().harvest(z)
+        Agronomy().day(z, dict(rain=4, et=4, temp=27.6, gdd=True))
+        self.assertEqual(z["age"], 1)
+
+    def test_stale_thermal_from_old_cycle_is_dropped(self):
+        z = plot()
+        z.update(age=0, thermal=147.4)
+        Agronomy().day(z, dict(rain=4, et=4, temp=27.6, gdd=True))
+        self.assertEqual(z["age"], 1)

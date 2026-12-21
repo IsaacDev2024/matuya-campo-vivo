@@ -159,3 +159,11 @@ class CommonsPreparation(TestCase):
         w["minute"] = 500
         preparacion.schedule(w, {a["id"]: a for a in farmers})
         self.assertEqual(sum(a.get("assignment") == "Preparando terreno" for a in farmers), 3)
+
+
+class PreparationAfterDailyTick(TestCase):
+    def test_plot_at_age_one_still_asks_for_preparation(self):
+        w = dict(day=5, minute=0, lab=lab(preparacion=True), farmers=[],
+                 plots=[plot(age=1, growth=1, owner=1, version=7)])
+        preparacion.mark(w)
+        self.assertEqual(w["plots"][0]["prep"], 3360)

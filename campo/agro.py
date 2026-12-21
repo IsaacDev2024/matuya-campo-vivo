@@ -104,6 +104,7 @@ class Agronomy:
             urgent=False,
             loss=0,
         )
+        z.pop("thermal", None)  # los grados-día empiezan de cero con cada siembra
         self.stage(z)
 
     def stage(self, z):
@@ -135,6 +136,8 @@ class Agronomy:
         f = FAO.get(z["crop"])
         if climate.get("gdd") and f and "temp" in climate:
             # Grados-día: un día a la temperatura media de la zona vale un día de edad.
+            if z.get("thermal", z["age"]) - z["age"] >= 2:
+                z["thermal"] = z["age"]  # acumulado de un ciclo anterior
             z["thermal"] = z.get("thermal", z["age"]) + max(0, climate["temp"] - f["base"]) / (MEAN_TEMP - f["base"])
             z["age"] = int(z["thermal"])
         else:
