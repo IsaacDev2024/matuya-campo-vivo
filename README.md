@@ -1,6 +1,8 @@
 # Matuya · Campo vivo
 
-[Segunda entrega · 32 comparaciones desde la primera PR ya integrada, cambios del motor y rendimiento](CAMBIOS_PR.md)
+**[Segunda entrega · Qué cambia frente a la base con la primera PR y las actualizaciones del profesor](CAMBIOS_PR.md)**
+
+[32 comparaciones visuales](CAMBIOS_PR.md#comparaciones-visuales) · [Cambios del motor](CAMBIOS_PR.md#cambios-en-el-motor) · [Resultados de rendimiento](CAMBIOS_PR.md#rendimiento)
 
 **Instancia pública:** [wps.jairoserrano.dev](https://wps.jairoserrano.dev/campo.html), con [cuentas propias de lector y administrador](campo/CUENTAS.md) · [Dominio, HTTPS y Cloudflare](campo/DOCKER.md#dominio-wpsjairoserranodev)
 
