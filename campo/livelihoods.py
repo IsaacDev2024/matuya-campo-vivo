@@ -323,7 +323,7 @@ def share(w):
             )
             if qty < 0.01:
                 continue
-            other["pantry"][crop] += qty
+            other["pantry"][crop] = other["pantry"].get(crop, 0) + qty
             h["pantry"][crop] -= qty
             l["economics"]["shared"] += qty
             event(
