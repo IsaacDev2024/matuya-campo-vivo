@@ -202,3 +202,73 @@ class Bakery(unittest.TestCase):
         self.assertNotIn("paid", plans["C2"])
         self.assertNotIn("arrival", plans["C2"])
         self.assertNotIn("purchase", plans["C3"])
+
+    def test_counter_requires_same_customer_and_clerk_in_reach(self):
+        w, a, worker = self.w, self.buyer, self.worker
+        client = {"site": "horno", "minutes": 50, "staff": False}
+        shift_plans = {"plans": {"C3": client}}
+        pan.stock(w)["bread"] = [None]
+        # Trabajar en un solo día de panadería para no caducar la pieza.
+        pan.stock(w)["day"] = ritmos.night(w)
+        def step(host):
+            w["tick"] += 1
+            return ritmos.serve(w, shift_plans, "horno", [(host, {"staff": True}),
+                               (a, client)], 1610, 1490, 1770)
+        a["y"] = 7.5
+        for _ in range(6):
+            self.assertEqual(step(worker)["orders"]["C3"], "approaching")
+        a["y"] = 8
+        for _ in range(3):
+            self.assertEqual(step(worker)["orders"]["C3"], "waiting")
+        a["riding"] = "Moto"
+        self.assertEqual(step(worker)["orders"]["C3"], "approaching")
+        a.pop("riding")
+        self.assertEqual(step(worker)["orders"]["C3"], "waiting")
+        replacement = person(4, -7.5, 8.5)
+        for _ in range(ritmos.CHECKOUT_MINUTES):
+            self.assertNotIn("receipts", step(replacement))
+        self.assertNotIn("purchase", client)
+        result = step(replacement)
+        self.assertEqual(result["orders"]["C3"], "served")
+        receipt = result["receipts"]["C3"]
+        self.assertEqual((receipt["host"], receipt["item"], receipt["tick"]),
+                         ("C4", "pan", w["tick"]))
+        self.assertEqual(step(replacement)["receipts"]["C3"], receipt)
+        self.assertEqual(pan.stock(w)["sold"], 1)
+
+    def test_two_registers_keep_their_own_clerk_and_purchase(self):
+        w = self.w
+        w["shop"].update(stock=dict(corn=.45, rice=.9), prices=dict(corn=1.1, rice=1.7))
+        a, b = person(1, -4, 8.5), person(2, -6, 8.5)
+        c, d = person(3, -4, 8), person(4, -6, 8)
+        w["farmers"] = [a, b, c, d]
+        for h in w["homes"]:
+            h["pantry"]["rice"] = 0
+        plans = {p["uid"]: dict(minutes=20, site="mercado", start=1600, end=1800,
+                               joined=p["id"], staff=p in (a, b)) for p in w["farmers"]}
+        before = cash(w)
+        def step():
+            w["tick"] += 1
+            return ritmos.serve(w, {"plans": plans}, "mercado",
+                               [(p, plans[p["uid"]]) for p in (d, a, c, b)], 1700, 1605, 1800)
+        d["y"] = 7.5
+        step()
+        d["y"] = 8
+        for _ in range(ritmos.CHECKOUT_MINUTES):
+            result = step()
+        self.assertEqual(result["orders"], {"C3": "served", "C4": "waiting"})
+        sold = step()
+        self.assertEqual(sold["orders"], {"C3": "served", "C4": "served"})
+        for uid, host, crop in [("C3", "C1", "corn"), ("C4", "C2", "rice")]:
+            r = sold["receipts"][uid]
+            self.assertEqual((r["host"], r["item"], r["qty"]), (host, crop, .45))
+        step()
+        result = step()
+        self.assertEqual(result["orders"], {"C3": "collected", "C4": "served"})
+        self.assertEqual(result["lanes"], {"C4": 1})
+        people = {p["uid"]: p for p in w["farmers"]}
+        self.assertEqual(ritmos.destinations(w, plans, people, 1700)["C4"], (-6, 8))
+        self.assertAlmostEqual(cash(w), before)
+        self.assertEqual(w["shop"]["stock"], dict(corn=0, rice=.45))
+        self.assertEqual(w["homes"][2]["pantry"]["corn"], .45)
+        self.assertEqual(w["homes"][3]["pantry"]["rice"], .45)

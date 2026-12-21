@@ -211,9 +211,45 @@ LINES = {
     "mercado": (-4, -6, -4.5, -5.5, -3.5, -6.5, -5, -3),
 }
 
+# En la variante física la caja solo cuenta el tiempo de atención presencial.
+# Esperar en otra fila o llegar desde la calle no equivale a pagar.
+CHECKOUT_MINUTES = 3
+HANDOVER_MINUTES = 3
+
 
 def arrival_order(uid, plan):
     return plan.get("joined", float("inf")), plan.get("slot", 0), uid
+
+
+def since_sale(w, plan):
+    """Un rechazo también libera la ventanilla, pero nunca produce recibo."""
+    tick = plan.get("purchase", {}).get("tick", plan.get("refused"))
+    return None if tick is None else w["tick"] - tick
+
+
+def lanes_for(w, key, clients, count):
+    """Solo el frente de la cola elige caja. No cambiar de lugar a medio pago."""
+    if not count or key != "mercado" or not w["lab"]["flags"].get("sinMagia"):
+        return {}
+    # Dos cajas. Al quedar libre la primera, quien ocupaba la segunda
+    # termina allí y la siguiente persona se acerca a la primera.
+    front = []
+    for uid, plan in clients:
+        ago = since_sale(w, plan)
+        if ago is not None and ago >= HANDOVER_MINUTES:
+            continue
+        front.append((uid, plan.get("counter"), ago))
+        if len(front) == count:
+            break
+    lanes = {}
+    for uid, desk, ago in front:
+        if (desk and desk["lane"] < count and desk["lane"] not in lanes.values()
+                and (ago is not None or desk["last"] >= w["tick"] - 1)):
+            lanes[uid] = desk["lane"]
+    for uid, _, _ in front:
+        if uid not in lanes:
+            lanes[uid] = next(i for i in range(count) if i not in lanes.values())
+    return lanes
 
 
 def destinations(w, plans, people, t):
@@ -228,17 +264,22 @@ def destinations(w, plans, people, t):
     out = {}
     for (key, staff), members in queues.items():
         columns = POSTS[key] if staff else LINES[key]
+        members.sort(key=lambda pair: arrival_order(*pair))
+        lanes = {} if staff else lanes_for(w, key, members, 2)
         # Quien acaba de recibir su compra se retira por el lateral.
         rank = 0
-        for u, p in sorted(members, key=lambda pair: arrival_order(*pair)):
-            if p.get("purchase") or "refused" in p:
-                elapsed = w["tick"] - p.get("purchase", {}).get("tick", p.get("refused", -5))
-                if elapsed >= 5:
+        for u, p in members:
+            elapsed = since_sale(w, p)
+            if elapsed is not None:
+                if elapsed >= HANDOVER_MINUTES + 2:
                     continue
-                if elapsed >= 3:
-                    out[u] = (-8 if key == "horno" else -5, 8.0 - .5 * (elapsed - 2))
+                if elapsed >= HANDOVER_MINUTES:
+                    x = -8 if key == "horno" else -5
+                    if key == "mercado" and p.get("counter"):
+                        x = -3 if p["counter"]["lane"] == 0 else -6.5
+                    out[u] = (x, 7.5 - .5 * (elapsed - HANDOVER_MINUTES))
                     continue
-            row, col = divmod(rank, len(columns))
+            row, col = divmod(lanes.get(u, rank), len(columns))
             out[u] = (columns[col], 8.5 if staff else 8 - row * .5)
             rank += 1
     return out
@@ -380,6 +421,51 @@ def present_at(a, x, y, radius=1.05):
             or hypot(a["x"] - x, a["y"] - y) <= radius)
 
 
+def checkout(w, key, buyer, plan, staff, rank):
+    """Validar el último tramo y una atención ininterrumpida en la misma caja."""
+    x = LINES[key][rank]
+    if not w["lab"]["flags"].get("sinMagia"):
+        if not present_at(buyer, x, 8, .75):
+            return "approaching"
+        return None if any(present_at(s, x, 8.5, .75) for s in staff) else "staff"
+
+    def here(person, y, radius):
+        return ("x" in person and "y" in person and not person.get("riding")
+                and present_at(person, x, y, radius))
+
+    # El mostrador admite una celda lateral de la misma fila. Paths reserva
+    # medias unidades y puede haber otro cliente en el centro del frente.
+    # No despachar desde la segunda fila, en diagonal o desde otra calle.
+    if not here(buyer, 8, .51) or abs(buyer["y"] - 8) > .24:
+        return "approaching"
+    # Quien saca el pan también puede despacharlo si trabaja a solas.
+    host = staff[1 if key == "horno" and len(staff) > 1 else rank]
+    if (not here(host, 8.5, .51) or abs(host["y"] - 8.5) > .24
+            or abs(host["x"] - buyer["x"]) > .51):
+        return "staff"
+    now = w["tick"]
+    desk = plan.get("counter")
+    if (not desk or desk["lane"] != rank or desk["host"] != host["uid"]
+            or not now - 1 <= desk["last"] <= now):
+        desk = plan["counter"] = dict(lane=rank, host=host["uid"], since=now)
+    desk["last"] = now
+    if now - desk["since"] < CHECKOUT_MINUTES:
+        return "waiting"
+    return None
+
+
+def show_receipt(result, uid, plan):
+    """Datos de la operación confirmada, sin copiar la ficha económica del hogar."""
+    receipt = plan.get("purchase")
+    if not receipt or "counter" not in plan:
+        return
+    desk = plan["counter"]
+    result.setdefault("receipts", {})[uid] = dict(
+        lane=desk["lane"], host=desk["host"], tick=receipt["tick"],
+        item=receipt.get("item", receipt["product"]), qty=receipt["qty"], amount=receipt["amount"],
+    )
+
+
 def serve(w, b, key, group, t, start, end):
     """Cola presencial. Solo abre una caja por empleado que está en su puesto."""
     order = sorted(group, key=lambda pair: arrival_order(pair[0]["uid"], pair[1]))
@@ -400,16 +486,20 @@ def serve(w, b, key, group, t, start, end):
         at_oven = any(present_at(a, -8, 8.5, .75) for a in staff)
         batch = panaderia.work(w, at_oven, end - t, demand)
     lanes = min(len(staff), 1 if bread else 2) if key in POSTS else len(visitors)
+    positions = lanes_for(w, key, ((a["uid"], p) for a, p in visitors), lanes)
+    if positions:
+        result["lanes"] = positions
     for a, p in visitors:
         uid = a["uid"]
-        if p.get("purchase") or "refused" in p:
-            ago = w["tick"] - p.get("purchase", {}).get("tick", p.get("refused", -5))
-            if key in POSTS and ago < 3:
+        ago = since_sale(w, p)
+        if ago is not None:
+            if key in POSTS and ago < HANDOVER_MINUTES:
                 result["line"].append(uid)
             result["orders"][uid] = ("funds" if "refused" in p else
-                                      "served" if ago < 3 else "collected")
+                                      "served" if ago < HANDOVER_MINUTES else "collected")
+            show_receipt(result, uid, p)
             continue
-        rank = len(result["line"])
+        rank = positions.get(uid, len(result["line"]))
         result["line"].append(uid)
         if not w["lab"]["flags"].get("commerce"):
             status = "disabled"
@@ -417,17 +507,17 @@ def serve(w, b, key, group, t, start, end):
             status = "staff"
         elif t < start or t >= end:
             status = "closed"
-        elif rank >= lanes or p["minutes"] < 3:
+        elif rank >= lanes:
             status = "waiting"
-        elif key in POSTS and not present_at(a, LINES[key][rank], 8, .75):
-            status = "approaching"
-        elif key in POSTS and not any(present_at(host, LINES[key][rank], 8.5, .75)
-                                     for host in staff):
-            status = "staff"
+        elif key in POSTS and (pending := checkout(w, key, a, p, staff, rank)):
+            status = pending
+        elif p["minutes"] < 3:
+            status = "waiting"
         else:
             status = panaderia.sale(w, a, p, batch) if batch is not None else food(w, a, p)
             if status == "funds" and key in POSTS:
                 p["refused"] = w["tick"]
+            show_receipt(result, uid, p)
             if p.get("purchase") and w["lab"]["flags"].get("locales"):
                 p["attendants"] = result["workers"].copy()
         result["orders"][uid] = status
