@@ -4,19 +4,30 @@ import {finishId as surface} from './materiales.js'
 
 const oak=0x975631,walnut=0x683d26,cream=0xffedcd,iron=0x274849
 
-export function parkBench({box,accent,physics,clad,block},x,y,side,z,width=1.6){
+export function parkBench({box,accent,physics,clad,block},x,y,side,z,width=1.6,column=null){
  const at=(c,u,v,h,w,d,t,r=0)=>accent(box,c,x+u,y+v*side,z+h,w,d,t,0,r*side)
  const l=width*.397
- for(const dx of [-l,l]){
-   block(iron,x+dx,y,z+.071,.045,.15,.142)
+ // Cortar el asiento y el respaldo a ambos lados del pilar de la escuela.
+ // La base del pilar ocupa el hueco del banco dentro del contorno original.
+ const full=[[-width/2,width/2]]
+ const spans=column===null?full:[[-width/2,column-.09],[column+.09,width/2]]
+ const center=column===null?0:-column*.43
+ for(const dx of [-l,center,l]){
+   if(dx===center)at(iron,dx,0,.071,.045,.15,.142)
+   else block(iron,x+dx,y,z+.071,.045,.15,.142)
    at(iron,dx,.09,.202,.034,.025,.193,-.12)
-   at(iron,dx,-.02,.201,.03,.197,.019)
-   at(iron,dx,-.079,.165,.024,.028,.073)
+   at(iron,dx,-.02,.112,.034,.184,.022)
+   if(dx!==center){
+     at(iron,dx,-.02,.201,.03,.197,.019)
+     at(iron,dx,-.079,.165,.024,.028,.073)
+   }
+   at(iron,dx,0,.011,.084,.166,.022)
  }
+ if(column!==null)for(const k of [-1,1])at(iron,column+.125*k,.085,.201,.028,.026,.194,-.12)
  for(const k of [-1,0,1]){
    const wood=k?oak:0xb6753c
-   clad(surface.wood,wood,x,y+side*k*.056,z+.135,width,.05,.021)
-   clad(surface.wood,wood,x,y+side*(.086+.006*k),z+.234+.049*k,width,.025,.044,-.124*side)
+   for(const [a,b] of spans)clad(surface.wood,wood,x+(a+b)/2,y+side*k*.056,z+.135,b-a,.05,.021)
+   for(const [a,b] of spans)clad(surface.wood,wood,x+(a+b)/2,y+side*(.086+.006*k),z+.234+.049*k,b-a,.025,.044,-.124*side)
  }
  // Un único contorno de paso cubre también los espacios entre listones.
  physics.piece('Banco',x,y,width/2,.106,z,z+.303)

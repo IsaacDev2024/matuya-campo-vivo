@@ -1,6 +1,7 @@
 import {finishId as surface} from './materiales.js'
 import {lamppost,marketStalls,parkBench,sportsGround,flowerBed} from './plaza.js'
 import {carpentry,dwellingStyle} from './carpinteria.js'
+import {civicBuildings} from './equipamientos.js'
 import {roads,doorSize} from './medidas.js'
 import {collisionWorld} from './colisiones.js'
 import * as T from 'three'
@@ -248,9 +249,9 @@ export function territory(scene,world,floor=null){
  function roof(x,y,z,w,d,c){
    for(const k of [-1,1]){
      clad(roofs.includes(c)||c===0xc4572e?surface.tile:surface.metal,c,x,y+k*d*.25,z+d*.115,w,d*.567,.106,-k*.44)
-   if(w>3)for(let n=-Math.floor(w*2);n<=Math.floor(w*2);n++){
-     block(new T.Color(c).multiplyScalar(1.16),x+n*.245,y+k*d*.25,z+d*.115+.07,.041,d*.56,.04,-k*.44)
-   }
+     // El relieve del paño ya figura en el material. Mantener los dos
+     // remates laterales evita duplicar cada junta en todas las distancias.
+     if(w>3)for(const n of [-1,1])accent(box,c,x+n*(w*.5-.032),y+k*d*.25,z+d*.115+.058,.056,d*.559,.036,0,-k*.44)
      block(wood,x,y+k*d*.5,z,w,.08,.14)
    }
    block(c,x,y,z+d*.235,w+.04,.14,.14)
@@ -555,18 +556,13 @@ export function territory(scene,world,floor=null){
  roof(cx,11.2,3.62,1.86,1.83,0x385969)
  shape(pole,blue,cx,10.43,3.13,.36,.36,.09,Math.PI/2)
  shape(pole,white,cx,10.37,3.13,.3,.3,.055,Math.PI/2)
- block(wood,cx,10.33,3.22,.035,.03,.22)
- block(wood,cx+.084,10.33,3.12,.19,.03,.04)
  post(wood,cx+2.71,9.4,1.6,.038,3.25)
- for(const [z,h,c] of [[3.04,.3,0xf9cf2d],[2.815,.15,0x2353a6],[2.665,.15,0xc33b32]])block(c,cx+3.21,9.41,z,1,.04,h)
  solid='Casa comunal'
  // Casa comunal abierta y graneros cooperativos.
  block(0xd3bc8b,9.3,10.1,0,5.1,4.1,.25)
  for(let i=0;i<8;i++)post(wood,9.3+1.69*Math.cos(i*Math.PI/4),10.5+1.69*Math.sin(i*Math.PI/4),.91,.08,1.65)
- const canopy=new T.CylinderGeometry(.17,2.42,1.18,8);canopy.rotateX(Math.PI/2)
- shape(canopy,0xc18a37,9.3,10.5,2.18,1,1,1)
  post(wood,9.3,10.5,.42,.76,.57)
- for(const x of [8,10.6])block(0x905732,x,10.5,.32,.39,1.7,.42)
+ for(const x of [8,10.6])clad(surface.wood,0x905732,x,10.5,.32,.39,1.7,.42)
  for(const site of places.slice(3,5)){
    const {x,y,group}=site,c=group?0x794990:0x247e76
    solid=site.name
@@ -577,12 +573,12 @@ export function territory(scene,world,floor=null){
    block(0xb88857,x-.42,y-1.51,-.046,1.72,.16,.099)
    clad(surface.lime,0xf0cb89,x-.42,y,.89,3.2,2.32,1.6)
    roof(x-.42,y,1.68,3.62,2.78,c)
-   block(c,x-.42,y-1.17,.78,1.34,.09,1.35)
+   clad(surface.plank,c,x-.42,y-1.17,.78,1.34,.09,1.35)
    for(const k of [-1,1])block(white,x-.42,y-1.24,.78,1.72,.05,.067,0,k*.77)
    post(0xe6d5ae,x+1.65,y,1.06,.65,2.08)
    for(let j=0;j<4;j++)post(c,x+1.65,y,.38+.47*j,.68,.1)
    lump(c,x+1.65,y,2.09,.76,.76,.5)
-   for(let i=0;i<5;i++)block(0xaf6a32,x-2.22,y-.57+(i%3)*.44,.28+.32*Math.floor(i/3),.32,.36,.31)
+   for(let i=0;i<5;i++)clad(surface.plank,0xaf6a32,x-2.22,y-.57+(i%3)*.44,.28+.32*Math.floor(i/3),.32,.36,.31)
  }
  // Equipamientos de las dos veredas.
  for(const x of [-16,17]){
@@ -606,19 +602,16 @@ export function territory(scene,world,floor=null){
        block(0x99482f,x+k*.723,9.075,.811,.113,.118,1.681)
        block(0x257478,x+k*1.52,9.837,.22,1.44,.086,.31)
      }
-     block(white,x,9.22,1.675,1.59,.166,.263)
-     for(let i=0;i<3;i++)block([0xe4b32c,0x167470,0xb94b35][i],x+(i-1)*.207,9.12,1.67,.158,.094,.161,0,(i-1)*.146)
    }
    door(x,9.773,.75,1.28,.095)
    for(const dx of [-1.7,-.94,.94,1.7])windowFrame(x+dx,9.761,1.06,.54,.68)
    block(wood,x,9.83,.69,.75,.08,1.19)
-   for(const dx of [-1.7,-.94,.94,1.7])block(blue,x+dx,9.82,1.06,.54,.09,.68)
+   for(const dx of [-1.7,-.94,.94,1.7])clad(surface.glass,blue,x+dx,9.82,1.06,.54,.09,.68)
  }
  block(white,-16,9.73,1.87,1.13,.12,1.08)
  for(const k of [0,1])block(0x217f74,-16,9.64,1.87,k?.24:.78,.08,k?.78:.24)
  post(wood,19.2,9,1.36,.04,2.72)
- block(0xf2c540,19.59,9,2.48,.78,.06,.38)
- for(const dx of [-1,1])parkBench(craft,17+dx,9,1,.12,1.35)
+ for(const dx of [-1,1])parkBench(craft,17+dx,9,1,.12,1.35,-dx*.277)
  solid='Cancha'
  sportsGround(craft)
  solid='Templo'
@@ -633,6 +626,7 @@ export function territory(scene,world,floor=null){
    const x=p.x-2.25,y=p.y-(p.group!=null?1.26:2.17)
    lamp(x,y,false)
  }
+ const clock=civicBuildings(craft,carver,places,world.minute)
  carver.install(scene)
  for(const [geo,items] of batches){
    const obj=new T.InstancedMesh(geo,new T.MeshStandardMaterial({flatShading:true}),items.length)
@@ -675,6 +669,7 @@ export function territory(scene,world,floor=null){
  grid.structures=structures
  grid.lamps=lamps
  grid.panes=panes
+ grid.clock=clock
  grid.fronts=fronts
  return grid
 }

@@ -47,8 +47,8 @@ export function carpentry({box,pole,accent}){
    edge(fascia,x,y,z,width+.028,.044,height+.021)
    trim.add(name,x,y-.024,z,width,height)
  }
- function closeRoof(x,y,z,width,depth,color){
-   accent(end,color,x,y,z-.055,width,depth,.235*depth)
+ function closeRoof(x,y,z,width,depth,color,angle=0){
+   accent(end,color,x,y,z-.055,width,depth,.235*depth,angle)
  }
  function home(h,f,palette){
    const {style,wall,paint}=palette,{x,y,s}=f
@@ -145,5 +145,6 @@ export function carpentry({box,pole,accent}){
      edge(steel,x+1.114,y,.692,.035,1.103,.041)
    }
  }
- return {beam,sign,closeRoof,home,panel:trim.add,install:trim.install}
+ return {beam,sign,closeRoof,home,edge,panel:trim.add,install:trim.install,
+   dial:trim.dial,quad:trim.quad}
 }

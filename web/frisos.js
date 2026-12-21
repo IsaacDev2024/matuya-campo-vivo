@@ -13,6 +13,7 @@ const names={
 const cells={}
 Object.keys(names).forEach((name,i)=>cells[name]=[0,64*i,512,64])
 Object.assign(cells,{
+ plain:[0,448,32,64],thatch:[32,448,480,64],
  screen:[512,0,512,64],slats:[512,64,512,64],base:[512,128,512,64],
  weave:[512,192,512,64],shutters:[512,256,256,256],window:[768,256,256,256]
 })
@@ -35,6 +36,7 @@ function atlas(){
      g.restore()
    }
    rect('#73503d',0,0,1024,512)
+   rect('#fff',0,448,512,64)
    for(const [key,[text,ink]] of Object.entries(names))tile(key,()=>{
      rect(ink,0,0,512,64)
      g.strokeStyle='#f5daa0';g.lineWidth=1.6
@@ -74,6 +76,16 @@ function atlas(){
        wash(i*4,j*16+(i%2)*8,3.6,16,['#714129','#c1844c','#f1c987','#a46936','#7b492f'])
      }
    })
+   tile('thatch',()=>{
+     wash(0,0,480,64,['#644028','#935930','#c48c52','#d09d60','#9e633b'])
+     for(let i=0;i<370;i++){
+       const x=rng()*480
+       g.lineWidth=.55+rng()*1.6
+       g.strokeStyle=i%3?'#f6d79a4a':'#4b321e73'
+       g.beginPath();g.moveTo(x,rng()*18)
+       g.lineTo(x+6-12*rng(),63-rng()*10);g.stroke()
+     }
+   })
    for(const key of ['shutters','window'])tile(key,()=>{
      rect('#72523c',0,0,256,256)
      rect('#feeccb',9,10,238,235)
@@ -101,16 +113,46 @@ function atlas(){
 // cambian de tono con la conservación registrada por el motor.
 export function panels(){
  const points=[],uv=[],colors=[],indices=[]
- let ink
- function add(name,x,y,z,width,height,angle=0,tint=0xffffff){
+ let ink,vertices
+ function quad(name,corners,tint){
    const [u,v,w,h]=cells[name],start=points.length/3
-   const du=Math.cos(angle)*width,dv=Math.sin(angle)*width,c=new T.Color(tint)
-   for(const [l,t] of [[0,0],[1,0],[1,1],[0,1]]){
-     points.push(x+du*(l-.5),y+dv*(l-.5),z+(t-.5)*height)
+   const c=new T.Color(tint)
+   for(let j=0;j<4;j++){
+     const l=j===1||j===2?1:0,t=j>1?1:0
+     points.push(...corners[j])
      uv.push((u+3+l*(w-6))/1024,1-(v+3+(1-t)*(h-6))/512)
      colors.push(c.r,c.g,c.b)
    }
    indices.push(start,start+1,start+2,start,start+2,start+3)
+ }
+ function add(name,x,y,z,width,height,angle=0,tint=0xffffff){
+   const dx=Math.cos(angle)*width/2,dy=Math.sin(angle)*width/2,dz=height/2
+   quad(name,[[x-dx,y-dy,z-dz],[x+dx,y+dy,z-dz],[x+dx,y+dy,z+dz],[x-dx,y-dy,z+dz]],tint)
+ }
+ // Las manecillas comparten el lote de las inscripciones. Cada minuto de
+ // simulación basta con subir ocho vértices, incluidos los saltos del replay.
+ function dial(x,y,z,minute){
+   function pointer(a,bottom,top,width,face){
+     const s=Math.sin(a),c=Math.cos(a)
+     const at=(d,t)=>[x+d*s+t*c,face,z+d*c-t*s]
+     return [at(bottom,-width),at(bottom,width),at(top,width),at(top,-width)]
+   }
+   for(let i=0;i<12;i++)quad('plain',pointer(i*Math.PI/6,i%3?.238:.213,.265,i%3?.009:.014,y),0x254640)
+   let last=Number.isFinite(minute)?Math.floor(minute):0
+   const start=points.length/3
+   const hours=t=>pointer(t*Math.PI/360,-.036,.174,.017,y-.004)
+   const minutes=t=>pointer(t*Math.PI/30,-.04,.239,.011,y-.009)
+   quad('plain',hours(last),0x633626)
+   quad('plain',minutes(last),0x253732)
+   return time=>{
+     if(!Number.isFinite(time)||!vertices||Math.floor(time)===last)return
+     last=Math.floor(time)
+     let i=start
+     for(const p of [...hours(last),...minutes(last)])vertices.setXYZ(i++,...p)
+     vertices.clearUpdateRanges()
+     vertices.addUpdateRange(3*start,24)
+     vertices.needsUpdate=true
+   }
  }
  function skirting(f,owner,paint,width,depth,middle,top){
    const {x,y,s}=f,start=colors.length/3,base=new T.Color(paint),c=new T.Color()
@@ -133,7 +175,8 @@ export function panels(){
  function install(scene){
    const geometry=new T.BufferGeometry()
    ink=new T.Float32BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage)
-   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+   vertices=new T.Float32BufferAttribute(points,3).setUsage(T.DynamicDrawUsage)
+   geometry.setAttribute('position',vertices)
    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    geometry.setAttribute('color',ink)
    geometry.setIndex(indices)
@@ -141,8 +184,8 @@ export function panels(){
    points.length=uv.length=colors.length=indices.length=0
    const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({map:atlas(),vertexColors:true,roughness:.86}))
    mesh.name='Carpintería y rótulos'
-   mesh.userData.detail=true;mesh.receiveShadow=true
+   mesh.userData.detail=true;mesh.castShadow=mesh.receiveShadow=true
    scene.add(mesh)
  }
- return {add,skirting,install}
+ return {add,skirting,install,dial,quad}
 }
