@@ -18,7 +18,7 @@ Valores marcados (D, por verificar): propuesta delegada, funcional mientras el m
 """
 
 from .evidence import event
-from . import externo, talleres
+from . import externo, panaderia, talleres
 
 EPS = 1e-9
 KINDS = ("bloquera", "compostera", "quesera", "molino", "trapiche")
@@ -171,7 +171,8 @@ def day(w):
             place(w, p)
         a = people.get(p["owner"])
         share = min(1.0, worked(w, p) / WORK_FULL)
-        p["ready"] = 0.0
+        # Una entrega pendiente del molino no requiere volver a moler.
+        p["ready"] = panaderia.requested(w, p)
         if a is None or share <= EPS:
             continue
         p["days"] += 1
@@ -220,7 +221,7 @@ def day(w):
                 p["sold"] += extra
                 p["income"] += extra * OIL_PRICE
                 externo.entrada(w, "venta de aceite", extra * OIL_PRICE)
-        p["ready"] = room(w, p)
+        p["ready"] = room(w, p) or panaderia.requested(w, p)
 
 
 def deliver(w, p, a):
@@ -228,6 +229,9 @@ def deliver(w, p, a):
     qty = room(w, p)
     p["ready"] = 0.0
     if qty <= EPS:
+        if p["kind"] == "molino" and panaderia.enabled(w):
+            price = w["society"]["market"]["prices"].get("corn", 2.0) * MILL_MARGIN
+            return panaderia.deliver(w, p, a, price)
         return 0.0
     shop = w["shop"]
     kind = p["kind"]

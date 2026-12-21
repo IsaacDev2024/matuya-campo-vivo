@@ -3,6 +3,7 @@
 from collections import defaultdict
 from math import hypot
 
+from . import panaderia
 from .evidence import profile, stream
 
 # Horario en minutos de la tarde de referencia. 1440 representa medianoche.
@@ -199,6 +200,50 @@ def build(w, people, day, previous):
     return {"day": day, "plans": plans, "hours": {}, "weekend": weekend}
 
 
+# La malla de Paths tiene pasos de 0,5 unidades. Los destinos de los
+# puestos se mantienen en celdas distintas delante de los tres toldos.
+POSTS = {
+    "horno": (-8, -7.5, -8.5, -9),
+    "mercado": (-4, -6, -4.5, -5.5, -3.5, -6.5, -3, -7),
+}
+LINES = {
+    "horno": (-7.5, -8, -8.5, -9, -7),
+    "mercado": (-4, -6, -4.5, -5.5, -3.5, -6.5, -5, -3),
+}
+
+
+def arrival_order(uid, plan):
+    return plan.get("joined", float("inf")), plan.get("slot", 0), uid
+
+
+def destinations(w, plans, people, t):
+    """El orden de llegada manda tanto en la ruta como en la atención."""
+    queues = defaultdict(list)
+    for u, p in plans.items():
+        key = p.get("site")
+        if (key not in POSTS or u not in people or people[u].get("absent")
+                or p.get("declined") or not p["start"] <= t < p["end"]):
+            continue
+        queues[key, p["staff"]].append((u, p))
+    out = {}
+    for (key, staff), members in queues.items():
+        columns = POSTS[key] if staff else LINES[key]
+        # Quien acaba de recibir su compra se retira por el lateral.
+        rank = 0
+        for u, p in sorted(members, key=lambda pair: arrival_order(*pair)):
+            if p.get("purchase") or "refused" in p:
+                elapsed = w["tick"] - p.get("purchase", {}).get("tick", p.get("refused", -5))
+                if elapsed >= 5:
+                    continue
+                if elapsed >= 3:
+                    out[u] = (-8 if key == "horno" else -5, 8.0 - .5 * (elapsed - 2))
+                    continue
+            row, col = divmod(rank, len(columns))
+            out[u] = (columns[col], 8.5 if staff else 8 - row * .5)
+            rank += 1
+    return out
+
+
 def prepare(w, people):
     if not enabled(w):
         w.pop("night", None)
@@ -213,13 +258,15 @@ def prepare(w, people):
     by = {a["uid"]: a for a in people.values()}
     if b.get("day") != day:
         b = book["rhythm"] = build(w, by, day, b.get("plans", {}))
+    targets = destinations(w, b["plans"], by, t)
     for u, a in by.items():
         p = b["plans"].get(u)
         if not p or a.get("absent"):
             continue
         sleeping = p["bed"] <= t < p["wake"]
         r = {"sleeping": sleeping, "snack": p.pop("snack", False)}
-        if p.get("site") and p["start"] <= t < p["end"] and not p.get("declined"):
+        if (p.get("site") and p["start"] <= t < p["end"] and not p.get("declined")
+                and (p["site"] not in POSTS or u in targets)):
             k = p["site"]
             _, x, y, _, _, _, _, _, _ = SITES[k]
             i = p["slot"]
@@ -229,8 +276,7 @@ def prepare(w, people):
                 x += (i % 9 - 4) * 0.5
                 y = (i // 9 - 2) * 0.36
             else:
-                x += (i % 6 - 2.5) * 0.46
-                y += (i // 6 - 3) * 0.24
+                x, y = targets[u]
             r.update(
                 company=p.pop("company", False),
                 activity=p["action"],
@@ -268,11 +314,13 @@ def pay(w, a, p):
 
 
 def food(w, a, p):
-    if p.get("purchase") or not w["lab"]["flags"].get("commerce"):
-        return
+    if p.get("purchase"):
+        return "served"
+    if not w["lab"]["flags"].get("commerce"):
+        return "disabled"
     s = w["shop"]
     market = p["site"] == "mercado"
-    qty = 0.45 if market else 0.08
+    qty = 0.45 if market else panaderia.KG
     product = next(
         (
             k
@@ -282,10 +330,12 @@ def food(w, a, p):
         None,
     )
     if not product:
-        return
+        return "empty"
     amount = round(qty * s["prices"][product] * (1 if market else 1.4), 4)
+    if amount <= 0:
+        return "unpriced"
     if a["cash"] < amount:
-        return
+        return "funds"
     a["cash"] -= amount
     s["cash"] += amount
     s["stock"][product] -= qty
@@ -298,7 +348,9 @@ def food(w, a, p):
         "qty": qty,
         "amount": amount,
         "minute": w["minute"],
+        "tick": w["tick"],
     }
+    return "served"
 
 
 def pair(w, group):
@@ -322,6 +374,70 @@ def pair(w, group):
             tejido.encounter(w, b, u, v)
 
 
+def present_at(a, x, y, radius=1.05):
+    # Paths permite un puesto contiguo si la celda está ocupada.
+    return ("x" not in a or "y" not in a
+            or hypot(a["x"] - x, a["y"] - y) <= radius)
+
+
+def serve(w, b, key, group, t, start, end):
+    """Cola presencial. Solo abre una caja por empleado que está en su puesto."""
+    order = sorted(group, key=lambda pair: arrival_order(pair[0]["uid"], pair[1]))
+    staff = [a for a, p in order if p["staff"]]
+    visitors = [(a, p) for a, p in order if not p["staff"]]
+    result = {"workers": [a["uid"] for a in staff], "line": [], "orders": {}}
+    bread = key == "horno"
+    batch = None
+    if bread and panaderia.enabled(w):
+        # Solo comprometer masa para quienes pueden llegar antes de la
+        # siguiente tanda, en vez de hornear para todo el cupo de la noche.
+        demand = sum(
+            1 for p in b["plans"].values()
+            if p.get("site") == key and not p["staff"] and not p.get("declined")
+            and not p.get("purchase") and "refused" not in p
+            and p.get("start", t) <= t + panaderia.DURATION < p.get("end", end)
+        )
+        at_oven = any(present_at(a, -8, 8.5, .75) for a in staff)
+        batch = panaderia.work(w, at_oven, end - t, demand)
+    lanes = min(len(staff), 1 if bread else 2) if key in POSTS else len(visitors)
+    for a, p in visitors:
+        uid = a["uid"]
+        if p.get("purchase") or "refused" in p:
+            ago = w["tick"] - p.get("purchase", {}).get("tick", p.get("refused", -5))
+            if key in POSTS and ago < 3:
+                result["line"].append(uid)
+            result["orders"][uid] = ("funds" if "refused" in p else
+                                      "served" if ago < 3 else "collected")
+            continue
+        rank = len(result["line"])
+        result["line"].append(uid)
+        if not w["lab"]["flags"].get("commerce"):
+            status = "disabled"
+        elif not staff:
+            status = "staff"
+        elif t < start or t >= end:
+            status = "closed"
+        elif rank >= lanes or p["minutes"] < 3:
+            status = "waiting"
+        elif key in POSTS and not present_at(a, LINES[key][rank], 8, .75):
+            status = "approaching"
+        elif key in POSTS and not any(present_at(host, LINES[key][rank], 8.5, .75)
+                                     for host in staff):
+            status = "staff"
+        else:
+            status = panaderia.sale(w, a, p, batch) if batch is not None else food(w, a, p)
+            if status == "funds" and key in POSTS:
+                p["refused"] = w["tick"]
+            if p.get("purchase") and w["lab"]["flags"].get("locales"):
+                p["attendants"] = result["workers"].copy()
+        result["orders"][uid] = status
+    if batch is not None:
+        flour = len(batch["flour"]) + panaderia.units(w["shop"]["stock"].get("corn", 0))
+        result["oven"] = dict(phase=panaderia.phase(batch), count=len(batch["tray"]),
+                              elapsed=batch["elapsed"], ready=len(batch["bread"]), flour=flour)
+    return result
+
+
 def observe(w):
     if not enabled(w) or 720 <= hour(w) < 960:
         return
@@ -343,9 +459,13 @@ def observe(w):
             p["declined"] = True
         if r.get("accepted"):
             p["accepted"] = True
-        if a["action"] != r["activity"]:
+        if (a["action"] != r["activity"] or r.get("declined") or a.get("absent")
+                or a.get("indoors") or a.get("stranded")):
+            continue
+        if p["site"] in POSTS and "x" in r and not present_at(a, r["x"], r["y"], 1.5):
             continue
         p.setdefault("arrival", w["minute"])
+        p.setdefault("joined", w["tick"])
         p["minutes"] = p.get("minutes", 0) + 1
         present[p["site"]].append((a, p))
     for h in w["homes"]:
@@ -365,13 +485,11 @@ def observe(w):
         for a, p in group:
             if p["staff"]:
                 pay(w, a, p)
-            elif staff and p["minutes"] >= 3 and not p.get("purchase"):
-                food(w, a, p)
-                if p.get("purchase") and w["lab"]["flags"].get("locales"):
-                    p["attendants"] = [
-                        person["uid"] for person, plan in group if plan["staff"]
-                    ]
-        if group or start <= t < end:
+        active = bool(group) or start <= t < end
+        service = None
+        if k not in PUBLIC and (active or k == "horno" and t == end):
+            service = serve(w, b, k, group, t, start, end)
+        if active:
             places.append(
                 {
                     "key": k,
@@ -382,6 +500,7 @@ def observe(w):
                     "y": y,
                     "staff": staff,
                     "visitors": len(group) - staff,
+                    **({"service": service} if service is not None else {}),
                 }
             )
     w["night"] = {
