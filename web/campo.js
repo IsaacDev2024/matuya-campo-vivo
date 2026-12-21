@@ -40,6 +40,7 @@ import {parcels,hitPlot} from './parcelas.js'
 import {serverUpdates} from './actualizacion.js'
 import {herds} from './ganado.js'
 import {farmyard} from './granja.js'
+import {hover,workshopMenu} from './tooltip.js'
 const $=id=>document.getElementById(id)
 const canvas=$('worldCanvas'),scene=new T.Scene()
 const drawWorks=publicWorks(scene)
@@ -311,6 +312,7 @@ let invalidate=true,actorsDirty=true,barriers=[]
 // Un lote puede terminar de cargarse con el mundo pausado y la cámara quieta.
 window.addEventListener('matuya-recursos',()=>{invalidate=actorsDirty=true})
 function show(){
+ factoryDestinations(state)
  actorsDirty=invalidate=true
  const w=state
  if(!w)return
@@ -765,6 +767,8 @@ canvas.addEventListener('dblclick',e=>{
 let roots=[]
 const humanRoots=()=>roots
 const contextual=interaction(grid.physics,view,inspect,choose)
+hover(canvas,{camera:()=>camera,state:()=>state,plots,roots:humanRoots,view,physics:grid.physics,tracked:()=>tracked,walking:()=>$('cameraMode').value==='walk'})
+const factoryDestinations=workshopMenu($('destinations'))
 const tourFrame=visit(canvas,controls,()=>state,release,!cut&&boot.town&&boot.shop)
 // Primera entrada de cada cuenta: la visita guiada arranca sola, una vez.
 window.matuyaSesion?.then(s=>{

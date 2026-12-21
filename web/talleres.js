@@ -65,16 +65,23 @@ workshop.materials=materials=>{
  materials.set(sack,cloth);materials.set(compost,cloth)
 }
 
-function spares(p,kind,trim,top){
+// La cantidad exacta se consulta en el rótulo. La pila es una muestra
+// logarítmica que siempre cabe en la losa lateral, fuera del vano.
+export function stockLevel(stock){
+ return Number.isFinite(stock)&&stock>0?Math.min(4,Math.max(1,Math.ceil(Math.log2(1+stock)/2))):0
+}
+function spares(p,kind,trim,top,stock){
  if(kind==='bloquera'){
-   for(let i=0;i<3;i++)for(let j=0;j<3-i;j++)
-     cinder(p,i===1?0xbaab94:0xa19a8a,.507,-.387+j*.061+i*.031,.076+i*.0625)
+   for(let i=0;i<stock;i++)for(let j=0;j<Math.min(3,stock-i);j++)
+     cinder(p,i===1?0xbaab94:0xa19a8a,.507,-.32+(j-(Math.min(3,stock-i)-1)/2)*.061,.076+i*.0625)
  }else if(kind==='compostera'){
    for(const s of [-1,1]){
      const y=s*.318
-     p(compost,0x573827,.503,y,.076,1,1,1,0,-halfTurn)
-     for(let i=0;i<5;i++)p(rough,i%2?0x785635:0x957047,.503+.029*Math.sin(i*3.8),y+(i-2)*.027,
-       .295-.01*(2-i)**2,.035,.047,.027,i*.9)
+     if(stock){
+       p(compost,0x573827,.503,y,.076,stock/4,1,1,0,-halfTurn)
+       for(let i=0;i<5;i++)p(rough,i%2?0x785635:0x957047,.503+.029*Math.sin(i*3.8),y+(i-2)*.027,
+         .076+(.219-.01*(2-i)**2)*stock/4,.035,.047,.027,i*.9)
+     }
      for(let i=0;i<3;i++){
        const z=.101+.059*i
        p(timber,wood,.59,y,z,.021,.224,.048)
@@ -84,8 +91,13 @@ function spares(p,kind,trim,top){
    }
  }else if(kind==='quesera'){
    // Cantinas de leche sobre la losa. Unos 38 cm de diámetro y 75 de alto.
-   for(const s of [-1,1]){
-     const x=.524,y=s*.32
+   for(let i=0;i<stock;i++){
+     const z=.103+i*.054
+     p(rod,0xf8d995,.518,-.32,z,.139,.139,.054)
+     p(rod,0xe9b75f,.518,-.32,z-.009,.141,.141,.009)
+   }
+   {
+     const x=.524,y=.32
      p(rod,steel,x,y,.156,.119,.119,.16)
      p(rod,iron,x,y,.091,.124,.124,.014)
      p(rod,trim,x,y,.186,.122,.122,.013)
@@ -99,7 +111,7 @@ function spares(p,kind,trim,top){
      }
    }
  }else if(kind==='molino'){
-   for(let i=0;i<3;i++){
+   for(let i=0;i<stock;i++){
      const z=.115+i*.073,a=.48+.104*(i-1)
      p(sack,i===1?0xd5ab65:linen,.512,-.322,z,.186,.159,.078,a)
      p(rod,wood,.512+.079*Math.cos(a),-.322+.079*Math.sin(a),z,.031,.022,.009,a,halfTurn)
@@ -123,6 +135,9 @@ function spares(p,kind,trim,top){
    for(let i=0;i<3;i++)p(block,wood,.532,y,z,.02,.018,.187,0,0,i*Math.PI/3)
    p(rod,steel,.594,y,z,.027,.027,.022,0,halfTurn)
    p(rod,0x9f6126,.514,.317,.217,.162,.162,.282)
+   // Mirilla del depósito de aceite, mirando hacia el portón.
+   p(block,iron,.596,.317,.22,.009,.029,.22)
+   if(stock)p(block,0xffbe3b,.602,.317,.12+.025*stock,.005,.017,.05*stock)
    for(const h of [.107,.191,.298,.353])p(rod,iron,.514,.317,h,.165,.165,.014)
    p(rod,steel,.514,.317,.369,.057,.057,.021)
    p(block,iron,.475,.316,.507,.049,.176,.028)
@@ -133,7 +148,7 @@ function spares(p,kind,trim,top){
 
 // El plano de la fachada está a 0,62 del centro. El eje local +X de la
 // construcción se orienta hacia workX. El alero queda por encima del paso.
-export function workshop(p,kind,detail){
+export function workshop(p,kind,detail,stock=0){
  const {wall,roof,trim}=workshops[kind]||workshops.bloquera
  const base=.076,h=doorSize.height,w=doorSize.workWidth,center=base+h/2,top=base+h+.11
  p(block,0x968168,0,0,.038,1.24,1,.076)
@@ -145,7 +160,13 @@ export function workshop(p,kind,detail){
    p(clay,roof,0,s*.273,top+.088,1.355,.594,.054,0,0,-s*.337)
  }
  if(kind==='trapiche')p(rod,iron,-.396,.273,top+.278,.128,.128,.665)
- if(!detail)return
+ if(!detail){
+   if(stock){
+     const color={bloquera:0xa8a39a,compostera:0x553a24,quesera:0xf6d982,molino:linen,trapiche:0xd99429}
+     p(block,color[kind]||iron,.511,-.32,.076+.035*stock,.16,.17,.07*stock)
+   }
+   return
+ }
  p(contact,0xffffff,.075,0,.014,2.32,1.74,1)
  p(plaster,0xcdaf87,.926,0,.011,.604,.545,.018)
  p(block,0xad9071,.699,0,.036,.16,.506,.049)
@@ -182,7 +203,7 @@ export function workshop(p,kind,detail){
    p(block,linen,-.11,side*.545,.462,.433,.021,.025)
    p(block,wood,-.11,side*.54,.27,.544,.085,.044)
  }
- spares(p,kind,trim,top)
+ spares(p,kind,trim,top,stock)
 }
 
 const loads={bloques:0x969082,compost:0x553a24,harina:linen,aceite:0xe69e22,abono:0x676335}

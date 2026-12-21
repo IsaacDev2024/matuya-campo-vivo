@@ -155,7 +155,10 @@ def room(w, p):
     stock = ferreteria.state(w)[item]
     want = max(0.0, ferreteria.target(w, item) - stock) if item == "materiales" else max(0.0, 10.0 - stock)
     price = BLOCK_PRICE if item == "materiales" else COMPOST_BAG_PRICE
-    qty = min(p["stock"], want, spendable(w, shop["cash"]) / price)
+    from . import abasto
+    # Con `abasto` la tienda recibe en consignación: no necesita caja para recibir.
+    cash = float("inf") if abasto.enabled(w) else spendable(w, shop["cash"]) / price
+    qty = min(p["stock"], want, cash)
     return float(int(qty)) if item == "compost" else qty
 
 
@@ -247,6 +250,16 @@ def deliver(w, p, a):
         price = BLOCK_PRICE if item == "materiales" else COMPOST_BAG_PRICE
         ferreteria.state(w)[item] += qty
     value = qty * price
+    from . import abasto
+    if kind in ("bloquera", "compostera") and abasto.enabled(w):
+        # Consignación: se paga cuando la tienda lo venda (ferreteria.consigned).
+        lots = shop.setdefault("consigna", {}).setdefault(item, [])
+        lots.append(dict(owner=a["id"], qty=qty, price=price, day=w["day"]))
+        p["stock"] -= qty
+        p["sold"] += qty
+        event(w, "fábrica", f"C{a['id']} dejó {qty:.1f} de {p['kind']} en consignación en la tienda",
+              a["id"], a["home"], amount=value)
+        return qty
     shop["cash"] -= value
     a["cash"] += value
     p["stock"] -= qty

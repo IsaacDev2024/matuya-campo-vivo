@@ -7,7 +7,7 @@ import {wheelbarrow,milking,doorSize} from './medidas.js'
 import {random} from './plantas.js'
 import {herds} from './ganado.js'
 import {cow,hen,coats} from './corral.js'
-import {workshops,workshop,barrow,tyreRadius} from './talleres.js'
+import {workshops,workshop,stockLevel,barrow,tyreRadius} from './talleres.js'
 
 // Mantener libre todo el vano de la puerta bajo el tablero de 0,148 u.
 const boardZ=.076+doorSize.height+.077
@@ -96,7 +96,7 @@ function decorate({part,origin},r){
  const {type,x,y,z,level}=r
  origin(x,y,z,r.heading)
  if(type==='taller'){
-   workshop(part,r.kind,level>0)
+   workshop(part,r.kind,level>0,r.stock)
    if(level)part(timber,0x704427,.618,0,boardZ,.016,.552,.148)
  }
  if(type==='potrero'){
@@ -181,12 +181,14 @@ export function farmyard(scene,floor,{physics,coating,land}){
    loads.clear()
    if(!root.visible){changed=true;return}
    if(!animalsReady){coats(materials);animalsReady=true}
-   const plants=Object.entries(w.fabricas?.plants||{}).filter(([,p])=>p.x!=null)
+   const plants=Object.entries(w.fabricas?.plants||{}).filter(([,p])=>Number.isFinite(p.x)&&Number.isFinite(p.y))
    const byField=new Map()
    for(const [key,p] of plants){
      put('t'+key,'taller',p.x,p.y,p.kind+'/'+p.workX,()=>({
        kind:p.kind,heading:p.workX<p.x?Math.PI:0
      }))
+     const row=records.get('t'+key),stock=stockLevel(p.stock)
+     if(row.stock!==stock){row.stock=stock;row.baked=-1;changed=true}
      if(p.plot!=null){
        if(!byField.has(p.plot))byField.set(p.plot,[])
        byField.get(p.plot).push(p)

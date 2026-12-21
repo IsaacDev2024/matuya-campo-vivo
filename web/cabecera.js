@@ -12,12 +12,13 @@
    metas:['Metas entre cierres','observacion.html','M4 20V4c5-4 10 4 16 0v10c-6 4-11-4-16 0'],
    novedades:['Novedades','novedades.html','M5 20h14a2 2 0 0 0 2-2V8h-4 M5 20a2 2 0 0 1-2-2V4h14v14c0 1 .5 2 2 2 M7 8h6 M7 12h6 M7 16h3'],
    fuentes:['Fuentes y supuestos','fuentes.html','M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6 M9 16h4'],
-   parametros:['Parámetros'],cuenta:['Mi cuenta'],admin:['Administración'],archivo:['Archivo']
+   parametros:['Parámetros','parametros.html','M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10 M7 4h4v4H7z M13 10h4v4h-4z M7 16h4v4H7z'],
+   cuenta:['Mi cuenta'],admin:['Administración'],archivo:['Archivo']
  }
  const groups=[
    ['Recorridos',['campo','paseo','repeticion']],
    ['Población',['generaciones','red']],
-   ['Investigación',['analisis','estudio','metas']],
+   ['Investigación',['analisis','estudio','metas','parametros']],
    ['Proyecto',['novedades','fuentes']]
  ]
  const logo='<svg aria-hidden="true" viewBox="0 0 40 40" width="38" height="38">'+

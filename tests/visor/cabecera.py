@@ -108,8 +108,8 @@ def use_header(page, key, role):
     assert bar.locator(".mh-brand").get_attribute("href") == "campo.html"
     links = bar.locator("a[data-go]").evaluate_all("aa=>aa.map(a=>[a.dataset.go,a.getAttribute('href')])")
     targets = dict(links)
-    assert len(links) == len(targets) == 10, targets
-    for name in ("campo", "paseo", "generaciones", "red", "estudio", "analisis", "metas", "fuentes", "novedades"):
+    assert len(links) == len(targets) == 11, targets
+    for name in ("campo", "paseo", "generaciones", "red", "estudio", "analisis", "metas", "parametros", "fuentes", "novedades"):
         assert targets[name].split("?")[0] == PAGES[name], targets
     assert targets["repeticion"] == PAGES["repeticion"]
     profile = bar.locator("#sesionSlot")

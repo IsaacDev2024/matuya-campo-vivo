@@ -5,7 +5,7 @@ from . import incertidumbre as risk
 from . import dynamics, perception, livelihoods, commons, households, initiatives
 from .evidence import event, profile, climate
 
-from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros, emociones, indices, poblacion, perturbaciones, capacitacion, yuca, talleres
+from . import lifecourse, bonds, municipal, territorio, oficios, memoria, gobierno, banco, semillas, ferreteria, circulacion, granja, fabricas, faenas, selva, peligros, clima, plagas, credito, choques, preparacion, adjudicacion, via, baldios, parametros, emociones, indices, poblacion, perturbaciones, capacitacion, yuca, talleres, abasto
 
 FLAGS = dict(
     ebdi=True,
@@ -81,6 +81,7 @@ FLAGS = dict(
     pAjustada=False,
     biomasaTesis=False,
     yuca=False,
+    abasto=False,
 )
 
 
@@ -259,6 +260,7 @@ def schedule(w):
     ritmos.prepare(w,people)
     selva.schedule(w, people)
     faenas.schedule(w, people)
+    abasto.schedule(w, people)
     preparacion.schedule(w, people)
 
 
@@ -307,6 +309,7 @@ def after(w, accounts):
     ritmos.observe(w)
     selva.observe(w)
     faenas.observe(w)
+    abasto.observe(w)
     preparacion.observe(w)
     peligros.observe(w)
     baldios.observe(w)
