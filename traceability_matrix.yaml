@@ -9,6 +9,14 @@ objectives:
   verdict: TBD
   proposed_verdict: TBD
   evidence: TBD
+- id: O-TESIS
+  objective: Carry every mechanism specified by the WellProdSim thesis and its articles into Matuya, each behind a lab option, so it can be compared with Matuya's own rules
+  indicator: share of the 42 thesis mechanisms implemented; per-mechanism conformance tests; daily P, W and health series (tables tesis and ejes)
+  acceptance_criterion: "each mechanism reproduces the worked examples of IEEE SMCS 2026 (e.g. phi(0.5, 0.3, 0.1) = 0.84) and the code values of wpsSimulator; flags default off in code"
+  method: conformance tests test_tesis3..6; ablation by turning each option off
+  verdict: TBD
+  proposed_verdict: TBD
+  evidence: TBD
 requirements:
 - id: FR-AUX1
   statement: Agents perceive outdoor events within average human sight and report them to their BESA decision
@@ -58,6 +66,12 @@ requirements:
   rationale: [O-AUX]
   completion_criterion: transfer share of total revenue equals the source; earmarked balances never move to other items; free allocation moves only non-earmarked money
   source: Ley 1176 de 2007; DNP Índice de Desempeño Fiscal 2023
+- id: FR-TH
+  statement: Port the thesis mechanisms (affect, fuzzy deliberation, productivity, health and indices, resources, goals, perturbations, training, population, crop details) behind lab options
+  scope: one option per mechanism group; Matuya's own rules apply with the options off
+  rationale: [O-TESIS]
+  completion_criterion: tests test_tesis3, test_tesis4, test_tesis5 and test_tesis6 pass
+  source: thesis text, IEEE SMCS 2026, wpsSimulator main (June 2025), eBDIBESA
 data_sources:
 - id: D-SGP
   name: Sistema General de Participaciones (Ley 715 de 2001, Ley 1176 de 2007) and DNP fiscal performance index 2023
@@ -89,6 +103,12 @@ data_sources:
   completeness: not yet consulted (candidate ANSV and Medicina Legal Forensis)
   reliability: official statistics, to verify
   sufficiency: insufficient for now; values are explicit assumptions (spec section 11) varied in Phase 5
+- id: D-WPS
+  name: WellProdSim thesis, IEEE SMCS 2026 article and wpsSimulator/eBDIBESA code
+  relevance: every value marked "tesis" in campo/TESIS.md (FR-TH)
+  completeness: no rule for land theft or bank perturbations; no creditworthiness in the revised baseline; effect of news and public order on emotions unspecified
+  reliability: author's own specification; where article and code differ, the article (SMCS) is followed
+  sufficiency: delegated values (D) fill the gaps listed in campo/TESIS.md
 behaviours:
 - id: B-Witness
   agent: Human
@@ -304,5 +324,105 @@ matrix:
   test: [test_gobierno.Transfers]
   provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-18, reviewer: TBD}
   open_change_requests: [CR-14]
+  validation_evidence: TBD
+- row: TH1
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Health 0-100 (-5 on a day without food, else +U(0,20) x productivity factor) and P, W per household, normalised across households each day
+  parameters: {HEALTH_LOSS: "5 (tesis)", HEALTH_RECOVERY: "20 (tesis)", normalisation: "across households per day (D)", minimal_vital: "counted as food missing (D)"}
+  implementation_units: "[campo/indices.py; campo/history.py: tables tesis, ejes; flag indicesTesis]"
+  test: [test_tesis3.Salud]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH2
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Productivity factor from phi scales task time (Java), land preparation progress and health recovery
+  parameters: {factors: "1.12 / 1.06 / 1.00 / 0.90 (tesis, SMCS)", thresholds: "0.7 / 0.5 / 0.3 (tesis)"}
+  implementation_units: "[campo/emociones.py: factor, productivity, prepare; campo/Live.java: Mind.productivity; campo/preparacion.py; flag productividad]"
+  test: [test_tesis3.Productividad]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH3
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: OCC appraisal delta = w * s(person, event, object) with eBDIBESA valence; linear forgetting toward base 0 per simulated day; once per event type per person per day
+  parameters: {GAMMA: "0.24 / 0.06 / 0.06 per day (tesis, SMCS)", weights: "0.3 / 0.4 / 0.3 (tesis)", once_per_day: "D", perturbation_events: "PUBLICORDER, GOODNEWS, BADNEWS (D)"}
+  implementation_units: "[campo/emociones.py: intensity, appraise, forget, settle, observe, close, effect; flag apreciacion]"
+  test: [test_tesis3.Apreciacion]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH4
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Fuzzy phi (13 min-max rules, centroid) blended into goal contribution c~ = (1-lambda) c + lambda phi; second rule base for collaboration
+  parameters: {LAMBDA: "0.5, 0 for nine goals (tesis)", STEPS: "400 (D)", ablation: "emotion weight 0 gives lambda 0 and emotion-free temperature (D)"}
+  implementation_units: "[campo/emociones.py: phi, social_contribution, susceptibility; campo/Ebdi.java: Agenda.choose; campo/ebdi.py: agenda; flag difuso]"
+  test: [test_tesis3.Difuso, test_tesis3.Besa]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH5
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Tools needed per worker for land preparation, worn by use; irrigation water bought per turn and paid to a real recipient
+  parameters: {TOOLS_START: "10 (tesis)", TOOL_LIFE_MIN: "120 workdays (D)", WATER_PER_HA: "30 (tesis)", WATER_PRICE_COP: "3 (tesis)", WATER_START: "0 (D, level purchased of experiment 5)", WATER_BUY: "300 (D)"}
+  implementation_units: "[campo/recursos.py; campo/rural.py; campo/preparacion.py; flag recursos]"
+  test: [test_tesis4.Herramientas, test_tesis4.Agua]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH6
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Detection and base contribution of the 16 pending goals; purchases of seed, inputs, fertilizer and animals become afternoon decisions; askers served first when sharing food
+  parameters: {bases: "1.0 resources, 0.98 plant, 0.95 prepare, 0.9 help, 0.1 waste (tesis)", HELP_COP: "15000 (tesis)", PREPARE_MIN: "60 (D)", HELP_DAYS: "3 (D)", ASK_DAYS: "3 (D)", ASKED_SOLIDARITY: "0.4 (D)"}
+  implementation_units: "[campo/metasbdi.py; campo/ebdi.py; campo/semillas.py; campo/ferreteria.py; campo/granja.py; campo/livelihoods.py; flag metasTesis]"
+  test: [test_tesis4.Metas, test_ebdi.Cognitive.test_catalog]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH7
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Daily perturbation draw (public order, good or bad news) heard by news listeners and then their contacts; 3 % criminal households steal from a known household instead of asking for help
+  parameters: {PROBABILITY: "0.01 per day (tesis)", CRIMINALITY: "0.03 (tesis)", theft: "65000 COP p 0.4 else 130000 (tesis)", HURT_P: "0.6 (tesis)", SPREAD_DAYS: "1 (D)", victim_is_real_household: "D (sin magia)"}
+  implementation_units: "[campo/perturbaciones.py; campo/metasbdi.py: execute; flag perturbaciones]"
+  test: [test_tesis5.Criminalidad, test_tesis5.Noticias]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH8
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Training level from the holder's skill scales harvest; trained holders irrigate earlier and protect longer
+  parameters: {level: "0.1 + 0.3 skill (D on tesis levels 0.1-0.4)", REFERENCE: "0.25 (D)", TRAINED: "0.6 (D)", WATER_EARLY: "0.15 (tesis)", PEST_BONUS: "0.10 (tesis)"}
+  implementation_units: "[campo/capacitacion.py; campo/agro.py: stage dryAt; campo/live.py; flag capacitacion]"
+  test: [test_tesis5.Capacitacion]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH9
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Household heterogeneity 1 + U(-0.4, 0.4), affinities, minimal vital and costed leisure paid to the shop
+  parameters: {DELTA: "0.40 (tesis)", AFFINITY: "0.6/0.7/0.4/0.6 (tesis)", MINIMAL_VITAL_COP: "12000 (tesis)", leisure: "p 0.5, U(0, min(30000, 0.05 M)), 60000/month (tesis)", creditworthiness: "not ported: absent from SMCS baseline"}
+  implementation_units: "[campo/poblacion.py; campo/ebdi.py: confirm; flag poblacionTesis]"
+  test: [test_tesis3.Salud.test_heterogeneity_only_when_enabled]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
+  validation_evidence: TBD
+- row: TH10
+  objective: [O-TESIS]
+  requirement: [FR-TH]
+  data_source: D-WPS
+  behaviour_or_protocol: Two-part rain generator; Angstrom Rs at 10 N; depletion fraction adjusted by ETc; absolute biomass with harvest by training level; cassava crop
+  parameters: {WET: "0.07-0.55 (tesis, SMCS)", A_S_B_S: "0.25 / 0.50 (tesis)", LATITUDE: "10 (tesis)", RUE: "3.5 (tesis)", AGB_CONVERSION: "0.864 (tesis)", cassava: "Kc 0.3/0.8/0.3, p 0.35 (FAO-56); 210 days; 10000 kg/ha (D, to verify); price ratio 1000/1100 (tesis)", biomasaTesis_in_production: "off (M to decide)"}
+  implementation_units: "[campo/clima.py; campo/agro.py; campo/yuca.py; campo/lab.py; web/plantas.js; flags lluviaTesis, angstrom, pAjustada, biomasaTesis, yuca]"
+  test: [test_tesis6]
+  provenance: {ai_assisted_units: all, tool: Claude Code, model: claude-opus-5-5, date: 2026-12-21, reviewer: TBD}
   validation_evidence: TBD
 experiments: []
