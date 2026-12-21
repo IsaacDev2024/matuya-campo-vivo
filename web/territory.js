@@ -1,5 +1,5 @@
 import {finishId as surface} from './materiales.js'
-import {lamppost,marketStalls,parkBench,sportsGround,flowerBed} from './plaza.js'
+import {lamppost,marketStalls,parkBench,sportsGround,flowerBed,ruralYard} from './plaza.js'
 import {carpentry,dwellingStyle} from './carpinteria.js'
 import {civicBuildings} from './equipamientos.js'
 import {paving,civicFloor,warehouseFloor} from './accesos.js'
@@ -111,6 +111,13 @@ export function territory(scene,world,floor=null){
  }
  const block=(...args)=>shape(box,...args)
  const clad=(material,c,x,y,z,w,d,h,rx=0,ry=0,rz=0)=>shape(box,c,x,y,z,w,d,h,rx,ry,rz,material)
+ // Piezas de un mueble con un único contorno de paso. Los apoyos viajan
+ // con los tablones en el lote persistente, también a media distancia.
+ function fixture(material,c,x,y,z,w,d,h){
+   const m=new T.Matrix4().makeScale(w,d,h).setPosition(x,y,z)
+   if(!batches.has(box))batches.set(box,[])
+   batches.get(box).push([m,new T.Color(c),null,material,false])
+ }
  function post(c,x,y,z,r,h){shape(pole,c,x,y,z,r,r,h)}
  function lump(c,x,y,z,w,d,h){shape(rock,c,x,y,z,w,d,h,0,0,rng()*6)}
  // Monte en tala o ya abierto (campo/selva.py). cut: fracción tumbada, 0 a 1.
@@ -409,7 +416,7 @@ export function territory(scene,world,floor=null){
      windowFrame(x,y-.71*s,1.173*s,.26*s,.21*s)
    }
  }
- const craft={physics,box,rock,pole,accent,block,clad,post,lump,roof,shape}
+ const craft={physics,box,rock,pole,accent,block,clad,fixture,post,lump,roof,shape}
  const carver=carpentry(craft)
  const baseLevel=town?-.081:-.13
  const pavingBlocks=paving(craft,carver,floor,baseLevel)
@@ -472,13 +479,7 @@ export function territory(scene,world,floor=null){
      front=null
      if(rural){
        tree(x+1.55,y+1.25,1.34);tree(x-1.58,y+.59,.98)
-       for(const dx of [-1,1]){
-         block(wood,x+dx*1.43,y-1.84,.19,1.52,.08,.21)
-         for(const u of [.77,1.99])accent(box,wood,x+dx*u,y-1.84,.067,.057,.076,.29)
-       }
-       // Los cinco canteros eran cajas de 72 cm registradas como pisos.
-       // La cama nueva sube 11,5 cm sobre el patio, sin crear un obstáculo.
-       for(let i=-2;i<=2;i++)clad(surface.grass,0x607f33,x+i*.32,y+1.62,-.03,.19,.67,.082)
+       ruralYard(craft,h)
      }else if(h.id%3===0){
        // El patio deja libre el eje del callejón entre casas separadas 3 u.
        const lane=Math.abs(Math.abs(x+1.1)-9.5)<.5||Math.abs(Math.abs(x+1.1)-22)<.5
