@@ -198,14 +198,14 @@ export function civicBuildings(craft,carver,places,minute){
      sign('school',x,8.852,1.675,1.205,.187)
      panel('slats',x,8.87,1.878,.467,.106)
      for(const k of [-1,1]){
-       edge(cream,x+.723*k,9.075,.263,.159,.158,.288)
+       edge(cream,x+.723*k,9.075,civicFloor+.141,.159,.158,.288)
        beam(mahogany,[x+.723*k,9.074,1.193],[x+.401*k,9.074,1.574],.065)
      }
      cloth(quad,19.2,9,2.67,.78,.38,[[0,1,0xf2c540]])
    }else{
      sign('clinic',x,8.753,1.461,1.706,.186)
      for(const k of [-1,1]){
-       accent(pole,color,x+.928*k,8.86,.22,.083,.083,.21)
+       accent(pole,color,x+.928*k,8.86,civicFloor+.103,.083,.083,.21)
        accent(pole,color,x+.928*k,8.86,1.387,.089,.089,.088)
      }
      panel('slats',x+1.31,10.694,2.134,.899,.285)

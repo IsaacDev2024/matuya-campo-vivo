@@ -613,35 +613,37 @@ export function territory(scene,world,floor=null){
  // Equipamientos de las dos veredas.
  for(const x of [-16,17]){
    road([[x,6.3],[x,10]],.75)
-   block(0xd4b78b,x,10.5,.01,5.6,4.6,.22)
+   // La antigua cuña de acceso al consultorio sobresalía del límite
+   // transitable y se registraba como pared. El bisel salva 27,52 cm
+   // en 3,46 m desde la calle y deja un descansillo a ras de la puerta.
+   pavingBlocks.apron(x,10.5,5.6,4.6,civicFloor,1.08,0xd4b78b,0xcbb68e)
    solid=x<0?'Puesto de salud':'Escuela'
-   clad(surface.lime,x<0?0xe4f7ee:0xffcc6e,x,11,.88,4.5,2.3,1.54)
+   clad(surface.lime,x<0?0xe4f7ee:0xffcc6e,x,11,.765,4.5,2.3,1.77)
    if(x<0){
      // Puesto de salud con marquesina y terraza técnica.
      block(0x29867f,x,11,1.718,4.87,2.68,.192)
      block(white,x,11,1.87,4.6,2.47,.16)
      block(0x268887,x,9.36,1.49,2.04,1.17,.136)
-     for(const k of [-1,1])post(white,x+k*.928,8.86,.784,.064,1.461)
+     for(const k of [-1,1])post(white,x+k*.928,8.86,.743,.064,1.543)
      block(0x306764,x+1.31,11.1,2.138,1.06,.79,.412)
-     block(0xe4e4db,x,9.24,.081,1.76,1.16,.134,.107)
    }else{
      // Escuela con hastial de entrada, alero y pilares.
      roof(x,11,1.68,4.98,2.86,0x9c4330)
      for(const k of [-1,1]){
        block(0xc66735,x+k*.43,9.426,1.866,1.02,1.097,.108,0,k*.489)
        block(0x99482f,x+k*.723,9.075,.811,.113,.118,1.681)
-       block(0x257478,x+k*1.52,9.837,.22,1.44,.086,.31)
+       block(0x257478,x+k*1.52,9.837,.18,1.44,.086,.38)
      }
    }
-   door(x,9.773,.75,1.28,.095)
+   door(x,9.773,.75,1.28,civicFloor)
    for(const dx of [-1.7,-.94,.94,1.7])windowFrame(x+dx,9.761,1.06,.54,.68)
-   block(wood,x,9.83,.69,.75,.08,1.19)
+   block(wood,x,9.83,.64,.75,.08,1.29)
    for(const dx of [-1.7,-.94,.94,1.7])clad(surface.glass,blue,x+dx,9.82,1.06,.54,.09,.68)
  }
  block(white,-16,9.73,1.87,1.13,.12,1.08)
  for(const k of [0,1])block(0x217f74,-16,9.64,1.87,k?.24:.78,.08,k?.78:.24)
  post(wood,19.2,9,1.36,.04,2.72)
- for(const dx of [-1,1])parkBench(craft,17+dx,9,1,.12,1.35,-dx*.277)
+ for(const dx of [-1,1])parkBench(craft,17+dx,9,1,civicFloor,1.35,-dx*.277)
  solid='Cancha'
  sportsGround(craft,carver,floor,baseLevel)
  solid='Templo'
