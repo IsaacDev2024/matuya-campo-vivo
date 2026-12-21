@@ -21,6 +21,8 @@ Este experimento actualiza la representación de las cinco especies de [campo/cr
 
 **Talleres.** Desde la calle se lee el nombre en una placa de madera anclada al dintel. Desde el plano se recupera la etiqueta flotante sobre la cubierta. El cambio conserva el espacio de la puerta, respeta la opción de nombres y reutiliza la misma textura en ambas vistas.
 
+Si el punto de trabajo se ubica dentro de la parcela, la siembra y la vegetación baja dejan libre el paso desde el centro del primer lindero, donde [se abre el portón](../web/estates.js). También se despeja el frente del taller. Es un ajuste de la distribución visible de las plantas, independiente del trazado de rutas, la superficie productiva y la geometría de la cerca.
+
 ## Escala y referencias
 
 El visor de calle usa [3,2 m por unidad](../web/medidas.js). La escala regional de percepción y el área productiva de BESA se mantienen independientes. Las medidas de esta tabla describen modelos nominales al final del ciclo. La talla varía por instancia. Una mata de arroz representa un grupo de tallos. Las separaciones de las filas son una muestra visual y no sirven para estimar rendimiento por hectárea.
