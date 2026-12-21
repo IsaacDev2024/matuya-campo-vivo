@@ -10,7 +10,7 @@ from medir import PROBE, chromium, prepare, snapshots
 INSPECT = """
 window.inspectPlants=async()=>{
  const {foliage,planting,inside}=await import('./plantas.js')
- const {metresPerUnit}=await import('./medidas.js')
+ const {metresPerUnit,doorSize}=await import('./medidas.js')
  const names=['banana','rice','corn','yam','beans']
  const heights=[[3.8,4.4],[.92,1.18],[1.71,2.04],[1.59,1.72],[.47,.76]]
  const check=(b,m)=>{if(!b)throw Error(m)}
@@ -99,6 +99,34 @@ window.inspectPlants=async()=>{
    }
    const total=state.homes.reduce((n,h)=>n+(h.animals?.gallinas||0),0)
    check(actual===total,'faltan gallinas '+actual+'/'+total)
+   const shops=[...yard.records.values()].filter(r=>r.type==='taller')
+   for(const r of shops){
+     const plate=r.plaque,sign=r.sign
+     check((plate.position.x-r.x)*Math.cos(r.heading)>.62,
+       'placa detrás de fachada')
+     check(plate.position.z-r.z-plate.geometry.parameters.height/2>.076+doorSize.height,
+       'placa dentro del vano')
+     check(sign.position.z-r.z-sign.scale.y/2>(r.kind==='trapiche'?1.47:1.07),
+       'rótulo sobre chimenea')
+   }
+   if(shops.length){
+     const r=shops[0],side=Math.cos(r.heading)
+     const visit=async()=>{
+       view.restore({mode:'walk',target:[r.x+side*1.9,r.y,0],position:[0,0,0],
+         zoom:1,yaw:-side*Math.PI/2,pitch:.12,fov:61})
+       invalidate=true
+       for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
+     }
+     await visit()
+     check(r.plaque.visible&&!r.sign.visible,'nombre del taller oculto o duplicado')
+     const option=document.getElementById('names')
+     option.checked=false
+     await visit()
+     check(!r.plaque.visible&&!r.sign.visible,'etiquetas desactivadas')
+     option.checked=true
+     await visit()
+     check(r.plaque.visible&&!r.sign.visible,'no se recuperó la placa del taller')
+   }
  }
  // Vista real en primera persona. Se conserva la posición y la fila tras
  // alternar niveles de detalle y seleccionar otra parcela.
