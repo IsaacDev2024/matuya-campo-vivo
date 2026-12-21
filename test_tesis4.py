@@ -22,6 +22,13 @@ def world(**flags):
                          socialBook=dict(people={u: dict(axes=(0.0, 0.0, 0.0)) for u in ("C1", "C2", "C3")})))
 
 
+class Banderas(unittest.TestCase):
+    def test_options_exist_and_start_off(self):
+        from campo import lab
+        for k in ("recursos", "metasTesis"):
+            self.assertIs(lab.FLAGS[k], False)
+
+
 class Herramientas(unittest.TestCase):
     def test_tools_limit_the_crew_and_wear_out(self):
         w = world()

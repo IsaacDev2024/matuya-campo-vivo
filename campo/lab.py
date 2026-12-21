@@ -72,6 +72,8 @@ FLAGS = dict(
     apreciacion=False,
     difuso=False,
     poblacionTesis=False,
+    recursos=False,
+    metasTesis=False,
 )
 
 
