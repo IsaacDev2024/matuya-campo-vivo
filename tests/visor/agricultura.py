@@ -124,12 +124,18 @@ window.inspectPlants=async()=>{
  // En los hogares con gallinas, el contorno de cada ave debe quedar
  // libre de muros, otras aves y diferencias de nivel entre sus apoyos.
  if(state.lab?.flags?.sinMagia){
-   let actual=0
+   const placed=[]
    for(const r of yard.records.values())if(r.type==='patio'){
-     for(const [i,a] of r.animals.entries()){
-       actual++
-       check(!grid.physics.blocked(a.x+.042*Math.cos(a.a),a.y+.042*Math.sin(a.a)),'pico en un muro')
-       for(const b of r.animals.slice(0,i))check(Math.hypot(a.cx-b.cx,a.cy-b.cy)>=.24,'aves superpuestas')
+     const x=Math.round(r.x*2)/2,y=Math.round(r.y*2)/2
+     check(r.animals.length===r.stamp,'recuento incorrecto en un patio')
+     for(const a of r.animals){
+       check(Math.hypot(a.cx-x,a.cy-y)>=.22,'ave dentro del espacio de los pies del cuidador')
+       check(!grid.land.streets.some(s=>Math.abs(s.x-a.cx)<s.a+.12&&Math.abs(s.y-a.cy)<s.b+.12),
+         'ave en la calzada')
+       check(!grid.physics.routes.blocked(a.x,a.y),'ave bajo una moto o una bicicleta')
+       check(!grid.physics.routes.blocked(a.x+.042*Math.cos(a.a),a.y+.042*Math.sin(a.a)),'pico bloqueado')
+       for(const b of placed)check((a.cx-b.cx)**2+(a.cy-b.cy)**2>=.24**2,'aves superpuestas')
+       placed.push(a)
        for(const u of [-.055,.055])for(const v of [-.055,.055]){
          check(Math.abs(floor.height(a.x+u,a.y+v)-a.z-.0015)<=.0021,'apoyo inestable')
        }
@@ -141,7 +147,7 @@ window.inspectPlants=async()=>{
      }
    }
    const total=state.homes.reduce((n,h)=>n+(h.animals?.gallinas||0),0)
-   check(actual===total,'faltan gallinas '+actual+'/'+total)
+   check(placed.length===total,'faltan gallinas '+placed.length+'/'+total)
    const shops=[...yard.records.values()].filter(r=>r.type==='taller')
    for(const r of shops){
      const plate=r.plaque,sign=r.sign

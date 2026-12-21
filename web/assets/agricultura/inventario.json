@@ -986,7 +986,7 @@
       "id": "agricultura/res/cuerpo",
       "source": "anatomia-rural.js",
       "lod": 2,
-      "sha256": "291f6644cd1fd76b50c10a6895482ae8856bb12aefe53662ccf8ba7389f38deb",
+      "sha256": "c3e015a63021a8b4e7d0cd5d9b05334a475ef1a765f241eb79358209062d4548",
       "bytes": 67656,
       "triangles": 2124,
       "dimensionsM": [
@@ -1000,11 +1000,11 @@
       "id": "agricultura/res/cabeza",
       "source": "anatomia-rural.js",
       "lod": 2,
-      "sha256": "e0ef69d19dc9c95d9e26b05e03031879b2771bf703abd82ac9a1bb760408c044",
-      "bytes": 24992,
+      "sha256": "a163d8ffe96862a7c35be346a6dd385269ac5ac19099e87ae346fc828bab90ff",
+      "bytes": 28608,
       "triangles": 912,
       "dimensionsM": [
-        0.72,
+        0.7232,
         0.6976,
         0.4256
       ],
@@ -1028,13 +1028,13 @@
       "id": "agricultura/gallina/cuerpo",
       "source": "anatomia-rural.js",
       "lod": 2,
-      "sha256": "2a427667c805423c6f2005bc2f16dc00a0f381d10e9899bb33b5765c85476fcc",
-      "bytes": 38202,
-      "triangles": 1119,
+      "sha256": "dbd65a638d7a5d3bdb0a0df05ae6bcbcaea66bd4400658c64d93c7e304dd3335",
+      "bytes": 30522,
+      "triangles": 927,
       "dimensionsM": [
         0.5216,
         0.3008,
-        0.4695
+        0.3968
       ],
       "material": "coat"
     },
@@ -1049,6 +1049,20 @@
         0.1856,
         0.1357,
         0.1898
+      ],
+      "material": "coat"
+    },
+    {
+      "id": "agricultura/gallina/pata",
+      "source": "anatomia-rural.js",
+      "lod": 2,
+      "sha256": "20a20189a669754737fd2253220ba07014bb76ee6ac09ed43a7214e9070e0385",
+      "bytes": 3296,
+      "triangles": 96,
+      "dimensionsM": [
+        0.1088,
+        0.064,
+        0.1143
       ],
       "material": "coat"
     },

@@ -41,6 +41,7 @@ function build(name,joint){
      }
      last=row
    }
+   return types.length
  }
  const x=(rows,n,ink,type)=>sections(0,rows,n,ink,type)
  const y=(rows,n,ink,type)=>sections(1,rows,n,ink,type)
@@ -67,16 +68,45 @@ function build(name,joint){
  return {x,y,z,detail,finish}
 }
 
+// En la unión de las extremidades con el tronco, interpolar la luz del
+// pelaje a partir de los vértices vecinos. Solo al construir la malla.
+function blendLegs(g,trunk){
+ const {position,normal,color,coat}=g.attributes
+ const a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3(),c=new T.Vector3()
+ const range=.062**2
+ for(let i=trunk;i<position.count;i++){
+   if(coat.getX(i)!==1||position.getZ(i)<.16)continue
+   a.fromBufferAttribute(position,i)
+   n.setScalar(0);c.setScalar(0)
+   let total=0,min=range
+   for(let j=0;j<trunk;j++){
+     const d=a.distanceToSquared(b.fromBufferAttribute(position,j))
+     if(d>=range)continue
+     const w=(range-d)**2
+     n.addScaledVector(b.fromBufferAttribute(normal,j),w)
+     c.addScaledVector(b.fromBufferAttribute(color,j),w)
+     total+=w;min=Math.min(min,d)
+   }
+   if(!total)continue
+   const k=1-T.MathUtils.smoothstep(min,.024**2,range)
+   b.fromBufferAttribute(normal,i).lerp(n.normalize(),k).normalize()
+   normal.setXYZ(i,b.x,b.y,b.z)
+   b.fromBufferAttribute(color,i).lerp(c.divideScalar(total),k)
+   color.setXYZ(i,b.x,b.y,b.z)
+ }
+ return g
+}
+
 function cowBody(){
  const {x,z,detail,finish}=build('res/cuerpo',bovineNeck)
  // Grupa, lomo, barriga, cruz, papada y cuello forman una sola superficie.
- x([
+ const trunk=x([
    [-.271,0,.345,0,0],[-.263,0,.325,.055,.069],[-.242,0,.306,.088,.111],
    [-.208,0,.303,.102,.125],[-.173,0,.299,.103,.129],[-.105,0,.289,.096,.127],
    [-.034,0,.28,.1,.134],[.034,0,.279,.108,.136],[.102,0,.284,.103,.134],
    [.154,0,.295,.098,.13],[.193,0,.3,.092,.13,.03],[.219,0,.304,.083,.114,.15],
-   [.242,0,.307,.066,.094,.32],[.263,0,.315,.055,.079,.57],[.298,0,.327,.049,.066,.8],
-   [.332,0,.341,.041,.051,1],[.355,0,.346,.037,.04,1],[.374,0,.346,0,0,1]
+   [.242,0,.307,.066,.094,.32],[.263,0,.315,.06,.081,.57],[.298,0,.327,.055,.072,.8],
+   [.332,0,.341,.052,.063,1],[.355,0,.346,.043,.054,1],[.374,0,.346,0,0,1]
  ],18,hide,1)
  for(const side of [-1,1])for(const leg of [-1,1]){
    const rear=leg===-1
@@ -93,8 +123,9 @@ function cowBody(){
      [u+(hock+stifle)*.5,v,.167,rear?.031:.021,.019],
      [u+stifle,v,.193,rear?.04:.027,.023],
      [u+stifle*.52,v,.232,rear?.06:.04,.032],
-     [u,v*.91,.269,rear?.063:.045,.039],[u,v*.9,.32,rear?.058:.041,.04],
-     [u,v*.85,.36,.025,.031],[u,v*.8,.38,0,0]
+     [u,v*.90,.269,rear?.063:.045,.038],
+     [u+(rear?.004:-.011),v*.76,.317,rear?.053:.037,.031],
+     [u+(rear?.012:-.021),v*.59,.352,.021,.016],[u,v*.42,.373,0,0]
    ],10,hide,1)
    for(const half of [-1,1]){
      const w=v+half*.009
@@ -110,15 +141,15 @@ function cowBody(){
    z([[u,v,h-.019,0,0],[u,v,h-.015,.005,.005],[u,v,h+.004,.007,.007],
      [u,v,h+.019,.009,.009],[u,v,h+.028,.014,.014]],7,0xc68e74)
  }
- return finish()
+ return blendLegs(finish(),trunk)
 }
 
 function cowHead(){
- const {x,y,detail,finish}=build('res/cabeza')
+ const {x,y,detail,finish}=build('res/cabeza',{x:0,z:0})
  // Superficie continua de la nuca al morro. El pliegue del labio y las
  // fosas se perfilan sobre esta misma superficie en el material.
  x([
-   [-.061,0,-.001,0,0],[-.048,0,-.002,.042,.046],[-.023,0,0,.063,.063],
+   [-.062,0,.014,0,0],[-.045,0,.006,.047,.049],[-.023,0,0,.062,.063],
    [.007,0,.004,.064,.065],[.029,0,0,.061,.064],[.053,0,-.004,.053,.055],
    [.083,0,-.006,.04,.045],[.109,0,-.003,.039,.039],
    [.123,0,-.006,.043,.036],[.135,0,-.004,.048,.034],
@@ -126,17 +157,28 @@ function cowHead(){
    [.163,0,-.002,.022,.014],[.164,0,0,0,0]
  ],20,hide,5)
  for(const side of [-1,1]){
-   const ear=[[-.012,.037,.013,.017,.018],[-.021,.073,.017,.021,.026],
-     [-.03,.093,.011,.015,.024],[-.045,.109,-.002,0,0]]
+   const ear=[[-.008,.037,.013,.016,.014],[-.011,.054,.016,.018,.015],
+     [-.014,.072,.021,.023,.013],[-.019,.087,.022,.024,.009],
+     [-.025,.101,.018,.014,.006],[-.032,.109,.011,0,0]]
    if(side<0)ear.reverse()
-   y(ear.map(([u,v,h,w,d])=>[u,v*side,h,w,d]),12,hide,4)
-   detail(-.005,side*.08,.021,.008,.017,.012,0xb47865)
-   // Párpado, ojo brillante y fosa nasal integrados en la máscara.
-   detail(.029,side*.056,.023,.019,.009,.016,0x473124)
-   detail(.031,side*.061,.021,.013,.007,.01,iris)
-   detail(.034,side*.067,.024,.003,.0017,.0025,0xf6e9c8,5)
+   y(ear.map(([u,v,h,w,d])=>[u,v*side,h,w,d]),10,hide,4)
+   // El párpado sigue el contorno lateral. El iris queda enmarcado
+   // entre ambas comisuras, casi a ras de la piel.
+   x([[.011,.058*side,.024,0,0],[.021,.059*side,.024,.006,.009],
+     [.030,.058*side,.023,.007,.012],[.039,.055*side,.021,.006,.009],
+     [.048,.052*side,.017,0,0]],8,0x402a20)
+   detail(.031,side*.061,.021,.012,.005,.008,iris,8)
+   detail(.034,side*.065,.024,.0022,.0014,.0018,0xf6e9c8,5)
  }
- return finish()
+ // La mandíbula gira junto a la base de la oreja. Conservar el hocico
+ // cerrado y continuo, con más libertad bajo el labio que en las mejillas.
+ const g=finish(),{position,coat,influence}=g.attributes
+ const {smoothstep}=T.MathUtils
+ for(let i=0;i<position.count;i++)if(coat.getX(i)===5){
+   const u=position.getX(i),h=position.getZ(i)
+   influence.setX(i,smoothstep(u,.013,.112)*(1-smoothstep(h,-.028,-.003)))
+ }
+ return g
 }
 
 function cowTail(){
@@ -167,14 +209,6 @@ function henBody(){
    const v=side*.016,u=side*.006
    z([[u-.004,v,.023,.006,.005],[u,v,.038,.013,.011],
      [u+.007,v,.057,.017,.015],[u,v,.069,.016,.013]],7,plumes,2)
-   z([[u,v,.003,.0034,.003],[u-.003,v,.019,.0027,.0025],
-     [u-.004,v,.024,.0037,.003],[u+.001,v,.036,.003,.0026]],6,beak)
-   for(let toe=-1;toe<=1;toe++){
-     const length=toe?.017:.023,dy=toe*.01
-     x([[u-.003,v,.003,.003,.0026],[u+.012,v+dy*.6,.002,.0018,.0018],
-       [u+length,v+dy,.0007,0,0]],5,beak)
-   }
-   x([[u-.011,v,.0007,0,0],[u-.006,v,.002,.0016,.0016],[u,v,.003,.003,.002]],5,beak)
    // Rémiges superpuestas sobre el ala, en el orden de sus extremos.
    for(let j=0;j<5;j++){
      const h=.061+.008*j,d=(.036+.0014*j)*side
@@ -192,6 +226,21 @@ function henBody(){
      [-.074,side*.93,.122-.007*Math.abs(i),.008,.011],
      [-.054,side*.78,.106,.008,.016],[-.032,side*.52,.09,0,0]],6,0x827562,3)
  }
+ return finish()
+}
+
+// Una misma caña y sus cuatro dedos para ambos lados. El extremo superior
+// queda dentro del plumaje del muslo incluso al rascar la tierra.
+function henFoot(){
+ const {x,z,finish}=build('gallina/pata')
+ z([[0,0,.003,.0034,.003],[-.003,0,.019,.0027,.0025],
+   [-.004,0,.024,.0037,.003],[.001,0,.036,.003,.0026]],6,beak)
+ for(let toe=-1;toe<=1;toe++){
+   const length=toe?.017:.023,dy=toe*.01
+   x([[-.003,0,.003,.003,.0026],[.012,dy*.6,.002,.0018,.0018],
+     [length,dy,.0007,0,0]],5,beak)
+ }
+ x([[-.011,0,.0007,0,0],[-.006,0,.002,.0016,.0016],[0,0,.003,.003,.002]],5,beak)
  return finish()
 }
 
@@ -242,7 +291,7 @@ function stableHen(close){
 let set
 export function ruralAnatomy(){
  if(!set)set={
-   cow:cowBody(),skull:cowHead(),tail:cowTail(),hen:henBody(),beak:henHead(),
+   cow:cowBody(),skull:cowHead(),tail:cowTail(),hen:henBody(),beak:henHead(),foot:henFoot(),
    cows:[stableCow(false),stableCow(true)],hens:[stableHen(false),stableHen(true)]
  }
  return set

@@ -46,22 +46,49 @@ function stable(floor,x,y,h,heading){
  }
  return Math.abs(floor.height(x+.093*c,y+.093*s)-h)<=.002
 }
-function hens(h,n,floor,physics){
- const flock=[]
- const x=h.x+.9,y=h.y+1.1
- // Se reserva el centro para el cuidador. Se comprueba el patio real, con
- // los anexos y el árbol de la vivienda, antes de asignar cada posición.
- for(let i=0;i<n;i++){
-   for(let j=0;j<168;j++){
-     const a=h.id+(i+j)*2.4,r=.246+.112*((i*7+j)%4)+.028*Math.floor(j/12)
-     const u=x+r*Math.cos(a),v=y+r*Math.sin(a)
-     const heading=a*1.77,cx=u+.018*Math.cos(heading),cy=v+.018*Math.sin(heading)
-     if(!room(physics,u,v,heading)||flock.some(t=>(t.cx-cx)**2+(t.cy-cy)**2<.24**2))continue
+const orientations=[0,.62,-.62,2.4,-2.4]
+function hens(h,n,floor,physics,roads,previous=[]){
+ // Si llega una moto al patio, solo se recolocan los ejemplares afectados.
+ const flock=previous.filter(t=>room(physics,t.x,t.y,t.a))
+ // Paths.java redondea la meta de faenas.py a media unidad. El pico,
+ // la cola y los dedos caben en un círculo de radio .12 en (cx,cy).
+ const x=Math.round((h.x+.9)*2)/2,y=Math.round((h.y+1.1)*2)/2
+ const streets=roads.filter(s=>Math.abs(h.x-s.x)<s.a+3&&Math.abs(h.y-s.y)<s.b+3)
+ function place(cx,cy,bearing){
+   if(!h.rural&&(Math.abs(cx-h.x)>1.38||Math.abs(cy-h.y)>1.04||
+      cy<h.y-.42&&Math.abs(cx-h.x)<.64))return
+   const d=(cx-x)**2+(cy-y)**2
+   if(d<.225**2||flock.some(t=>(t.cx-cx)**2+(t.cy-cy)**2<.24**2))return
+   if(streets.some(s=>Math.abs(s.x-cx)<s.a+.12&&Math.abs(s.y-cy)<s.b+.12))return
+   // Buscar primero un apoyo desde el que pueda picotear hacia la faena.
+   for(const offset of orientations){
+     const a=bearing+offset
+     const u=cx-.018*Math.cos(a),v=cy-.018*Math.sin(a)
+     if(!room(physics,u,v,a))continue
      const z=floor.height(u,v)
-     if(!stable(floor,u,v,z,heading))continue
-     flock.push({x:u,y:v,z:z-.0015,cx,cy,id:h.id*13+i,a:heading})
-     break
+     if(!stable(floor,u,v,z,a))continue
+     let id=h.id*13+flock.length
+     if(previous.length){
+       id=h.id*13
+       while(flock.some(t=>t.id===id))id++
+     }
+     flock.push({x:u,y:v,z:z-.0015,cx,cy,id,a})
+     return
    }
+ }
+ // Primero dispersar en torno a la faena. En los patios urbanos estrechos
+ // aprovechar también el lindero trasero y los laterales de la vivienda.
+ const seed=h.id*2.46
+ for(let j=0;j<72&&flock.length<n;j++){
+   const a=seed+(j+1)*2.4,r=.258+.122*(j%6)+.022*Math.floor(j/6)
+   place(x+r*Math.cos(a),y+r*Math.sin(a),a+Math.PI+.4*Math.sin(j))
+ }
+ for(let j=0;j<7&&flock.length<n;j++)for(let i=0;i<11&&flock.length<n;i++){
+   if(j&&i>1&&i<9)continue
+   const u=1.368-.2736*i+.01*Math.sin(seed+i*2+3*j)
+   const v=.817-j*.27+.012*Math.sin(seed-j+i)
+   const a=i===0||i===10?Math.PI/2*(j%2?1:-1)+.17*Math.sin(seed+j):seed+i*1.84+j*2.17
+   place(h.x+u,h.y+v,a)
  }
  return flock
 }
@@ -96,24 +123,35 @@ function decorate({part,origin},r){
  }
 }
 
-export function farmyard(scene,floor,{physics,coating}){
+export function farmyard(scene,floor,{physics,coating,land}){
  const root=new T.Group();root.name='Granja y fábricas';scene.add(root)
- const signs=new Map(),clock={value:0},materials=ruralMaterials(coating,clock)
+ const signs=new Map(),clock={value:0},materials=ruralMaterials(coating,clock,land?.ground?.material)
  workshop.materials?.(materials)
  let animalsReady=false
  const plain=new T.MeshStandardMaterial({roughness:.91})
- const color=new T.Color(),point=new T.Vector3()
+ const color=new T.Color(),point=new T.Vector3(),volume=new T.Sphere()
  const fixed=instances(root),moving=instances(root),carts=instances(root)
  const brushes=batch=>drawing((g,m,c,joint)=>batch.add(g,m,color.setHex(c),materials.get(g)||plain,joint))
  const dynamic=brushes(moving),cart=brushes(carts)
  const records=new Map(),near=[],loads=new Map()
- let changed=true,revision=0,last=-1,time=0,previousCarts=false,layout=-1,night=false,previousQuality
- let pieces=[]
+ let changed=true,revision=0,posed=-1,last=-1,time=0,previousCarts=false,layout=-1,night=false,previousQuality
+ let pieces=[],posesChanged=false
+ function outline(a){
+   // Incluir el barrido completo del pico y la altura de la cresta.
+   // La envolvente de la res incluye su cola y su sombra de contacto.
+   if(a.bounds){
+     volume.center.set(a.bounds.x,a.bounds.y,a.z+.24)
+     volume.radius=.6
+   }else{
+     volume.center.set(a.cx,a.cy,a.z+.09)
+     volume.radius=.16
+   }
+   return volume
+ }
  const bake=drawing((g,m,c)=>pieces.push([g,m.clone(),c]))
  function put(key,type,x,y,stamp,make){
    const old=records.get(key)
-   if(old&&old.x===x&&old.y===y&&old.stamp===stamp&&
-      (type!=='patio'||layout===physics.revision||!old.animals.some(a=>!room(physics,a.x,a.y,a.a)))){
+   if(old&&old.x===x&&old.y===y&&old.stamp===stamp){
      old.seen=revision;return
    }
    old?.sign?.removeFromParent()
@@ -156,7 +194,9 @@ export function farmyard(scene,floor,{physics,coating}){
    }
    for(const h of w.homes||[]){
      const n=h.animals?.gallinas
-     if(n)put('h'+h.id,'patio',h.x+.9,h.y+1.1,n,()=>({animals:hens(h,n,floor,physics),pose:hen}))
+     if(n)put('h'+h.id,'patio',h.x+.9,h.y+1.1,n,()=>({
+       house:{id:h.id,x:h.x,y:h.y,rural:h.rural},pose:hen
+     }))
    }
    for(let i=0;i<w.plots.length;i++){
      const p=w.plots[i]
@@ -171,7 +211,6 @@ export function farmyard(scene,floor,{physics,coating}){
    for(const [key,r] of records)if(r.seen!==revision){
      r.sign?.removeFromParent();r.plaque?.removeFromParent();records.delete(key);changed=true
    }
-   layout=physics.revision
    for(const f of w.farmers){
      if(f.riding||f.indoors||f.absent)continue
      // Solo el oficio iniciado modula el gesto. Una asignación en camino
@@ -179,22 +218,46 @@ export function farmyard(scene,floor,{physics,coating}){
      if(f.action==='Alimentando gallinas'||f.action==='Ordeñando'){
        const key=f.action==='Ordeñando'?'p'+w.homes?.[f.home-1]?.pasture:'h'+f.home
        const r=records.get(key)
-       if(r)r.careAt=revision
+       if(r&&Math.hypot(f.x-Math.round(r.x*2)/2,f.y-Math.round(r.y*2)/2)<.26){
+         r.careAt=revision
+         r.workerX=f.x;r.workerY=f.y
+       }
      }
      const action=f.action==='En camino'?f.assignment:f.action
      if(action?.startsWith('Llevando '))loads.set(f.uid||'C'+f.id,action.split(' ')[1])
    }
  }
+ function settle(){
+   // El estacionamiento se resuelve después de draw. Consultar solo al
+   // cambiar la distribución o el inventario, tras ubicar motos y bicicletas.
+   const routes=physics.routes
+   if(!changed&&layout===routes.revision)return
+   for(const r of records.values())if(r.type==='patio'){
+     if(r.animals.length===r.stamp&&!r.animals.some(a=>!room(routes,a.x,a.y,a.a)))continue
+     r.animals=hens(r.house,r.stamp,floor,routes,land?.streets||[],r.animals)
+     // Para el recorte cuenta la distribución real. La distancia de
+     // detalle se sigue midiendo desde el mismo punto de alimentación.
+     r.envelope??=new T.Sphere()
+     r.envelope.makeEmpty()
+     for(const a of r.animals)r.envelope.union(outline(a))
+     changed=true;r.baked=-1
+   }
+   layout=routes.revision
+ }
  function select(view,camera,frustum,quality){
    let dirty=changed
    for(const r of records.values()){
      const at=r.sphere.center
-     const visible=frustum.intersectsSphere(r.sphere)&&view.centered(point.copy(at).project(camera))
+     const visible=frustum.intersectsSphere(r.envelope||r.sphere)&&view.centered(point.copy(at).project(camera))
      const size=visible?view.pixels(at):0
      const l=size*(.58+.42*quality)
      const detail=l*(r.level===2?1.12:1),medium=l*(r.level>=1?1.12:1)
      const level=!visible?-1:r.type==='patio'?(medium<57?0:detail<132?1:2):
        r.type==='potrero'?(medium<16?0:detail<76?1:2):Number(size>=32)
+     if(level===2)for(const a of r.animals){
+       const inView=frustum.intersectsSphere(outline(a))
+       if(inView!==a.inView){a.inView=inView;posesChanged=true}
+     }
      if(r.sign){
        // Desde la calle, la placa se apoya en el dintel para que el propio
        // techo no oculte las letras. En el plano se conserva la etiqueta.
@@ -204,7 +267,7 @@ export function farmyard(scene,floor,{physics,coating}){
        r.plaque.visible=close&&view.textVisible(point.copy(r.plaque.position).project(camera))
        r.sign.visible=!close&&size>=39&&view.textVisible(point.copy(r.sign.position).project(camera))
      }
-     if(level===r.level)continue
+     if(level===r.level&&(level<0||r.baked===level))continue
      r.level=level;dirty=true
      if(level>=0&&r.baked!==level){
        pieces=[]
@@ -249,15 +312,24 @@ export function farmyard(scene,floor,{physics,coating}){
  }
  function frame(roots,view,camera,frustum,ms,freeze,moved,quality=1){
    if(!root.visible)return
+   settle()
    if(changed||moved||quality!==previousQuality)select(view,camera,frustum,quality)
    previousQuality=quality
    if(!freeze)time=clock.value=ms*.001
-   if(last<0||near.length&&time-last>=1/30){
+   if(last<0||posesChanged||near.length&&(time-last>=1/30||freeze&&posed!==revision)){
      const blend=freeze||last<0?1:1-Math.exp(-4*(time-last))
-     moving.begin();last=time
+     moving.begin();last=time;posed=revision;posesChanged=false
      for(const r of near)for(const a of r.animals){
+       if(!a.inView)continue
        dynamic.origin(a.x,a.y,a.z,a.a)
-       const tended=r.careAt===revision&&(r.type==='patio'||a===r.animals[0])
+       // Las aves del otro lado de una pared no reaccionan a la comida.
+       if(r.careAt===revision&&a.checkedAt!==revision){
+         a.checkedAt=revision
+         a.tended=r.type==='patio'?
+           Math.hypot(a.cx-r.workerX,a.cy-r.workerY)<.79&&!physics.crossing(r.workerX,r.workerY,a.x,a.y):
+           a===r.animals[0]
+       }
+       const tended=r.careAt===revision&&a.tended
        a.care=(a.care??0)*(1-blend)+blend*Number(tended)
        a.dark=(a.dark??0)*(1-blend)+blend*Number(night)
        r.pose(dynamic.part,a.id,2,time,a.care,a.dark)
